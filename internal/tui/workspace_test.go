@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -44,7 +45,7 @@ func wsFakes() (AgentsFunc, AgentRunsFunc, SquadsFunc, SquadMembersFunc, RunsFun
 		},
 		func(context.Context) ([]api.ChatSession, error) {
 			return []api.ChatSession{
-				{ID: "c1", Title: "Run chat", AgentID: "a1", StartsRun: true, UpdatedAt: "2026-12-23T10:00:00Z"},
+				{ID: "c1", Title: "Run chat", AgentID: "a1", UpdatedAt: "2026-12-23T10:00:00Z"},
 				{ID: "c2", Title: "Plain chat", AgentID: "a2", UpdatedAt: "2026-12-23T09:00:00Z"},
 			}, nil
 		},
@@ -110,9 +111,10 @@ func TestAgentsListAndDetail(t *testing.T) {
 	if m.wsTab != 1 || !strings.Contains(m.View(), "Activity") {
 		t.Errorf("agent activity tab: tab=%d view:\n%s", m.wsTab, m.View())
 	}
+	m, _ = send(t, m, "j") // move detail cursor
 	m, _ = send(t, m, "esc")
 	if m.wsMode != wsList || m.wsCursor != 0 {
-		t.Errorf("esc back: mode=%v cursor=%d", m.wsMode, m.wsCursor)
+		t.Errorf("esc back restores list cursor: mode=%v cursor=%d", m.wsMode, m.wsCursor)
 	}
 }
 
@@ -214,8 +216,12 @@ func TestChatHistoryComposerConfirm(t *testing.T) {
 	m, _ = send(t, m, "c")
 	m.wsComposer.SetValue("plain")
 	m, _ = send(t, m, "ctrl+s")
-	if m.wsMode != wsChatHistory && m.wsSending {
-		t.Fatalf("plain thread should send, mode=%v sending=%v", m.wsMode, m.wsSending)
+	if m.wsMode != wsChatConfirm {
+		t.Fatalf("plain thread also confirms (every send enqueues a run), mode=%v", m.wsMode)
+	}
+	m = wsGo(t, m, "y")
+	if m.wsMode != wsChatHistory || m.wsComposer.Value() != "" {
+		t.Fatalf("plain send: mode=%v draft=%q", m.wsMode, m.wsComposer.Value())
 	}
 }
 
@@ -285,6 +291,55 @@ func TestWorkspaceTabCyclesToRuns(t *testing.T) {
 		m = wsGo(t, m, "tab")
 		if m.currentScreen != want {
 			t.Fatalf("tab -> %q, want %q", m.currentScreen, want)
+		}
+	}
+}
+
+func TestChatOpensAtBottom(t *testing.T) {
+	m := wsModel(t, 120)
+	m.wsMessagesFn = func(context.Context, string) ([]api.ChatMessage, error) {
+		var out []api.ChatMessage
+		for i := 0; i < 30; i++ {
+			out = append(out, api.ChatMessage{ID: fmt.Sprint(i), Role: "user", Content: "message " + fmt.Sprint(i), CreatedAt: "2026-12-23T09:00:00Z"})
+		}
+		return out, nil
+	}
+	m = wsGo(t, m, "5")
+	m = wsGo(t, m, "enter")
+	if m.wsMaxScroll() == 0 || m.wsScroll != m.wsMaxScroll() {
+		t.Fatalf("chat open: scroll=%d max=%d", m.wsScroll, m.wsMaxScroll())
+	}
+}
+
+func TestAgentDetailDoesNotClobberSnapshot(t *testing.T) {
+	m := wsGo(t, wsModel(t, 120), "6")
+	m = wsGo(t, m, "enter") // agent detail
+	if len(m.wsRuns) != 2 {
+		t.Fatalf("global snapshot clobbered: %d runs", len(m.wsRuns))
+	}
+	m, _ = send(t, m, "esc")
+	if len(m.wsRuns) != 2 {
+		t.Fatalf("snapshot after back: %d", len(m.wsRuns))
+	}
+}
+
+func TestCursorRestoreNonzero(t *testing.T) {
+	m := wsGo(t, wsModel(t, 120), "6")
+	m, _ = send(t, m, "j")
+	m = wsGo(t, m, "enter")
+	m, _ = send(t, m, "esc")
+	if m.wsCursor != 1 {
+		t.Fatalf("cursor restored = %d, want 1", m.wsCursor)
+	}
+}
+
+func TestWorkspaceNOColor(t *testing.T) {
+	m := wsGo(t, wsModel(t, 120), "6")
+	m.dumb = true
+	v := m.View()
+	for _, want := range []string{"Alpha", "[online]"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("NO_COLOR view missing %q:\n%s", want, v)
 		}
 	}
 }

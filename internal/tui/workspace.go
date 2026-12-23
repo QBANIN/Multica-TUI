@@ -161,11 +161,13 @@ func (m Model) wsEnterScreen() (Model, tea.Cmd) {
 }
 
 func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
-	m.wsLoading, m.wsRefreshing, m.wsFetched = false, false, true
+	m.wsLoading, m.wsRefreshing = false, false
+	first := !m.wsFetched
 	if msg.err != nil {
 		m.wsErr = msg.err
 		return m, nil
 	}
+	m.wsFetched = true
 	switch msg.screen {
 	case ScreenAgents:
 		m.wsAgents, m.wsRuns = msg.agents, msg.runs
@@ -176,7 +178,10 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 	case ScreenChat:
 		m.wsSessions = msg.sessions
 	}
-	m.wsErr, m.wsCursor, m.wsOffset = nil, 0, 0
+	m.wsErr = nil
+	if first {
+		m.wsCursor, m.wsOffset = 0, 0
+	}
 	return m, nil
 }
 
@@ -187,15 +192,22 @@ func (m Model) wsRefresh() (Model, tea.Cmd) {
 	switch m.wsMode {
 	case wsAgentDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
-		return m.wsOpenAgent(m.wsDetailID)
+		tab := m.wsTab
+		m2, cmd := m.wsOpenAgent(m.wsDetailID)
+		m2.wsTab = tab
+		return m2, cmd
 	case wsSquadDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
-		return m.wsOpenSquad(m.wsDetailID)
+		tab := m.wsTab
+		m2, cmd := m.wsOpenSquad(m.wsDetailID)
+		m2.wsTab = tab
+		return m2, cmd
 	case wsRunDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
 		return m.wsOpenRun(m.wsRunID)
 	case wsChatHistory, wsChatComposer:
 		m.wsDetailLoading, m.wsNotice = true, ""
+		m.wsWasAtBottom = m.wsAtBottom
 		return m.wsOpenChat(m.wsChatID)
 	default:
 		m.wsRefreshing, m.wsNotice = true, ""
@@ -282,9 +294,9 @@ func (m Model) wsOpenRun(id string) (Model, tea.Cmd) {
 }
 
 func (m Model) wsOpenChat(id string) (Model, tea.Cmd) {
-	wasAtBottom := m.wsAtBottom
+	// wsWasAtBottom is set by the caller (wsEnter / wsRefresh / applyWSSent);
+	// opening must not overwrite it with the stale wsAtBottom.
 	m.wsMode, m.wsChatID, m.wsScroll, m.wsDetailLoading = wsChatHistory, id, 0, true
-	m.wsWasAtBottom = wasAtBottom
 	messages := m.wsMessagesFn
 	return m, func() tea.Msg {
 		msg := wsDetailLoadedMsg{kind: "chat", id: id}
@@ -306,7 +318,7 @@ func (m Model) applyWSDetail(msg wsDetailLoadedMsg) (Model, tea.Cmd) {
 	m.wsDetailErr = nil
 	switch msg.kind {
 	case "agent":
-		m.wsAgent, m.wsAgents, m.wsRuns = msg.agent, msg.agents, msg.runs
+		m.wsAgent, m.wsAgents, m.wsAgentRuns = msg.agent, msg.agents, msg.runs
 		if m.wsAgents != nil && len(m.wsAgents) > 0 {
 			// keep list data; detail agent may differ only by freshness
 		}
@@ -334,7 +346,7 @@ func (m Model) wsSendChat() (Model, tea.Cmd) {
 		m.wsSendErr = fmt.Errorf("message is empty")
 		return m, nil
 	}
-	m.wsSending, m.wsSendErr = true, nil
+	m.wsSending, m.wsSendErr, m.wsSentBody = true, nil, m.wsComposer.Value()
 	send, id, body := m.wsSendFn, m.wsChatID, m.wsComposer.Value()
 	return m, func() tea.Msg {
 		if send == nil {
@@ -351,7 +363,9 @@ func (m Model) applyWSSent(msg wsChatSentMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.wsSendErr = nil
-	m.wsComposer.SetValue("")
+	if m.wsComposer.Value() == m.wsSentBody {
+		m.wsComposer.SetValue("")
+	}
 	m.wsComposer.Blur()
 	m.wsMode = wsChatHistory
 	m.wsWasAtBottom = true
@@ -430,10 +444,7 @@ func (m Model) wsListCount() int {
 func (m Model) wsDetailCount() int {
 	switch m.wsMode {
 	case wsAgentDetail:
-		if m.wsTab == 1 {
-			return len(m.wsRuns)
-		}
-		return len(m.wsRuns)
+		return len(m.wsAgentRuns)
 	case wsSquadDetail:
 		if m.wsTab == 0 {
 			return len(m.wsMembers)
@@ -457,7 +468,7 @@ func (m Model) wsSquadRuns() []api.Run {
 	return out
 }
 
-func (m Model) wsMove(delta int) {
+func (m *Model) wsMove(delta int) {
 	if m.wsMode == wsList {
 		n := m.wsListCount()
 		if n == 0 {
@@ -562,7 +573,8 @@ func (m Model) wsFilterValues() []string {
 func (m Model) wsBack() (Model, tea.Cmd) {
 	switch m.wsMode {
 	case wsAgentDetail, wsSquadDetail, wsRunDetail:
-		m.wsMode, m.wsTab, m.wsCursor, m.wsScroll = wsList, 0, 0, 0
+		m.wsMode, m.wsTab, m.wsScroll = wsList, 0, 0
+		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
 		m.wsDetailErr = nil
 		return m, nil
 	case wsChatHistory:
@@ -590,6 +602,9 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 
 func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	if m.wsSending {
+		return m, nil
+	}
 	if m.wsMode == wsChatComposer {
 		switch {
 		case matches(Keys.Send, key) || key == "ctrl+enter":
@@ -597,11 +612,10 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 				m.wsSendErr = fmt.Errorf("message is empty")
 				return m, nil
 			}
-			if sess := m.wsSession(); sess != nil && sess.StartsRun {
-				m.wsMode = wsChatConfirm
-				return m, nil
-			}
-			return m.wsSendChat()
+			// Every chat send enqueues an agent run upstream
+			// (EnqueueChatTask); there is no per-session marker.
+			m.wsMode = wsChatConfirm
+			return m, nil
 		case matches(Keys.Close, key) || key == "ctrl+c":
 			return m.wsBack()
 		default:
@@ -634,9 +648,6 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.wsMode = wsChatComposer
 			m.wsComposer.Focus()
 		}
-		return m, nil
-	}
-	if m.wsSending {
 		return m, nil
 	}
 	switch {
@@ -696,6 +707,7 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 				}
 			} else if n > 0 {
 				m.wsCursor = n - 1
+				m.wsEnsureVisible()
 			}
 		} else {
 			m.wsScroll = m.wsMaxScroll()
@@ -709,8 +721,6 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		if m.wsMode == wsAgentDetail || m.wsMode == wsSquadDetail {
 			m.wsTab, m.wsCursor, m.wsScroll = 1-m.wsTab, 0, 0
 		}
-	case key == "enter" && m.wsMode == wsRunDetail:
-		// no-op: log is scroll-only
 	}
 	return m, nil
 }
@@ -727,6 +737,7 @@ func (m Model) wsFilterCursor() int {
 func (m Model) wsEnter() (Model, tea.Cmd) {
 	switch m.wsMode {
 	case wsList:
+		m.wsSavedCursor, m.wsSavedOffset = m.wsCursor, m.wsOffset
 		switch m.currentScreen {
 		case ScreenAgents:
 			if f := m.wsFilteredAgents(); len(f) > 0 && m.wsCursor < len(f) {
@@ -747,8 +758,8 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 			}
 		}
 	case wsAgentDetail:
-		if m.wsTab == 0 && m.wsCursor < len(m.wsRuns) {
-			return m.wsOpenRun(m.wsRuns[m.wsCursor].ID)
+		if m.wsCursor < len(m.wsAgentRuns) {
+			return m.wsOpenRun(m.wsAgentRuns[m.wsCursor].ID)
 		}
 	case wsSquadDetail:
 		if m.wsTab == 0 {
@@ -1070,16 +1081,16 @@ func (m Model) wsAgentDetailLines(width, height int) []string {
 	if avail <= 0 {
 		return lines[:min(height, len(lines))]
 	}
-	if len(m.wsRuns) == 0 {
+	if len(m.wsAgentRuns) == 0 {
 		return append(lines, "No runs yet.")
 	}
-	end := min(len(m.wsRuns), m.wsOffset+avail)
-	if m.wsOffset > len(m.wsRuns) {
+	end := min(len(m.wsAgentRuns), m.wsOffset+avail)
+	if m.wsOffset > len(m.wsAgentRuns) {
 		m.wsOffset = 0
-		end = min(len(m.wsRuns), avail)
+		end = min(len(m.wsAgentRuns), avail)
 	}
 	for i := m.wsOffset; i < end; i++ {
-		r := m.wsRuns[i]
+		r := m.wsAgentRuns[i]
 		var row string
 		if m.wsTab == 1 {
 			row = runStart(r)
@@ -1191,12 +1202,12 @@ func (m Model) wsRunDetailLines(width, height int) []string {
 	}
 	for _, kv := range meta {
 		if kv.v != "" {
-			lines = append(lines, truncateRunError(kv.k+": "+kv.v, width))
+			lines = append(lines, truncateRunes(kv.k+": "+kv.v, width))
 		}
 	}
-	if r.FailureReason != "" {
+	if r.Status == "failed" && r.FailureReason != "" {
 		lines = append(lines, truncateRunes("error: "+r.FailureReason, width))
-	} else if r.Error != nil && *r.Error != "" {
+	} else if r.Status == "failed" && r.Error != nil && *r.Error != "" {
 		lines = append(lines, truncateRunes("error: "+*r.Error, width))
 	}
 	lines = append(lines, "— log —")
@@ -1222,7 +1233,6 @@ func (m Model) wsRunDetailLines(width, height int) []string {
 	return lines
 }
 
-func truncateRunError(s string, w int) string { return truncateRunes(s, w) }
 func strPtrVal(p *string) string {
 	if p == nil {
 		return ""
@@ -1356,6 +1366,9 @@ func (m Model) wsFooter(width int) string {
 			return "Loading…"
 		}
 		if width < 40 {
+			if m.wsMode == wsRunDetail {
+				return "↑/↓ scroll · r refresh · Esc back · ? help · q quit"
+			}
 			return "a tab · r refresh · Esc back · ? help · q quit"
 		}
 		if m.wsMode == wsRunDetail {

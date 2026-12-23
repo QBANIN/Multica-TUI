@@ -47,8 +47,8 @@ func (c *Client) GetListJSON(ctx context.Context, path, key string, out any) err
 		return err
 	}
 	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 {
-		return nil
+	if len(trimmed) == 0 || string(trimmed) == "null" {
+		return json.Unmarshal([]byte("[]"), out)
 	}
 	if trimmed[0] == '[' {
 		if err := json.Unmarshal(trimmed, out); err != nil {
@@ -254,9 +254,8 @@ func (c *Client) ListRunMessages(ctx context.Context, runID string) ([]RunMessag
 	return env.Messages, nil
 }
 
-// ChatSession is one row of GET /api/chat/sessions. StartsRun is not an
-// upstream field: it is present only when a server marks a session as
-// run-triggering, so confirmation is shown only then.
+// ChatSession is one row of GET /api/chat/sessions. Every send enqueues
+// a run upstream, so the UI confirms before sending in every thread.
 type ChatSession struct {
 	ID          string       `json:"id"`
 	AgentID     string       `json:"agent_id"`
@@ -265,7 +264,6 @@ type ChatSession struct {
 	HasUnread   bool         `json:"has_unread"`
 	UnreadCount int          `json:"unread_count"`
 	LastMessage *ChatLastMsg `json:"last_message"`
-	StartsRun   bool         `json:"starts_run"`
 	CreatedAt   string       `json:"created_at"`
 	UpdatedAt   string       `json:"updated_at"`
 }

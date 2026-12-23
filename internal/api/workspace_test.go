@@ -28,7 +28,7 @@ func TestWorkspaceEndpoints(t *testing.T) {
 		case strings.HasPrefix(r.URL.Path, "/api/tasks/") && strings.HasSuffix(r.URL.Path, "/messages"):
 			_, _ = w.Write([]byte(`[{"seq":1,"type":"log","content":"hi"}]`))
 		case r.URL.Path == "/api/chat/sessions":
-			_, _ = w.Write([]byte(`{"sessions":[{"id":"c1","title":"Run chat","agent_id":"a1","starts_run":true,"updated_at":"2026-12-23T10:00:00Z"}]}`))
+			_, _ = w.Write([]byte(`{"sessions":[{"id":"c1","title":"Run chat","agent_id":"a1","status":"active","updated_at":"2026-12-23T10:00:00Z"}]}`))
 		case strings.HasPrefix(r.URL.Path, "/api/chat/sessions/") && strings.HasSuffix(r.URL.Path, "/messages") && r.Method == http.MethodGet:
 			_, _ = w.Write([]byte(`[{"id":"m1","role":"user","content":"hi","created_at":"2026-12-23T09:00:00Z"}]`))
 		case strings.HasPrefix(r.URL.Path, "/api/chat/sessions/") && strings.HasSuffix(r.URL.Path, "/messages"):
@@ -66,7 +66,7 @@ func TestWorkspaceEndpoints(t *testing.T) {
 		t.Fatalf("run messages = %+v err=%v", msgs, err)
 	}
 	sessions, err := c.ListChatSessions(ctx)
-	if err != nil || len(sessions) != 1 || !sessions[0].StartsRun {
+	if err != nil || len(sessions) != 1 || sessions[0].Status != "active" {
 		t.Fatalf("sessions = %+v err=%v", sessions, err)
 	}
 	cmsgs, err := c.ListChatMessages(ctx, "c1")

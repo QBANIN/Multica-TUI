@@ -189,6 +189,10 @@ type Model struct {
 	wsSquad         api.Squad
 	wsMembers       []api.SquadMember
 	wsRuns          []api.Run
+	wsAgentRuns     []api.Run
+	wsSentBody      string
+	wsSavedCursor   int
+	wsSavedOffset   int
 	wsRun           api.Run
 	wsRunMsgs       []api.RunMessage
 	wsSessions      []api.ChatSession
