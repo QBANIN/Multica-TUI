@@ -381,10 +381,16 @@ func TestScreensRegistry(t *testing.T) {
 		t.Fatalf("initial screen = %q", InitialScreen())
 	}
 	got := RegisteredScreens()
-	if len(got) != 11 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail || got[len(got)-1].ID != ScreenPlan {
+	if len(got) != 12 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail || got[7].ID != ScreenRuns || got[len(got)-1].ID != ScreenPlan {
 		t.Fatalf("registry = %v", got)
 	}
 	for _, s := range got[2 : len(got)-1] {
+		if s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns {
+			if s.Milestone != "" {
+				t.Errorf("M6 screen %q should have no milestone", s.ID)
+			}
+			continue
+		}
 		if s.Milestone == "" {
 			t.Errorf("slot %q should name its milestone", s.ID)
 		}

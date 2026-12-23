@@ -173,6 +173,54 @@ type Model struct {
 	editAssignee int
 	editSaving   bool
 	editErr      error
+	// M6 workspace screens (workspace.go).
+	wsAgentsFn      AgentsFunc
+	wsAgentRunsFn   AgentRunsFunc
+	wsSquadsFn      SquadsFunc
+	wsMembersFn     SquadMembersFunc
+	wsRunsFn        RunsFunc
+	wsRunMsgsFn     RunMessagesFunc
+	wsSessionsFn    ChatSessionsFunc
+	wsMessagesFn    ChatMessagesFunc
+	wsSendFn        SendChatFunc
+	wsAgents        []api.Agent
+	wsAgent         api.Agent
+	wsSquads        []api.Squad
+	wsSquad         api.Squad
+	wsMembers       []api.SquadMember
+	wsRuns          []api.Run
+	wsAgentRuns     []api.Run
+	wsSentBody      string
+	wsSavedCursor   int
+	wsSavedOffset   int
+	wsRun           api.Run
+	wsRunMsgs       []api.RunMessage
+	wsSessions      []api.ChatSession
+	wsMessages      []api.ChatMessage
+	wsLoading       bool
+	wsRefreshing    bool
+	wsFetched       bool
+	wsListScreen    ScreenID
+	wsErr           error
+	wsDetailLoading bool
+	wsDetailErr     error
+	wsMode          wsMode
+	wsDetailID      string
+	wsRunID         string
+	wsChatID        string
+	wsTab           int
+	wsCursor        int
+	wsOffset        int
+	wsScroll        int
+	wsStatusFilter  string
+	wsFilterDraft   string
+	wsSearch        string
+	wsComposer      textarea.Model
+	wsSending       bool
+	wsSendErr       error
+	wsNotice        string
+	wsAtBottom      bool
+	wsWasAtBottom   bool
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -217,7 +265,14 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		states:        map[ScreenID]screenState{},
 		now:           time.Now,
 		composer:      ta,
-		clipboard:     ClipboardImagePath,
+		wsComposer: func() textarea.Model {
+			wc := textarea.New()
+			wc.Placeholder = "Write a message…"
+			wc.SetHeight(3)
+			wc.ShowLineNumbers = false
+			return wc
+		}(),
+		clipboard: ClipboardImagePath,
 	}
 }
 
@@ -278,6 +333,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.syncComposerSize()
+		m.wsComposer.SetWidth(max(10, m.width-2))
 		if m.preview.open {
 			old := m.preview.proto
 			m.preview.proto = DetectImageProtocol(os.Getenv, msg.Width)
@@ -326,6 +382,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyAttachmentUploaded(msg)
 	case planCreatedMsg:
 		return m.applyPlanCreated(msg)
+	case wsLoadedMsg:
+		return m.applyWSLoaded(msg)
+	case wsDetailLoadedMsg:
+		return m.applyWSDetail(msg)
+	case wsChatSentMsg:
+		return m.applyWSSent(msg)
 	case previewLoadedMsg:
 		return m.applyPreviewLoaded(msg)
 	case previewOpenedMsg:
@@ -366,6 +428,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
+		}
+		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
+			if m.overlay != overlayNone {
+				return m.handleOverlayKey(msg.String())
+			}
+			return m.handleWorkspaceKey(msg)
 		}
 		return m.handleKey(msg)
 	case tea.MouseMsg:
@@ -462,12 +530,13 @@ func (m *Model) saveState() {
 	if m.states == nil {
 		m.states = map[ScreenID]screenState{}
 	}
-	m.states[m.currentScreen] = screenState{cursor: m.cursor, offset: m.offset, filters: m.filters.clone(), search: m.search}
+	m.states[m.currentScreen] = screenState{cursor: m.cursor, offset: m.offset, filters: m.filters.clone(), search: m.search, wsCursor: m.wsCursor, wsOffset: m.wsOffset, wsSearch: m.wsSearch, wsStatusFilter: m.wsStatusFilter}
 }
 
 func (m *Model) restoreState() {
 	if st, ok := m.states[m.currentScreen]; ok {
 		m.cursor, m.offset, m.filters, m.search = st.cursor, st.offset, st.filters.clone(), st.search
+		m.wsCursor, m.wsOffset, m.wsSearch, m.wsStatusFilter = st.wsCursor, st.wsOffset, st.wsSearch, st.wsStatusFilter
 	}
 	m.clampCursor()
 }
@@ -491,6 +560,9 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 	default:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
+		if isWorkspaceScreen(id) {
+			return m.wsEnterScreen()
+		}
 		return m, nil
 	}
 }
@@ -567,6 +639,57 @@ func (m *Model) move(delta int) {
 }
 
 func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
+	if isWorkspaceScreen(m.currentScreen) {
+		switch m.overlay {
+		case overlayFilter:
+			vals := m.wsFilterValues()
+			switch {
+			case matches(Keys.Close, key) || key == "ctrl+c":
+				m.overlay = overlayNone
+			case matches(Keys.Enter, key):
+				m.wsStatusFilter, m.overlay, m.wsCursor, m.wsOffset = m.wsFilterDraft, overlayNone, 0, 0
+			case matches(Keys.Up, key):
+				if m.filterCursor > 0 {
+					m.filterCursor--
+				}
+				m.wsFilterDraft = vals[m.filterCursor]
+			case matches(Keys.Down, key):
+				if m.filterCursor < len(vals)-1 {
+					m.filterCursor++
+				}
+				m.wsFilterDraft = vals[m.filterCursor]
+			case matches(Keys.Top, key):
+				m.filterCursor, m.wsFilterDraft = 0, vals[0]
+			case matches(Keys.Bottom, key):
+				m.filterCursor, m.wsFilterDraft = len(vals)-1, vals[len(vals)-1]
+			case key == "c":
+				m.wsFilterDraft = ""
+				m.filterCursor = 0
+			}
+			return m, nil
+		case overlaySearch:
+			switch {
+			case matches(Keys.Close, key) || key == "ctrl+c":
+				m.wsSearch, m.overlay, m.wsCursor, m.wsOffset = m.prevSearch, overlayNone, 0, 0
+			case matches(Keys.Enter, key):
+				m.overlay = overlayNone
+			case key == "ctrl+u":
+				m.wsSearch, m.wsCursor, m.wsOffset = "", 0, 0
+			case key == "backspace":
+				if r := []rune(m.wsSearch); len(r) > 0 {
+					m.wsSearch, m.wsCursor, m.wsOffset = string(r[:len(r)-1]), 0, 0
+				}
+			case len([]rune(key)) == 1 && []rune(key)[0] >= ' ':
+				m.wsSearch, m.wsCursor, m.wsOffset = m.wsSearch+key, 0, 0
+			}
+			return m, nil
+		case overlayHelp:
+			if matches(Keys.Close, key) || matches(Keys.Help, key) || key == "q" || key == "ctrl+c" {
+				m.overlay = overlayNone
+			}
+			return m, nil
+		}
+	}
 	switch m.overlay {
 	case overlayHelp:
 		if matches(Keys.Close, key) || matches(Keys.Help, key) || key == "q" || key == "ctrl+c" {
@@ -1001,6 +1124,10 @@ func (m Model) View() string {
 		return out + joinLines(lines) + "\n" + m.st.footer.Render(truncateRunes(m.previewFooter(width), width)) + m.previewClear
 	}
 	body := m.renderBody(width, bodyHeight)
+	if m.wsMode == wsChatComposer && isWorkspaceScreen(m.currentScreen) && height > 5 {
+		body = joinLines(m.workspaceBodyLines(width, height-chrome-composerHeight()))
+		return out + body + "\n" + m.wsComposer.View() + "\n" + footer
+	}
 	if m.view == viewDetail && (m.detailMode == detailComposer || m.detailMode == detailDiscard) && height > 5 {
 		// Chips + picker sit above the textarea; shrink the body by
 		// the composer height plus the chip/picker rows.
@@ -1048,8 +1175,14 @@ func (m Model) bannerLine(width int) string {
 		if err == nil && m.assigneeErr != nil {
 			err, hasData = m.assigneeErr, len(m.assignees) > 0
 		}
-	default:
-		if m.fetched && len(m.issues) > 0 {
+	case viewList:
+		if isWorkspaceScreen(m.currentScreen) {
+			if m.wsFetched && m.wsListCount() > 0 {
+				err, hasData = m.wsErr, true
+			} else {
+				err = m.wsErr
+			}
+		} else if m.fetched && len(m.issues) > 0 {
 			err, hasData = m.err, true
 			if m.issues[0].UpdatedAt != "" {
 				updated = formatUpdated(m.issues[0].UpdatedAt)
@@ -1097,6 +1230,18 @@ func (m Model) renderFooter(width int) string {
 	if m.view == viewPlan {
 		line = m.st.footer.Render(truncateRunes(planFooterText(width, m), width))
 		return line
+	} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
+		if m.overlay == overlayHelp {
+			line = "Esc / ? / q close"
+		} else if m.overlay == overlayFilter {
+			line = "↑/↓ move · Enter apply · Esc cancel · c clear"
+		} else if m.overlay == overlaySearch {
+			line = "Enter accept · Esc/Ctrl+C cancel · Ctrl+U clear · Backspace delete"
+		} else {
+			line = m.wsFooter(width)
+		}
+		line = m.st.footer.Render(truncateRunes(line, width))
+		return line
 	} else if m.view == viewDetail {
 		line = m.detailFooter(width)
 	} else {
@@ -1143,6 +1288,12 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.detailBodyLines(width, height)
 	case m.overlay == overlayHelp:
 		lines = m.helpLines()
+	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone:
+		lines = m.workspaceBodyLines(width, height)
+	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlaySearch:
+		lines = append([]string{truncateRunes("/ "+m.wsSearch+"▸", width)}, m.wsListLines(width, height-1)...)
+	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayFilter:
+		lines = m.wsFilterOverlayLines(width)
 	case m.overlay == overlayFilter:
 		for _, l := range m.filterOverlayLines() {
 			lines = append(lines, truncateRunes(l, width))
@@ -1290,10 +1441,12 @@ func joinLines(lines []string) string {
 
 // screenState is the preserved per-screen list state (cursor/scroll/filter).
 type screenState struct {
-	cursor  int
-	offset  int
-	filters Filters
-	search  string
+	cursor                   int
+	offset                   int
+	filters                  Filters
+	search                   string
+	wsCursor, wsOffset       int
+	wsSearch, wsStatusFilter string
 }
 
 // clickMark records the last single press for double-click detection.

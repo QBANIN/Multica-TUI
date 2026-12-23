@@ -59,6 +59,8 @@ func Run(cfg config.Config) error {
 		}
 		return client.DownloadAttachment(ctx, att)
 	}
-	_, err = tea.NewProgram(NewModelWithWrite(fetch, detail, post, create, client.UpdateIssue, client.ListAssignees, cfg.ServerURL).WithUpload(upload, ClipboardImagePath).WithDelete(del).WithDownload(download, OpenExternal, SaveDownload), opts...).Run()
+	_, err = tea.NewProgram(NewModelWithWorkspace(fetch, detail, post, create, client.UpdateIssue, client.ListAssignees, client.ListAgents, func(ctx context.Context, id string) ([]api.Run, error) {
+		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)
+	}, client.ListSquads, client.ListSquadMembers, client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage, cfg.ServerURL).WithUpload(upload, ClipboardImagePath).WithDelete(del).WithDownload(download, OpenExternal, SaveDownload), opts...).Run()
 	return err
 }

@@ -12,6 +12,7 @@ const (
 	ScreenChat        ScreenID = "chat"
 	ScreenAgents      ScreenID = "agents"
 	ScreenSquads      ScreenID = "squads"
+	ScreenRuns        ScreenID = "runs"
 	ScreenProjects    ScreenID = "projects"
 	ScreenRuntimes    ScreenID = "runtimes"
 	ScreenAutopilots  ScreenID = "autopilots"
@@ -33,9 +34,10 @@ var registry = []screen{
 	{ID: ScreenIssueDetail, Title: "Issue detail", Short: "Detail"},
 	{ID: ScreenMyIssues, Title: "My issues", Short: "My issues", Milestone: "PRIV-113 (M6)"},
 	{ID: ScreenInbox, Title: "Inbox", Short: "Inbox", Milestone: "PRIV-113 (M6)"},
-	{ID: ScreenChat, Title: "Chat", Short: "Chat", Milestone: "PRIV-113 (M6)"},
-	{ID: ScreenAgents, Title: "Agents", Short: "Agents", Milestone: "PRIV-113 (M6)"},
-	{ID: ScreenSquads, Title: "Squads", Short: "Squads", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenChat, Title: "Chat", Short: "Chat"},
+	{ID: ScreenAgents, Title: "Agents", Short: "Agents"},
+	{ID: ScreenSquads, Title: "Squads", Short: "Squads"},
+	{ID: ScreenRuns, Title: "Runs", Short: "Runs"},
 	{ID: ScreenProjects, Title: "Projects", Short: "Projects", Milestone: "PRIV-113 (M6)"},
 	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes", Milestone: "PRIV-113 (M6)"},
 	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots", Milestone: "PRIV-113 (M6)"},
