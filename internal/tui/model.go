@@ -10,7 +10,6 @@ import (
 
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textarea"
-	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/QBANIN/multicatui/internal/api"
@@ -55,7 +54,6 @@ type viewKind int
 const (
 	viewList viewKind = iota
 	viewDetail
-	viewCreate
 	viewPlan
 )
 
@@ -157,22 +155,10 @@ type Model struct {
 	postErr          error
 	detailRefreshErr error
 
-	updateIssue     UpdateIssueFunc
-	assigneesFn     AssigneesFunc
-	assignees       []api.Assignee
-	assigneeErr     error
-	selectCreatedID string
-
-	// Create form (write.go).
-	formTitle      textinput.Model
-	formDesc       textarea.Model
-	formFocus      int // 0 title, 1 desc, 2 status, 3 assignee, 4 priority
-	formStatus     int
-	formAssignee   int
-	formPriority   int
-	formSubmitting bool
-	formErr        error
-	formDiscard    bool
+	updateIssue UpdateIssueFunc
+	assigneesFn AssigneesFunc
+	assignees   []api.Assignee
+	assigneeErr error
 	// Detail edit bar (write.go): 0 status, 1 priority, 2 assignee.
 	editFocus    int
 	editStatus   int
@@ -207,14 +193,6 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 	ta.Placeholder = "Write a comment…"
 	ta.SetHeight(3)
 	ta.ShowLineNumbers = false
-	ti := textinput.New()
-	ti.Placeholder = "Title"
-	ti.Prompt = "" // label is rendered by createBodyLines
-	ti.CharLimit = 0
-	fd := textarea.New()
-	fd.Placeholder = "Description (optional)"
-	fd.SetHeight(3)
-	fd.ShowLineNumbers = false
 	return Model{
 		fetch:         fetch,
 		detailFetch:   detail,
@@ -232,8 +210,6 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		states:        map[ScreenID]screenState{},
 		now:           time.Now,
 		composer:      ta,
-		formTitle:     ti,
-		formDesc:      fd,
 		clipboard:     ClipboardImagePath,
 	}
 }
@@ -288,7 +264,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.syncComposerSize()
-		m.syncFormSize()
 		if m.view == viewDetail {
 			m.clampDetailCursor()
 		} else if m.view == viewPlan {
@@ -313,17 +288,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.err = nil
 		m.cursor, m.offset = 0, 0
-		if m.selectCreatedID != "" {
-			m.filters, m.search = Filters{}, "" // cursor is an index into the unfiltered list
-			for i, iss := range m.issues {
-				if iss.ID == m.selectCreatedID {
-					m.cursor = i
-					m.ensureVisible()
-					break
-				}
-			}
-			m.selectCreatedID = ""
-		}
 		return m, nil
 	case detailLoadedMsg:
 		return m.applyDetailLoaded(msg)
@@ -331,8 +295,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyCommentPosted(msg)
 	case assigneesLoadedMsg:
 		return m.applyAssigneesLoaded(msg)
-	case issueCreatedMsg:
-		return m.applyIssueCreated(msg)
 	case issueUpdatedMsg:
 		return m.applyIssueUpdated(msg)
 	case attachmentUploadedMsg:
@@ -340,9 +302,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case planCreatedMsg:
 		return m.applyPlanCreated(msg)
 	case tea.KeyMsg:
-		if m.view == viewCreate {
-			return m.handleCreateKey(msg)
-		}
 		// Bracketed paste (bubbletea v1: KeyMsg{Paste:true}, enabled by
 		// default) must be handled before any key dispatch so pasted
 		// q/Ctrl+C/Enter never execute as commands.
@@ -1003,9 +962,6 @@ func (m Model) View() string {
 		}
 		return out + footer
 	}
-	if m.view == viewCreate && m.formErr != nil {
-		return out + body + "\n! " + m.formErr.Error() + "\n" + footer
-	}
 	return out + body + "\n" + footer
 }
 
@@ -1022,8 +978,9 @@ func (m Model) bannerLine(width int) string {
 				updated = formatUpdated(m.detailIssue.UpdatedAt)
 			}
 		}
-	case viewCreate:
-		err, hasData = m.assigneeErr, len(m.assignees) > 0
+		if err == nil && m.assigneeErr != nil {
+			err, hasData = m.assigneeErr, len(m.assignees) > 0
+		}
 	default:
 		if m.fetched && len(m.issues) > 0 {
 			err, hasData = m.err, true
@@ -1041,9 +998,6 @@ func (m Model) bannerLine(width int) string {
 }
 
 func (m Model) renderHeader(width int) string {
-	if m.view == viewCreate {
-		return m.st.header.Render(truncateRunes("multicatui — New issue", width))
-	}
 	if m.view == viewDetail {
 		ident := m.detailIssue.Identifier
 		if ident == "" {
@@ -1073,9 +1027,7 @@ func (m Model) renderHeader(width int) string {
 
 func (m Model) renderFooter(width int) string {
 	var line string
-	if m.view == viewCreate {
-		line = m.createFooter(width)
-	} else if m.view == viewPlan {
+	if m.view == viewPlan {
 		line = m.st.footer.Render(truncateRunes(planFooterText(width, m), width))
 		return line
 	} else if m.view == viewDetail {
@@ -1114,8 +1066,6 @@ func (m Model) renderFooter(width int) string {
 func (m Model) renderBody(width, height int) string {
 	var lines []string
 	switch {
-	case m.view == viewCreate:
-		lines = m.createBodyLines(width, height)
 	case m.view == viewPlan && m.overlay == overlayHelp:
 		lines = m.helpLines()
 	case m.view == viewPlan:
