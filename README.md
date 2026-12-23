@@ -26,4 +26,4 @@ go run ./cmd/multicatui version
 
 ## Status
 
-Skeleton. The first milestones are defined by the Multica TUI project issues (Manager → Designer → Developer → CI → Reviewer → Tester).
+Skeleton. The first milestones are defined by the project issues.
