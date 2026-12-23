@@ -302,7 +302,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.syncComposerSize()
 		m.syncFormSize()
 		if m.preview.open {
+			old := m.preview.proto
 			m.preview.proto = DetectImageProtocol(os.Getenv, msg.Width)
+			if old == ProtocolKitty && m.preview.proto != ProtocolKitty {
+				m.previewClear = KittyDelete(m.preview.kittyID)
+			}
 			m.renderPreview()
 		}
 		if m.view == viewDetail {
@@ -311,6 +315,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.syncPlanSize()
 		} else {
 			m.clampCursor()
+		}
+		if m.previewClear != "" {
+			return m, func() tea.Msg { return previewClearedMsg{} }
 		}
 		return m, nil
 	case spinner.TickMsg:
@@ -366,6 +373,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.preview.transient {
 			m.preview.open, m.preview.transient = false, false
 		}
+		return m, nil
+	case previewClearedMsg:
+		m.previewClear = ""
 		return m, nil
 	case previewSavedMsg:
 		if msg.err != nil {

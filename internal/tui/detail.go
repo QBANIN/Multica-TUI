@@ -542,10 +542,9 @@ func (m Model) handleDetailFeedClick(msg tea.MouseMsg) (Model, tea.Cmd) {
 					m.now().Sub(m.lastClick.at) <= 500*time.Millisecond
 				m.lastClick = clickMark{screen: ScreenIssueDetail, row: 20000 + bi, at: m.now()}
 				if double {
-					m.preview = previewState{open: true, transient: true, atts: item.atts, index: item.attIndex, zoom: 100, kittyID: 1}
-					return m, m.openExternalCmd()
+					return m.openPreview(item.atts, item.attIndex)
 				}
-				return m.openPreview(item.atts, item.attIndex)
+				return m, nil // first click only selects; second opens
 			}
 			return m, nil
 		}

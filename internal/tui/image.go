@@ -44,9 +44,6 @@ func (p ImageProtocol) String() string {
 // override > NO_COLOR/TERM=dumb/<40 cols -> none > Kitty markers >
 // TERM containing "sixel" > half-block. NO_COLOR/dumb/<40 always win.
 func DetectImageProtocol(getenv func(string) string, width int) ImageProtocol {
-	if getenv("NO_COLOR") != "" || getenv("TERM") == "dumb" || width < 40 {
-		return ProtocolNone
-	}
 	override := strings.ToLower(strings.TrimSpace(getenv("MULTICA_IMAGE_PROTOCOL")))
 	if override == "" {
 		override = strings.ToLower(strings.TrimSpace(getenv("MULTICATUI_IMAGE")))
@@ -59,6 +56,9 @@ func DetectImageProtocol(getenv func(string) string, width int) ImageProtocol {
 	case "halfblock", "half-block", "half_block":
 		return ProtocolHalfBlock
 	case "none":
+		return ProtocolNone
+	}
+	if getenv("NO_COLOR") != "" || getenv("TERM") == "dumb" || width < 40 {
 		return ProtocolNone
 	}
 	if getenv("KITTY_WINDOW_ID") != "" {
@@ -128,6 +128,26 @@ func ScaleImage(src image.Image, maxW, maxH int) image.Image {
 		sy := b.Min.Y + y*sh/dh
 		for x := 0; x < dw; x++ {
 			dst.Set(x, y, src.At(b.Min.X+x*sw/dw, sy))
+		}
+	}
+	return dst
+}
+
+// ZoomPanImage scales img to the zoomed cell size and crops the pw x ph
+// cell window at panX/panY (cell units; px/py are pixels per cell).
+// Zoom below 100% is handled by ScaleImage fitting the pane instead.
+func ZoomPanImage(img image.Image, pw, ph, zoom, panX, panY, px, py int) image.Image {
+	if zoom <= 100 {
+		return img
+	}
+	tw, th := pw*zoom/100*px, ph*zoom/100*py
+	scaled := ScaleImage(img, tw, th)
+	b := scaled.Bounds()
+	x0, y0 := min(panX*px, max(0, b.Dx()-pw*px)), min(panY*py, max(0, b.Dy()-ph*py))
+	dst := image.NewRGBA(image.Rect(0, 0, pw*px, ph*py))
+	for y := 0; y < ph*py; y++ {
+		for x := 0; x < pw*px; x++ {
+			dst.Set(x, y, scaled.At(b.Min.X+x0+x, b.Min.Y+y0+y))
 		}
 	}
 	return dst
@@ -218,9 +238,11 @@ func SixelRender(img image.Image, width, heightCells int) []string {
 	pix := func(x, y int) color.RGBA {
 		c := rgb(scaled.At(b.Min.X+x, b.Min.Y+y))
 		key := color.RGBA{uint8(c.R >> 2), uint8(c.G >> 2), uint8(c.B >> 2), 255}
-		if _, ok := index[key]; !ok {
+		if _, ok := index[key]; !ok && len(palette) < 255 {
 			index[key] = len(palette)
 			palette = append(palette, key)
+		} else if _, ok := index[key]; !ok {
+			key = palette[0] // palette full: quantise to first colour
 		}
 		return key
 	}

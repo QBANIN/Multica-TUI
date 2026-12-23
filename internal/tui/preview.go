@@ -12,6 +12,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -165,13 +166,26 @@ func (m *Model) renderPreview() {
 		if m.preview.panY > maxY {
 			m.preview.panY = maxY
 		}
+		// Render at the zoomed size; pan crops the window (zoom > 100).
+		rpW, rpH, src := pw, ph, m.preview.img
 		switch m.preview.proto {
 		case ProtocolKitty:
-			m.preview.render = KittyRender(m.preview.img, pw, ph, m.preview.kittyID)
+			src = ZoomPanImage(m.preview.img, pw, ph, m.preview.zoom, m.preview.panX, m.preview.panY, 8, 16)
 		case ProtocolSixel:
-			m.preview.render = SixelRender(m.preview.img, pw, ph)
+			src = ZoomPanImage(m.preview.img, pw, ph, m.preview.zoom, m.preview.panX, m.preview.panY, 1, 6)
 		default: // HalfBlock
-			m.preview.render = HalfBlockLines(m.preview.img, pw, ph)
+			src = ZoomPanImage(m.preview.img, pw, ph, m.preview.zoom, m.preview.panX, m.preview.panY, 1, 2)
+		}
+		if m.preview.zoom < 100 {
+			rpW, rpH = max(1, pw*m.preview.zoom/100), max(1, ph*m.preview.zoom/100)
+		}
+		switch m.preview.proto {
+		case ProtocolKitty:
+			m.preview.render = KittyRender(src, rpW, rpH, m.preview.kittyID)
+		case ProtocolSixel:
+			m.preview.render = SixelRender(src, rpW, rpH)
+		default: // HalfBlock
+			m.preview.render = HalfBlockLines(src, rpW, rpH)
 		}
 	default:
 		msg := "No preview: " + att.ContentType
@@ -189,14 +203,17 @@ func (m Model) closePreview() (Model, tea.Cmd) {
 	m.preview.open = false
 	m.detailCursor = m.preview.origin
 	m.clampDetailCursor()
-	return m, nil
+	return m, func() tea.Msg { return previewClearedMsg{} }
 }
+
+type previewClearedMsg struct{}
 
 func (m Model) previewSelect(index int) (Model, tea.Cmd) {
 	if index < 0 || index >= len(m.preview.atts) {
 		return m, nil
 	}
 	m.preview.index, m.preview.loading, m.preview.err = index, true, nil
+	m.preview.zoom, m.preview.panX, m.preview.panY, m.preview.focusPane = 100, 0, 0, false
 	m.preview.data, m.preview.img, m.preview.textLines = nil, nil, nil
 	return m, m.previewLoadCmd()
 }
@@ -204,8 +221,10 @@ func (m Model) previewSelect(index int) (Model, tea.Cmd) {
 func (m Model) handlePreviewKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	switch key {
-	case "esc", "q":
+	case "esc":
 		return m.closePreview()
+	case "q":
+		return m, tea.Quit
 	case "o":
 		return m, m.openExternalCmd()
 	case "d":
@@ -377,12 +396,15 @@ func SaveDownload(name string, data []byte) (string, error) {
 			cand = fmt.Sprintf("%s-%d%s", stem, i, ext)
 		}
 		path := filepath.Join(dir, cand)
-		if _, err := os.Stat(path); os.IsNotExist(err) {
-			if err := os.WriteFile(path, data, 0o644); err != nil {
-				return "", fmt.Errorf("write %s: %w", path, err)
-			}
-			return path, nil
+		if _, err := os.Stat(path); err == nil {
+			continue
+		} else if !os.IsNotExist(err) {
+			return "", fmt.Errorf("stat %s: %w", path, err)
 		}
+		if err := os.WriteFile(path, data, 0o644); err != nil {
+			return "", fmt.Errorf("write %s: %w", path, err)
+		}
+		return path, nil
 	}
 }
 
@@ -465,14 +487,14 @@ func (m Model) previewBodyLines(width, height int) ([]string, previewLayout) {
 }
 
 func joinPreviewCols(left, right string, leftW, rightW int) string {
-	// Pad the left column to leftW runes (ANSI-aware enough: half-block
-	// and sixel lines are opaque; plain padding keeps the list visible).
-	lr := []rune(left)
-	if len(lr) > leftW {
-		lr = lr[:leftW]
+	// Pad by visible width only: escape sequences (half-block colours,
+	// Kitty APC, Sixel) occupy no cells, so rune-counting would truncate
+	// the graphic line mid-escape.
+	pad := leftW - lipgloss.Width(left)
+	if pad < 0 {
+		pad = 0
 	}
-	pad := leftW - len(lr)
-	return string(lr) + strings.Repeat(" ", pad) + "  " + truncateRunes(right, rightW)
+	return left + strings.Repeat(" ", pad) + "  " + truncateRunes(right, rightW)
 }
 
 func (m Model) previewFooter(width int) string {

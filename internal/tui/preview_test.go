@@ -16,10 +16,10 @@ import (
 
 func pngBytes(t *testing.T) []byte {
 	t.Helper()
-	img := image.NewRGBA(image.Rect(0, 0, 4, 2))
-	for y := 0; y < 2; y++ {
-		for x := 0; x < 4; x++ {
-			img.Set(x, y, color.RGBA{255, 0, 0, 255})
+	img := image.NewRGBA(image.Rect(0, 0, 20, 10))
+	for y := 0; y < 10; y++ {
+		for x := 0; x < 20; x++ {
+			img.Set(x, y, color.RGBA{uint8(x * 12), uint8(y * 25), 0, 255})
 		}
 	}
 	var buf bytes.Buffer
@@ -31,7 +31,7 @@ func pngBytes(t *testing.T) []byte {
 
 func TestDecodeImagePNG(t *testing.T) {
 	img, err := DecodeImage(pngBytes(t))
-	if err != nil || img.Bounds().Dx() != 4 {
+	if err != nil || img.Bounds().Dx() != 20 {
 		t.Fatalf("DecodeImage = %v %v", img, err)
 	}
 	if _, err := DecodeImage([]byte("not an image")); err == nil {
@@ -151,5 +151,27 @@ func TestSaveDownloadNaming(t *testing.T) {
 	p2, err := SaveDownload("shot.png", []byte("y"))
 	if err != nil || !strings.HasSuffix(p2, "shot-1.png") {
 		t.Fatalf("collision save = %q %v", p2, err)
+	}
+}
+
+func TestZoomPanChangesRender(t *testing.T) {
+	base := Model{preview: previewState{open: true, atts: []api.Attachment{{Filename: "a.png", ContentType: "image/png"}}, zoom: 100, kittyID: 1, img: pngImg(t), proto: ProtocolHalfBlock}, width: 80, height: 24}
+	m1 := base
+	m1.renderPreview()
+	zoomed := base
+	zoomed.preview.zoom = 150
+	zoomed.renderPreview()
+	if len(zoomed.preview.render) == len(m1.preview.render) && zoomed.preview.render[0] == m1.preview.render[0] {
+		t.Error("zoom 150 render identical to 100")
+	}
+	panned := base
+	panned.preview.zoom = 150
+	panned.preview.panX = 5
+	panned.renderPreview()
+	if len(panned.preview.render) == len(zoomed.preview.render) && panned.preview.render[0] == zoomed.preview.render[0] {
+		t.Error("pan render identical to unpanned")
+	}
+	if got := joinPreviewCols("\x1b[38;2;255;0;0m▀\x1b[0m", "> a.png", 10, 32); got != "\x1b[38;2;255;0;0m▀\x1b[0m           > a.png" {
+		t.Fatalf("joinPreviewCols = %q", got)
 	}
 }
