@@ -172,7 +172,7 @@ func (m Model) helpLines() []string {
 		case ScreenRuns:
 			lines = append(lines, "Runs:", "  f filter by status · / search by id, issue or agent")
 		case ScreenChat:
-			lines = append(lines, "Chat:", "  c write · Ctrl+S send · Esc cancel", "  Send and start a run? y/n only in run threads")
+			lines = append(lines, "Chat:", "  c write · Ctrl+S send · Esc cancel", "  Ctrl+S asks \"Send and start a run?\" y/n — every send enqueues a run")
 		}
 	}
 	if m.view == viewDetail {
