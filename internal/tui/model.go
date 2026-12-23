@@ -424,7 +424,7 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 			if len(r) > 0 {
 				m.search, m.cursor, m.offset = string(r[:len(r)-1]), 0, 0
 			}
-		case len(key) == 1 && key[0] >= ' ':
+		case len([]rune(key)) == 1 && []rune(key)[0] >= ' ':
 			m.search, m.cursor, m.offset = m.search+key, 0, 0
 		}
 	case overlayFilter:
@@ -433,7 +433,8 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 		case matches(Keys.Close, key):
 			m.overlay = overlayNone
 		case matches(Keys.Enter, key):
-			m.draftFilters.setSingle(m.filterDim, vals[m.filterCursor])
+			// Apply the draft as-is: Space toggles are the OR within a
+			// dimension, so Enter must not collapse it to the cursor.
 			m.filters, m.overlay, m.cursor, m.offset = m.draftFilters.clone(), overlayNone, 0, 0
 		case key == "tab":
 			m.filterDim = (m.filterDim + 1) % 3
@@ -500,7 +501,7 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		return m, nil // header
 	}
 	if m.height > 0 && msg.Y >= m.height-1 { // footer
-		if m.overlay == overlayNone && m.currentScreen == ScreenIssues && m.search != "" {
+		if m.overlay == overlayNone && m.currentScreen == ScreenIssues {
 			m.prevSearch = m.search
 			m.overlay = overlaySearch
 		}
@@ -556,7 +557,7 @@ func (m *Model) handleOverlayMouse(msg tea.MouseMsg) {
 			m.lastClick = clickMark{screen: ScreenIssues, row: t.y, at: m.now()}
 			m.filterDim, m.filterCursor = t.dim, t.idx
 			if double {
-				m.draftFilters.setSingle(t.dim, m.filterValues(t.dim)[t.idx])
+				m.draftFilters.toggle(t.dim, m.filterValues(t.dim)[t.idx])
 				m.filters, m.overlay, m.cursor, m.offset = m.draftFilters.clone(), overlayNone, 0, 0
 			}
 			return
@@ -876,7 +877,7 @@ func (m Model) renderBody(width, height int) string {
 			lines = append(lines, truncateRunes(l, width))
 		}
 	case m.overlay == overlaySearch:
-		lines = append([]string{"/ " + m.search + "▸"}, m.listBodyLines(width, height-1)...)
+		lines = append([]string{truncateRunes("/ "+m.search+"▸", width)}, m.listBodyLines(width, height-1)...)
 	case m.currentScreen != ScreenIssues:
 		lines = m.placeholderBodyLines()
 	default:

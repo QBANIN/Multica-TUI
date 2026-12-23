@@ -211,6 +211,7 @@ func TestFilterOverlayAppliesAndEmptyFilterState(t *testing.T) {
 	// filterCursor starts on All (0); move to in_progress (2).
 	m, _ = send(t, m, "down")
 	m, _ = send(t, m, "down")
+	m, _ = send(t, m, " ") // toggle in_progress in draft
 	m, _ = send(t, m, "enter")
 	if !m.filters.Status["in_progress"] {
 		t.Fatalf("filter = %v, want in_progress", m.filters.Status)
@@ -221,7 +222,9 @@ func TestFilterOverlayAppliesAndEmptyFilterState(t *testing.T) {
 	}
 	// Filter to done's complement: backlog matches nothing.
 	m, _ = send(t, m, "f")
+	m, _ = send(t, m, "c") // draft starts from applied; clear it first
 	m, _ = send(t, m, "G") // last filter option
+	m, _ = send(t, m, " ") // toggle cancelled in draft
 	m, _ = send(t, m, "enter")
 	if !m.filters.Status["cancelled"] {
 		t.Fatalf("filter = %v, want cancelled", m.filters.Status)

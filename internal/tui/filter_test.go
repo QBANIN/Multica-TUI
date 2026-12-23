@@ -134,6 +134,7 @@ func TestFilterAndSearchSurviveSwitchAndRefresh(t *testing.T) {
 	m := loadedModel(t, filterIssues(), nil)
 	m, _ = send(t, m, "f")
 	m, _ = send(t, m, "down") // todo
+	m, _ = send(t, m, " ")    // toggle in draft
 	m, _ = send(t, m, "enter")
 	m, _ = send(t, m, "/")
 	m, _ = send(t, m, "b")
@@ -203,5 +204,33 @@ func TestActiveFilterVisibleInHeaderAndFooter(t *testing.T) {
 	v := m.View()
 	if !strings.Contains(v, "Filters: priority:high (3)") || !strings.Contains(v, "Filter: priority:high · 3 issues") {
 		t.Errorf("active filter not shown in header+footer:\n%s", v)
+	}
+}
+
+func TestFilterOverlayTwoTogglesEnterKeepsBoth(t *testing.T) {
+	m := loadedModel(t, filterIssues(), nil)
+	m, _ = send(t, m, "f")
+	m, _ = send(t, m, "down") // todo
+	m, _ = send(t, m, " ")
+	m, _ = send(t, m, "down") // in_progress
+	m, _ = send(t, m, " ")
+	m, _ = send(t, m, "enter")
+	if !m.filters.Status["todo"] || !m.filters.Status["in_progress"] {
+		t.Fatalf("Enter must apply both toggles, got %v", m.filters.Status)
+	}
+	if got := ids(m.filtered()); len(got) != 3 || got[0] != "PRIV-1" || got[1] != "PRIV-2" || got[2] != "PRIV-4" {
+		t.Fatalf("filtered = %v, want todo+in_progress", got)
+	}
+}
+
+func TestSearchAcceptsMultibyteRunes(t *testing.T) {
+	m := loadedModel(t, []api.Issue{
+		{ID: "1", Identifier: "PRIV-1", Title: "Żaba", Status: "todo"},
+		{ID: "2", Identifier: "PRIV-2", Title: "Kot", Status: "todo"},
+	}, nil)
+	m, _ = send(t, m, "/")
+	m, _ = send(t, m, "ż")
+	if m.search != "ż" || len(m.filtered()) != 1 {
+		t.Fatalf("multibyte search = %q count=%d", m.search, len(m.filtered()))
 	}
 }

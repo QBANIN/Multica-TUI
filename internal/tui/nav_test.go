@@ -55,6 +55,7 @@ func TestBackForwardRestoresCursorScrollFilter(t *testing.T) {
 	m, _ = send(t, m, "f")
 	m, _ = send(t, m, "down")
 	m, _ = send(t, m, "down") // in_progress (index 2)
+	m, _ = send(t, m, " ")    // toggle in draft
 	m, _ = send(t, m, "enter")
 	if !m.filters.Status["in_progress"] || m.cursor != 0 {
 		t.Fatalf("setup filter=%v cursor=%d", m.filters.Status, m.cursor)
@@ -124,6 +125,9 @@ func TestMouseNonActionableNoOp(t *testing.T) {
 		{Button: tea.MouseButtonRight, Action: tea.MouseActionPress, X: 1, Y: 2},
 	} {
 		m = apply(m, msg)
+		if m.overlay == overlaySearch {
+			m, _ = send(t, m, "esc") // footer click opens search; close it
+		}
 		if m.cursor != 0 || m.currentScreen != ScreenIssues {
 			t.Fatalf("msg %+v changed state: cursor=%d screen=%q", msg, m.cursor, m.currentScreen)
 		}

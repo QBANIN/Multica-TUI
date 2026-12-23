@@ -268,7 +268,12 @@ func (m Model) filterOverlayLayout() (lines []string, targets []filterTarget) {
 }
 
 func (m Model) filterOverlayLines() []string {
-	lines, _ := m.filterOverlayLayout()
+	lines, targets := m.filterOverlayLayout()
+	for _, t := range targets {
+		if t.dim == m.filterDim && t.idx == m.filterCursor && t.y < len(lines) {
+			lines[t.y] = m.st.selected.Render(lines[t.y])
+		}
+	}
 	return lines
 }
 
