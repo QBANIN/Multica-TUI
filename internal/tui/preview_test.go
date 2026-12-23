@@ -74,8 +74,37 @@ func TestDetectImageProtocol(t *testing.T) {
 	if DetectImageProtocol(get, 120) != ProtocolNone {
 		t.Error("override none should win")
 	}
-	if DetectImageProtocol(get, 30) != ProtocolNone {
-		t.Error("<40 cols should be none")
+	delete(env, "MULTICA_IMAGE_PROTOCOL")
+	if DetectImageProtocol(get, 39) != ProtocolNone {
+		t.Error("39 cols should be none")
+	}
+	if DetectImageProtocol(get, 40) != ProtocolNone {
+		t.Error("40 cols should be none (M7.0 §2 preview placeholder)")
+	}
+	if DetectImageProtocol(get, 41) != ProtocolHalfBlock {
+		t.Error("41 cols plain TERM should be halfblock")
+	}
+	env["TERM"] = "xterm-kitty"
+	if DetectImageProtocol(get, 40) != ProtocolNone {
+		t.Error("40 cols kitty TERM should be none")
+	}
+	if DetectImageProtocol(get, 41) != ProtocolKitty {
+		t.Error("41 cols kitty TERM should be kitty")
+	}
+}
+
+func TestPreviewAt40ColsShowsTextPlaceholder(t *testing.T) {
+	t.Setenv("TERM", "xterm")
+	t.Setenv("MULTICA_IMAGE_PROTOCOL", "")
+	t.Setenv("MULTICATUI_IMAGE", "")
+	m := Model{preview: previewState{open: true, atts: []api.Attachment{{Filename: "pic.png", ContentType: "image/png", SizeBytes: 73, Width: intPtr(1), Height: intPtr(1)}}, zoom: 100, img: pngImg(t), proto: DetectImageProtocol(os.Getenv, 40)}, width: 40, height: 20}
+	m.renderPreview()
+	joined := strings.Join(m.preview.render, "\n")
+	if !strings.Contains(joined, "pic.png") || !strings.Contains(joined, "73 B") || !strings.Contains(joined, "o open externally") {
+		t.Fatalf("40 cols preview should be text placeholder: %q", joined)
+	}
+	if strings.Contains(joined, "▀") {
+		t.Fatalf("40 cols preview must not render halfblocks: %q", joined)
 	}
 }
 
