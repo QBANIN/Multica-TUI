@@ -39,12 +39,15 @@ func Run(cfg config.Config) error {
 		return client.UploadFile(ctx, path, api.UploadOptions{IssueID: id})
 	}
 	del := func(ctx context.Context, id string) error { return client.DeleteAttachment(ctx, id) }
+	create := func(ctx context.Context, req api.CreateIssueRequest) (api.Issue, error) {
+		return client.CreateIssue(ctx, req)
+	}
 	// All-motion mouse: the M7.1 map needs presses, double-clicks and the
 	// wheel; TERM=dumb terminals get no mouse at all.
 	opts := []tea.ProgramOption{tea.WithAltScreen()}
 	if os.Getenv("TERM") != "dumb" {
 		opts = append(opts, tea.WithMouseAllMotion())
 	}
-	_, err = tea.NewProgram(NewModelWithDetail(fetch, detail, post, cfg.ServerURL).WithUpload(upload, ClipboardImagePath).WithDelete(del), opts...).Run()
+	_, err = tea.NewProgram(NewModelWithPlan(fetch, detail, post, create, cfg.ServerURL).WithUpload(upload, ClipboardImagePath).WithDelete(del), opts...).Run()
 	return err
 }

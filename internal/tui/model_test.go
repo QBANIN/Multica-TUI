@@ -259,7 +259,7 @@ func TestFilterEscKeepsPrevious(t *testing.T) {
 func TestEmptyState(t *testing.T) {
 	m := loadedModel(t, []api.Issue{}, nil)
 	v := m.View()
-	if !strings.Contains(v, "No issues yet.") || !strings.Contains(v, "creation arrives in M5") {
+	if !strings.Contains(v, "No issues yet.") || !strings.Contains(v, "create a new plan") {
 		t.Errorf("empty view wrong:\n%s", v)
 	}
 }
@@ -380,10 +380,10 @@ func TestScreensRegistry(t *testing.T) {
 		t.Fatalf("initial screen = %q", InitialScreen())
 	}
 	got := RegisteredScreens()
-	if len(got) != 10 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail || got[len(got)-1].ID != ScreenAutopilots {
+	if len(got) != 11 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail || got[len(got)-1].ID != ScreenPlan {
 		t.Fatalf("registry = %v", got)
 	}
-	for _, s := range got[2:] {
+	for _, s := range got[2 : len(got)-1] {
 		if s.Milestone == "" {
 			t.Errorf("slot %q should name its milestone", s.ID)
 		}

@@ -15,6 +15,7 @@ const (
 	ScreenProjects    ScreenID = "projects"
 	ScreenRuntimes    ScreenID = "runtimes"
 	ScreenAutopilots  ScreenID = "autopilots"
+	ScreenPlan        ScreenID = "plan"
 )
 
 // screen is one entry in the screens registry.
@@ -38,6 +39,7 @@ var registry = []screen{
 	{ID: ScreenProjects, Title: "Projects", Short: "Projects", Milestone: "PRIV-113 (M6)"},
 	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes", Milestone: "PRIV-113 (M6)"},
 	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenPlan, Title: "New plan", Short: "New plan"},
 }
 
 // RegisteredScreens returns the registered screens in registration order.
