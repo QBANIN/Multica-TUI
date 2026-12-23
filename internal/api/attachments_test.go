@@ -136,3 +136,34 @@ func TestDeleteAttachmentAndPostWithAttachments(t *testing.T) {
 		t.Errorf("attachment_ids = %v", body["attachment_ids"])
 	}
 }
+
+func TestAttachmentEndpoints(t *testing.T) {
+	var gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		switch {
+		case gotPath == "/api/attachments/a1":
+			_, _ = w.Write([]byte(`{"id":"a1","filename":"a.png","content_type":"image/png","size_bytes":3}`))
+		case gotPath == "/api/issues/iss-1/attachments":
+			_, _ = w.Write([]byte(`{"attachments":[{"id":"a1","filename":"a.png"}]}`))
+		case gotPath == "/api/attachments/a1/download":
+			_, _ = w.Write([]byte("IMG"))
+		case gotPath == "/api/attachments/a1/thumbnail":
+			_, _ = w.Write([]byte("THUMB"))
+		default:
+			w.WriteHeader(404)
+		}
+	}, config.Config{Token: "tok"})
+	if att, err := c.GetAttachment(context.Background(), "a1"); err != nil || att.Filename != "a.png" {
+		t.Fatalf("GetAttachment = %+v %v", att, err)
+	}
+	if atts, err := c.ListAttachments(context.Background(), "iss-1"); err != nil || len(atts) != 1 {
+		t.Fatalf("ListAttachments = %+v %v", atts, err)
+	}
+	if b, err := c.DownloadAttachment(context.Background(), Attachment{ID: "a1"}); err != nil || string(b) != "IMG" {
+		t.Fatalf("DownloadAttachment = %q %v", b, err)
+	}
+	if b, err := c.DownloadThumbnail(context.Background(), Attachment{ID: "a1"}); err != nil || string(b) != "THUMB" {
+		t.Fatalf("DownloadThumbnail = %q %v", b, err)
+	}
+}

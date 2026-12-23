@@ -6,6 +6,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
@@ -155,10 +156,16 @@ type Model struct {
 	postErr          error
 	detailRefreshErr error
 
-	updateIssue UpdateIssueFunc
-	assigneesFn AssigneesFunc
-	assignees   []api.Assignee
-	assigneeErr error
+	updateIssue     UpdateIssueFunc
+	assigneesFn     AssigneesFunc
+	assignees       []api.Assignee
+	assigneeErr     error
+	selectCreatedID string
+	download        DownloadFunc
+	openFn          OpenFunc
+	saveFn          SaveFunc
+	preview         previewState
+	previewClear    string // Kitty delete emitted while closing
 	// Detail edit bar (write.go): 0 status, 1 priority, 2 assignee.
 	editFocus    int
 	editStatus   int
@@ -241,6 +248,13 @@ func (m Model) WithUpload(u UploadFunc, cb ClipboardFunc) Model {
 	return m
 }
 
+// WithDownload returns m with injected preview download/open/save
+// functions (run.go). Download fetches the thumbnail when set.
+func (m Model) WithDownload(dl DownloadFunc, op OpenFunc, save SaveFunc) Model {
+	m.download, m.openFn, m.saveFn = dl, op, save
+	return m
+}
+
 func (m Model) Init() tea.Cmd {
 	if m.dumb {
 		return m.fetchCmd()
@@ -264,12 +278,23 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.syncComposerSize()
+		if m.preview.open {
+			old := m.preview.proto
+			m.preview.proto = DetectImageProtocol(os.Getenv, msg.Width)
+			if old == ProtocolKitty && m.preview.proto != ProtocolKitty {
+				m.previewClear = KittyDelete(m.preview.kittyID)
+			}
+			m.renderPreview()
+		}
 		if m.view == viewDetail {
 			m.clampDetailCursor()
 		} else if m.view == viewPlan {
 			m.syncPlanSize()
 		} else {
 			m.clampCursor()
+		}
+		if m.previewClear != "" {
+			return m, func() tea.Msg { return previewClearedMsg{} }
 		}
 		return m, nil
 	case spinner.TickMsg:
@@ -301,12 +326,40 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyAttachmentUploaded(msg)
 	case planCreatedMsg:
 		return m.applyPlanCreated(msg)
+	case previewLoadedMsg:
+		return m.applyPreviewLoaded(msg)
+	case previewOpenedMsg:
+		if msg.err != nil {
+			m.notice = "Open failed: " + msg.err.Error()
+		} else {
+			m.notice = "Opened: " + msg.path
+		}
+		if m.preview.transient {
+			m.preview.open, m.preview.transient = false, false
+		}
+		return m, nil
+	case previewClearedMsg:
+		m.previewClear = ""
+		return m, nil
+	case previewSavedMsg:
+		if msg.err != nil {
+			m.notice = "Download failed: " + msg.err.Error()
+		} else {
+			m.notice = "Downloaded: " + msg.path
+		}
+		if m.preview.transient {
+			m.preview.open, m.preview.transient = false, false
+		}
+		return m, nil
 	case tea.KeyMsg:
 		// Bracketed paste (bubbletea v1: KeyMsg{Paste:true}, enabled by
 		// default) must be handled before any key dispatch so pasted
 		// q/Ctrl+C/Enter never execute as commands.
 		if msg.Paste && m.view == viewDetail && m.detailMode == detailComposer && !m.picker {
 			return m.handlePaste(string(msg.Runes))
+		}
+		if m.preview.open {
+			return m.handlePreviewKey(msg)
 		}
 		if m.view == viewPlan {
 			return m.handlePlanKey(msg)
@@ -316,6 +369,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m.handleKey(msg)
 	case tea.MouseMsg:
+		if m.preview.open {
+			return m.handlePreviewMouse(msg)
+		}
 		return m.handleMouse(msg)
 	default:
 		return m, nil
@@ -591,12 +647,16 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	if msg.Button == tea.MouseButtonWheelUp {
 		if m.currentScreen == ScreenIssues && m.view == viewList {
 			m.move(-1)
+		} else if m.view == viewDetail && m.detailMode == detailBrowse {
+			m.moveDetail(-1)
 		}
 		return m, nil
 	}
 	if msg.Button == tea.MouseButtonWheelDown {
 		if m.currentScreen == ScreenIssues && m.view == viewList {
 			m.move(1)
+		} else if m.view == viewDetail && m.detailMode == detailBrowse {
+			m.moveDetail(1)
 		}
 		return m, nil
 	}
@@ -652,6 +712,9 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 				}
 				x += w + 2
 			}
+		}
+		if m.detailMode == detailBrowse {
+			return m.handleDetailFeedClick(msg)
 		}
 		return m, nil
 	}
@@ -933,6 +996,10 @@ func (m Model) View() string {
 	if banner != "" {
 		bodyHeight--
 	}
+	if m.preview.open && !m.preview.transient {
+		lines, _ := m.previewBodyLines(width, bodyHeight)
+		return out + joinLines(lines) + "\n" + m.st.footer.Render(truncateRunes(m.previewFooter(width), width)) + m.previewClear
+	}
 	body := m.renderBody(width, bodyHeight)
 	if m.view == viewDetail && (m.detailMode == detailComposer || m.detailMode == detailDiscard) && height > 5 {
 		// Chips + picker sit above the textarea; shrink the body by
@@ -962,7 +1029,7 @@ func (m Model) View() string {
 		}
 		return out + footer
 	}
-	return out + body + "\n" + footer
+	return out + body + "\n" + footer + m.previewClear
 }
 
 func (m Model) bannerLine(width int) string {

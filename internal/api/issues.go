@@ -17,15 +17,16 @@ const DefaultIssueLimit = 100
 // fields the M3 list needs are decoded; the rest of the server payload is
 // ignored. Status is the raw API value (todo, in_progress, …) — no mapping.
 type Issue struct {
-	ID           string  `json:"id"`
-	Identifier   string  `json:"identifier"`
-	Title        string  `json:"title"`
-	Description  string  `json:"description"`
-	Status       string  `json:"status"`
-	Priority     string  `json:"priority"`
-	AssigneeID   *string `json:"assignee_id"`
-	AssigneeType string  `json:"assignee_type"`
-	UpdatedAt    string  `json:"updated_at"`
+	ID           string       `json:"id"`
+	Identifier   string       `json:"identifier"`
+	Title        string       `json:"title"`
+	Description  string       `json:"description"`
+	Status       string       `json:"status"`
+	Priority     string       `json:"priority"`
+	AssigneeID   *string      `json:"assignee_id"`
+	AssigneeType string       `json:"assignee_type"`
+	UpdatedAt    string       `json:"updated_at"`
+	Attachments  []Attachment `json:"attachments"`
 }
 
 // ListIssues fetches the first page of workspace issues. limit <= 0 uses
@@ -90,12 +91,13 @@ func (c *Client) GetIssue(ctx context.Context, id string) (Issue, error) {
 
 // Comment is one comment as returned by the issues comments endpoints.
 type Comment struct {
-	ID        string `json:"id"`
-	AuthorID  string `json:"author_id"`
-	Author    string `json:"author"`
-	Body      string `json:"body"`
-	UpdatedAt string `json:"updated_at"`
-	CreatedAt string `json:"created_at"`
+	ID          string       `json:"id"`
+	AuthorID    string       `json:"author_id"`
+	Author      string       `json:"author"`
+	Body        string       `json:"body"`
+	UpdatedAt   string       `json:"updated_at"`
+	CreatedAt   string       `json:"created_at"`
+	Attachments []Attachment `json:"attachments"`
 }
 
 // AuthorDisplay returns the author identifier the API gave, preferring

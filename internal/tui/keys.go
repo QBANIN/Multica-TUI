@@ -29,6 +29,9 @@ type KeyMap struct {
 	NewPlan    []string // list: open plan-setup screen (n)
 	PlanSubmit []string // plan: submit (reuse Send)
 	PlanCancel []string // plan: cancel (reuse Close)
+	Preview    []string // detail: preview selected attachment (v; Enter too)
+	Open       []string // detail/preview: open attachment externally (o)
+	Download   []string // detail/preview: download attachment (d)
 }
 
 var Keys = KeyMap{
@@ -58,6 +61,9 @@ var Keys = KeyMap{
 	NewPlan:    []string{"n"},
 	PlanSubmit: []string{"ctrl+s"},
 	PlanCancel: []string{"esc"},
+	Preview:    []string{"v"},
+	Open:       []string{"o"},
+	Download:   []string{"d"},
 }
 
 func matches(keys []string, s string) bool {
@@ -153,6 +159,9 @@ func (m Model) helpLines() []string {
 			"  e                              edit status / priority / assignee",
 			"  Ctrl+S / Ctrl+Enter           send comment",
 			"  Ctrl+A / Ctrl+I/V             attach file / clipboard image; Up = chip row (x/Del)",
+			"  v / Enter (attachment row)     preview attachment",
+			"  o                              open attachment externally",
+			"  d                              download attachment",
 			"  Esc / b                        back to list",
 		)
 	}
