@@ -4,7 +4,10 @@ package tui
 // list; M4–M6 append their screens here without changing the shell.
 type ScreenID string
 
-const ScreenIssues ScreenID = "issues"
+const (
+	ScreenIssues      ScreenID = "issues"
+	ScreenIssueDetail ScreenID = "issue-detail"
+)
 
 // screen is one entry in the screens registry.
 type screen struct {
@@ -14,6 +17,7 @@ type screen struct {
 
 var registry = []screen{
 	{ID: ScreenIssues, Title: "Issues"},
+	{ID: ScreenIssueDetail, Title: "Issue detail"},
 }
 
 // RegisteredScreens returns the registered screens in registration order.

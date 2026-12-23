@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
+	"github.com/charmbracelet/bubbles/textarea"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/QBANIN/multicatui/internal/api"
@@ -21,6 +22,29 @@ var Statuses = []string{
 
 // FetchFunc loads one page of issues. Injected so tests use a fake API.
 type FetchFunc func(ctx context.Context) ([]api.Issue, error)
+
+// DetailFetchFunc loads one issue with its comments and activity.
+// ActivityErr is non-fatal: a missing activity endpoint renders as
+// "Activity unavailable." while comments keep working.
+type DetailFetchFunc func(ctx context.Context, issueID string) (Detail, error)
+
+// PostCommentFunc posts a comment and returns the created one.
+type PostCommentFunc func(ctx context.Context, issueID, body string) (api.Comment, error)
+
+type viewKind int
+
+const (
+	viewList viewKind = iota
+	viewDetail
+)
+
+type detailMode int
+
+const (
+	detailBrowse detailMode = iota
+	detailComposer
+	detailDiscard
+)
 
 type overlayKind int
 
@@ -61,6 +85,27 @@ type Model struct {
 	overlay       overlayKind
 	notice        string
 	currentScreen ScreenID
+
+	detailFetch DetailFetchFunc
+	postComment PostCommentFunc
+	view        viewKind
+
+	detailID         string
+	detailIssue      api.Issue
+	comments         []api.Comment
+	activity         []api.ActivityEntry
+	activityErr      bool
+	detailErr        error
+	detailLoading    bool
+	detailRefreshing bool
+	detailFetched    bool
+	detailTab        int // 0 comments, 1 activity
+	detailCursor     int
+	detailOffset     int // first rendered feed line (viewport)
+	detailMode       detailMode
+	composer         textarea.Model
+	posting          bool
+	postErr          error
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -69,15 +114,32 @@ func NewModel(fetch FetchFunc, host string) Model {
 	return newModel(fetch, host, st, dumb)
 }
 
+// NewModelWithDetail is NewModel plus injected detail/post functions.
+func NewModelWithDetail(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, host string) Model {
+	st, dumb := defaultStyles()
+	return newModelWithDetail(fetch, detail, post, host, st, dumb)
+}
+
 func newModel(fetch FetchFunc, host string, st styles, dumb bool) Model {
+	return newModelWithDetail(fetch, nil, nil, host, st, dumb)
+}
+
+func newModelWithDetail(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, host string, st styles, dumb bool) Model {
+	ta := textarea.New()
+	ta.Placeholder = "Write a comment…"
+	ta.SetHeight(3)
+	ta.ShowLineNumbers = false
 	return Model{
 		fetch:         fetch,
+		detailFetch:   detail,
+		postComment:   post,
 		host:          host,
 		st:            st,
 		dumb:          dumb,
 		spinner:       spinner.New(),
 		loading:       true,
 		currentScreen: ScreenIssues,
+		composer:      ta,
 	}
 }
 
@@ -103,7 +165,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.clampCursor()
+		m.syncComposerSize()
+		if m.view == viewDetail {
+			m.clampDetailCursor()
+		} else {
+			m.clampCursor()
+		}
 		return m, nil
 	case spinner.TickMsg:
 		var cmd tea.Cmd
@@ -122,7 +189,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.err = nil
 		m.cursor, m.offset = 0, 0
 		return m, nil
+	case detailLoadedMsg:
+		return m.applyDetailLoaded(msg)
+	case commentPostedMsg:
+		return m.applyCommentPosted(msg)
 	case tea.KeyMsg:
+		if m.view == viewDetail {
+			return m.handleDetailKey(msg)
+		}
 		return m.handleKey(msg)
 	case tea.MouseMsg:
 		m.handleMouse(msg)
@@ -155,8 +229,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.refreshing, m.notice = true, ""
 		return m, m.fetchCmd()
 	case matches(Keys.Enter, key):
-		if len(m.filtered()) > 0 {
-			m.notice = "Issue detail arrives in M4 (PRIV-111)"
+		if filtered := m.filtered(); len(filtered) > 0 {
+			return m.openDetail(filtered[m.cursor])
 		}
 	case matches(Keys.Up, key):
 		m.move(-1)
@@ -353,6 +427,14 @@ func (m Model) View() string {
 		return header + "\n" + footer
 	}
 	body := m.renderBody(width, height-2)
+	if m.view == viewDetail && (m.detailMode == detailComposer || m.detailMode == detailDiscard) && height > 5 {
+		// Composer sits above the footer; shrink the body by its height.
+		composer := m.composer.View()
+		if body != "" {
+			body = joinLines(m.detailBodyLines(width, height-2-composerHeight()))
+		}
+		return header + "\n" + body + "\n" + composer + "\n" + footer
+	}
 	if body == "" {
 		return header + "\n" + footer
 	}
@@ -360,6 +442,19 @@ func (m Model) View() string {
 }
 
 func (m Model) renderHeader(width int) string {
+	if m.view == viewDetail {
+		ident := m.detailIssue.Identifier
+		if ident == "" {
+			ident = m.detailIssue.ID
+		}
+		if width < 40 {
+			return m.st.header.Render(truncateRunes("multicatui — Issue "+ident, width))
+		}
+		if m.host != "" {
+			return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · host: %s · status: %s", ident, m.host, m.statusText()), width))
+		}
+		return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · status: %s", ident, m.statusText()), width))
+	}
 	var line string
 	if width < 40 {
 		line = "multicatui — Issues"
@@ -373,24 +468,28 @@ func (m Model) renderHeader(width int) string {
 
 func (m Model) renderFooter(width int) string {
 	var line string
-	switch {
-	case width < 40 && m.overlay == overlayNone:
-		line = "? help · q quit"
-	case m.overlay == overlayHelp:
-		line = "Esc / ? / q close"
-	case m.overlay == overlayFilter:
-		line = "↑/↓ move · Enter apply · Esc cancel"
-	case m.refreshing:
-		line = "Refreshing… · " + footerText()
-	case m.notice != "":
-		line = m.notice
-	default:
-		line = footerText()
+	if m.view == viewDetail {
+		line = m.detailFooter(width)
+	} else {
+		switch {
+		case width < 40 && m.overlay == overlayNone:
+			line = "? help · q quit"
+		case m.overlay == overlayHelp:
+			line = "Esc / ? / q close"
+		case m.overlay == overlayFilter:
+			line = "↑/↓ move · Enter apply · Esc cancel"
+		case m.refreshing:
+			line = "Refreshing… · " + footerText()
+		case m.notice != "":
+			line = m.notice
+		default:
+			line = footerText()
+		}
 	}
-	if m.overlay == overlayNone && m.filter != "" {
+	if m.view == viewList && m.overlay == overlayNone && m.filter != "" {
 		line += fmt.Sprintf(" · Filter: %s · %d issues", m.filter, len(m.filtered()))
 	}
-	if m.overlay == overlayNone && len(m.issues) >= api.DefaultIssueLimit {
+	if m.view == viewList && m.overlay == overlayNone && len(m.issues) >= api.DefaultIssueLimit {
 		line += fmt.Sprintf(" · Showing first %d issues", api.DefaultIssueLimit)
 	}
 	return m.st.footer.Render(truncateRunes(line, width))
@@ -398,10 +497,14 @@ func (m Model) renderFooter(width int) string {
 
 func (m Model) renderBody(width, height int) string {
 	var lines []string
-	switch m.overlay {
-	case overlayHelp:
-		lines = helpLines()
-	case overlayFilter:
+	switch {
+	case m.view == viewDetail && m.overlay == overlayHelp:
+		lines = m.helpLines()
+	case m.view == viewDetail:
+		lines = m.detailBodyLines(width, height)
+	case m.overlay == overlayHelp:
+		lines = m.helpLines()
+	case m.overlay == overlayFilter:
 		lines = m.filterOverlayLines()
 	default:
 		lines = m.listBodyLines(width, height)

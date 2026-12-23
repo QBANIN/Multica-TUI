@@ -51,6 +51,8 @@ func keyMsg(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyEscape}
 	case "ctrl+c":
 		return tea.KeyMsg{Type: tea.KeyCtrlC}
+	case "ctrl+s":
+		return tea.KeyMsg{Type: tea.KeyCtrlS}
 	case "pgup":
 		return tea.KeyMsg{Type: tea.KeyPgUp}
 	case "pgdown":
@@ -157,15 +159,22 @@ func TestQuitKeys(t *testing.T) {
 	}
 }
 
-func TestEnterNotice(t *testing.T) {
+func TestEnterOpensDetail(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m, _ = send(t, m, "enter")
-	if !strings.Contains(m.View(), "Issue detail arrives in M4 (PRIV-111)") {
-		t.Errorf("enter view missing M4 notice:\n%s", m.View())
+	m, cmd := send(t, m, "enter")
+	if m.view != viewDetail || m.detailID != "1" {
+		t.Fatalf("enter should open detail for first issue, view=%v id=%q", m.view, m.detailID)
 	}
-	m, _ = send(t, m, "j")
-	if strings.Contains(m.View(), "Issue detail arrives in M4") {
-		t.Errorf("notice should clear on move:\n%s", m.View())
+	if cmd == nil {
+		t.Fatal("enter should return a detail fetch cmd")
+	}
+	m = apply(m, detailLoadedMsg{detail: Detail{Issue: sampleIssues()[0], Comments: []api.Comment{{ID: "c1", AuthorID: "u-1", Body: "hi"}}}})
+	if !strings.Contains(m.View(), "hi") || !strings.Contains(m.View(), "PRIV-1") {
+		t.Errorf("detail view missing issue/comment:\n%s", m.View())
+	}
+	m, _ = send(t, m, "esc")
+	if m.view != viewList || m.cursor != 0 {
+		t.Fatalf("esc should return to list with cursor restored, view=%v cursor=%d", m.view, m.cursor)
 	}
 }
 
@@ -351,7 +360,7 @@ func TestScreensRegistry(t *testing.T) {
 	if InitialScreen() != ScreenIssues {
 		t.Fatalf("initial screen = %q", InitialScreen())
 	}
-	if got := RegisteredScreens(); len(got) != 1 || got[0].ID != ScreenIssues {
+	if got := RegisteredScreens(); len(got) != 2 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail {
 		t.Fatalf("registry = %v", got)
 	}
 }

@@ -19,7 +19,22 @@ func Run(cfg config.Config) error {
 	fetch := func(ctx context.Context) ([]api.Issue, error) {
 		return client.ListIssues(ctx, api.DefaultIssueLimit)
 	}
-	_, err = tea.NewProgram(NewModel(fetch, cfg.ServerURL),
+	detail := func(ctx context.Context, id string) (Detail, error) {
+		iss, err := client.GetIssue(ctx, id)
+		if err != nil {
+			return Detail{}, err
+		}
+		comments, err := client.ListComments(ctx, id, api.DefaultIssueLimit)
+		if err != nil {
+			return Detail{Issue: iss}, err
+		}
+		activity, actErr := client.ListActivity(ctx, id, api.DefaultIssueLimit)
+		return Detail{Issue: iss, Comments: comments, Activity: activity, ActivityErr: actErr != nil}, nil
+	}
+	post := func(ctx context.Context, id, body string) (api.Comment, error) {
+		return client.PostComment(ctx, id, body)
+	}
+	_, err = tea.NewProgram(NewModelWithDetail(fetch, detail, post, cfg.ServerURL),
 		tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
 	return err
 }

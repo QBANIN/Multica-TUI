@@ -19,6 +19,8 @@ type fakeResponse struct {
 	Name string `json:"name"`
 }
 
+func readBody(r *http.Request) ([]byte, error) { return io.ReadAll(r.Body) }
+
 func newTestClient(t *testing.T, handler http.HandlerFunc, cfg config.Config) *Client {
 	t.Helper()
 	srv := httptest.NewServer(handler)
