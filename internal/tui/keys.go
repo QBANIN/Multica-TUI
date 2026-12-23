@@ -150,6 +150,31 @@ func (m Model) helpLines() []string {
 			"",
 		)
 	}
+	if isWorkspaceScreen(m.currentScreen) {
+		lines = append(lines,
+			"Workspace:",
+			"  ↑/↓ j/k                   move / scroll",
+			"  g / G                     first / last",
+			"  PgUp / PgDn               page",
+			"  Enter                     open",
+			"  a                         switch Runs/Activity or Members/Runs",
+			"  f                         filter by status (agents, runs)",
+			"  /                         search",
+			"  r                         refresh",
+			"  Esc / b                    back",
+			"",
+		)
+		switch m.currentScreen {
+		case ScreenAgents:
+			lines = append(lines, "Agents:", "  f filter by status · / search by name")
+		case ScreenSquads:
+			lines = append(lines, "Squads:", "  / search by name · Enter member -> agent")
+		case ScreenRuns:
+			lines = append(lines, "Runs:", "  f filter by status · / search by id, issue or agent")
+		case ScreenChat:
+			lines = append(lines, "Chat:", "  c write · Ctrl+S send · Esc cancel", "  Send and start a run? y/n only in run threads")
+		}
+	}
 	if m.view == viewDetail {
 		lines = append(lines,
 			"Issue detail:",

@@ -1,0 +1,1407 @@
+package tui
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/QBANIN/multicatui/internal/api"
+)
+
+// M6 workspace screens: agents, squads, runs (upstream tasks) and chat.
+// Data comes through injected funcs; run.go wires the real API client.
+// Upstream has no /api/runs and no squad-runs endpoint: global runs are
+// the task snapshot, squad runs are snapshot rows with squad_id set,
+// and a run's log is GET /api/tasks/{id}/messages.
+
+// Injected fetch funcs.
+type AgentsFunc func(ctx context.Context) ([]api.Agent, error)
+type AgentRunsFunc func(ctx context.Context, agentID string) ([]api.Run, error)
+type SquadsFunc func(ctx context.Context) ([]api.Squad, error)
+type SquadMembersFunc func(ctx context.Context, squadID string) ([]api.SquadMember, error)
+type RunsFunc func(ctx context.Context) ([]api.Run, error)
+type RunMessagesFunc func(ctx context.Context, runID string) ([]api.RunMessage, error)
+type ChatSessionsFunc func(ctx context.Context) ([]api.ChatSession, error)
+type ChatMessagesFunc func(ctx context.Context, sessionID string) ([]api.ChatMessage, error)
+type SendChatFunc func(ctx context.Context, sessionID, body string) error
+
+type wsMode int
+
+const (
+	wsList wsMode = iota
+	wsAgentDetail
+	wsSquadDetail
+	wsRunDetail
+	wsChatHistory
+	wsChatComposer
+	wsChatConfirm
+	wsChatDiscard
+)
+
+type wsLoadedMsg struct {
+	screen   ScreenID
+	agents   []api.Agent
+	squads   []api.Squad
+	runs     []api.Run
+	sessions []api.ChatSession
+	err      error
+}
+
+type wsDetailLoadedMsg struct {
+	kind     string // agent, squad, run, chat
+	id       string
+	agent    api.Agent
+	agents   []api.Agent
+	squad    api.Squad
+	members  []api.SquadMember
+	runs     []api.Run
+	run      api.Run
+	msgs     []api.RunMessage
+	messages []api.ChatMessage
+	err      error
+}
+
+type wsChatSentMsg struct{ err error }
+
+func isWorkspaceScreen(id ScreenID) bool {
+	switch id {
+	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat:
+		return true
+	}
+	return false
+}
+
+func wsScreenName(id ScreenID) string {
+	switch id {
+	case ScreenAgents:
+		return "agents"
+	case ScreenSquads:
+		return "squads"
+	case ScreenRuns:
+		return "runs"
+	case ScreenChat:
+		return "chat"
+	}
+	return string(id)
+}
+
+// NewModelWithWorkspace is NewModelWithWrite plus the M6 fetch funcs.
+func NewModelWithWorkspace(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, update UpdateIssueFunc, assignees AssigneesFunc, agents AgentsFunc, agentRuns AgentRunsFunc, squads SquadsFunc, members SquadMembersFunc, runs RunsFunc, runMsgs RunMessagesFunc, sessions ChatSessionsFunc, messages ChatMessagesFunc, send SendChatFunc, host string) Model {
+	st, dumb := defaultStyles()
+	m := newModelWithWrite(fetch, detail, post, create, update, assignees, host, st, dumb)
+	m.wsAgentsFn, m.wsAgentRunsFn, m.wsSquadsFn, m.wsMembersFn, m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = agents, agentRuns, squads, members, runs, runMsgs, sessions, messages, send
+	return m
+}
+
+func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
+	agents, agentRuns, squads, members, runs, runMsgs, sessions, messages := m.wsAgentsFn, m.wsAgentRunsFn, m.wsSquadsFn, m.wsMembersFn, m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn
+	_ = agentRuns
+	_ = members
+	_ = runMsgs
+	_ = messages
+	return func() tea.Msg {
+		msg := wsLoadedMsg{screen: screen}
+		switch screen {
+		case ScreenAgents:
+			msg.agents, msg.err = callAgents(agents)
+			if msg.err == nil {
+				msg.runs, msg.err = callRuns(runs)
+			}
+		case ScreenSquads:
+			msg.squads, msg.err = callSquads(squads)
+			if msg.err == nil {
+				msg.runs, msg.err = callRuns(runs)
+			}
+		case ScreenRuns:
+			msg.runs, msg.err = callRuns(runs)
+		case ScreenChat:
+			msg.sessions, msg.err = callSessions(sessions)
+		}
+		return msg
+	}
+}
+
+func callAgents(f AgentsFunc) ([]api.Agent, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no agents function")
+	}
+	return f(context.Background())
+}
+func callSquads(f SquadsFunc) ([]api.Squad, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no squads function")
+	}
+	return f(context.Background())
+}
+func callRuns(f RunsFunc) ([]api.Run, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no runs function")
+	}
+	return f(context.Background())
+}
+func callSessions(f ChatSessionsFunc) ([]api.ChatSession, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no chat sessions function")
+	}
+	return f(context.Background())
+}
+
+// wsEnter resets to the list and fetches once per screen.
+func (m Model) wsEnterScreen() (Model, tea.Cmd) {
+	m.wsMode, m.wsTab, m.wsScroll = wsList, 0, 0
+	m.wsDetailLoading = false
+	if m.wsListScreen == m.currentScreen && m.wsFetched {
+		return m, nil
+	}
+	m.wsLoading, m.wsRefreshing, m.wsListScreen = true, false, m.currentScreen
+	return m, m.wsListCmd(m.currentScreen)
+}
+
+func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
+	m.wsLoading, m.wsRefreshing, m.wsFetched = false, false, true
+	if msg.err != nil {
+		m.wsErr = msg.err
+		return m, nil
+	}
+	switch msg.screen {
+	case ScreenAgents:
+		m.wsAgents, m.wsRuns = msg.agents, msg.runs
+	case ScreenSquads:
+		m.wsSquads, m.wsRuns = msg.squads, msg.runs
+	case ScreenRuns:
+		m.wsRuns = msg.runs
+	case ScreenChat:
+		m.wsSessions = msg.sessions
+	}
+	m.wsErr, m.wsCursor, m.wsOffset = nil, 0, 0
+	return m, nil
+}
+
+func (m Model) wsRefresh() (Model, tea.Cmd) {
+	if m.wsLoading || m.wsRefreshing {
+		return m, nil
+	}
+	switch m.wsMode {
+	case wsAgentDetail:
+		m.wsDetailLoading, m.wsNotice = true, ""
+		return m.wsOpenAgent(m.wsDetailID)
+	case wsSquadDetail:
+		m.wsDetailLoading, m.wsNotice = true, ""
+		return m.wsOpenSquad(m.wsDetailID)
+	case wsRunDetail:
+		m.wsDetailLoading, m.wsNotice = true, ""
+		return m.wsOpenRun(m.wsRunID)
+	case wsChatHistory, wsChatComposer:
+		m.wsDetailLoading, m.wsNotice = true, ""
+		return m.wsOpenChat(m.wsChatID)
+	default:
+		m.wsRefreshing, m.wsNotice = true, ""
+		return m, m.wsListCmd(m.currentScreen)
+	}
+}
+
+func (m Model) wsOpenAgent(id string) (Model, tea.Cmd) {
+	m.wsMode, m.wsDetailID, m.wsTab, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsAgentDetail, id, 0, 0, 0, true
+	agents, agentRuns := m.wsAgentsFn, m.wsAgentRunsFn
+	return m, func() tea.Msg {
+		var msg wsDetailLoadedMsg
+		msg.kind, msg.id = "agent", id
+		if agents != nil {
+			msg.agents, msg.err = agents(context.Background())
+			for _, a := range msg.agents {
+				if a.ID == id {
+					msg.agent = a
+				}
+			}
+		}
+		if msg.err == nil && agentRuns != nil {
+			msg.runs, msg.err = agentRuns(context.Background(), id)
+		}
+		if msg.err == nil && msg.agent.ID == "" {
+			msg.err = fmt.Errorf("agent not found")
+		}
+		return msg
+	}
+}
+
+func (m Model) wsOpenSquad(id string) (Model, tea.Cmd) {
+	m.wsMode, m.wsDetailID, m.wsTab, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsSquadDetail, id, 0, 0, 0, true
+	squads, members, agents, runs := m.wsSquadsFn, m.wsMembersFn, m.wsAgentsFn, m.wsRunsFn
+	return m, func() tea.Msg {
+		msg := wsDetailLoadedMsg{kind: "squad", id: id}
+		if squads != nil {
+			var all []api.Squad
+			all, msg.err = squads(context.Background())
+			for _, s := range all {
+				if s.ID == id {
+					msg.squad = s
+				}
+			}
+		}
+		if msg.err == nil && members != nil {
+			msg.members, msg.err = members(context.Background(), id)
+		}
+		if msg.err == nil && agents != nil {
+			msg.agents, _ = agents(context.Background())
+		}
+		if msg.err == nil && runs != nil {
+			msg.runs, msg.err = runs(context.Background())
+		}
+		if msg.err == nil && msg.squad.ID == "" {
+			msg.err = fmt.Errorf("squad not found")
+		}
+		return msg
+	}
+}
+
+func (m Model) wsOpenRun(id string) (Model, tea.Cmd) {
+	m.wsMode, m.wsRunID, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsRunDetail, id, 0, 0, true
+	runs, runMsgs := m.wsRunsFn, m.wsRunMsgsFn
+	return m, func() tea.Msg {
+		msg := wsDetailLoadedMsg{kind: "run", id: id}
+		if runs != nil {
+			var all []api.Run
+			all, msg.err = runs(context.Background())
+			for _, r := range all {
+				if r.ID == id {
+					msg.run = r
+				}
+			}
+		}
+		if msg.err == nil && runMsgs != nil {
+			msg.msgs, msg.err = runMsgs(context.Background(), id)
+		}
+		if msg.err == nil && msg.run.ID == "" {
+			msg.err = fmt.Errorf("run not found")
+		}
+		return msg
+	}
+}
+
+func (m Model) wsOpenChat(id string) (Model, tea.Cmd) {
+	wasAtBottom := m.wsAtBottom
+	m.wsMode, m.wsChatID, m.wsScroll, m.wsDetailLoading = wsChatHistory, id, 0, true
+	m.wsWasAtBottom = wasAtBottom
+	messages := m.wsMessagesFn
+	return m, func() tea.Msg {
+		msg := wsDetailLoadedMsg{kind: "chat", id: id}
+		if messages == nil {
+			msg.err = fmt.Errorf("no chat messages function")
+			return msg
+		}
+		msg.messages, msg.err = messages(context.Background(), id)
+		return msg
+	}
+}
+
+func (m Model) applyWSDetail(msg wsDetailLoadedMsg) (Model, tea.Cmd) {
+	m.wsDetailLoading = false
+	if msg.err != nil {
+		m.wsDetailErr = msg.err
+		return m, nil
+	}
+	m.wsDetailErr = nil
+	switch msg.kind {
+	case "agent":
+		m.wsAgent, m.wsAgents, m.wsRuns = msg.agent, msg.agents, msg.runs
+		if m.wsAgents != nil && len(m.wsAgents) > 0 {
+			// keep list data; detail agent may differ only by freshness
+		}
+	case "squad":
+		m.wsSquad, m.wsMembers, m.wsRuns = msg.squad, msg.members, msg.runs
+		if len(msg.agents) > 0 {
+			m.wsAgents = msg.agents
+		}
+	case "run":
+		m.wsRun, m.wsRunMsgs = msg.run, msg.msgs
+	case "chat":
+		if msg.messages == nil {
+			msg.messages = []api.ChatMessage{}
+		}
+		m.wsMessages = msg.messages
+		if m.wsWasAtBottom {
+			m.wsScroll = max(0, len(m.wsChatLines(m.width))-m.wsChatAvail())
+		}
+	}
+	return m, nil
+}
+
+func (m Model) wsSendChat() (Model, tea.Cmd) {
+	if strings.TrimSpace(m.wsComposer.Value()) == "" {
+		m.wsSendErr = fmt.Errorf("message is empty")
+		return m, nil
+	}
+	m.wsSending, m.wsSendErr = true, nil
+	send, id, body := m.wsSendFn, m.wsChatID, m.wsComposer.Value()
+	return m, func() tea.Msg {
+		if send == nil {
+			return wsChatSentMsg{err: fmt.Errorf("no send function")}
+		}
+		return wsChatSentMsg{err: send(context.Background(), id, body)}
+	}
+}
+
+func (m Model) applyWSSent(msg wsChatSentMsg) (Model, tea.Cmd) {
+	m.wsSending = false
+	if msg.err != nil {
+		m.wsSendErr = msg.err
+		return m, nil
+	}
+	m.wsSendErr = nil
+	m.wsComposer.SetValue("")
+	m.wsComposer.Blur()
+	m.wsMode = wsChatHistory
+	m.wsWasAtBottom = true
+	return m.wsOpenChat(m.wsChatID)
+}
+
+// ---- filtering / helpers ----
+
+func (m Model) wsFilteredAgents() []api.Agent {
+	var out []api.Agent
+	for _, a := range m.wsAgents {
+		if m.wsStatusFilter != "" && a.StatusText() != m.wsStatusFilter {
+			continue
+		}
+		if m.wsSearch != "" && !strings.Contains(strings.ToLower(a.Name), strings.ToLower(m.wsSearch)) {
+			continue
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+func (m Model) wsFilteredSquads() []api.Squad {
+	var out []api.Squad
+	for _, s := range m.wsSquads {
+		if m.wsSearch != "" && !strings.Contains(strings.ToLower(s.Name), strings.ToLower(m.wsSearch)) {
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func (m Model) wsFilteredRuns() []api.Run {
+	var out []api.Run
+	for _, r := range m.wsRuns {
+		if m.wsStatusFilter != "" && r.Status != m.wsStatusFilter {
+			continue
+		}
+		if m.wsSearch != "" {
+			q := strings.ToLower(m.wsSearch)
+			if !strings.Contains(strings.ToLower(r.ID), q) && !strings.Contains(strings.ToLower(r.IssueID), q) && !strings.Contains(strings.ToLower(r.IssueIdentifier), q) && !strings.Contains(strings.ToLower(r.AgentID), q) {
+				continue
+			}
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+func (m Model) wsFilteredSessions() []api.ChatSession {
+	var out []api.ChatSession
+	for _, s := range m.wsSessions {
+		if m.wsSearch != "" && !strings.Contains(strings.ToLower(s.Title), strings.ToLower(m.wsSearch)) {
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func (m Model) wsListCount() int {
+	switch m.currentScreen {
+	case ScreenAgents:
+		return len(m.wsFilteredAgents())
+	case ScreenSquads:
+		return len(m.wsFilteredSquads())
+	case ScreenRuns:
+		return len(m.wsFilteredRuns())
+	case ScreenChat:
+		return len(m.wsFilteredSessions())
+	}
+	return 0
+}
+
+func (m Model) wsDetailCount() int {
+	switch m.wsMode {
+	case wsAgentDetail:
+		if m.wsTab == 1 {
+			return len(m.wsRuns)
+		}
+		return len(m.wsRuns)
+	case wsSquadDetail:
+		if m.wsTab == 0 {
+			return len(m.wsMembers)
+		}
+		return len(m.wsSquadRuns())
+	case wsRunDetail:
+		return len(m.wsRunMsgs)
+	case wsChatHistory:
+		return len(m.wsChatLines(m.width))
+	}
+	return 0
+}
+
+func (m Model) wsSquadRuns() []api.Run {
+	var out []api.Run
+	for _, r := range m.wsRuns {
+		if r.SquadID == m.wsDetailID {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (m Model) wsMove(delta int) {
+	if m.wsMode == wsList {
+		n := m.wsListCount()
+		if n == 0 {
+			return
+		}
+		m.wsCursor += delta
+		if m.wsCursor < 0 {
+			m.wsCursor = 0
+		}
+		if m.wsCursor >= n {
+			m.wsCursor = n - 1
+		}
+		m.wsEnsureVisible()
+		return
+	}
+	// Detail lists move the cursor; scroll panes move the scroll.
+	switch m.wsMode {
+	case wsAgentDetail, wsSquadDetail:
+		n := m.wsDetailCount()
+		if n == 0 {
+			return
+		}
+		m.wsCursor += delta
+		if m.wsCursor < 0 {
+			m.wsCursor = 0
+		}
+		if m.wsCursor >= n {
+			m.wsCursor = n - 1
+		}
+		m.wsEnsureVisible()
+	case wsRunDetail, wsChatHistory:
+		m.wsScroll += delta
+		if m.wsScroll < 0 {
+			m.wsScroll = 0
+		}
+		if max := m.wsMaxScroll(); m.wsScroll > max {
+			m.wsScroll = max
+		}
+		m.wsAtBottom = m.wsScroll >= m.wsMaxScroll()
+	}
+}
+
+func (m Model) wsMaxScroll() int {
+	avail := m.pageSize()
+	if avail < 1 {
+		avail = 1
+	}
+	if m.wsMode == wsChatHistory {
+		if n := len(m.wsChatLines(m.width)); n > avail {
+			return n - avail
+		}
+		return 0
+	}
+	if n := len(m.wsRunMsgs); n > avail {
+		return n - avail
+	}
+	return 0
+}
+
+func (m Model) wsChatAvail() int {
+	avail := m.pageSize()
+	if avail < 1 {
+		avail = 1
+	}
+	return avail
+}
+
+func (m *Model) wsEnsureVisible() {
+	page := m.pageSize()
+	if page <= 0 {
+		return
+	}
+	if m.wsCursor < m.wsOffset {
+		m.wsOffset = m.wsCursor
+	}
+	if m.wsCursor >= m.wsOffset+page {
+		m.wsOffset = m.wsCursor - page + 1
+	}
+	if m.wsOffset < 0 {
+		m.wsOffset = 0
+	}
+}
+
+func (m Model) wsFilterValues() []string {
+	switch m.currentScreen {
+	case ScreenAgents:
+		seen := map[string]bool{}
+		var vals []string
+		for _, a := range m.wsAgents {
+			if s := a.StatusText(); s != "" && !seen[s] {
+				seen[s] = true
+				vals = append(vals, s)
+			}
+		}
+		return append([]string{""}, vals...)
+	case ScreenRuns:
+		return append([]string{""}, api.RunStatuses...)
+	}
+	return []string{""}
+}
+
+func (m Model) wsBack() (Model, tea.Cmd) {
+	switch m.wsMode {
+	case wsAgentDetail, wsSquadDetail, wsRunDetail:
+		m.wsMode, m.wsTab, m.wsCursor, m.wsScroll = wsList, 0, 0, 0
+		m.wsDetailErr = nil
+		return m, nil
+	case wsChatHistory:
+		m.wsMode = wsList
+		return m, nil
+	case wsChatComposer:
+		if strings.TrimSpace(m.wsComposer.Value()) == "" {
+			m.wsMode = wsChatHistory
+			m.wsComposer.Blur()
+			return m, nil
+		}
+		m.wsMode = wsChatDiscard
+		return m, nil
+	case wsChatConfirm:
+		m.wsMode = wsChatComposer
+		return m, nil
+	case wsChatDiscard:
+		m.wsMode = wsChatComposer
+		return m, nil
+	}
+	return m.goBack()
+}
+
+// ---- key handling ----
+
+func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+	key := msg.String()
+	if m.wsMode == wsChatComposer {
+		switch {
+		case matches(Keys.Send, key) || key == "ctrl+enter":
+			if strings.TrimSpace(m.wsComposer.Value()) == "" {
+				m.wsSendErr = fmt.Errorf("message is empty")
+				return m, nil
+			}
+			if sess := m.wsSession(); sess != nil && sess.StartsRun {
+				m.wsMode = wsChatConfirm
+				return m, nil
+			}
+			return m.wsSendChat()
+		case matches(Keys.Close, key) || key == "ctrl+c":
+			return m.wsBack()
+		default:
+			var cmd tea.Cmd
+			m.wsComposer, cmd = m.wsComposer.Update(msg)
+			return m, cmd
+		}
+	}
+	if m.wsMode == wsChatConfirm {
+		switch key {
+		case "y":
+			return m.wsSendChat()
+		case "n", "esc":
+			m.wsMode = wsChatComposer
+		default:
+			m.wsMode = wsChatComposer
+		}
+		return m, nil
+	}
+	if m.wsMode == wsChatDiscard {
+		switch key {
+		case "y":
+			m.wsComposer.SetValue("")
+			m.wsComposer.Blur()
+			m.wsMode = wsChatHistory
+		case "n", "esc":
+			m.wsMode = wsChatComposer
+			m.wsComposer.Focus()
+		default:
+			m.wsMode = wsChatComposer
+			m.wsComposer.Focus()
+		}
+		return m, nil
+	}
+	if m.wsSending {
+		return m, nil
+	}
+	switch {
+	case matches(Keys.Quit, key) && key == "ctrl+c":
+		return m, tea.Quit
+	case matches(Keys.Quit, key):
+		return m, tea.Quit
+	case matches(Keys.Help, key):
+		m.overlay = overlayHelp
+	case matches(Keys.Next, key):
+		return m.switchRelative(1)
+	case matches(Keys.Prev, key):
+		return m.switchRelative(-1)
+	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
+		return m.switchByNumber(int(key[0] - '0'))
+	case matches(Keys.Close, key) || matches(Keys.Back, key):
+		return m.wsBack()
+	case matches(Keys.Forward, key):
+		if m.wsMode == wsList {
+			return m.goForward()
+		}
+	case matches(Keys.Refresh, key):
+		return m.wsRefresh()
+	case matches(Keys.Filter, key):
+		if m.currentScreen == ScreenAgents || m.currentScreen == ScreenRuns {
+			m.wsFilterDraft = m.wsStatusFilter
+			m.filterCursor = m.wsFilterCursor()
+			m.overlay = overlayFilter
+		}
+	case matches(Keys.Search, key):
+		m.prevSearch = m.wsSearch
+		m.overlay = overlaySearch
+	case matches(Keys.Comment, key) && m.wsMode == wsChatHistory:
+		m.wsComposer.SetValue("")
+		m.wsSendErr = nil
+		m.wsComposer.Focus()
+		m.wsMode = wsChatComposer
+	case matches(Keys.Enter, key):
+		return m.wsEnter()
+	case matches(Keys.Up, key):
+		m.wsMove(-1)
+	case matches(Keys.Down, key):
+		m.wsMove(1)
+	case matches(Keys.Top, key):
+		if m.wsMode == wsList || m.wsMode == wsAgentDetail || m.wsMode == wsSquadDetail {
+			m.wsCursor, m.wsOffset = 0, 0
+		} else {
+			m.wsScroll = 0
+			m.wsAtBottom = false
+		}
+	case matches(Keys.Bottom, key):
+		if m.wsMode == wsList || m.wsMode == wsAgentDetail || m.wsMode == wsSquadDetail {
+			if n := m.wsDetailCount(); m.wsMode == wsList {
+				if n = m.wsListCount(); n > 0 {
+					m.wsCursor = n - 1
+					m.wsEnsureVisible()
+				}
+			} else if n > 0 {
+				m.wsCursor = n - 1
+			}
+		} else {
+			m.wsScroll = m.wsMaxScroll()
+			m.wsAtBottom = true
+		}
+	case matches(Keys.PageUp, key):
+		m.wsMove(-m.pageSize())
+	case matches(Keys.PageDown, key):
+		m.wsMove(m.pageSize())
+	case matches(Keys.ToggleFeed, key):
+		if m.wsMode == wsAgentDetail || m.wsMode == wsSquadDetail {
+			m.wsTab, m.wsCursor, m.wsScroll = 1-m.wsTab, 0, 0
+		}
+	case key == "enter" && m.wsMode == wsRunDetail:
+		// no-op: log is scroll-only
+	}
+	return m, nil
+}
+
+func (m Model) wsFilterCursor() int {
+	for i, v := range m.wsFilterValues() {
+		if v == m.wsFilterDraft {
+			return i
+		}
+	}
+	return 0
+}
+
+func (m Model) wsEnter() (Model, tea.Cmd) {
+	switch m.wsMode {
+	case wsList:
+		switch m.currentScreen {
+		case ScreenAgents:
+			if f := m.wsFilteredAgents(); len(f) > 0 && m.wsCursor < len(f) {
+				return m.wsOpenAgent(f[m.wsCursor].ID)
+			}
+		case ScreenSquads:
+			if f := m.wsFilteredSquads(); len(f) > 0 && m.wsCursor < len(f) {
+				return m.wsOpenSquad(f[m.wsCursor].ID)
+			}
+		case ScreenRuns:
+			if f := m.wsFilteredRuns(); len(f) > 0 && m.wsCursor < len(f) {
+				return m.wsOpenRun(f[m.wsCursor].ID)
+			}
+		case ScreenChat:
+			if f := m.wsFilteredSessions(); len(f) > 0 && m.wsCursor < len(f) {
+				m.wsWasAtBottom = true
+				return m.wsOpenChat(f[m.wsCursor].ID)
+			}
+		}
+	case wsAgentDetail:
+		if m.wsTab == 0 && m.wsCursor < len(m.wsRuns) {
+			return m.wsOpenRun(m.wsRuns[m.wsCursor].ID)
+		}
+	case wsSquadDetail:
+		if m.wsTab == 0 {
+			if m.wsCursor < len(m.wsMembers) {
+				mb := m.wsMembers[m.wsCursor]
+				if mb.MemberType == "agent" {
+					return m.wsOpenAgent(mb.MemberID)
+				}
+			}
+		} else if runs := m.wsSquadRuns(); m.wsCursor < len(runs) {
+			return m.wsOpenRun(runs[m.wsCursor].ID)
+		}
+	case wsRunDetail:
+		if m.wsRun.IssueID != "" {
+			return m.openDetail(api.Issue{ID: m.wsRun.IssueID, Identifier: m.wsRun.IssueIdentifier})
+		}
+	}
+	return m, nil
+}
+
+func (m Model) wsSession() *api.ChatSession {
+	for i := range m.wsSessions {
+		if m.wsSessions[i].ID == m.wsChatID {
+			return &m.wsSessions[i]
+		}
+	}
+	return nil
+}
+
+// ---- rendering ----
+
+func wsLoadingText(id ScreenID) string {
+	switch id {
+	case ScreenAgents:
+		return "Loading agents…"
+	case ScreenSquads:
+		return "Loading squads…"
+	case ScreenRuns:
+		return "Loading runs…"
+	case ScreenChat:
+		return "Loading chat…"
+	}
+	return "Loading…"
+}
+
+func wsEmptyText(id ScreenID) string {
+	switch id {
+	case ScreenAgents:
+		return "No agents yet."
+	case ScreenSquads:
+		return "No squads yet."
+	case ScreenRuns:
+		return "No runs yet."
+	case ScreenChat:
+		return "No chats yet."
+	}
+	return "Nothing here yet."
+}
+
+func (m Model) workspaceBodyLines(width, height int) []string {
+	if m.wsLoading && !m.wsFetched {
+		if m.dumb {
+			return []string{"Loading…"}
+		}
+		return []string{m.spinner.View() + " " + wsLoadingText(m.currentScreen)}
+	}
+	if m.wsErr != nil && !m.wsFetched {
+		return []string{fmt.Sprintf("%s unavailable — press r to retry.", wsScreenName(m.currentScreen))}
+	}
+	if m.wsDetailLoading && m.wsMode != wsList {
+		if m.dumb {
+			return []string{"Loading…"}
+		}
+		return []string{m.spinner.View() + " Loading…"}
+	}
+	if m.wsDetailErr != nil && m.wsMode != wsList {
+		return []string{"Unavailable — press r to retry."}
+	}
+	switch m.wsMode {
+	case wsAgentDetail:
+		return m.wsAgentDetailLines(width, height)
+	case wsSquadDetail:
+		return m.wsSquadDetailLines(width, height)
+	case wsRunDetail:
+		return m.wsRunDetailLines(width, height)
+	case wsChatHistory, wsChatComposer, wsChatConfirm, wsChatDiscard:
+		return m.wsChatLinesView(width, height)
+	}
+	return m.wsListLines(width, height)
+}
+
+func (m Model) wsListLines(width, height int) []string {
+	if m.wsErr != nil && m.wsListCount() == 0 {
+		return []string{fmt.Sprintf("%s unavailable — press r to retry.", wsScreenName(m.currentScreen))}
+	}
+	var rows []string
+	switch m.currentScreen {
+	case ScreenAgents:
+		if len(m.wsAgents) == 0 {
+			return []string{"No agents yet."}
+		}
+		for _, a := range m.wsFilteredAgents() {
+			rows = append(rows, m.wsAgentRow(a, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No agents match.", "Press c to clear."}
+		}
+	case ScreenSquads:
+		if len(m.wsSquads) == 0 {
+			return []string{"No squads yet."}
+		}
+		for _, s := range m.wsFilteredSquads() {
+			rows = append(rows, m.wsSquadRow(s, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No squads match.", "Press c to clear."}
+		}
+	case ScreenRuns:
+		if len(m.wsRuns) == 0 {
+			return []string{"No runs yet."}
+		}
+		for _, r := range m.wsFilteredRuns() {
+			rows = append(rows, m.wsRunRow(r, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No runs match.", "Press c to clear."}
+		}
+	case ScreenChat:
+		if len(m.wsSessions) == 0 {
+			return []string{"No chats yet."}
+		}
+		for _, s := range m.wsFilteredSessions() {
+			rows = append(rows, m.wsSessionRow(s, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No chats match.", "Press c to clear."}
+		}
+	}
+	if height <= 0 {
+		return nil
+	}
+	if m.wsOffset < 0 || m.wsOffset > len(rows) {
+		m.wsOffset = 0
+	}
+	end := m.wsOffset + height
+	if end > len(rows) {
+		end = len(rows)
+	}
+	out := make([]string, 0, end-m.wsOffset)
+	for i := m.wsOffset; i < end; i++ {
+		if i == m.wsCursor {
+			out = append(out, "> "+rows[i])
+		} else {
+			out = append(out, "  "+rows[i])
+		}
+	}
+	return out
+}
+
+func (m Model) wsAgentRow(a api.Agent, width int) string {
+	line := a.Name
+	if line == "" {
+		line = a.ID
+	}
+	if st := a.StatusText(); st != "" {
+		line += " · [" + st + "]"
+	}
+	var segs []string
+	if a.RuntimeID != "" {
+		segs = append(segs, a.RuntimeID)
+	}
+	if a.Model != "" {
+		segs = append(segs, a.Model)
+	}
+	if len(segs) > 0 {
+		line += " · " + strings.Join(segs, "/")
+	}
+	if act := m.wsLastActivity(a.ID); act != "" {
+		line += " · " + act
+	}
+	return truncateRunes(line, width-2)
+}
+
+func (m Model) wsLastActivity(agentID string) string {
+	var latest string
+	for _, r := range m.wsRuns {
+		if r.AgentID != agentID {
+			continue
+		}
+		if r.StartedAt != nil && *r.StartedAt > latest {
+			latest = *r.StartedAt
+		} else if r.CreatedAt > latest {
+			latest = r.CreatedAt
+		}
+	}
+	return formatUpdated(latest)
+}
+
+func (m Model) wsSquadRow(s api.Squad, width int) string {
+	line := s.Name
+	if line == "" {
+		line = s.ID
+	}
+	if s.LeaderID != "" {
+		line += " · leader " + s.LeaderID
+	}
+	line += fmt.Sprintf(" · %d members", s.MemberCount)
+	if n := m.wsActiveRunsForSquad(s.ID); n > 0 {
+		line += fmt.Sprintf(" · %d active runs", n)
+	}
+	return truncateRunes(line, width-2)
+}
+
+func (m Model) wsActiveRunsForSquad(squadID string) int {
+	n := 0
+	for _, r := range m.wsRuns {
+		if r.SquadID == squadID && (r.Status == "running" || r.Status == "queued" || r.Status == "dispatched" || r.Status == "waiting_local_directory") {
+			n++
+		}
+	}
+	return n
+}
+
+func (m Model) wsRunRow(r api.Run, width int) string {
+	issue := r.IssueIdentifier
+	if issue == "" {
+		issue = r.IssueID
+	}
+	line := r.ID
+	if issue != "" {
+		line += " · " + issue
+	}
+	if r.AgentID != "" {
+		line += " · " + r.AgentID
+	}
+	if r.Status != "" {
+		line += " · [" + r.Status + "]"
+	}
+	if start := runStart(r); start != "" {
+		line += " · " + formatUpdated(start)
+	}
+	if dur := runDuration(r); dur != "" {
+		line += " · " + dur
+	}
+	return truncateRunes(line, width-2)
+}
+
+func runStart(r api.Run) string {
+	if r.StartedAt != nil {
+		return *r.StartedAt
+	}
+	return r.CreatedAt
+}
+
+func runDuration(r api.Run) string {
+	if r.StartedAt == nil || r.CompletedAt == nil {
+		return ""
+	}
+	s, e := parseTime(*r.StartedAt), parseTime(*r.CompletedAt)
+	if s.IsZero() || e.IsZero() || e.Before(s) {
+		return ""
+	}
+	d := e.Sub(s).Round(time.Second)
+	if d < time.Minute {
+		return fmt.Sprintf("%ds", int(d.Seconds()))
+	}
+	return fmt.Sprintf("%dm%ds", int(d.Minutes()), int(d.Seconds())%60)
+}
+
+func parseTime(s string) time.Time {
+	t, _ := time.Parse(time.RFC3339, s)
+	return t
+}
+
+func (m Model) wsSessionRow(s api.ChatSession, width int) string {
+	title := s.Title
+	if title == "" {
+		title = s.ID
+	}
+	line := title
+	if s.LastMessage != nil && s.LastMessage.Content != "" {
+		line += " · " + strings.ReplaceAll(s.LastMessage.Content, "\n", " ")
+	}
+	if s.HasUnread || s.UnreadCount > 0 {
+		line += fmt.Sprintf(" · %d unread", s.UnreadCount)
+	}
+	if s.UpdatedAt != "" {
+		line += " · " + formatUpdated(s.UpdatedAt)
+	}
+	return truncateRunes(line, width-2)
+}
+
+func (m Model) wsAgentDetailLines(width, height int) []string {
+	a := m.wsAgent
+	lines := []string{}
+	name := a.Name
+	if name == "" {
+		name = a.ID
+	}
+	head := name
+	if st := a.StatusText(); st != "" {
+		head += " · [" + st + "]"
+	}
+	lines = append(lines, truncateRunes(head, width))
+	for _, kv := range []struct{ k, v string }{
+		{"runtime", a.RuntimeID}, {"model", a.Model}, {"workspace", a.WorkspaceID},
+		{"created", formatUpdated(a.CreatedAt)}, {"updated", formatUpdated(a.UpdatedAt)},
+	} {
+		if kv.v != "" {
+			lines = append(lines, truncateRunes(kv.k+": "+kv.v, width))
+		}
+	}
+	tab := "Runs"
+	if m.wsTab == 1 {
+		tab = "Activity"
+	}
+	lines = append(lines, "— "+tab+" (a to switch) —")
+	avail := height - len(lines)
+	if avail <= 0 {
+		return lines[:min(height, len(lines))]
+	}
+	if len(m.wsRuns) == 0 {
+		return append(lines, "No runs yet.")
+	}
+	end := min(len(m.wsRuns), m.wsOffset+avail)
+	if m.wsOffset > len(m.wsRuns) {
+		m.wsOffset = 0
+		end = min(len(m.wsRuns), avail)
+	}
+	for i := m.wsOffset; i < end; i++ {
+		r := m.wsRuns[i]
+		var row string
+		if m.wsTab == 1 {
+			row = runStart(r)
+			if r.Status != "" {
+				row += " · [" + r.Status + "]"
+			}
+			if r.IssueIdentifier != "" {
+				row += " · " + r.IssueIdentifier
+			}
+		} else {
+			row = m.wsRunRow(r, width)
+		}
+		prefix := "  "
+		if i == m.wsCursor {
+			prefix = "> "
+		}
+		lines = append(lines, truncateRunes(prefix+row, width))
+	}
+	return lines
+}
+
+func (m Model) wsSquadDetailLines(width, height int) []string {
+	s := m.wsSquad
+	lines := []string{}
+	name := s.Name
+	if name == "" {
+		name = s.ID
+	}
+	lines = append(lines, truncateRunes(name, width))
+	if s.Description != "" {
+		lines = append(lines, wrapText(s.Description, width)...)
+	}
+	if s.LeaderID != "" {
+		lines = append(lines, truncateRunes("leader: "+s.LeaderID, width))
+	}
+	tab := "Members"
+	if m.wsTab == 1 {
+		tab = "Runs"
+	}
+	lines = append(lines, "— "+tab+" (a to switch) —")
+	avail := height - len(lines)
+	if avail <= 0 {
+		return lines[:min(height, len(lines))]
+	}
+	if m.wsTab == 0 {
+		if len(m.wsMembers) == 0 {
+			return append(lines, "No members yet.")
+		}
+		end := min(len(m.wsMembers), m.wsOffset+avail)
+		for i := m.wsOffset; i < end; i++ {
+			mb := m.wsMembers[i]
+			row := mb.MemberID
+			if a := m.wsAgentByID(mb.MemberID); a != nil {
+				row = a.Name
+				if st := a.StatusText(); st != "" {
+					row += " · [" + st + "]"
+				}
+			}
+			if mb.Role != "" {
+				row += " · " + mb.Role
+			}
+			if mb.MemberID == s.LeaderID {
+				row += " · [leader]"
+			}
+			prefix := "  "
+			if i == m.wsCursor {
+				prefix = "> "
+			}
+			lines = append(lines, truncateRunes(prefix+row, width))
+		}
+		return lines
+	}
+	runs := m.wsSquadRuns()
+	if len(runs) == 0 {
+		return append(lines, "No runs yet.")
+	}
+	end := min(len(runs), m.wsOffset+avail)
+	for i := m.wsOffset; i < end; i++ {
+		prefix := "  "
+		if i == m.wsCursor {
+			prefix = "> "
+		}
+		lines = append(lines, truncateRunes(prefix+m.wsRunRow(runs[i], width), width))
+	}
+	return lines
+}
+
+func (m Model) wsAgentByID(id string) *api.Agent {
+	for i := range m.wsAgents {
+		if m.wsAgents[i].ID == id {
+			return &m.wsAgents[i]
+		}
+	}
+	return nil
+}
+
+func (m Model) wsRunDetailLines(width, height int) []string {
+	r := m.wsRun
+	lines := []string{}
+	head := r.ID
+	if r.Status != "" {
+		head += " · [" + r.Status + "]"
+	}
+	lines = append(lines, truncateRunes(head, width))
+	meta := []struct{ k, v string }{
+		{"issue", firstNonEmpty(r.IssueIdentifier, r.IssueID)},
+		{"agent", r.AgentID}, {"start", formatUpdated(runStart(r))},
+		{"end", strPtrVal(r.CompletedAt)}, {"duration", runDuration(r)},
+	}
+	for _, kv := range meta {
+		if kv.v != "" {
+			lines = append(lines, truncateRunError(kv.k+": "+kv.v, width))
+		}
+	}
+	if r.FailureReason != "" {
+		lines = append(lines, truncateRunes("error: "+r.FailureReason, width))
+	} else if r.Error != nil && *r.Error != "" {
+		lines = append(lines, truncateRunes("error: "+*r.Error, width))
+	}
+	lines = append(lines, "— log —")
+	avail := height - len(lines)
+	if avail <= 0 {
+		return lines[:min(height, len(lines))]
+	}
+	start := m.wsScroll
+	if start > len(m.wsRunMsgs) {
+		start = len(m.wsRunMsgs)
+	}
+	end := min(len(m.wsRunMsgs), start+avail)
+	for _, msg := range m.wsRunMsgs[start:end] {
+		line := msg.Content
+		if line == "" {
+			line = msg.Output
+		}
+		if msg.Type != "" {
+			line = "[" + msg.Type + "] " + line
+		}
+		lines = append(lines, truncateRunes(line, width))
+	}
+	return lines
+}
+
+func truncateRunError(s string, w int) string { return truncateRunes(s, w) }
+func strPtrVal(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return formatUpdated(*p)
+}
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func (m Model) wsChatLines(width int) []string {
+	if len(m.wsMessages) == 0 {
+		return []string{"No messages yet. Press c to write the first one."}
+	}
+	var out []string
+	for _, msg := range m.wsMessages {
+		head := msg.Role
+		if msg.CreatedAt != "" {
+			if head != "" {
+				head += " · "
+			}
+			head += formatUpdated(msg.CreatedAt)
+		}
+		if head != "" {
+			out = append(out, truncateRunes(head, width))
+		}
+		out = append(out, wrapText(msg.Content, width)...)
+	}
+	return out
+}
+
+func (m Model) wsChatLinesView(width, height int) []string {
+	if width >= 80 {
+		leftW := width / 3
+		rightW := width - leftW - 1
+		if leftW < 10 {
+			leftW = 10
+		}
+		if rightW < 10 {
+			rightW = 10
+		}
+		left := m.wsChatThreadPanel(leftW, height)
+		right := m.wsChatHistoryPanel(rightW, height)
+		rows := max(len(left), len(right))
+		out := make([]string, 0, rows)
+		for i := 0; i < rows; i++ {
+			l, r := "", ""
+			if i < len(left) {
+				l = left[i]
+			}
+			if i < len(right) {
+				r = right[i]
+			}
+			out = append(out, truncateRunes(l, leftW)+" "+r)
+		}
+		return out
+	}
+	return m.wsChatHistoryPanel(width, height)
+}
+
+func (m Model) wsChatThreadPanel(width, height int) []string {
+	if len(m.wsSessions) == 0 {
+		return []string{"No chats yet."}
+	}
+	var out []string
+	for i, s := range m.wsFilteredSessions() {
+		row := m.wsSessionRow(s, width)
+		if s.ID == m.wsChatID || (m.wsChatID == "" && i == m.wsCursor) {
+			out = append(out, "> "+row)
+		} else {
+			out = append(out, "  "+row)
+		}
+	}
+	if height > 0 && len(out) > height {
+		out = out[:height]
+	}
+	return out
+}
+
+func (m Model) wsChatHistoryPanel(width, height int) []string {
+	lines := m.wsChatLines(width)
+	start := m.wsScroll
+	if start > len(lines) {
+		start = max(0, len(lines)-height)
+	}
+	end := start + height
+	if end > len(lines) {
+		end = len(lines)
+	}
+	if m.wsMode == wsChatConfirm {
+		return append(lines[start:end], "Send and start a run? y/n")
+	}
+	if m.wsMode == wsChatDiscard {
+		return append(lines[start:end], "Discard draft? y/n")
+	}
+	return lines[start:end]
+}
+
+func (m Model) wsFooter(width int) string {
+	switch m.wsMode {
+	case wsChatComposer:
+		if m.wsSending {
+			return "Sending…"
+		}
+		if m.wsSendErr != nil {
+			return "! " + m.wsSendErr.Error()
+		}
+		if width < 40 {
+			return "Ctrl+S send · Esc cancel"
+		}
+		return composerFooterText()
+	case wsChatConfirm:
+		return "y send and start run · n cancel"
+	case wsChatDiscard:
+		return "Discard draft? y/n"
+	case wsChatHistory:
+		if m.wsSending {
+			return "Sending…"
+		}
+		if width < 40 {
+			return "c write · r refresh · Esc back · ? help · q quit"
+		}
+		return "↑/↓ scroll · c write · r refresh · Esc/b back · ? help · q quit"
+	case wsAgentDetail, wsSquadDetail, wsRunDetail:
+		if m.wsDetailLoading {
+			return "Loading…"
+		}
+		if width < 40 {
+			return "a tab · r refresh · Esc back · ? help · q quit"
+		}
+		if m.wsMode == wsRunDetail {
+			return "↑/↓ j/k scroll · r refresh · Esc/b back · ? help · q quit"
+		}
+		return "↑/↓ j/k move · Enter open · a switch tab · r refresh · Esc/b back · ? help · q quit"
+	default:
+		if m.wsRefreshing {
+			return "Refreshing… · " + m.wsListFooter(width)
+		}
+		if width < 40 {
+			return "? help · q quit"
+		}
+		return m.wsListFooter(width)
+	}
+}
+
+func (m Model) wsListFooter(width int) string {
+	switch m.currentScreen {
+	case ScreenAgents:
+		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · 1-9/Tab · q"
+	case ScreenSquads:
+		return "↑/↓ j/k move · Enter open · / search · r refresh · 1-9/Tab · q"
+	case ScreenRuns:
+		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · 1-9/Tab · q"
+	case ScreenChat:
+		return "↑/↓ j/k move · Enter open · / search · r refresh · 1-9/Tab · q"
+	}
+	return placeholderFooterText()
+}
+
+func (m Model) wsFilterOverlayLines(width int) []string {
+	vals := m.wsFilterValues()
+	lines := []string{"Filter by status:"}
+	for i, v := range vals {
+		label := "  " + v
+		if v == "" {
+			label = "  (all)"
+		}
+		if i == m.filterCursor {
+			label = "> " + label[2:]
+		}
+		if v == m.wsStatusFilter {
+			label += " *"
+		}
+		lines = append(lines, truncateRunes(label, width))
+	}
+	return lines
+}

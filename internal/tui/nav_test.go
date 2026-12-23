@@ -27,12 +27,16 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 		t.Fatalf("Shift+Tab screen = %q", m.currentScreen)
 	}
 	m, _ = send(t, m, "9")
-	if m.currentScreen != ScreenRuntimes {
+	if m.currentScreen != ScreenProjects {
 		t.Fatalf("key 9 screen = %q", m.currentScreen)
 	}
 	m, _ = send(t, m, "tab") // 10th screen is Tab-only
-	if m.currentScreen != ScreenAutopilots {
+	if m.currentScreen != ScreenRuntimes {
 		t.Fatalf("Tab to 10th screen = %q", m.currentScreen)
+	}
+	m, _ = send(t, m, "tab")
+	if m.currentScreen != ScreenAutopilots {
+		t.Fatalf("Tab to 11th screen = %q", m.currentScreen)
 	}
 }
 
@@ -102,9 +106,9 @@ func TestMouseTabClickAndDoubleClick(t *testing.T) {
 	if m.currentScreen != ScreenAgents {
 		t.Fatalf("tab click screen = %q", m.currentScreen)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 1})
+	m, _ = send(t, m, "b") // back; at 120 cols the tab bar is anchored, Issues may be scrolled out
 	if m.currentScreen != ScreenIssues {
-		t.Fatalf("Issues tab click screen = %q", m.currentScreen)
+		t.Fatalf("back screen = %q", m.currentScreen)
 	}
 	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 3})
 	if m.cursor != 1 || m.view != viewList {
