@@ -249,7 +249,7 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.plan.desc, cmd = m.plan.desc.Update(msg)
 		return m, cmd
 	case m.plan.focus == planTitle:
-		return m.planTitleKey(key), nil
+		return m.planTitleKey(msg), nil
 	case m.plan.focus == planStatus || m.plan.focus == planPriority:
 		return m.planPickerKey(key), nil
 	}
@@ -274,18 +274,25 @@ func (m *Model) planMoveFocus(delta int) {
 	}
 }
 
-func (m Model) planTitleKey(key string) Model {
+func (m Model) planTitleKey(msg tea.KeyMsg) Model {
 	switch {
-	case matches(Keys.Enter, key):
+	case matches(Keys.Enter, msg.String()):
 		m.planMoveFocus(1)
-	case key == "backspace":
+	case msg.String() == "backspace":
 		if r := []rune(m.plan.title); len(r) > 0 {
 			m.plan.title = string(r[:len(r)-1])
 			delete(m.plan.fieldErr, planTitle)
 		}
-	case len(key) == 1 && key >= " " && len([]rune(m.plan.title)) < 120:
-		m.plan.title += key
-		delete(m.plan.fieldErr, planTitle)
+	case msg.Type == tea.KeyRunes:
+		// Bubbletea batches fast typing/paste into one KeyMsg; append all runes.
+		for _, r := range msg.Runes {
+			if r >= ' ' && len([]rune(m.plan.title)) < 120 {
+				m.plan.title += string(r)
+			}
+		}
+		if len(msg.Runes) > 0 {
+			delete(m.plan.fieldErr, planTitle)
+		}
 	}
 	return m
 }

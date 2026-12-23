@@ -57,7 +57,7 @@ func TestPlanTabOrderAndPicker(t *testing.T) {
 	if m.plan.focus != planPriority {
 		t.Fatalf("Shift+Tab wrap focus=%v", m.plan.focus)
 	}
-	m, _ = send(t, m, "k")         // none -> low (up: idx 4 -> 3)
+	m, _ = send(t, m, "k") // none -> low (up: idx 4 -> 3)
 	if m.plan.prioIdx != 3 || planPriorities[m.plan.prioIdx] != "low" {
 		t.Fatalf("k priority=%q", planPriorities[m.plan.prioIdx])
 	}
@@ -231,5 +231,17 @@ func TestPlanHeights15_18_20KeepAllFields(t *testing.T) {
 				t.Errorf("height %d line %d runes: %q", h, n, line)
 			}
 		}
+	}
+}
+
+func TestPlanTitleBatchedRunes(t *testing.T) {
+	m := planModel(t, nil, 80, newStyles(false), false)
+	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("Hello world")})
+	if m.plan.title != "Hello world" {
+		t.Fatalf("batched title = %q", m.plan.title)
+	}
+	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("!")})
+	if m.plan.title != "Hello world!" {
+		t.Fatalf("second batch title = %q", m.plan.title)
 	}
 }
