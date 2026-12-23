@@ -283,6 +283,11 @@ func (m Model) planTitleKey(msg tea.KeyMsg) Model {
 			m.plan.title = string(r[:len(r)-1])
 			delete(m.plan.fieldErr, planTitle)
 		}
+	case msg.Type == tea.KeySpace:
+		if len([]rune(m.plan.title)) < 120 {
+			m.plan.title += " "
+			delete(m.plan.fieldErr, planTitle)
+		}
 	case msg.Type == tea.KeyRunes:
 		// Bubbletea batches fast typing/paste into one KeyMsg; append all runes.
 		for _, r := range msg.Runes {

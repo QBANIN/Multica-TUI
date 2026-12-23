@@ -245,3 +245,13 @@ func TestPlanTitleBatchedRunes(t *testing.T) {
 		t.Fatalf("second batch title = %q", m.plan.title)
 	}
 }
+
+func TestPlanTitleKeySpaceBetweenBatches(t *testing.T) {
+	m := planModel(t, nil, 80, newStyles(false), false)
+	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("Fix")})
+	m = apply(m, tea.KeyMsg{Type: tea.KeySpace})
+	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("login")})
+	if m.plan.title != "Fix login" {
+		t.Fatalf("title = %q", m.plan.title)
+	}
+}
