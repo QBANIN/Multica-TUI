@@ -20,7 +20,8 @@ This repository is a **console / TUI version** of Multica: issues, agents, squad
 
 ```bash
 go test ./...
-go run ./cmd/multica-tui --help   # planned entry point
+go run ./cmd/multicatui --help
+go run ./cmd/multicatui version
 ```
 
 ## Status

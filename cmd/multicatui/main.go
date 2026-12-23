@@ -1,0 +1,41 @@
+// Command multicatui is the terminal UI client for Multica.
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/spf13/cobra"
+
+	"github.com/QBANIN/multicatui/internal/version"
+)
+
+func main() {
+	if err := newRootCmd().Execute(); err != nil {
+		os.Exit(1)
+	}
+}
+
+// newRootCmd builds the CLI. It takes no arguments so tests can construct
+// isolated instances; no network or config is touched until a subcommand
+// asks for it.
+func newRootCmd() *cobra.Command {
+	root := &cobra.Command{
+		Use:   "multicatui",
+		Short: "Terminal UI client for Multica",
+		Long: "multicatui is a keyboard-first terminal client for the Multica " +
+			"team workspace for coding agents (issues, agents, squads, " +
+			"projects, chat and runs).",
+	}
+
+	root.AddCommand(&cobra.Command{
+		Use:   "version",
+		Short: "Print version information",
+		Args:  cobra.NoArgs,
+		Run: func(cmd *cobra.Command, _ []string) {
+			fmt.Fprintln(cmd.OutOrStdout(), version.Info())
+		},
+	})
+
+	return root
+}
