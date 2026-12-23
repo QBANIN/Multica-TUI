@@ -20,6 +20,7 @@ func main() {
 // isolated instances; no network or config is touched until a subcommand
 // asks for it.
 func newRootCmd() *cobra.Command {
+	var serverURL, token, workspace string
 	root := &cobra.Command{
 		Use:   "multicatui",
 		Short: "Terminal UI client for Multica",
@@ -27,6 +28,9 @@ func newRootCmd() *cobra.Command {
 			"team workspace for coding agents (issues, agents, squads, " +
 			"projects, chat and runs).",
 	}
+	root.PersistentFlags().StringVar(&serverURL, "server-url", "", "Multica server URL (env: MULTICA_SERVER_URL)")
+	root.PersistentFlags().StringVar(&token, "token", "", "API token (env: MULTICA_TOKEN)")
+	root.PersistentFlags().StringVar(&workspace, "workspace", "", "Workspace ID (env: MULTICA_WORKSPACE_ID)")
 
 	root.AddCommand(&cobra.Command{
 		Use:   "version",
