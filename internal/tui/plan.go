@@ -147,9 +147,15 @@ func (m Model) planCreateCmd() tea.Cmd {
 }
 
 func (p planState) request() api.CreateIssueRequest {
+	// Reuses M5's CreateIssueRequest/CreateIssue (PR #7); no duplicate API.
+	desc := strings.TrimSpace(p.desc.Value())
+	var descPtr *string
+	if desc != "" {
+		descPtr = &desc
+	}
 	return api.CreateIssueRequest{
 		Title:       strings.TrimSpace(p.title),
-		Description: strings.TrimSpace(p.desc.Value()),
+		Description: descPtr,
 		Status:      Statuses[p.statusIdx],
 		Priority:    planPriorities[p.prioIdx],
 	}
@@ -199,12 +205,12 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	switch m.plan.mode {
 	case planDiscard:
-		if key == "n" {
-			m.plan.mode = planEditing
-			m.plan.desc.Focus()
-			return m, nil
+		if key == "y" {
+			return m.planBack()
 		}
-		return m.planBack() // y (or any other key) discards
+		m.plan.mode = planEditing // n, Esc, Ctrl+C, Ctrl+S, anything else: keep editing
+		m.plan.desc.Focus()
+		return m, nil
 	case planSubmitting:
 		if key == "esc" {
 			return m.planBack()
@@ -256,9 +262,9 @@ func (m *Model) planMoveFocus(delta int) {
 	}
 	f := int(m.plan.focus) + delta
 	if f < 0 {
-		f = 4 // wrap-around
+		f = 3 // wrap-around; Assignee is disabled (v1 Unassigned only), not a Tab stop
 	}
-	if f > 4 {
+	if f > 3 {
 		f = 0
 	}
 	m.plan.focus = planField(f)
@@ -352,6 +358,14 @@ func (m Model) planBodyLines(width, height int) []string {
 // planFrame renders the boxed form. Manual borders keep width exact
 // (ANSI-stripped) and glyph fallback is one branch on m.dumb.
 func (m Model) planFrame(width int) []string {
+	return m.planFrameH(width, m.height-3)
+}
+
+func (m Model) planFrameH(width, bodyHeight int) []string {
+	compact := bodyHeight < 20
+	if compact {
+		return m.planCompactFrame(width)
+	}
 	w := m.planWidth(width)
 	if w < 12 {
 		w = width
@@ -499,7 +513,11 @@ func (m Model) planFieldBody(f planField, w int) []string {
 		if m.plan.title == "" {
 			return []string{"  " + m.st.muted.Render(truncateRunes("e.g. Fix login timeout…", w-2))}
 		}
-		return []string{"  " + truncateRunes(m.plan.title, w-2)}
+		v := truncateRunes(m.plan.title, w-2)
+		if m.plan.focus == planTitle {
+			v = m.st.selected.Render(v)
+		}
+		return []string{"  " + v}
 	case planDesc:
 		if m.plan.focus == planDesc && m.plan.mode == planEditing {
 			ta := m.plan.desc.View()
@@ -566,4 +584,45 @@ func (m Model) planFieldBody(f planField, w int) []string {
 		return lines
 	}
 	return []string{"  " + m.st.muted.Render("Unassigned —")}
+}
+
+// planCompactFrame: height <= 20 (spec §6) — one line per field, no blank
+// separators, no hint line. All fields stay visible and Tab-reachable.
+func (m Model) planCompactFrame(width int) []string {
+	w := m.planWidth(width)
+	inner := w - 2
+	h, v := "─", "│"
+	if m.dumb {
+		h, v = "-", "|"
+	}
+	out := []string{v + strings.Repeat(h, inner) + v}
+	for _, f := range []planField{planTitle, planDesc, planStatus, planPriority} {
+		out = append(out, v+m.padInner(m.planCompactLine(f, inner), inner)+v)
+	}
+	out = append(out, v+m.padInner(m.st.muted.Render("Assignee: Unassigned —"), inner)+v)
+	return append(out, v+strings.Repeat(h, inner)+v)
+}
+
+func (m Model) planCompactLine(f planField, inner int) string {
+	prefix := "· "
+	if m.plan.focus == f {
+		prefix = planBar(m.dumb) + " "
+	}
+	switch f {
+	case planTitle:
+		v := m.plan.title
+		if v == "" {
+			v = m.st.muted.Render(truncateRunes("e.g. Fix login timeout…", inner-9))
+		}
+		return prefix + "Title: " + v
+	case planDesc:
+		v := strings.Split(m.plan.desc.Value(), "\n")[0]
+		if strings.TrimSpace(v) == "" {
+			v = m.st.muted.Render("Add details…")
+		}
+		return prefix + "Description: " + truncateRunes(v, inner-14)
+	case planStatus:
+		return prefix + "Status: " + planMarker(m.dumb) + " " + Statuses[m.plan.statusIdx]
+	}
+	return prefix + "Priority: " + planMarker(m.dumb) + " " + planPriorities[m.plan.prioIdx]
 }

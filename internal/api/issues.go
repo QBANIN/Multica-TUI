@@ -17,14 +17,15 @@ const DefaultIssueLimit = 100
 // fields the M3 list needs are decoded; the rest of the server payload is
 // ignored. Status is the raw API value (todo, in_progress, …) — no mapping.
 type Issue struct {
-	ID          string  `json:"id"`
-	Identifier  string  `json:"identifier"`
-	Title       string  `json:"title"`
-	Description string  `json:"description"`
-	Status      string  `json:"status"`
-	Priority    string  `json:"priority"`
-	AssigneeID  *string `json:"assignee_id"`
-	UpdatedAt   string  `json:"updated_at"`
+	ID           string  `json:"id"`
+	Identifier   string  `json:"identifier"`
+	Title        string  `json:"title"`
+	Description  string  `json:"description"`
+	Status       string  `json:"status"`
+	Priority     string  `json:"priority"`
+	AssigneeID   *string `json:"assignee_id"`
+	AssigneeType string  `json:"assignee_type"`
+	UpdatedAt    string  `json:"updated_at"`
 }
 
 // ListIssues fetches the first page of workspace issues. limit <= 0 uses
@@ -224,23 +225,48 @@ func (c *Client) ListActivity(ctx context.Context, issueID string, limit int) ([
 	return env.Activity, nil
 }
 
-// CreateIssueRequest is POST /api/issues body (upstream CreateIssue).
-// Description/AssigneeID are optional in v1; AssigneeID nil = Unassigned.
+// Priorities are the canonical API priority values, in ascending cycle order.
+var Priorities = []string{"none", "low", "medium", "high", "urgent"}
+
+// CreateIssueRequest mirrors upstream POST /api/issues. Assignee is omitted
+// when both AssigneeID and AssigneeType are nil.
 type CreateIssueRequest struct {
-	Title       string  `json:"title"`
-	Description string  `json:"description,omitempty"`
-	Status      string  `json:"status,omitempty"`
-	Priority    string  `json:"priority,omitempty"`
-	AssigneeID  *string `json:"assignee_id,omitempty"`
+	Title        string  `json:"title"`
+	Description  *string `json:"description,omitempty"`
+	Status       string  `json:"status"`
+	Priority     string  `json:"priority"`
+	AssigneeID   *string `json:"assignee_id,omitempty"`
+	AssigneeType *string `json:"assignee_type,omitempty"`
 }
 
-// CreateIssue creates an issue ("plan"). Tolerates a bare Issue or an
-// envelope with an "issue" field, like GetIssue/PostComment.
+// CreateIssue creates an issue. Tolerates a bare Issue or an "issue" envelope.
 func (c *Client) CreateIssue(ctx context.Context, req CreateIssueRequest) (Issue, error) {
 	var raw json.RawMessage
 	if err := c.PostJSON(ctx, "/api/issues", req, &raw); err != nil {
 		return Issue{}, err
 	}
+	return decodeIssue(raw)
+}
+
+// UpdateIssue mirrors upstream PUT /api/issues/{id} (not PATCH). All three
+// fields are always sent; a nil assignee sends explicit nulls to unassign.
+func (c *Client) UpdateIssue(ctx context.Context, id string, status, priority string, assigneeID *string, assigneeType string) (Issue, error) {
+	body := map[string]any{"status": status, "priority": priority}
+	if assigneeID == nil {
+		body["assignee_id"] = nil
+		body["assignee_type"] = nil
+	} else {
+		body["assignee_id"] = *assigneeID
+		body["assignee_type"] = assigneeType
+	}
+	var raw json.RawMessage
+	if err := c.PutJSON(ctx, "/api/issues/"+url.PathEscape(id), body, &raw); err != nil {
+		return Issue{}, err
+	}
+	return decodeIssue(raw)
+}
+
+func decodeIssue(raw json.RawMessage) (Issue, error) {
 	if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 && trimmed[0] == '{' {
 		var env struct {
 			Issue *Issue `json:"issue"`
@@ -251,7 +277,60 @@ func (c *Client) CreateIssue(ctx context.Context, req CreateIssueRequest) (Issue
 	}
 	var iss Issue
 	if err := json.Unmarshal(raw, &iss); err != nil {
-		return Issue{}, fmt.Errorf("decode post issue response: %w", err)
+		return Issue{}, fmt.Errorf("decode issue response: %w", err)
 	}
 	return iss, nil
+}
+
+// Assignee is one selectable assignee: a workspace member or an agent.
+// Type is "member" or "agent" (upstream assignee_type values).
+type Assignee struct {
+	ID    string
+	Type  string
+	Label string
+}
+
+// ListAssignees fetches members (GET /api/workspaces/{id}/members) and
+// agents (GET /api/agents?workspace_id=), as upstream cmd_issue does.
+// A failed member fetch is fatal only if agents also fail; callers that
+// tolerate a partial list get the successful half plus a joined error.
+func (c *Client) ListAssignees(ctx context.Context) ([]Assignee, error) {
+	var out []Assignee
+	var errs []error
+	if c.WorkspaceID != "" {
+		var members []struct {
+			UserID string `json:"user_id"`
+			Name   string `json:"name"`
+		}
+		if err := c.GetJSON(ctx, "/api/workspaces/"+url.PathEscape(c.WorkspaceID)+"/members", &members); err != nil {
+			errs = append(errs, err)
+		} else {
+			for _, m := range members {
+				if m.UserID != "" {
+					out = append(out, Assignee{ID: m.UserID, Type: "member", Label: m.Name})
+				}
+			}
+		}
+	}
+	var agents []struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	agentPath := "/api/agents"
+	if c.WorkspaceID != "" {
+		agentPath += "?workspace_id=" + url.QueryEscape(c.WorkspaceID)
+	}
+	if err := c.GetJSON(ctx, agentPath, &agents); err != nil {
+		errs = append(errs, err)
+	} else {
+		for _, a := range agents {
+			if a.ID != "" {
+				out = append(out, Assignee{ID: a.ID, Type: "agent", Label: a.Name})
+			}
+		}
+	}
+	if len(errs) > 0 && len(out) == 0 {
+		return nil, errs[0]
+	}
+	return out, nil
 }

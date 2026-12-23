@@ -46,20 +46,20 @@ func TestPlanOpensAndEscEmptyReturns(t *testing.T) {
 
 func TestPlanTabOrderAndPicker(t *testing.T) {
 	m := planModel(t, nil, 80, newStyles(false), false)
-	for i, want := range []planField{planDesc, planStatus, planPriority, planAssignee, planTitle} {
+	// Assignee is disabled: not a Tab stop (spec §3 v1).
+	for i, want := range []planField{planDesc, planStatus, planPriority, planTitle} {
 		m, _ = send(t, m, "tab")
 		if m.plan.focus != want {
 			t.Fatalf("Tab %d focus=%v want %v", i, m.plan.focus, want)
 		}
 	}
-	m, _ = send(t, m, "shift+tab") // back to Assignee (wrap)
-	if m.plan.focus != planAssignee {
+	m, _ = send(t, m, "shift+tab") // wrap to Priority
+	if m.plan.focus != planPriority {
 		t.Fatalf("Shift+Tab wrap focus=%v", m.plan.focus)
 	}
-	m, _ = send(t, m, "shift+tab") // Priority
 	m, _ = send(t, m, "k")         // none -> low (up: idx 4 -> 3)
 	if m.plan.prioIdx != 3 || planPriorities[m.plan.prioIdx] != "low" {
-		t.Fatalf("j priority=%q", planPriorities[m.plan.prioIdx])
+		t.Fatalf("k priority=%q", planPriorities[m.plan.prioIdx])
 	}
 	m, _ = send(t, m, "shift+tab") // Status
 	m, _ = send(t, m, "down")
@@ -213,3 +213,23 @@ func TestPlanHelpSection(t *testing.T) {
 }
 
 var _ = errors.New // keep errors import for future cases
+
+func TestPlanHeights15_18_20KeepAllFields(t *testing.T) {
+	for _, h := range []int{15, 18, 20, 24} {
+		m := newModelWithPlan(fakeFetch(sampleIssues(), nil), nil, nil, nil, "", newStyles(false), false)
+		m = apply(m, tea.WindowSizeMsg{Width: 80, Height: h})
+		m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+		m, _ = send(t, m, "n")
+		v := m.View()
+		for _, want := range []string{"Title", "Description", "Status", "Priority", "Assignee"} {
+			if !strings.Contains(v, want) {
+				t.Errorf("height %d missing %q:\n%s", h, want, v)
+			}
+		}
+		for _, line := range strings.Split(v, "\n") {
+			if n := len([]rune(stripANSIForTest(line))); n > 80 {
+				t.Errorf("height %d line %d runes: %q", h, n, line)
+			}
+		}
+	}
+}

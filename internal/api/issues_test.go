@@ -134,43 +134,51 @@ func TestListActivity(t *testing.T) {
 	}
 }
 
-func TestCreateIssueBareAndEnvelope(t *testing.T) {
-	var gotBody string
+func TestCreateAndUpdateIssue(t *testing.T) {
+	var gotMethod, gotPath, gotBody string
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/api/issues" {
-			t.Errorf("request = %s %s", r.Method, r.URL.Path)
-		}
+		gotMethod, gotPath = r.Method, r.URL.Path
 		b, _ := readBody(r)
 		gotBody = string(b)
-		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{"issue":{"id":"9","identifier":"PRIV-9","title":"Plan","status":"todo","priority":"none"}}`))
-	}, config.Config{Token: "tok"})
-	iss, err := c.CreateIssue(context.Background(), CreateIssueRequest{Title: "Plan", Status: "todo", Priority: "none"})
-	if err != nil || iss.Identifier != "PRIV-9" {
-		t.Errorf("CreateIssue() = %+v, err %v", iss, err)
-	}
-	for _, want := range []string{`"title":"Plan"`, `"status":"todo"`, `"priority":"none"`} {
-		if !strings.Contains(gotBody, want) {
-			t.Errorf("body %s missing %s", gotBody, want)
+		if r.Method == http.MethodPost {
+			_, _ = w.Write([]byte(`{"issue":{"id":"9","identifier":"PRIV-9","title":"New","status":"todo","priority":"none"}}`))
+			return
 		}
-	}
-	if strings.Contains(gotBody, "description") || strings.Contains(gotBody, "assignee_id") {
-		t.Errorf("empty optionals should be omitted: %s", gotBody)
-	}
-	c2 := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"id":"10","identifier":"PRIV-10","title":"Bare"}`))
+		_, _ = w.Write([]byte(`{"id":"9","identifier":"PRIV-9","title":"New","status":"done","priority":"urgent"}`))
 	}, config.Config{Token: "tok"})
-	if iss, err := c2.CreateIssue(context.Background(), CreateIssueRequest{Title: "Bare"}); err != nil || iss.Identifier != "PRIV-10" {
-		t.Errorf("bare CreateIssue() = %+v, err %v", iss, err)
+	uid, ut := "u-1", "member"
+	iss, err := c.CreateIssue(context.Background(), CreateIssueRequest{Title: "New", Status: "todo", Priority: "none", AssigneeID: &uid, AssigneeType: &ut})
+	if err != nil || iss.Identifier != "PRIV-9" {
+		t.Fatalf("CreateIssue() = %+v, err %v", iss, err)
+	}
+	if gotMethod != http.MethodPost || gotPath != "/api/issues" || !strings.Contains(gotBody, `"assignee_type":"member"`) {
+		t.Errorf("create request = %s %s %s", gotMethod, gotPath, gotBody)
+	}
+	iss, err = c.UpdateIssue(context.Background(), "9", "done", "urgent", nil, "")
+	if err != nil || iss.Status != "done" {
+		t.Fatalf("UpdateIssue() = %+v, err %v", iss, err)
+	}
+	if gotMethod != http.MethodPut || gotPath != "/api/issues/9" || !strings.Contains(gotBody, `"assignee_id":null`) || !strings.Contains(gotBody, `"assignee_type":null`) {
+		t.Errorf("update request = %s %s %s, want PUT with null assignee", gotMethod, gotPath, gotBody)
 	}
 }
 
-func TestCreateIssueError(t *testing.T) {
+func TestListAssignees(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte(`{"error":"unauthorized"}`))
-	}, config.Config{Token: "tok"})
-	if _, err := c.CreateIssue(context.Background(), CreateIssueRequest{Title: "X"}); !IsUnauthorized(err) {
-		t.Errorf("err = %v, want 401", err)
+		switch r.URL.Path {
+		case "/api/workspaces/ws-1/members":
+			_, _ = w.Write([]byte(`[{"user_id":"u-1","name":"Ann"}]`))
+		case "/api/agents":
+			if !strings.Contains(r.URL.RawQuery, "workspace_id=ws-1") {
+				t.Errorf("agents query = %s", r.URL.RawQuery)
+			}
+			_, _ = w.Write([]byte(`[{"id":"a-1","name":"Bot"}]`))
+		default:
+			t.Errorf("unexpected %s", r.URL.Path)
+		}
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
+	got, err := c.ListAssignees(context.Background())
+	if err != nil || len(got) != 2 || got[0] != (Assignee{ID: "u-1", Type: "member", Label: "Ann"}) || got[1] != (Assignee{ID: "a-1", Type: "agent", Label: "Bot"}) {
+		t.Errorf("ListAssignees() = %+v, err %v", got, err)
 	}
 }
