@@ -7,17 +7,37 @@ type ScreenID string
 const (
 	ScreenIssues      ScreenID = "issues"
 	ScreenIssueDetail ScreenID = "issue-detail"
+	ScreenMyIssues    ScreenID = "my-issues"
+	ScreenInbox       ScreenID = "inbox"
+	ScreenChat        ScreenID = "chat"
+	ScreenAgents      ScreenID = "agents"
+	ScreenSquads      ScreenID = "squads"
+	ScreenProjects    ScreenID = "projects"
+	ScreenRuntimes    ScreenID = "runtimes"
+	ScreenAutopilots  ScreenID = "autopilots"
 )
 
 // screen is one entry in the screens registry.
 type screen struct {
-	ID    ScreenID
-	Title string
+	ID        ScreenID
+	Title     string
+	Short     string // tab-bar title at <120 cols
+	Milestone string // where the real screen arrives; "" = implemented
 }
 
+// M7.1 registers the remaining GUI views as slots; until their milestone
+// lands, a slot renders an explicit "not yet available" state.
 var registry = []screen{
-	{ID: ScreenIssues, Title: "Issues"},
-	{ID: ScreenIssueDetail, Title: "Issue detail"},
+	{ID: ScreenIssues, Title: "Issues", Short: "Issues"},
+	{ID: ScreenIssueDetail, Title: "Issue detail", Short: "Detail"},
+	{ID: ScreenMyIssues, Title: "My issues", Short: "My issues", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenInbox, Title: "Inbox", Short: "Inbox", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenChat, Title: "Chat", Short: "Chat", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenAgents, Title: "Agents", Short: "Agents", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenSquads, Title: "Squads", Short: "Squads", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenProjects, Title: "Projects", Short: "Projects", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots", Milestone: "PRIV-113 (M6)"},
 }
 
 // RegisteredScreens returns the registered screens in registration order.
@@ -33,4 +53,23 @@ func InitialScreen() ScreenID {
 		return ScreenIssues
 	}
 	return registry[0].ID
+}
+
+// screenByID looks up a registered screen; ok is false for unknown IDs.
+func screenByID(id ScreenID) (s screen, ok bool) {
+	for _, s := range registry {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return screen{}, false
+}
+
+// screenTitle returns the display title, falling back to the raw ID for
+// unknown screens so the header never goes blank.
+func screenTitle(id ScreenID) string {
+	if s, ok := screenByID(id); ok {
+		return s.Title
+	}
+	return string(id)
 }

@@ -59,8 +59,11 @@ type issuesLoadedMsg struct {
 	err    error
 }
 
-// Model is the Bubble Tea app shell. The current screen is always the
-// issue list in M3; later milestones register more screens.
+// Model is the Bubble Tea app shell: one tab bar over the registered
+// screens. Focus model: exactly one focused pane per screen — the issue
+// list, the detail feed, or a placeholder body. The tab bar is never a
+// focus target; number/Tab/click activate it and focus lands on the
+// target screen's pane. An open overlay captures focus until closed.
 type Model struct {
 	fetch FetchFunc
 	host  string
@@ -85,6 +88,12 @@ type Model struct {
 	overlay       overlayKind
 	notice        string
 	currentScreen ScreenID
+
+	states       map[ScreenID]screenState // per-screen cursor/scroll/filter
+	backStack    []ScreenID
+	forwardStack []ScreenID
+	now          func() time.Time
+	lastClick    clickMark
 
 	detailFetch DetailFetchFunc
 	postComment PostCommentFunc
@@ -138,7 +147,9 @@ func newModelWithDetail(fetch FetchFunc, detail DetailFetchFunc, post PostCommen
 		dumb:          dumb,
 		spinner:       spinner.New(),
 		loading:       true,
-		currentScreen: ScreenIssues,
+		currentScreen: InitialScreen(),
+		states:        map[ScreenID]screenState{},
+		now:           time.Now,
 		composer:      ta,
 	}
 }
@@ -199,8 +210,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m.handleKey(msg)
 	case tea.MouseMsg:
-		m.handleMouse(msg)
-		return m, nil
+		return m.handleMouse(msg)
 	default:
 		return m, nil
 	}
@@ -219,6 +229,16 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, tea.Quit
 	case matches(Keys.Help, key):
 		m.overlay = overlayHelp
+	case matches(Keys.Close, key) || matches(Keys.Back, key):
+		return m.goBack()
+	case matches(Keys.Forward, key):
+		return m.goForward()
+	case matches(Keys.Next, key):
+		return m.switchRelative(1)
+	case matches(Keys.Prev, key):
+		return m.switchRelative(-1)
+	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
+		return m.switchByNumber(int(key[0] - '0'))
 	case matches(Keys.Filter, key):
 		m.overlay = overlayFilter
 		m.filterCursor = filterOptionIndex(m.filter)
@@ -230,7 +250,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, m.fetchCmd()
 	case matches(Keys.Enter, key):
 		if filtered := m.filtered(); len(filtered) > 0 {
-			return m.openDetail(filtered[m.cursor])
+			m2, cmd := m.openDetail(filtered[m.cursor])
+			m2.backStack = append(m2.backStack, ScreenIssues)
+			return m2, cmd
 		}
 	case matches(Keys.Up, key):
 		m.move(-1)
@@ -252,6 +274,96 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	return m, nil
+}
+
+func (m *Model) saveState() {
+	if m.states == nil {
+		m.states = map[ScreenID]screenState{}
+	}
+	m.states[m.currentScreen] = screenState{cursor: m.cursor, offset: m.offset, filter: m.filter}
+}
+
+func (m *Model) restoreState() {
+	if st, ok := m.states[m.currentScreen]; ok {
+		m.cursor, m.offset, m.filter = st.cursor, st.offset, st.filter
+	}
+	m.clampCursor()
+}
+
+// enterScreen lands on id without touching history. Detail opens the
+// currently selected issue; with no selection it shows the placeholder.
+func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
+	switch id {
+	case ScreenIssueDetail:
+		if filtered := m.filtered(); len(filtered) > 0 {
+			return m.openDetail(filtered[m.cursor])
+		}
+		m.currentScreen, m.view, m.detailID = id, viewList, ""
+		return m, nil
+	case ScreenIssues:
+		m.currentScreen, m.view = id, viewList
+		m.restoreState()
+		return m, nil
+	default:
+		m.currentScreen, m.view = id, viewList
+		m.restoreState()
+		return m, nil
+	}
+}
+
+// gotoScreen switches to id, pushing history. Current/unknown IDs are no-ops.
+func (m Model) gotoScreen(id ScreenID) (Model, tea.Cmd) {
+	if id == m.currentScreen {
+		return m, nil
+	}
+	if _, ok := screenByID(id); !ok {
+		return m, nil
+	}
+	m.saveState()
+	m.backStack = append(m.backStack, m.currentScreen)
+	m.forwardStack = nil
+	return m.enterScreen(id)
+}
+
+func (m Model) switchByNumber(n int) (Model, tea.Cmd) {
+	screens := RegisteredScreens()
+	if n < 1 || n > len(screens) {
+		m.notice = fmt.Sprintf("No screen %d", n)
+		return m, nil
+	}
+	return m.gotoScreen(screens[n-1].ID)
+}
+
+func (m Model) switchRelative(delta int) (Model, tea.Cmd) {
+	screens := RegisteredScreens()
+	for i, s := range screens {
+		if s.ID == m.currentScreen {
+			return m.gotoScreen(screens[(i+delta+len(screens))%len(screens)].ID)
+		}
+	}
+	return m.gotoScreen(InitialScreen())
+}
+
+func (m Model) goBack() (Model, tea.Cmd) {
+	if len(m.backStack) == 0 {
+		return m, nil
+	}
+	m.saveState()
+	m.forwardStack = append(m.forwardStack, m.currentScreen)
+	target := m.backStack[len(m.backStack)-1]
+	m.backStack = m.backStack[:len(m.backStack)-1]
+	return m.enterScreen(target)
+}
+
+func (m Model) goForward() (Model, tea.Cmd) {
+	if len(m.forwardStack) == 0 {
+		return m, nil
+	}
+	m.saveState()
+	m.backStack = append(m.backStack, m.currentScreen)
+	target := m.forwardStack[len(m.forwardStack)-1]
+	m.forwardStack = m.forwardStack[:len(m.forwardStack)-1]
+	return m.enterScreen(target)
 }
 
 func (m *Model) move(delta int) {
@@ -313,21 +425,199 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) handleMouse(msg tea.MouseMsg) {
+func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
+	// Right button, motion and releases are no-ops.
+	if msg.Action != tea.MouseActionPress {
+		return m, nil
+	}
 	if m.overlay != overlayNone {
+		m.handleOverlayMouse(msg)
+		return m, nil
+	}
+	if msg.Button == tea.MouseButtonWheelUp {
+		if m.currentScreen == ScreenIssues && m.view == viewList {
+			m.move(-1)
+		}
+		return m, nil
+	}
+	if msg.Button == tea.MouseButtonWheelDown {
+		if m.currentScreen == ScreenIssues && m.view == viewList {
+			m.move(1)
+		}
+		return m, nil
+	}
+	if msg.Button != tea.MouseButtonLeft {
+		return m, nil
+	}
+	if msg.Y <= 0 || (m.height > 0 && msg.Y >= m.height-1) {
+		return m, nil // header / footer
+	}
+	if m.showTabBar() && msg.Y == 1 {
+		for _, r := range m.tabRects() {
+			if msg.X >= r.x0 && msg.X < r.x1 {
+				return m.gotoScreen(r.id)
+			}
+		}
+		return m, nil
+	}
+	if m.currentScreen != ScreenIssues || m.view != viewList {
+		return m, nil // detail / placeholder bodies: no actionable rows
+	}
+	idx := m.offset + msg.Y - m.bodyTop()
+	if idx < 0 || idx >= len(m.filtered()) {
+		return m, nil
+	}
+	double := m.lastClick.screen == m.currentScreen && m.lastClick.row == idx &&
+		m.now().Sub(m.lastClick.at) <= 500*time.Millisecond
+	m.lastClick = clickMark{screen: m.currentScreen, row: idx, at: m.now()}
+	if m.cursor != idx {
+		m.cursor, m.notice = idx, ""
+		m.ensureVisible()
+	}
+	if double && len(m.filtered()) > 0 {
+		m2, cmd := m.openDetail(m.filtered()[idx])
+		m2.backStack = append(m2.backStack, ScreenIssues)
+		return m2, cmd
+	}
+	return m, nil
+}
+
+func (m *Model) handleOverlayMouse(msg tea.MouseMsg) {
+	if msg.Button != tea.MouseButtonLeft || m.overlay != overlayFilter {
 		return
 	}
-	switch {
-	case msg.Button == tea.MouseButtonWheelUp:
-		m.move(-1)
-	case msg.Button == tea.MouseButtonWheelDown:
-		m.move(1)
-	case msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft:
-		if idx := m.offset + msg.Y - 1; idx >= 0 && idx < len(m.filtered()) {
-			m.cursor, m.notice = idx, ""
-			m.ensureVisible()
+	idx := msg.Y - m.bodyTop() - 2
+	if idx < 0 || idx >= len(filterOptions()) {
+		return
+	}
+	double := m.lastClick.screen == ScreenIssues && m.lastClick.row == idx &&
+		m.now().Sub(m.lastClick.at) <= 500*time.Millisecond
+	m.lastClick = clickMark{screen: ScreenIssues, row: idx, at: m.now()}
+	m.filterCursor = idx
+	if double {
+		m.filter = filterOptions()[idx].value
+		m.overlay, m.cursor, m.offset = overlayNone, 0, 0
+	}
+}
+
+// bodyTop is the Y of the first body row.
+func (m Model) bodyTop() int {
+	if m.showTabBar() {
+		return 2
+	}
+	return 1
+}
+
+// showTabBar: per M7.0 §2, 40 cols shows only the header title.
+func (m Model) showTabBar() bool { return m.width > 40 }
+
+func (m Model) tabLabel(s screen) string {
+	if m.width < 120 && s.Short != "" {
+		return s.Short
+	}
+	return s.Title
+}
+
+// visibleTabs returns the tabs that fit in m.width, anchored on the
+// current screen and expanded outward. Compact form fits all ten at 80.
+func (m Model) visibleTabs() []screen {
+	screens := RegisteredScreens()
+	padded := m.width >= 120
+	segW := func(s screen) int {
+		w := len([]rune(m.tabLabel(s)))
+		if padded {
+			w += 2
+		}
+		return w
+	}
+	total := len(screens) - 1
+	for _, s := range screens {
+		total += segW(s)
+	}
+	if total <= m.width {
+		return screens
+	}
+	cur := 0
+	for i, s := range screens {
+		if s.ID == m.currentScreen {
+			cur = i
+			break
 		}
 	}
+	lo, hi, used := cur, cur, segW(screens[cur])
+	for used < m.width {
+		if hi+1 < len(screens) && used+1+segW(screens[hi+1]) <= m.width {
+			hi++
+			used += 1 + segW(screens[hi])
+			continue
+		}
+		if lo-1 >= 0 && used+1+segW(screens[lo-1]) <= m.width {
+			lo--
+			used += 1 + segW(screens[lo])
+			continue
+		}
+		break
+	}
+	return screens[lo : hi+1]
+}
+
+// tabRect is one clickable tab segment in the rendered tab bar.
+type tabRect struct {
+	id     ScreenID
+	x0, x1 int // rune range [x0, x1) in the plain (unstyled) row
+}
+
+func (m Model) tabRects() []tabRect {
+	var rects []tabRect
+	x := 0
+	for i, s := range m.visibleTabs() {
+		seg := m.tabLabel(s)
+		if m.width >= 120 {
+			seg = " " + seg + " "
+		}
+		if i > 0 {
+			seg = "│" + seg
+		}
+		rects = append(rects, tabRect{id: s.ID, x0: x, x1: x + len([]rune(seg))})
+		x += len([]rune(seg))
+	}
+	return rects
+}
+
+// renderTabBar styles only the active segment, so ANSI codes never shift
+// the X positions tabRects computes.
+func (m Model) renderTabBar(width int) string {
+	parts := make([]string, 0, len(m.visibleTabs()))
+	for _, s := range m.visibleTabs() {
+		seg := m.tabLabel(s)
+		if m.width >= 120 {
+			seg = " " + seg + " "
+		}
+		if s.ID == m.currentScreen {
+			parts = append(parts, m.st.selected.Render(seg))
+		} else {
+			parts = append(parts, seg)
+		}
+	}
+	return joinStrings(parts, "│")
+}
+
+// placeholderBodyLines is the explicit state for registered but
+// unimplemented screens — and for unknown IDs, which must never blank.
+func (m Model) placeholderBodyLines() []string {
+	s, ok := screenByID(m.currentScreen)
+	if !ok {
+		return []string{
+			fmt.Sprintf("Unknown screen: %s.", m.currentScreen),
+			"Press 1-9 or Tab to switch to a registered screen.",
+		}
+	}
+	lines := []string{fmt.Sprintf("Not yet available: %s.", s.Title)}
+	if s.Milestone != "" {
+		lines = append(lines, fmt.Sprintf("This screen arrives in %s.", s.Milestone))
+	}
+	lines = append(lines, "Press 1-9 or Tab to switch screens · b to go back.")
+	return lines
 }
 
 // filtered returns issues matching the current status filter.
@@ -356,10 +646,14 @@ func (m *Model) clampCursor() {
 
 // pageSize is the viewport height used for PgUp/PgDn.
 func (m Model) pageSize() int {
-	if m.height > 2 {
-		return m.height - 2
+	body := m.height - 2
+	if m.showTabBar() {
+		body--
 	}
-	return 1
+	if body < 1 {
+		return 1
+	}
+	return body
 }
 
 func (m *Model) ensureVisible() {
@@ -423,22 +717,32 @@ func (m Model) View() string {
 	}
 	header := m.renderHeader(width)
 	footer := m.renderFooter(width)
-	if height <= 2 {
+	chrome := 2 // header + footer
+	if m.showTabBar() {
+		chrome++
+	}
+	if height <= chrome {
 		return header + "\n" + footer
 	}
-	body := m.renderBody(width, height-2)
+	var out string
+	if m.showTabBar() {
+		out = header + "\n" + m.renderTabBar(width) + "\n"
+	} else {
+		out = header + "\n"
+	}
+	body := m.renderBody(width, height-chrome)
 	if m.view == viewDetail && (m.detailMode == detailComposer || m.detailMode == detailDiscard) && height > 5 {
 		// Composer sits above the footer; shrink the body by its height.
 		composer := m.composer.View()
 		if body != "" {
-			body = joinLines(m.detailBodyLines(width, height-2-composerHeight()))
+			body = joinLines(m.detailBodyLines(width, height-chrome-composerHeight()))
 		}
-		return header + "\n" + body + "\n" + composer + "\n" + footer
+		return out + body + "\n" + composer + "\n" + footer
 	}
 	if body == "" {
-		return header + "\n" + footer
+		return out + footer
 	}
-	return header + "\n" + body + "\n" + footer
+	return out + body + "\n" + footer
 }
 
 func (m Model) renderHeader(width int) string {
@@ -457,11 +761,11 @@ func (m Model) renderHeader(width int) string {
 	}
 	var line string
 	if width < 40 {
-		line = "multicatui — Issues"
+		line = "multicatui — " + screenTitle(m.currentScreen)
 	} else if m.host != "" {
-		line = fmt.Sprintf("multicatui — Issues · host: %s · status: %s", m.host, m.statusText())
+		line = fmt.Sprintf("multicatui — %s · host: %s · status: %s", screenTitle(m.currentScreen), m.host, m.statusText())
 	} else {
-		line = fmt.Sprintf("multicatui — Issues · status: %s", m.statusText())
+		line = fmt.Sprintf("multicatui — %s · status: %s", screenTitle(m.currentScreen), m.statusText())
 	}
 	return m.st.header.Render(truncateRunes(line, width))
 }
@@ -482,14 +786,16 @@ func (m Model) renderFooter(width int) string {
 			line = "Refreshing… · " + footerText()
 		case m.notice != "":
 			line = m.notice
+		case m.currentScreen != ScreenIssues:
+			line = placeholderFooterText()
 		default:
 			line = footerText()
 		}
 	}
-	if m.view == viewList && m.overlay == overlayNone && m.filter != "" {
+	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone && m.filter != "" {
 		line += fmt.Sprintf(" · Filter: %s · %d issues", m.filter, len(m.filtered()))
 	}
-	if m.view == viewList && m.overlay == overlayNone && len(m.issues) >= api.DefaultIssueLimit {
+	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone && len(m.issues) >= api.DefaultIssueLimit {
 		line += fmt.Sprintf(" · Showing first %d issues", api.DefaultIssueLimit)
 	}
 	return m.st.footer.Render(truncateRunes(line, width))
@@ -506,6 +812,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.helpLines()
 	case m.overlay == overlayFilter:
 		lines = m.filterOverlayLines()
+	case m.currentScreen != ScreenIssues:
+		lines = m.placeholderBodyLines()
 	default:
 		lines = m.listBodyLines(width, height)
 	}
@@ -666,4 +974,19 @@ func joinLines(lines []string) string {
 		out += l
 	}
 	return out
+}
+
+// screenState is the preserved per-screen list state (cursor/scroll/filter).
+type screenState struct {
+	cursor int
+	offset int
+	filter string
+}
+
+// clickMark records the last single press for double-click detection.
+// Double-click is per spec "the same row", so X is not compared.
+type clickMark struct {
+	screen ScreenID
+	row    int
+	at     time.Time
 }
