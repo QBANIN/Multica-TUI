@@ -129,3 +129,41 @@ func TestBannerStaleData(t *testing.T) {
 		t.Errorf("stale banner wrong:\n%s", v)
 	}
 }
+
+func TestCreateTitleTypesJK(t *testing.T) {
+	m := writeModel(t, nil, nil)
+	m, cmd := send(t, m, "n")
+	m = apply(m, cmd())
+	for _, k := range []string{"k", "j"} {
+		m, _ = send(t, m, k)
+	}
+	if m.formTitle.Value() != "kj" || m.formFocus != 0 {
+		t.Errorf("j/k in Title: value=%q focus=%d, want kj/0", m.formTitle.Value(), m.formFocus)
+	}
+	// Arrows still move field in Title.
+	m, _ = send(t, m, "down")
+	if m.formFocus != 1 {
+		t.Errorf("down in Title: focus=%d, want 1", m.formFocus)
+	}
+}
+
+func TestBannerText(t *testing.T) {
+	cases := []struct {
+		err     error
+		want    string
+		hasData bool
+		updated string
+	}{
+		{&api.APIError{StatusCode: 401}, "Session expired", false, ""},
+		{&api.APIError{StatusCode: 401, IsTaskToken: true}, "Task token expired (mat_…", false, ""},
+		{&api.APIError{StatusCode: 404}, "! Not found (404).", false, ""},
+		{&api.APIError{StatusCode: 500, Message: "boom"}, "! boom (500)", false, ""},
+		{errors.New("dial"), "Offline — showing last-known data (updated 2026-12-23)", true, "2026-12-23"},
+		{errors.New("dial"), "Offline — no data yet", false, ""},
+	}
+	for _, tc := range cases {
+		if got := bannerText(tc.err, tc.hasData, tc.updated); !strings.Contains(got, tc.want) {
+			t.Errorf("bannerText(%v, %v) = %q, want %q", tc.err, tc.hasData, got, tc.want)
+		}
+	}
+}

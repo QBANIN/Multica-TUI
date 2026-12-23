@@ -38,11 +38,7 @@ func (m Model) assigneesCmd() tea.Cmd {
 }
 
 func (m Model) applyAssigneesLoaded(msg assigneesLoadedMsg) (Model, tea.Cmd) {
-	if msg.err != nil {
-		m.assigneeErr = msg.err
-		return m, nil
-	}
-	m.assignees, m.assigneeErr = msg.assignees, nil
+	m.assignees, m.assigneeErr = msg.assignees, msg.err
 	if m.detailMode == detailEdit && m.detailIssue.AssigneeID != nil && *m.detailIssue.AssigneeID != "" {
 		found := false
 		for i, a := range m.assignees {
@@ -129,14 +125,14 @@ func (m Model) handleCreateKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 		m.formErr, m.formSubmitting = nil, true
 		return m, m.createCmd()
-	case key == "tab":
+	case matches(Keys.FormNext, key):
 		m.formFocus = (m.formFocus + 1) % 5
 		m.focusFormField()
-	case key == "shift+tab":
+	case matches(Keys.FormPrev, key):
 		m.formFocus = (m.formFocus + 4) % 5
 		m.focusFormField()
-	case m.formFocus <= 1 && matches(Keys.Up, key):
-		// Title: up/down move field; description: textarea cursor (below).
+	// Text fields: arrows only — j/k must type in Title/Description.
+	case m.formFocus <= 1 && key == "up":
 		if m.formFocus == 0 {
 			m.formFocus = 4
 			m.focusFormField()
@@ -145,7 +141,7 @@ func (m Model) handleCreateKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.formDesc, cmd = m.formDesc.Update(msg)
 			return m, cmd
 		}
-	case m.formFocus <= 1 && matches(Keys.Down, key):
+	case m.formFocus <= 1 && key == "down":
 		if m.formFocus == 0 {
 			m.formFocus = 1
 			m.focusFormField()
@@ -154,6 +150,8 @@ func (m Model) handleCreateKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.formDesc, cmd = m.formDesc.Update(msg)
 			return m, cmd
 		}
+	case m.formFocus >= 2 && key == "r" && m.assigneeErr != nil:
+		return m, m.assigneesCmd()
 	case m.formFocus >= 2 && (matches(Keys.Up, key) || key == "k"):
 		m.cycleFormSelector(-1)
 	case m.formFocus >= 2 && (matches(Keys.Down, key) || key == "j"):
@@ -249,8 +247,6 @@ func (m Model) createFooter(width int) string {
 		line = "Discard draft? y/n"
 	case m.formSubmitting:
 		line = "Creating…"
-	case m.formErr != nil:
-		line = "! " + m.formErr.Error()
 	case width < 40:
 		line = "Ctrl+S submit · Esc cancel"
 	default:
@@ -352,9 +348,9 @@ func (m Model) handleEditKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.Send, key) || matches(Keys.Enter, key):
 		m.editErr, m.editSaving = nil, true
 		return m, m.updateCmd()
-	case key == "tab":
+	case matches(Keys.FormNext, key):
 		m.editFocus = (m.editFocus + 1) % 3
-	case key == "shift+tab":
+	case matches(Keys.FormPrev, key):
 		m.editFocus = (m.editFocus + 2) % 3
 	case matches(Keys.Up, key) || key == "k":
 		m.cycleEditSelector(-1)
@@ -416,6 +412,11 @@ func (m Model) applyIssueUpdated(msg issueUpdatedMsg) (Model, tea.Cmd) {
 	}
 	if msg.issue.ID != "" {
 		m.detailIssue = msg.issue
+		for i := range m.issues {
+			if m.issues[i].ID == msg.issue.ID {
+				m.issues[i] = msg.issue
+			}
+		}
 	}
 	m.detailMode = detailBrowse
 	m.editErr = nil

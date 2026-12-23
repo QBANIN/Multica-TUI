@@ -174,6 +174,7 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 	ta.ShowLineNumbers = false
 	ti := textinput.New()
 	ti.Placeholder = "Title"
+	ti.Prompt = "" // label is rendered by createBodyLines
 	ti.CharLimit = 0
 	fd := textarea.New()
 	fd.Placeholder = "Description (optional)"
@@ -251,9 +252,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.err = nil
 		m.cursor, m.offset = 0, 0
 		if m.selectCreatedID != "" {
+			m.filter = "" // cursor is an index into the unfiltered list
 			for i, iss := range m.issues {
 				if iss.ID == m.selectCreatedID {
-					m.cursor, m.offset = i, 0
+					m.cursor = i
+					m.ensureVisible()
 					break
 				}
 			}
@@ -555,7 +558,7 @@ func (m Model) bannerLine(width int) string {
 			}
 		}
 	case viewCreate:
-		err, hasData = m.assigneeErr, true
+		err, hasData = m.assigneeErr, len(m.assignees) > 0
 	default:
 		if m.fetched && len(m.issues) > 0 {
 			err, hasData = m.err, true

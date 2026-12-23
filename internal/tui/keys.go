@@ -21,6 +21,8 @@ type KeyMap struct {
 	Send       []string // composer/form: send (Ctrl+S)
 	NewIssue   []string // list: open create form (n)
 	EditIssue  []string // detail: open edit bar (e)
+	FormNext   []string // form/edit: next field (Tab)
+	FormPrev   []string // form/edit: previous field (Shift+Tab)
 }
 
 var Keys = KeyMap{
@@ -42,6 +44,8 @@ var Keys = KeyMap{
 	Send:       []string{"ctrl+s"},
 	NewIssue:   []string{"n"},
 	EditIssue:  []string{"e"},
+	FormNext:   []string{"tab"},
+	FormPrev:   []string{"shift+tab"},
 }
 
 func matches(keys []string, s string) bool {
