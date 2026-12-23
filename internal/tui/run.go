@@ -32,8 +32,11 @@ func Run(cfg config.Config) error {
 		activity, actErr := client.ListActivity(ctx, id, api.DefaultIssueLimit)
 		return Detail{Issue: iss, Comments: comments, Activity: activity, ActivityErr: actErr != nil}, nil
 	}
-	post := func(ctx context.Context, id, body string) (api.Comment, error) {
-		return client.PostComment(ctx, id, body)
+	post := func(ctx context.Context, id, body string, ids []string) (api.Comment, error) {
+		return client.PostCommentWithAttachments(ctx, id, body, ids)
+	}
+	upload := func(ctx context.Context, path, id string) (api.Attachment, error) {
+		return client.UploadFile(ctx, path, api.UploadOptions{IssueID: id})
 	}
 	// All-motion mouse: the M7.1 map needs presses, double-clicks and the
 	// wheel; TERM=dumb terminals get no mouse at all.
@@ -41,6 +44,6 @@ func Run(cfg config.Config) error {
 	if os.Getenv("TERM") != "dumb" {
 		opts = append(opts, tea.WithMouseAllMotion())
 	}
-	_, err = tea.NewProgram(NewModelWithDetail(fetch, detail, post, cfg.ServerURL), opts...).Run()
+	_, err = tea.NewProgram(NewModelWithDetail(fetch, detail, post, cfg.ServerURL).WithUpload(upload, ClipboardImagePath), opts...).Run()
 	return err
 }

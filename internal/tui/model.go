@@ -29,7 +29,13 @@ type FetchFunc func(ctx context.Context) ([]api.Issue, error)
 type DetailFetchFunc func(ctx context.Context, issueID string) (Detail, error)
 
 // PostCommentFunc posts a comment and returns the created one.
-type PostCommentFunc func(ctx context.Context, issueID, body string) (api.Comment, error)
+type PostCommentFunc func(ctx context.Context, issueID, body string, attachmentIDs []string) (api.Comment, error)
+
+// UploadFunc uploads one local file for an issue; injected for tests.
+type UploadFunc func(ctx context.Context, path, issueID string) (api.Attachment, error)
+
+// ClipboardFunc returns a temp-file path holding a clipboard image.
+type ClipboardFunc func() (string, error)
 
 type viewKind int
 
@@ -119,6 +125,15 @@ type Model struct {
 	detailOffset     int // first rendered feed line (viewport)
 	detailMode       detailMode
 	composer         textarea.Model
+	attach           ComposerState
+	upload           UploadFunc
+	clipboard        ClipboardFunc
+	picker           bool
+	pickerDir        string
+	pickerCursor     int
+	pickerEntries    []pickerEntry
+	chipFocus        bool
+	uploading        bool
 	posting          bool
 	postErr          error
 }
@@ -157,7 +172,17 @@ func newModelWithDetail(fetch FetchFunc, detail DetailFetchFunc, post PostCommen
 		states:        map[ScreenID]screenState{},
 		now:           time.Now,
 		composer:      ta,
+		clipboard:     ClipboardImagePath,
 	}
+}
+
+// WithUpload returns m with injected upload/clipboard functions (run.go).
+func (m Model) WithUpload(u UploadFunc, cb ClipboardFunc) Model {
+	m.upload, m.clipboard = u, cb
+	if m.clipboard == nil {
+		m.clipboard = ClipboardImagePath
+	}
+	return m
 }
 
 func (m Model) Init() tea.Cmd {
@@ -210,7 +235,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyDetailLoaded(msg)
 	case commentPostedMsg:
 		return m.applyCommentPosted(msg)
+	case attachmentUploadedMsg:
+		return m.applyAttachmentUploaded(msg)
 	case tea.KeyMsg:
+		// Bracketed paste (bubbletea v1: KeyMsg{Paste:true}, enabled by
+		// default) must be handled before any key dispatch so pasted
+		// q/Ctrl+C/Enter never execute as commands.
+		if msg.Paste && m.view == viewDetail && m.detailMode == detailComposer && !m.picker {
+			return m.handlePaste(string(msg.Runes))
+		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
 		}
@@ -515,8 +548,40 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		}
 		return m, nil
 	}
+	if m.view == viewDetail {
+		// Composer area: textarea is the 3 rows above the footer.
+		if m.height > 5 && msg.Y >= m.height-4 {
+			if m.detailMode == detailBrowse {
+				m.composer.SetValue("")
+				m.attach.Reset()
+				m.composer.Focus()
+				m.detailMode = detailComposer
+			}
+			return m, nil
+		}
+		if m.detailMode == detailComposer && len(m.attach.Chips) > 0 && m.height > 5 && msg.Y == m.height-5 {
+			// Chip row: select by horizontal position, double-click removes.
+			x := 0
+			for i, ch := range m.attach.Chips {
+				w := len([]rune(ch.Label()))
+				if msg.X < x+w {
+					m.chipFocus = true
+					m.attach.ChipCursor = i
+					double := m.lastClick.screen == ScreenIssueDetail && m.lastClick.row == i &&
+						m.now().Sub(m.lastClick.at) <= 500*time.Millisecond
+					m.lastClick = clickMark{screen: ScreenIssueDetail, row: i, at: m.now()}
+					if double {
+						m.attach.Remove(i)
+					}
+					return m, nil
+				}
+				x += w + 2
+			}
+		}
+		return m, nil
+	}
 	if m.currentScreen != ScreenIssues || m.view != viewList {
-		return m, nil // detail / placeholder bodies: no actionable rows
+		return m, nil // placeholder bodies: no actionable rows
 	}
 	idx := m.offset + msg.Y - m.bodyTop()
 	if idx < 0 || idx >= len(m.filtered()) {
@@ -787,10 +852,24 @@ func (m Model) View() string {
 	}
 	body := m.renderBody(width, height-chrome)
 	if m.view == viewDetail && (m.detailMode == detailComposer || m.detailMode == detailDiscard) && height > 5 {
-		// Composer sits above the footer; shrink the body by its height.
+		// Chips + picker sit above the textarea; shrink the body by
+		// the composer height plus the chip/picker rows.
+		extra := 0
+		if len(m.attach.Chips) > 0 {
+			extra++
+		}
+		if m.picker {
+			extra += len(m.pickerEntries) + 1
+			if extra > 10 {
+				extra = 10
+			}
+		}
 		composer := m.composer.View()
+		if extra > 0 {
+			composer = m.composerBlock(width) + "\n" + composer
+		}
 		if body != "" {
-			body = joinLines(m.detailBodyLines(width, height-chrome-composerHeight()))
+			body = joinLines(m.detailBodyLines(width, height-chrome-composerHeight()-extra))
 		}
 		return out + body + "\n" + composer + "\n" + footer
 	}
