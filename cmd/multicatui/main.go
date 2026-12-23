@@ -7,6 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/QBANIN/multicatui/internal/config"
+	"github.com/QBANIN/multicatui/internal/tui"
 	"github.com/QBANIN/multicatui/internal/version"
 )
 
@@ -27,6 +29,21 @@ func newRootCmd() *cobra.Command {
 		Long: "multicatui is a keyboard-first terminal client for the Multica " +
 			"team workspace for coding agents (issues, agents, squads, " +
 			"projects, chat and runs).",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if stat, err := os.Stdout.Stat(); err != nil || stat.Mode()&os.ModeCharDevice == 0 {
+				return cmd.Help()
+			}
+			cfg, err := config.LoadConfig(config.Flags{
+				ServerURL:   serverURL,
+				Token:       token,
+				WorkspaceID: workspace,
+			})
+			if err != nil {
+				return err
+			}
+			return tui.Run(cfg)
+		},
 	}
 	root.PersistentFlags().StringVar(&serverURL, "server-url", "", "Multica server URL (env: MULTICA_SERVER_URL)")
 	root.PersistentFlags().StringVar(&token, "token", "", "API token (env: MULTICA_TOKEN)")
