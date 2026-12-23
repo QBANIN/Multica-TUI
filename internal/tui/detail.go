@@ -3,6 +3,8 @@ package tui
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -40,6 +42,8 @@ func (m Model) openDetail(iss api.Issue) (Model, tea.Cmd) {
 	m.detailTab, m.detailCursor, m.detailOffset = 0, 0, 0
 	m.posting, m.postErr = false, nil
 	m.notice = ""
+	m.attach.Reset()
+	m.picker, m.uploading, m.chipFocus = false, false, false
 	m.composer.Blur()
 	return m, m.detailCmd()
 }
@@ -55,15 +59,200 @@ func (m Model) detailCmd() tea.Cmd {
 	}
 }
 
-func (m Model) postCmd(body string) tea.Cmd {
+func (m Model) postCmd(body string, ids []string) tea.Cmd {
 	post, id := m.postComment, m.detailID
 	return func() tea.Msg {
 		if post == nil {
 			return commentPostedMsg{err: fmt.Errorf("no post function")}
 		}
-		c, err := post(context.Background(), id, body)
+		c, err := post(context.Background(), id, body, ids)
 		return commentPostedMsg{comment: c, err: err}
 	}
+}
+
+type attachmentUploadedMsg struct {
+	index int
+	att   api.Attachment
+	err   error
+}
+
+func (m Model) uploadNextCmd() tea.Cmd {
+	idx := m.attach.NextPending()
+	if idx < 0 {
+		return nil
+	}
+	up, path, id := m.upload, m.attach.Chips[idx].Path, m.detailID
+	return func() tea.Msg {
+		if up == nil {
+			return attachmentUploadedMsg{index: idx, err: fmt.Errorf("no upload function")}
+		}
+		att, err := up(context.Background(), path, id)
+		return attachmentUploadedMsg{index: idx, att: att, err: err}
+	}
+}
+
+func (m Model) applyAttachmentUploaded(msg attachmentUploadedMsg) (Model, tea.Cmd) {
+	if msg.index < 0 || msg.index >= len(m.attach.Chips) {
+		return m, nil
+	}
+	if msg.err != nil {
+		m.attach.Chips[msg.index].Status = chipFailed
+		m.uploading = false
+		m.notice = "Upload failed: " + msg.err.Error()
+		return m, nil
+	}
+	m.attach.Chips[msg.index].Attachment = msg.att
+	if msg.att.ContentType != "" {
+		m.attach.Chips[msg.index].ContentType = msg.att.ContentType
+	}
+	if msg.att.SizeBytes > 0 {
+		m.attach.Chips[msg.index].Size = msg.att.SizeBytes
+	}
+	m.attach.Chips[msg.index].Status = chipUploaded
+	if strings.HasPrefix(filepath.Base(m.attach.Chips[msg.index].Path), "multicatui-clipboard-") {
+		_ = os.Remove(m.attach.Chips[msg.index].Path)
+	}
+	if next := m.uploadNextCmd(); next != nil {
+		return m, next
+	}
+	m.uploading = false
+	m.posting, m.notice, m.postErr = true, "", nil
+	return m, m.postCmd(m.composer.Value(), m.attach.AttachmentIDs())
+}
+
+// sendComposer blocks empty sends, uploads chips sequentially, then posts.
+func (m Model) sendComposer() (Model, tea.Cmd) {
+	if m.attach.Empty(m.composer.Value()) {
+		m.notice = "Nothing to send: comment is empty and no attachments."
+		return m, nil
+	}
+	if cmd := m.uploadNextCmd(); cmd != nil {
+		m.uploading, m.notice, m.postErr = true, "", nil
+		for i := range m.attach.Chips {
+			if m.attach.Chips[i].Status == chipFailed {
+				m.attach.Chips[i].Status = chipPending
+			}
+		}
+		return m, cmd
+	}
+	m.posting, m.notice, m.postErr = true, "", nil
+	return m, m.postCmd(m.composer.Value(), m.attach.AttachmentIDs())
+}
+
+// handlePaste inserts pasted text verbatim, or attaches a single-line
+// existing file path instead of text.
+func (m Model) handlePaste(s string) (Model, tea.Cmd) {
+	if p, ok := SingleFilePath(s); ok {
+		if err := m.attach.Add(p); err != nil {
+			m.notice = err.Error()
+		} else {
+			m.notice = ""
+		}
+		return m, nil
+	}
+	m.composer.InsertString(s)
+	return m, nil
+}
+
+func (m Model) addChip(path string) (Model, tea.Cmd) {
+	if err := m.attach.Add(path); err != nil {
+		m.notice = err.Error()
+	} else {
+		m.notice = ""
+	}
+	return m, nil
+}
+
+func (m Model) cancelComposer() (Model, tea.Cmd) {
+	if m.attach.Empty(m.composer.Value()) {
+		m.detailMode = detailBrowse
+		m.composer.Blur()
+	} else {
+		m.detailMode = detailDiscard
+	}
+	return m, nil
+}
+
+// discardComposer clears the draft and deletes any chips already
+// uploaded, so a cancelled send does not orphan server attachments.
+func (m Model) discardComposer() (Model, tea.Cmd) {
+	var uploaded []string
+	for _, ch := range m.attach.Chips {
+		if ch.Status == chipUploaded && ch.Attachment.ID != "" {
+			uploaded = append(uploaded, ch.Attachment.ID)
+		}
+	}
+	m.attach.Reset()
+	m.detailMode = detailBrowse
+	m.composer.Blur()
+	if m.deleteAttachment == nil || len(uploaded) == 0 {
+		return m, nil
+	}
+	del := m.deleteAttachment
+	return m, func() tea.Msg {
+		for _, id := range uploaded {
+			_ = del(context.Background(), id)
+		}
+		return nil
+	}
+}
+
+func (m Model) openPicker() (Model, tea.Cmd) {
+	dir := m.pickerDir
+	if dir == "" {
+		dir, _ = os.UserHomeDir()
+	}
+	entries, err := ListPicker(dir)
+	if err != nil {
+		m.notice = "Picker: " + err.Error()
+		return m, nil
+	}
+	m.picker, m.pickerDir, m.pickerEntries, m.pickerCursor = true, dir, entries, 0
+	return m, nil
+}
+
+func (m Model) handlePickerKey(key string) (Model, tea.Cmd) {
+	switch key {
+	case "esc", "ctrl+c":
+		m.picker = false
+	case "up", "k":
+		if m.pickerCursor > 0 {
+			m.pickerCursor--
+		}
+	case "down", "j":
+		if m.pickerCursor < len(m.pickerEntries)-1 {
+			m.pickerCursor++
+		}
+	case "g", "home":
+		m.pickerCursor = 0
+	case "G", "end":
+		m.pickerCursor = len(m.pickerEntries) - 1
+	case "h", "backspace", "left":
+		if parent := filepath.Dir(m.pickerDir); parent != m.pickerDir {
+			return m.openPickerAt(parent)
+		}
+	case "enter":
+		if m.pickerCursor < 0 || m.pickerCursor >= len(m.pickerEntries) {
+			return m, nil
+		}
+		ent := m.pickerEntries[m.pickerCursor]
+		if ent.IsDir {
+			return m.openPickerAt(ent.Path)
+		}
+		m.picker = false
+		return m.addChip(ent.Path)
+	}
+	return m, nil
+}
+
+func (m Model) openPickerAt(dir string) (Model, tea.Cmd) {
+	entries, err := ListPicker(dir)
+	if err != nil {
+		m.notice = "Picker: " + err.Error()
+		return m, nil
+	}
+	m.picker, m.pickerDir, m.pickerEntries, m.pickerCursor = true, dir, entries, 0
+	return m, nil
 }
 
 func (m Model) applyDetailLoaded(msg detailLoadedMsg) (Model, tea.Cmd) {
@@ -105,6 +294,7 @@ func (m Model) applyCommentPosted(msg commentPostedMsg) (Model, tea.Cmd) {
 	m.detailCursor = len(m.comments) - 1
 	m.detailMode = detailBrowse
 	m.postErr, m.notice = nil, ""
+	m.attach.Reset()
 	m.composer.Blur()
 	m.clampDetailCursor()
 	return m, nil
@@ -119,8 +309,7 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		switch key {
 		case "y":
 			m.composer.SetValue("")
-			m.detailMode = detailBrowse
-			m.composer.Blur()
+			return m.discardComposer()
 		case "n":
 			m.detailMode = detailComposer
 			m.composer.Focus()
@@ -133,26 +322,65 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.detailMode == detailEdit {
 		return m.handleEditKey(msg)
 	}
-	if m.posting {
-		return m, nil // Ctrl+S / Esc / Ctrl+C ignored while posting
+	if m.posting || m.uploading {
+		return m, nil // Ctrl+S / Esc / Ctrl+C ignored while posting/uploading
 	}
 	if m.detailMode == detailComposer {
-		switch {
-		case matches(Keys.Send, key):
-			if strings.TrimSpace(m.composer.Value()) == "" {
-				m.notice = "Comment is empty."
-				return m, nil
-			}
-			m.posting, m.notice, m.postErr = true, "", nil
-			return m, m.postCmd(m.composer.Value())
-		case matches(Keys.Close, key) || key == "ctrl+c":
-			if strings.TrimSpace(m.composer.Value()) == "" {
-				m.detailMode = detailBrowse
-				m.composer.Blur()
-			} else {
-				m.detailMode = detailDiscard
+		if m.picker {
+			return m.handlePickerKey(key)
+		}
+		if m.chipFocus {
+			switch key {
+			case "esc":
+				m.chipFocus = false
+			case "up", "k":
+				if m.attach.ChipCursor > 0 {
+					m.attach.ChipCursor--
+				}
+			case "down", "j":
+				if m.attach.ChipCursor < len(m.attach.Chips)-1 {
+					m.attach.ChipCursor++
+				}
+			case "x", "delete":
+				m.attach.Remove(m.attach.ChipCursor)
+				m.notice = ""
+			case "alt+left":
+				m.attach.Move(m.attach.ChipCursor, -1)
+			case "alt+right":
+				m.attach.Move(m.attach.ChipCursor, 1)
+			default:
+				m.chipFocus = false
 			}
 			return m, nil
+		}
+		switch {
+		case matches(Keys.Send, key) || key == "ctrl+enter":
+			return m.sendComposer()
+		case matches(Keys.Close, key) || key == "ctrl+c":
+			return m.cancelComposer()
+		case key == "ctrl+a":
+			return m.openPicker()
+		case key == "ctrl+i" || key == "ctrl+v" || key == "tab":
+			if m.clipboard == nil {
+				m.notice = "clipboard image unavailable — use `a` or paste a path"
+				return m, nil
+			}
+			p, err := m.clipboard()
+			if err != nil {
+				m.notice = err.Error()
+			} else {
+				return m.addChip(p)
+			}
+			return m, nil
+		case key == "up":
+			// Up on a single-line draft moves focus to the chip row.
+			if len(m.attach.Chips) > 0 && !strings.Contains(m.composer.Value(), "\n") {
+				m.chipFocus = true
+				return m, nil
+			}
+			var cmd tea.Cmd
+			m.composer, cmd = m.composer.Update(msg)
+			return m, cmd
 		default:
 			var cmd tea.Cmd
 			m.composer, cmd = m.composer.Update(msg)
@@ -181,6 +409,8 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.composer.Blur()
 	case matches(Keys.Comment, key):
 		m.composer.SetValue("")
+		m.attach.Reset()
+		m.picker, m.chipFocus = false, false
 		m.composer.Focus()
 		m.detailMode = detailComposer
 		m.postErr, m.notice = nil, ""
@@ -240,6 +470,43 @@ func (m Model) feedCount() int {
 
 func composerHeight() int { return 3 }
 
+// composerBlock renders chip rows (one line, cursor marked) and the
+// picker listing, above the textarea.
+func (m Model) composerBlock(width int) string {
+	var lines []string
+	if len(m.attach.Chips) > 0 {
+		parts := make([]string, len(m.attach.Chips))
+		for i, ch := range m.attach.Chips {
+			label := ch.Label()
+			if m.chipFocus && i == m.attach.ChipCursor {
+				label = "> " + label
+			}
+			parts[i] = label
+		}
+		lines = append(lines, truncateRunes(strings.Join(parts, "  "), width))
+	}
+	if m.picker {
+		lines = append(lines, "Attach — "+m.pickerDir+" (Enter attach · h up · Esc cancel)")
+		lo, hi := 0, len(m.pickerEntries)
+		if hi > 10 {
+			lo = max(0, min(m.pickerCursor-4, hi-10))
+			hi = lo + 10
+		}
+		for i := lo; i < hi; i++ {
+			e := m.pickerEntries[i]
+			name := e.Name
+			if e.IsDir {
+				name += "/"
+			}
+			if i == m.pickerCursor {
+				name = "> " + name
+			}
+			lines = append(lines, truncateRunes(name, width))
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (m *Model) syncComposerSize() {
 	w := m.width - 2
 	if w < 10 {
@@ -266,6 +533,8 @@ func (m Model) detailFooter(width int) string {
 		} else {
 			line = "Tab next field · ↑/↓ change · Enter/Ctrl+S save · Esc cancel"
 		}
+	case m.uploading:
+		line = "Uploading…"
 	case m.posting:
 		line = "Posting…"
 	case m.postErr != nil:

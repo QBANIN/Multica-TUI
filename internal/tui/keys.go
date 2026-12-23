@@ -111,7 +111,7 @@ func detailFooterText() string {
 }
 
 func composerFooterText() string {
-	return "Ctrl+S send · Esc cancel · Enter newline"
+	return "Ctrl+S/Ctrl+Enter send · Esc cancel · Enter newline · Ctrl+A attach · Ctrl+I/V clipboard img · Up to chips, then x/Del"
 }
 
 // helpLines returns the full help overlay body: every keybinding plus the
@@ -151,6 +151,8 @@ func (m Model) helpLines() []string {
 			"  a                              toggle comments / activity",
 			"  Ctrl+S                         send comment",
 			"  e                              edit status / priority / assignee",
+			"  Ctrl+S / Ctrl+Enter           send comment",
+			"  Ctrl+A / Ctrl+I/V             attach file / clipboard image; Up = chip row (x/Del)",
 			"  Esc / b                        back to list",
 		)
 	}
