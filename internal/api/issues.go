@@ -167,6 +167,42 @@ func (c *Client) PostComment(ctx context.Context, issueID, body string) (Comment
 	return cm, nil
 }
 
+// CreateIssueRequest is the body of POST /api/issues. Assignee and
+// project fields are omitted when unset (v1 plan form: Unassigned,
+// no project).
+type CreateIssueRequest struct {
+	Title        string  `json:"title"`
+	Description  string  `json:"description,omitempty"`
+	Status       string  `json:"status,omitempty"`
+	Priority     string  `json:"priority,omitempty"`
+	AssigneeType string  `json:"assignee_type,omitempty"`
+	AssigneeID   *string `json:"assignee_id,omitempty"`
+	ProjectID    string  `json:"project_id,omitempty"`
+}
+
+// CreateIssue creates an issue and returns it. Tolerates a bare Issue
+// or an envelope with an "issue" field.
+func (c *Client) CreateIssue(ctx context.Context, req CreateIssueRequest) (Issue, error) {
+	var raw json.RawMessage
+	if err := c.PostJSON(ctx, "/api/issues", req, &raw); err != nil {
+		return Issue{}, err
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) > 0 && trimmed[0] == '{' {
+		var env struct {
+			Issue *Issue `json:"issue"`
+		}
+		if err := json.Unmarshal(trimmed, &env); err == nil && env.Issue != nil {
+			return *env.Issue, nil
+		}
+	}
+	var iss Issue
+	if err := json.Unmarshal(raw, &iss); err != nil {
+		return Issue{}, fmt.Errorf("decode create issue response: %w", err)
+	}
+	return iss, nil
+}
+
 // ActivityEntry is one entry of the issue activity feed. Only fields the
 // API exposes are decoded; Body falls back to Text.
 type ActivityEntry struct {

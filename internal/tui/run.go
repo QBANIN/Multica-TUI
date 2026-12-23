@@ -35,12 +35,15 @@ func Run(cfg config.Config) error {
 	post := func(ctx context.Context, id, body string) (api.Comment, error) {
 		return client.PostComment(ctx, id, body)
 	}
+	create := func(ctx context.Context, req api.CreateIssueRequest) (api.Issue, error) {
+		return client.CreateIssue(ctx, req)
+	}
 	// All-motion mouse: the M7.1 map needs presses, double-clicks and the
 	// wheel; TERM=dumb terminals get no mouse at all.
 	opts := []tea.ProgramOption{tea.WithAltScreen()}
 	if os.Getenv("TERM") != "dumb" {
 		opts = append(opts, tea.WithMouseAllMotion())
 	}
-	_, err = tea.NewProgram(NewModelWithDetail(fetch, detail, post, cfg.ServerURL), opts...).Run()
+	_, err = tea.NewProgram(NewModelWithDetail(fetch, detail, post, cfg.ServerURL, create), opts...).Run()
 	return err
 }

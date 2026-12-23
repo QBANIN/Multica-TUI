@@ -22,6 +22,7 @@ type KeyMap struct {
 	Comment    []string // detail: open composer (c)
 	ToggleFeed []string // detail: comments <-> activity (a)
 	Send       []string // composer: send (Ctrl+S)
+	NewPlan    []string // list: open the plan (new issue) form (n)
 }
 
 var Keys = KeyMap{
@@ -44,6 +45,7 @@ var Keys = KeyMap{
 	Comment:    []string{"c"},
 	ToggleFeed: []string{"a"},
 	Send:       []string{"ctrl+s"},
+	NewPlan:    []string{"n"},
 }
 
 func matches(keys []string, s string) bool {
@@ -100,6 +102,13 @@ func composerFooterText() string {
 	return "Ctrl+S send · Esc cancel · Enter newline"
 }
 
+func planFooterText(width int) string {
+	if width < 40 {
+		return "Ctrl+S create · Esc cancel"
+	}
+	return "Tab next field · Ctrl+S create · Esc cancel · ? help"
+}
+
 // helpLines returns the full help overlay body: every keybinding plus the
 // status legend. Generated from Keys so it stays in sync with Update.
 func (m Model) helpLines() []string {
@@ -128,6 +137,17 @@ func (m Model) helpLines() []string {
 			"  a                              toggle comments / activity",
 			"  Ctrl+S                         send comment",
 			"  Esc / b                        back to list",
+			"",
+		)
+	}
+	if m.view == viewPlan {
+		lines = append(lines,
+			"New plan:",
+			"  n                              new plan (from the issue list)",
+			"  Tab / Shift+Tab                next / previous field",
+			"  ↑/↓ j/k                        previous / next option (choice fields)",
+			"  Ctrl+S                         create plan",
+			"  Esc                            cancel",
 			"",
 		)
 	}

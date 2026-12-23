@@ -133,3 +133,32 @@ func TestListActivity(t *testing.T) {
 		t.Errorf("ListActivity() = %+v, err %v", entries, err)
 	}
 }
+
+func TestCreateIssue(t *testing.T) {
+	var gotMethod, gotPath, gotBody string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		b, _ := readBody(r)
+		gotBody = string(b)
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"issue":{"id":"99","identifier":"PRIV-99","title":"Plan","status":"todo","priority":"none"}}`))
+	}, config.Config{Token: "tok"})
+	iss, err := c.CreateIssue(context.Background(), CreateIssueRequest{Title: "Plan", Description: "d", Status: "todo", Priority: "none"})
+	if err != nil || iss.Identifier != "PRIV-99" {
+		t.Fatalf("CreateIssue() = %+v err %v", iss, err)
+	}
+	if gotMethod != http.MethodPost || gotPath != "/api/issues" {
+		t.Errorf("%s %s", gotMethod, gotPath)
+	}
+	if gotBody != `{"title":"Plan","description":"d","status":"todo","priority":"none"}` {
+		t.Errorf("body = %s", gotBody)
+	}
+	// Bare object (no envelope) also decodes.
+	c2 := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"1","identifier":"PRIV-1","title":"Bare"}`))
+	}, config.Config{Token: "tok"})
+	iss, err = c2.CreateIssue(context.Background(), CreateIssueRequest{Title: "Bare"})
+	if err != nil || iss.ID != "1" {
+		t.Errorf("bare CreateIssue() = %+v err %v", iss, err)
+	}
+}
