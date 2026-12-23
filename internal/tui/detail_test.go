@@ -116,7 +116,7 @@ func TestComposerEmptySendStaysAndEscEmptyCancels(t *testing.T) {
 		t.Fatalf("c should open composer")
 	}
 	m, _ = send(t, m, "ctrl+s")
-	if m.detailMode != detailComposer || !strings.Contains(m.View(), "Comment is empty.") {
+	if m.detailMode != detailComposer || !strings.Contains(m.View(), "Nothing to send: comment is empty and no attachments.") {
 		t.Fatalf("empty Ctrl+S should stay in composer:\n%s", m.View())
 	}
 	m, _ = send(t, m, "esc")
@@ -163,7 +163,7 @@ func TestPostCommentAppendsWithoutRefetch(t *testing.T) {
 	m := newModelWithDetail(fakeFetch(sampleIssues(), nil), func(context.Context, string) (Detail, error) {
 		fetches++
 		return sampleDetail(), nil
-	}, func(_ context.Context, id, body string) (api.Comment, error) {
+	}, func(_ context.Context, id, body string, _ []string) (api.Comment, error) {
 		return api.Comment{ID: "c3", AuthorID: "me", Body: body, UpdatedAt: "2026-12-23T12:00:00Z"}, nil
 	}, "", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
@@ -192,7 +192,7 @@ func TestPostCommentAppendsWithoutRefetch(t *testing.T) {
 }
 
 func TestPostCommentErrorKeepsDraft(t *testing.T) {
-	m := newModelWithDetail(fakeFetch(sampleIssues(), nil), func(context.Context, string) (Detail, error) { return sampleDetail(), nil }, func(context.Context, string, string) (api.Comment, error) {
+	m := newModelWithDetail(fakeFetch(sampleIssues(), nil), func(context.Context, string) (Detail, error) { return sampleDetail(), nil }, func(context.Context, string, string, []string) (api.Comment, error) {
 		return api.Comment{}, errors.New("boom")
 	}, "", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
@@ -240,6 +240,7 @@ func TestDetailBackPreservesListCursor(t *testing.T) {
 
 func TestDetailHelpIncludesM4Keys(t *testing.T) {
 	m := detailModel(t, sampleDetail(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 40})
 	m, _ = send(t, m, "?")
 	v := m.View()
 	for _, want := range []string{"Issue detail:", "Ctrl+S", "Esc / b"} {

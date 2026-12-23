@@ -32,9 +32,13 @@ func Run(cfg config.Config) error {
 		activity, actErr := client.ListActivity(ctx, id, api.DefaultIssueLimit)
 		return Detail{Issue: iss, Comments: comments, Activity: activity, ActivityErr: actErr != nil}, nil
 	}
-	post := func(ctx context.Context, id, body string) (api.Comment, error) {
-		return client.PostComment(ctx, id, body)
+	post := func(ctx context.Context, id, body string, ids []string) (api.Comment, error) {
+		return client.PostCommentWithAttachments(ctx, id, body, ids)
 	}
+	upload := func(ctx context.Context, path, id string) (api.Attachment, error) {
+		return client.UploadFile(ctx, path, api.UploadOptions{IssueID: id})
+	}
+	del := func(ctx context.Context, id string) error { return client.DeleteAttachment(ctx, id) }
 	create := func(ctx context.Context, req api.CreateIssueRequest) (api.Issue, error) {
 		return client.CreateIssue(ctx, req)
 	}
@@ -44,6 +48,6 @@ func Run(cfg config.Config) error {
 	if os.Getenv("TERM") != "dumb" {
 		opts = append(opts, tea.WithMouseAllMotion())
 	}
-	_, err = tea.NewProgram(NewModelWithPlan(fetch, detail, post, create, cfg.ServerURL), opts...).Run()
+	_, err = tea.NewProgram(NewModelWithPlan(fetch, detail, post, create, cfg.ServerURL).WithUpload(upload, ClipboardImagePath).WithDelete(del), opts...).Run()
 	return err
 }
