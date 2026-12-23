@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"bytes"
 	"fmt"
 	"mime"
 	"os"
@@ -196,7 +197,11 @@ func ExpandPath(p string) string {
 	if strings.HasPrefix(p, "file://") {
 		p = strings.TrimPrefix(p, "file://")
 	}
-	if p == "~" || strings.HasPrefix(p, "~/") {
+	if p == "~" {
+		if home, err := os.UserHomeDir(); err == nil {
+			p = home
+		}
+	} else if strings.HasPrefix(p, "~/") {
 		if home, err := os.UserHomeDir(); err == nil {
 			p = filepath.Join(home, strings.TrimPrefix(p, "~/"))
 		}
@@ -298,7 +303,7 @@ func ClipboardImagePath() (string, error) {
 		return "", fmt.Errorf("clipboard image unavailable — use `a` or paste a path")
 	}
 	out, err := exec.Command(cmd[0], cmd[1:]...).Output()
-	if err != nil || len(out) == 0 {
+	if err != nil || len(out) < 8 || !bytes.Equal(out[:8], []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}) {
 		return "", fmt.Errorf("clipboard image unavailable — use `a` or paste a path")
 	}
 	f, err := os.CreateTemp("", "multicatui-clipboard-*.png")

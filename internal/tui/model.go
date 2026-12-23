@@ -34,6 +34,9 @@ type PostCommentFunc func(ctx context.Context, issueID, body string, attachmentI
 // UploadFunc uploads one local file for an issue; injected for tests.
 type UploadFunc func(ctx context.Context, path, issueID string) (api.Attachment, error)
 
+// DeleteAttachmentFunc deletes an uploaded attachment (discard).
+type DeleteAttachmentFunc func(ctx context.Context, id string) error
+
 // ClipboardFunc returns a temp-file path holding a clipboard image.
 type ClipboardFunc func() (string, error)
 
@@ -127,6 +130,7 @@ type Model struct {
 	composer         textarea.Model
 	attach           ComposerState
 	upload           UploadFunc
+	deleteAttachment DeleteAttachmentFunc
 	clipboard        ClipboardFunc
 	picker           bool
 	pickerDir        string
@@ -177,6 +181,8 @@ func newModelWithDetail(fetch FetchFunc, detail DetailFetchFunc, post PostCommen
 }
 
 // WithUpload returns m with injected upload/clipboard functions (run.go).
+func (m Model) WithDelete(d DeleteAttachmentFunc) Model { m.deleteAttachment = d; return m }
+
 func (m Model) WithUpload(u UploadFunc, cb ClipboardFunc) Model {
 	m.upload, m.clipboard = u, cb
 	if m.clipboard == nil {
@@ -559,6 +565,8 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 			}
 			return m, nil
 		}
+		// Chip row is always directly above the textarea (picker rows
+		// render below the chip row), so height-5 holds even with picker open.
 		if m.detailMode == detailComposer && len(m.attach.Chips) > 0 && m.height > 5 && msg.Y == m.height-5 {
 			// Chip row: select by horizontal position, double-click removes.
 			x := 0

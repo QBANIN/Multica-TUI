@@ -65,6 +65,8 @@ func keyMsg(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyBackspace}
 	case " ":
 		return tea.KeyMsg{Type: tea.KeySpace}
+	case "ctrl+a":
+		return tea.KeyMsg{Type: tea.KeyCtrlA}
 	case "ctrl+i":
 		return tea.KeyMsg{Type: tea.KeyCtrlI}
 	case "ctrl+v":

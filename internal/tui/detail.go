@@ -109,6 +109,9 @@ func (m Model) applyAttachmentUploaded(msg attachmentUploadedMsg) (Model, tea.Cm
 		m.attach.Chips[msg.index].Size = msg.att.SizeBytes
 	}
 	m.attach.Chips[msg.index].Status = chipUploaded
+	if strings.HasPrefix(filepath.Base(m.attach.Chips[msg.index].Path), "multicatui-clipboard-") {
+		_ = os.Remove(m.attach.Chips[msg.index].Path)
+	}
 	if next := m.uploadNextCmd(); next != nil {
 		return m, next
 	}
@@ -168,6 +171,30 @@ func (m Model) cancelComposer() (Model, tea.Cmd) {
 		m.detailMode = detailDiscard
 	}
 	return m, nil
+}
+
+// discardComposer clears the draft and deletes any chips already
+// uploaded, so a cancelled send does not orphan server attachments.
+func (m Model) discardComposer() (Model, tea.Cmd) {
+	var uploaded []string
+	for _, ch := range m.attach.Chips {
+		if ch.Status == chipUploaded && ch.Attachment.ID != "" {
+			uploaded = append(uploaded, ch.Attachment.ID)
+		}
+	}
+	m.attach.Reset()
+	m.detailMode = detailBrowse
+	m.composer.Blur()
+	if m.deleteAttachment == nil || len(uploaded) == 0 {
+		return m, nil
+	}
+	del := m.deleteAttachment
+	return m, func() tea.Msg {
+		for _, id := range uploaded {
+			_ = del(context.Background(), id)
+		}
+		return nil
+	}
 }
 
 func (m Model) openPicker() (Model, tea.Cmd) {
@@ -281,9 +308,7 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		switch key {
 		case "y":
 			m.composer.SetValue("")
-			m.attach.Reset()
-			m.detailMode = detailBrowse
-			m.composer.Blur()
+			return m.discardComposer()
 		case "n":
 			m.detailMode = detailComposer
 			m.composer.Focus()
@@ -329,7 +354,7 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m.sendComposer()
 		case matches(Keys.Close, key) || key == "ctrl+c":
 			return m.cancelComposer()
-		case key == "a":
+		case key == "ctrl+a":
 			return m.openPicker()
 		case key == "ctrl+i" || key == "ctrl+v" || key == "tab":
 			if m.clipboard == nil {
@@ -343,13 +368,6 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 				return m.addChip(p)
 			}
 			return m, nil
-		case (key == "x" || key == "delete") && len(m.attach.Chips) > 0:
-			m.attach.Remove(m.attach.ChipCursor)
-			m.notice = ""
-		case key == "alt+left":
-			m.attach.Move(m.attach.ChipCursor, -1)
-		case key == "alt+right":
-			m.attach.Move(m.attach.ChipCursor, 1)
 		case key == "up":
 			// Up on a single-line draft moves focus to the chip row.
 			if len(m.attach.Chips) > 0 && !strings.Contains(m.composer.Value(), "\n") {
@@ -463,7 +481,13 @@ func (m Model) composerBlock(width int) string {
 	}
 	if m.picker {
 		lines = append(lines, "Attach — "+m.pickerDir+" (Enter attach · h up · Esc cancel)")
-		for i, e := range m.pickerEntries {
+		lo, hi := 0, len(m.pickerEntries)
+		if hi > 10 {
+			lo = max(0, min(m.pickerCursor-4, hi-10))
+			hi = lo + 10
+		}
+		for i := lo; i < hi; i++ {
+			e := m.pickerEntries[i]
 			name := e.Name
 			if e.IsDir {
 				name += "/"

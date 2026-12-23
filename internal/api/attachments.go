@@ -150,9 +150,7 @@ func (c *Client) PostCommentWithAttachments(ctx context.Context, issueID, body s
 	}
 	path := "/api/issues/" + url.PathEscape(issueID) + "/comments"
 	payload := map[string]any{"body": body, "content": body}
-	if len(attachmentIDs) > 0 {
-		payload["attachment_ids"] = attachmentIDs
-	}
+	payload["attachment_ids"] = attachmentIDs
 	var raw json.RawMessage
 	if err := c.PostJSON(ctx, path, payload, &raw); err != nil {
 		return Comment{}, err

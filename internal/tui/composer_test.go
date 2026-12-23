@@ -100,9 +100,10 @@ func TestComposerAttachRemoveOversizeInvalid(t *testing.T) {
 	if len(m.attach.Chips) != 1 {
 		t.Fatalf("rejections must not add chips: %+v", m.attach.Chips)
 	}
+	m, _ = send(t, m, "up")
 	m, _ = send(t, m, "x")
 	if len(m.attach.Chips) != 0 {
-		t.Fatalf("x should remove chip: %+v", m.attach.Chips)
+		t.Fatalf("x in chip focus should remove chip: %+v", m.attach.Chips)
 	}
 }
 
@@ -191,7 +192,7 @@ func TestComposerPickerAndClipboard(t *testing.T) {
 	}
 	m := composerModel(t, nil, nil)
 	m.pickerDir = dir
-	m, _ = send(t, m, "a")
+	m, _ = send(t, m, "ctrl+a")
 	if !m.picker {
 		t.Fatal("a should open picker")
 	}
@@ -229,5 +230,42 @@ func TestComposerMouseChipAndFocus(t *testing.T) {
 	m = m2.(Model)
 	if m.detailMode != detailComposer {
 		t.Fatalf("composer click should focus, mode=%v", m.detailMode)
+	}
+}
+
+func TestComposerTextKeysWithChip(t *testing.T) {
+	m := composerModel(t, nil, nil)
+	m = paste(m, writeFile(t, "keep.png", 4))
+	m, _ = send(t, m, "a")
+	m, _ = send(t, m, "x")
+	m, _ = send(t, m, "delete")
+	if m.composer.Value() != "ax" || len(m.attach.Chips) != 1 {
+		t.Fatalf("a/x/Del in text mode: value=%q chips=%+v", m.composer.Value(), m.attach.Chips)
+	}
+	// Up moves to chips, then x removes.
+	m, _ = send(t, m, "up")
+	if !m.chipFocus {
+		t.Fatal("up should focus chips")
+	}
+	m, _ = send(t, m, "x")
+	if len(m.attach.Chips) != 0 {
+		t.Fatalf("x in chip focus should remove: %+v", m.attach.Chips)
+	}
+	if ExpandPath("~") != os.Getenv("HOME") {
+		t.Errorf("ExpandPath(~) = %q", ExpandPath("~"))
+	}
+	// Discard deletes already-uploaded chips.
+	m = composerModel(t, nil, nil)
+	m = paste(m, writeFile(t, "up.png", 4))
+	m.attach.Chips[0].Status, m.attach.Chips[0].Attachment = chipUploaded, api.Attachment{ID: "att-1"}
+	var deleted []string
+	m.deleteAttachment = func(_ context.Context, id string) error { deleted = append(deleted, id); return nil }
+	m, _ = send(t, m, "esc")
+	m, cmd := send(t, m, "y")
+	if cmd != nil {
+		_ = cmd()
+	}
+	if len(deleted) != 1 || deleted[0] != "att-1" {
+		t.Errorf("deleted = %v", deleted)
 	}
 }
