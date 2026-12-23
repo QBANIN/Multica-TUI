@@ -18,7 +18,9 @@ type KeyMap struct {
 	Back       []string // detail: return to list (b; Esc also)
 	Comment    []string // detail: open composer (c)
 	ToggleFeed []string // detail: comments <-> activity (a)
-	Send       []string // composer: send (Ctrl+S)
+	Send       []string // composer/form: send (Ctrl+S)
+	NewIssue   []string // list: open create form (n)
+	EditIssue  []string // detail: open edit bar (e)
 }
 
 var Keys = KeyMap{
@@ -38,6 +40,8 @@ var Keys = KeyMap{
 	Comment:    []string{"c"},
 	ToggleFeed: []string{"a"},
 	Send:       []string{"ctrl+s"},
+	NewIssue:   []string{"n"},
+	EditIssue:  []string{"e"},
 }
 
 func matches(keys []string, s string) bool {
@@ -78,11 +82,11 @@ func joinStrings(parts []string, sep string) string {
 // footerText is the normal-mode footer. The key names mirror Keys above;
 // footer and help both live in keys.go as the single keybinding source.
 func footerText() string {
-	return "↑/↓ j/k move · Enter open · f filter · r refresh · ? help · q quit"
+	return "↑/↓ j/k move · Enter open · n new · f filter · r refresh · ? help · q quit"
 }
 
 func detailFooterText() string {
-	return "↑/↓ j/k move · c comment · a activity · r refresh · Esc/b back · ? help · q quit"
+	return "↑/↓ j/k move · c comment · e edit · a activity · r refresh · Esc/b back · ? help · q quit"
 }
 
 func composerFooterText() string {
@@ -100,6 +104,7 @@ func (m Model) helpLines() []string {
 		"  " + keyLabel("g", Keys.Top) + " / G / End      first / last row",
 		"  " + keyLabel("PgUp", Keys.PageUp) + " / PgDn     page by viewport",
 		"  Enter                          open issue detail",
+		"  n                              create issue",
 		"  f                              filter by status",
 		"  r                              refresh issue list",
 		"  ?                              toggle this help",
@@ -113,6 +118,7 @@ func (m Model) helpLines() []string {
 			"  c                              write a comment",
 			"  a                              toggle comments / activity",
 			"  Ctrl+S                         send comment",
+			"  e                              edit status / priority / assignee",
 			"  Esc / b                        back to list",
 			"",
 		)

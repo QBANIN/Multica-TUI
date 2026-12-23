@@ -10,6 +10,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textarea"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/QBANIN/multicatui/internal/api"
@@ -29,13 +30,24 @@ type FetchFunc func(ctx context.Context) ([]api.Issue, error)
 type DetailFetchFunc func(ctx context.Context, issueID string) (Detail, error)
 
 // PostCommentFunc posts a comment and returns the created one.
+// PostCommentFunc posts a comment and returns the created one.
 type PostCommentFunc func(ctx context.Context, issueID, body string) (api.Comment, error)
+
+// CreateIssueFunc creates an issue (M5 write path).
+type CreateIssueFunc func(ctx context.Context, req api.CreateIssueRequest) (api.Issue, error)
+
+// UpdateIssueFunc updates status/priority/assignee (M5 write path).
+type UpdateIssueFunc func(ctx context.Context, id, status, priority string, assigneeID *string, assigneeType string) (api.Issue, error)
+
+// AssigneesFunc loads selectable assignees (members + agents).
+type AssigneesFunc func(ctx context.Context) ([]api.Assignee, error)
 
 type viewKind int
 
 const (
 	viewList viewKind = iota
 	viewDetail
+	viewCreate
 )
 
 type detailMode int
@@ -44,6 +56,7 @@ const (
 	detailBrowse detailMode = iota
 	detailComposer
 	detailDiscard
+	detailEdit
 )
 
 type overlayKind int
@@ -106,6 +119,32 @@ type Model struct {
 	composer         textarea.Model
 	posting          bool
 	postErr          error
+	detailRefreshErr error
+
+	createIssue     CreateIssueFunc
+	updateIssue     UpdateIssueFunc
+	assigneesFn     AssigneesFunc
+	assignees       []api.Assignee
+	assigneeErr     error
+	selectCreatedID string
+
+	// Create form (write.go).
+	formTitle      textinput.Model
+	formDesc       textarea.Model
+	formFocus      int // 0 title, 1 desc, 2 status, 3 assignee, 4 priority
+	formStatus     int
+	formAssignee   int
+	formPriority   int
+	formSubmitting bool
+	formErr        error
+	formDiscard    bool
+	// Detail edit bar (write.go): 0 status, 1 priority, 2 assignee.
+	editFocus    int
+	editStatus   int
+	editPriority int
+	editAssignee int
+	editSaving   bool
+	editErr      error
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -125,14 +164,28 @@ func newModel(fetch FetchFunc, host string, st styles, dumb bool) Model {
 }
 
 func newModelWithDetail(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, host string, st styles, dumb bool) Model {
+	return newModelWithWrite(fetch, detail, post, nil, nil, nil, host, st, dumb)
+}
+
+func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, update UpdateIssueFunc, assignees AssigneesFunc, host string, st styles, dumb bool) Model {
 	ta := textarea.New()
 	ta.Placeholder = "Write a comment…"
 	ta.SetHeight(3)
 	ta.ShowLineNumbers = false
+	ti := textinput.New()
+	ti.Placeholder = "Title"
+	ti.CharLimit = 0
+	fd := textarea.New()
+	fd.Placeholder = "Description (optional)"
+	fd.SetHeight(3)
+	fd.ShowLineNumbers = false
 	return Model{
 		fetch:         fetch,
 		detailFetch:   detail,
 		postComment:   post,
+		createIssue:   create,
+		updateIssue:   update,
+		assigneesFn:   assignees,
 		host:          host,
 		st:            st,
 		dumb:          dumb,
@@ -140,7 +193,15 @@ func newModelWithDetail(fetch FetchFunc, detail DetailFetchFunc, post PostCommen
 		loading:       true,
 		currentScreen: ScreenIssues,
 		composer:      ta,
+		formTitle:     ti,
+		formDesc:      fd,
 	}
+}
+
+// NewModelWithWrite is NewModelWithDetail plus the M5 write functions.
+func NewModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, update UpdateIssueFunc, assignees AssigneesFunc, host string) Model {
+	st, dumb := defaultStyles()
+	return newModelWithWrite(fetch, detail, post, create, update, assignees, host, st, dumb)
 }
 
 func (m Model) Init() tea.Cmd {
@@ -166,9 +227,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.syncComposerSize()
+		m.syncFormSize()
 		if m.view == viewDetail {
 			m.clampDetailCursor()
-		} else {
+		} else if m.view == viewList {
 			m.clampCursor()
 		}
 		return m, nil
@@ -188,12 +250,30 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.err = nil
 		m.cursor, m.offset = 0, 0
+		if m.selectCreatedID != "" {
+			for i, iss := range m.issues {
+				if iss.ID == m.selectCreatedID {
+					m.cursor, m.offset = i, 0
+					break
+				}
+			}
+			m.selectCreatedID = ""
+		}
 		return m, nil
 	case detailLoadedMsg:
 		return m.applyDetailLoaded(msg)
 	case commentPostedMsg:
 		return m.applyCommentPosted(msg)
+	case assigneesLoadedMsg:
+		return m.applyAssigneesLoaded(msg)
+	case issueCreatedMsg:
+		return m.applyIssueCreated(msg)
+	case issueUpdatedMsg:
+		return m.applyIssueUpdated(msg)
 	case tea.KeyMsg:
+		if m.view == viewCreate {
+			return m.handleCreateKey(msg)
+		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
 		}
@@ -222,6 +302,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.Filter, key):
 		m.overlay = overlayFilter
 		m.filterCursor = filterOptionIndex(m.filter)
+	case matches(Keys.NewIssue, key):
+		return m.openCreate()
 	case matches(Keys.Refresh, key):
 		if m.loading || m.refreshing {
 			return m, nil
@@ -426,22 +508,74 @@ func (m Model) View() string {
 	if height <= 2 {
 		return header + "\n" + footer
 	}
-	body := m.renderBody(width, height-2)
+	bodyHeight := height - 2
+	banner := m.bannerLine(width)
+	if banner != "" {
+		bodyHeight--
+	}
+	body := m.renderBody(width, bodyHeight)
 	if m.view == viewDetail && (m.detailMode == detailComposer || m.detailMode == detailDiscard) && height > 5 {
-		// Composer sits above the footer; shrink the body by its height.
 		composer := m.composer.View()
 		if body != "" {
-			body = joinLines(m.detailBodyLines(width, height-2-composerHeight()))
+			body = joinLines(m.detailBodyLines(width, bodyHeight-composerHeight()))
+		}
+		if banner != "" {
+			return header + "\n" + banner + "\n" + body + "\n" + composer + "\n" + footer
 		}
 		return header + "\n" + body + "\n" + composer + "\n" + footer
 	}
-	if body == "" {
+	if body == "" && banner == "" {
 		return header + "\n" + footer
 	}
-	return header + "\n" + body + "\n" + footer
+	parts := []string{header}
+	if banner != "" {
+		parts = append(parts, banner)
+	}
+	if body != "" {
+		parts = append(parts, body)
+	}
+	if m.view == viewCreate && m.formErr != nil {
+		parts = append(parts, "! "+m.formErr.Error())
+	}
+	parts = append(parts, footer)
+	return joinLines(parts)
+}
+
+func (m Model) bannerLine(width int) string {
+	var err error
+	hasData, updated := false, ""
+	switch m.view {
+	case viewDetail:
+		if m.detailErr != nil {
+			err = m.detailErr
+		} else if m.detailFetched {
+			err, hasData = m.detailRefreshErr, true
+			if m.detailIssue.UpdatedAt != "" {
+				updated = formatUpdated(m.detailIssue.UpdatedAt)
+			}
+		}
+	case viewCreate:
+		err, hasData = m.assigneeErr, true
+	default:
+		if m.fetched && len(m.issues) > 0 {
+			err, hasData = m.err, true
+			if m.issues[0].UpdatedAt != "" {
+				updated = formatUpdated(m.issues[0].UpdatedAt)
+			}
+		} else {
+			err = m.err
+		}
+	}
+	if s := bannerText(err, hasData, updated); s != "" {
+		return truncateRunes(s, width)
+	}
+	return ""
 }
 
 func (m Model) renderHeader(width int) string {
+	if m.view == viewCreate {
+		return m.st.header.Render(truncateRunes("multicatui — New issue", width))
+	}
 	if m.view == viewDetail {
 		ident := m.detailIssue.Identifier
 		if ident == "" {
@@ -468,7 +602,9 @@ func (m Model) renderHeader(width int) string {
 
 func (m Model) renderFooter(width int) string {
 	var line string
-	if m.view == viewDetail {
+	if m.view == viewCreate {
+		line = m.createFooter(width)
+	} else if m.view == viewDetail {
 		line = m.detailFooter(width)
 	} else {
 		switch {
@@ -498,6 +634,8 @@ func (m Model) renderFooter(width int) string {
 func (m Model) renderBody(width, height int) string {
 	var lines []string
 	switch {
+	case m.view == viewCreate:
+		lines = m.createBodyLines(width, height)
 	case m.view == viewDetail && m.overlay == overlayHelp:
 		lines = m.helpLines()
 	case m.view == viewDetail:
@@ -543,12 +681,11 @@ func (m Model) listBodyLines(width, height int) []string {
 		return []string{m.spinner.View() + " Loading issues…"}
 	}
 	if m.err != nil && len(m.issues) == 0 {
-		return []string{"Error: " + m.err.Error(), errorHint(m.err)}
+		return []string{"No issues yet — press r to retry."}
 	}
 	if len(m.issues) == 0 {
 		return []string{
-			"No issues yet.",
-			"Create issues from the Multica web app for now — creation arrives in M5.",
+			"No issues yet. Press n to create one.",
 		}
 	}
 	filtered := m.filtered()
@@ -571,17 +708,6 @@ func (m Model) listBodyLines(width, height int) []string {
 		lines = append(lines, m.renderRow(filtered[i], i == m.cursor, width))
 	}
 	return lines
-}
-
-func errorHint(err error) string {
-	switch {
-	case api.IsUnauthorized(err):
-		return "Check your token (MULTICA_TOKEN / --token) and press r to retry."
-	case api.IsNotFound(err):
-		return "Workspace not found — check --workspace / MULTICA_WORKSPACE_ID."
-	default:
-		return "Press r to retry."
-	}
 }
 
 func (m Model) renderRow(iss api.Issue, selected bool, width int) string {

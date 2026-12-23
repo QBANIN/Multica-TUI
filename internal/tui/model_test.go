@@ -95,7 +95,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 		"multicatui — Issues · host: https://api.multica.ai · status: online",
 		"[todo] PRIV-1", "First issue", "user-1", "high", "2026-12-23",
 		"[in_progress] PRIV-2", "[done] PRIV-3",
-		"↑/↓ j/k move · Enter open · f filter · r refresh · ? help · q quit",
+		"↑/↓ j/k move · Enter open · n new · f filter · r refresh · ? help · q quit",
 		"> ",
 	} {
 		if !strings.Contains(v, want) {
@@ -240,7 +240,7 @@ func TestFilterEscKeepsPrevious(t *testing.T) {
 func TestEmptyState(t *testing.T) {
 	m := loadedModel(t, []api.Issue{}, nil)
 	v := m.View()
-	if !strings.Contains(v, "No issues yet.") || !strings.Contains(v, "creation arrives in M5") {
+	if !strings.Contains(v, "No issues yet. Press n to create one.") {
 		t.Errorf("empty view wrong:\n%s", v)
 	}
 }
@@ -250,14 +250,15 @@ func TestErrorHints(t *testing.T) {
 		err  error
 		hint string
 	}{
-		{&api.APIError{StatusCode: 401, Message: "nope"}, "Check your token"},
-		{&api.APIError{StatusCode: 404, Message: "nope"}, "Workspace not found"},
-		{errors.New("boom"), "Press r to retry."},
+		{&api.APIError{StatusCode: 401, Message: "nope"}, "Session expired"},
+		{&api.APIError{StatusCode: 401, Message: "nope", IsTaskToken: true}, "Task token expired (mat_…"},
+		{&api.APIError{StatusCode: 404, Message: "nope"}, "! Not found (404)."},
+		{errors.New("boom"), "Offline — no data yet"},
 	}
 	for _, tc := range cases {
 		m := loadedModel(t, nil, tc.err)
 		v := m.View()
-		if !strings.Contains(v, "Error: "+tc.err.Error()) || !strings.Contains(v, tc.hint) {
+		if !strings.Contains(v, tc.hint) || !strings.Contains(v, "No issues yet — press r to retry.") {
 			t.Errorf("err %v view missing hint %q:\n%s", tc.err, tc.hint, v)
 		}
 		if !strings.Contains(v, "status: offline") {

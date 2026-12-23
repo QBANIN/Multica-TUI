@@ -37,7 +37,7 @@ func detailModel(t *testing.T, d Detail, err error) Model {
 func TestDetailRendersMetaDescriptionAndComments(t *testing.T) {
 	m := detailModel(t, sampleDetail(), nil)
 	v := m.View()
-	for _, want := range []string{"multicatui — Issue PRIV-1", "[in_progress] PRIV-1  First issue", "high", "user-1", "2026-12-23", "Long description here.", "first comment", "second comment", "u-1", "u-2", "c comment · a activity", "Showing"} {
+	for _, want := range []string{"multicatui — Issue PRIV-1", "[in_progress] PRIV-1  First issue", "high", "user-1", "2026-12-23", "Long description here.", "first comment", "second comment", "u-1", "u-2", "c comment · e edit · a activity", "Showing"} {
 		if want == "Showing" {
 			continue
 		}
@@ -45,7 +45,7 @@ func TestDetailRendersMetaDescriptionAndComments(t *testing.T) {
 			t.Errorf("detail view missing %q\n%s", want, v)
 		}
 	}
-	if !strings.Contains(v, "↑/↓ j/k move · c comment · a activity · r refresh · Esc/b back · ? help · q quit") {
+	if !strings.Contains(v, "↑/↓ j/k move · c comment · e edit · a activity · r refresh · Esc/b back · ? help · q quit") {
 		t.Errorf("detail footer wrong:\n%s", v)
 	}
 }
@@ -64,7 +64,7 @@ func TestDetailEmptyDescriptionAndComments(t *testing.T) {
 func TestDetailErrorAnd404Hint(t *testing.T) {
 	m := detailModel(t, Detail{}, &api.APIError{StatusCode: 404, Message: "missing"})
 	v := m.View()
-	if !strings.Contains(v, "Error: multica: 404: missing") || !strings.Contains(v, "Issue not found — press Esc to go back.") {
+	if !strings.Contains(v, "! Not found (404). · r retry") || !strings.Contains(v, "Issue unavailable — press r to retry.") || !strings.Contains(v, "Press Esc to go back.") {
 		t.Errorf("404 detail view wrong:\n%s", v)
 	}
 }

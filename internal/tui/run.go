@@ -34,7 +34,8 @@ func Run(cfg config.Config) error {
 	post := func(ctx context.Context, id, body string) (api.Comment, error) {
 		return client.PostComment(ctx, id, body)
 	}
-	_, err = tea.NewProgram(NewModelWithDetail(fetch, detail, post, cfg.ServerURL),
+	_, err = tea.NewProgram(NewModelWithWrite(fetch, detail, post,
+		client.CreateIssue, client.UpdateIssue, client.ListAssignees, cfg.ServerURL),
 		tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
 	return err
 }
