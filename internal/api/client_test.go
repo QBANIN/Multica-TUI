@@ -219,3 +219,42 @@ func TestPatchJSONMethod(t *testing.T) {
 		t.Fatalf("PatchJSON() error: %v", err)
 	}
 }
+
+func TestNewRejectsBadServerURL(t *testing.T) {
+	if _, err := New(config.Config{ServerURL: "example.com", Token: "tok"}); err == nil {
+		t.Error("New(example.com) = nil, want absolute URL error")
+	}
+}
+
+func TestPatchJSONSendsBodyAndWithHTTPClient(t *testing.T) {
+	var gotBody string
+	stub := roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+		raw, _ := io.ReadAll(r.Body)
+		gotBody = string(raw)
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     make(http.Header),
+			Body:       io.NopCloser(strings.NewReader(`{"id":"iss-9","name":"Patched"}`)),
+			Request:    r,
+		}, nil
+	})
+	c, err := New(config.Config{ServerURL: "https://example.com", Token: "tok"},
+		WithHTTPClient(&http.Client{Transport: stub}))
+	if err != nil {
+		t.Fatalf("New() error: %v", err)
+	}
+	var out fakeResponse
+	if err := c.PatchJSON(context.Background(), "/api/issues/iss-9", map[string]any{"status": "done"}, &out); err != nil {
+		t.Fatalf("PatchJSON() error: %v", err)
+	}
+	if !strings.Contains(gotBody, `"status":"done"`) {
+		t.Errorf("PATCH body = %s, want status done", gotBody)
+	}
+	if out.ID != "iss-9" {
+		t.Errorf("decoded = %+v, want id iss-9", out)
+	}
+}
+
+type roundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

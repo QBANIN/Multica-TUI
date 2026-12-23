@@ -111,3 +111,14 @@ func TestValidate(t *testing.T) {
 		t.Errorf("complete config Validate() = %v, want nil", err)
 	}
 }
+
+func TestValidateRejectsRelativeURL(t *testing.T) {
+	for _, bad := range []string{"example.com", "ftp://example.com", "http://"} {
+		if err := (Config{ServerURL: bad, Token: "tok"}).Validate(); err == nil {
+			t.Errorf("Validate(%q) = nil, want absolute http(s) error", bad)
+		}
+	}
+	if err := (Config{ServerURL: "http://localhost:8080", Token: "tok"}).Validate(); err != nil {
+		t.Errorf("Validate(localhost) = %v, want nil", err)
+	}
+}

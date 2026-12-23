@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 )
@@ -154,6 +155,10 @@ func (c Config) Validate() error {
 	}
 	if c.Token == "" {
 		return errors.New("token is not set (use --token, MULTICA_TOKEN, or .multica/config.json)")
+	}
+	u, err := url.Parse(c.ServerURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("server URL %q must be an absolute http(s) URL", c.ServerURL)
 	}
 	return nil
 }

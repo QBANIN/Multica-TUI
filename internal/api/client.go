@@ -62,7 +62,9 @@ func WithHTTPClient(h HTTPClient) Option {
 func WithTimeout(d time.Duration) Option {
 	return func(c *Client) {
 		if hc, ok := c.HTTPClient.(*http.Client); ok && d > 0 {
-			hc.Timeout = d
+			cp := *hc // copy so a shared *http.Client is not mutated in place
+			cp.Timeout = d
+			c.HTTPClient = &cp
 		}
 	}
 }
