@@ -31,9 +31,9 @@ func TestCreateEmptyTitleBlocksSubmit(t *testing.T) {
 		called = true
 		return api.Issue{}, nil
 	}, nil)
-	m, cmd := send(t, m, "n")
+	m, cmd := m.openCreate()
 	if m.view != viewCreate || cmd == nil {
-		t.Fatalf("n should open create form, view=%v cmd=%v", m.view, cmd)
+		t.Fatalf("openCreate should open create form, view=%v cmd=%v", m.view, cmd)
 	}
 	if msg := cmd(); msg != nil {
 		m = apply(m, msg)
@@ -50,7 +50,7 @@ func TestCreateRoundTrip(t *testing.T) {
 		got = req
 		return api.Issue{ID: "9", Identifier: "PRIV-9", Title: req.Title}, nil
 	}, nil)
-	m, cmd := send(t, m, "n")
+	m, cmd := m.openCreate()
 	m = apply(m, cmd())
 	for _, r := range "New issue" {
 		m, _ = send(t, m, string(r))
@@ -73,7 +73,7 @@ func TestCreateRoundTrip(t *testing.T) {
 
 func TestCreateEscDirtyDiscards(t *testing.T) {
 	m := writeModel(t, nil, nil)
-	m, cmd := send(t, m, "n")
+	m, cmd := m.openCreate()
 	m = apply(m, cmd())
 	m, _ = send(t, m, "x")
 	m, _ = send(t, m, "esc")
@@ -132,7 +132,7 @@ func TestBannerStaleData(t *testing.T) {
 
 func TestCreateTitleTypesJK(t *testing.T) {
 	m := writeModel(t, nil, nil)
-	m, cmd := send(t, m, "n")
+	m, cmd := m.openCreate()
 	m = apply(m, cmd())
 	for _, k := range []string{"k", "j"} {
 		m, _ = send(t, m, k)

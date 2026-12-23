@@ -11,18 +11,24 @@ type KeyMap struct {
 	PageDown   []string
 	Enter      []string
 	Filter     []string
+	Search     []string
 	Refresh    []string
 	Help       []string
 	Quit       []string
 	Close      []string // overlay close (Esc); help/filter add their own keys
-	Back       []string // detail: return to list (b; Esc also)
+	Back       []string // history back (b; Esc also; detail: return to list)
+	Forward    []string // history forward
+	Next       []string // next registered screen
+	Prev       []string // previous registered screen
 	Comment    []string // detail: open composer (c)
 	ToggleFeed []string // detail: comments <-> activity (a)
 	Send       []string // composer/form: send (Ctrl+S)
-	NewIssue   []string // list: open create form (n)
 	EditIssue  []string // detail: open edit bar (e)
 	FormNext   []string // form/edit: next field (Tab)
 	FormPrev   []string // form/edit: previous field (Shift+Tab)
+	NewPlan    []string // list: open plan-setup screen (n)
+	PlanSubmit []string // plan: submit (reuse Send)
+	PlanCancel []string // plan: cancel (reuse Close)
 }
 
 var Keys = KeyMap{
@@ -34,18 +40,24 @@ var Keys = KeyMap{
 	PageDown:   []string{"pgdn", "pgdown", "ctrl+d"},
 	Enter:      []string{"enter"},
 	Filter:     []string{"f"},
+	Search:     []string{"/"},
 	Refresh:    []string{"r"},
 	Help:       []string{"?"},
 	Quit:       []string{"q", "ctrl+c"},
 	Close:      []string{"esc"},
 	Back:       []string{"b"},
+	Forward:    []string{"B"},
+	Next:       []string{"tab"},
+	Prev:       []string{"shift+tab"},
 	Comment:    []string{"c"},
 	ToggleFeed: []string{"a"},
 	Send:       []string{"ctrl+s"},
-	NewIssue:   []string{"n"},
 	EditIssue:  []string{"e"},
 	FormNext:   []string{"tab"},
 	FormPrev:   []string{"shift+tab"},
+	NewPlan:    []string{"n"},
+	PlanSubmit: []string{"ctrl+s"},
+	PlanCancel: []string{"esc"},
 }
 
 func matches(keys []string, s string) bool {
@@ -86,7 +98,12 @@ func joinStrings(parts []string, sep string) string {
 // footerText is the normal-mode footer. The key names mirror Keys above;
 // footer and help both live in keys.go as the single keybinding source.
 func footerText() string {
-	return "↑/↓ j/k move · Enter open · n new · f filter · r refresh · ? help · q quit"
+	return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · 1-9/Tab · q"
+}
+
+// placeholderFooterText is the footer for not-yet-available screens.
+func placeholderFooterText() string {
+	return "1-9/Tab switch · b/B back/fwd · ? help · q quit"
 }
 
 func detailFooterText() string {
@@ -108,13 +125,24 @@ func (m Model) helpLines() []string {
 		"  " + keyLabel("g", Keys.Top) + " / G / End      first / last row",
 		"  " + keyLabel("PgUp", Keys.PageUp) + " / PgDn     page by viewport",
 		"  Enter                          open issue detail",
-		"  n                              create issue",
-		"  f                              filter by status",
+		"  f                              filter by status/assignee/priority",
+		"  n                              create new plan (issue)",
 		"  r                              refresh issue list",
-		"  ?                              toggle this help",
-		"  q / Ctrl+C                     quit",
-		"  Esc                            close overlay",
-		"",
+		"  1-9 / Tab / Shift+Tab          switch screens",
+		"  " + keyLabel("b", Keys.Back) + " / B                          back / forward in history",
+		"  " + keyLabel("?", Keys.Help) + "                              toggle this help",
+		"  " + keyLabel("q", Keys.Quit) + "                     quit",
+		"  Esc                            back (or close overlay)",
+	}
+	if m.view == viewPlan {
+		lines = append(lines,
+			"New plan:",
+			"  Tab / Shift+Tab           next / previous field",
+			"  Ctrl+S                     create plan",
+			"  Esc                        cancel (asks if dirty)",
+			"  ↑/↓ j/k                   choose status / priority",
+			"",
+		)
 	}
 	if m.view == viewDetail {
 		lines = append(lines,
@@ -124,7 +152,6 @@ func (m Model) helpLines() []string {
 			"  Ctrl+S                         send comment",
 			"  e                              edit status / priority / assignee",
 			"  Esc / b                        back to list",
-			"",
 		)
 	}
 	lines = append(lines, "Status values (exactly as returned by the API):")

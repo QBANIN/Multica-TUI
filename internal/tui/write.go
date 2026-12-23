@@ -325,15 +325,6 @@ func (m Model) openEdit() (Model, tea.Cmd) {
 	return m, m.assigneesCmd()
 }
 
-func indexOf(list []string, v string) int {
-	for i, s := range list {
-		if s == v {
-			return i
-		}
-	}
-	return -1
-}
-
 func (m Model) handleEditKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if key == "ctrl+c" {

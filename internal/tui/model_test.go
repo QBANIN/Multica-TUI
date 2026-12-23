@@ -61,6 +61,14 @@ func keyMsg(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyHome}
 	case "end":
 		return tea.KeyMsg{Type: tea.KeyEnd}
+	case "backspace":
+		return tea.KeyMsg{Type: tea.KeyBackspace}
+	case " ":
+		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
+	case "ctrl+u":
+		return tea.KeyMsg{Type: tea.KeyCtrlU}
+	case "shift+tab":
+		return tea.KeyMsg{Type: tea.KeyShiftTab}
 	default:
 		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
 	}
@@ -95,7 +103,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 		"multicatui — Issues · host: https://api.multica.ai · status: online",
 		"[todo] PRIV-1", "First issue", "user-1", "high", "2026-12-23",
 		"[in_progress] PRIV-2", "[done] PRIV-3",
-		"↑/↓ j/k move · Enter open · n new · f filter · r refresh · ? help · q quit",
+		"↑/↓ j/k move · Enter open · f filter · / search · r refresh · 1-9/Tab · q",
 		"> ",
 	} {
 		if !strings.Contains(v, want) {
@@ -135,10 +143,10 @@ func TestPageNavigationUsesViewport(t *testing.T) {
 		issues[i] = api.Issue{ID: string(rune('a' + i%26)), Identifier: "PRIV-X", Title: "issue", Status: "todo"}
 	}
 	m := loadedModel(t, issues, nil)
-	// loadedModel sets 120x24: page = 22.
+	// loadedModel sets 120x24: page = 21 (header, tab bar, footer).
 	m, _ = send(t, m, "pgdown")
-	if m.cursor != 22 {
-		t.Fatalf("after PgDn cursor = %d, want 22", m.cursor)
+	if m.cursor != 21 {
+		t.Fatalf("after PgDn cursor = %d, want 21", m.cursor)
 	}
 	if m.offset != 1 {
 		t.Fatalf("after PgDn offset = %d, want 1 (cursor visible)", m.offset)
@@ -203,23 +211,26 @@ func TestFilterOverlayAppliesAndEmptyFilterState(t *testing.T) {
 	// filterCursor starts on All (0); move to in_progress (2).
 	m, _ = send(t, m, "down")
 	m, _ = send(t, m, "down")
+	m, _ = send(t, m, " ") // toggle in_progress in draft
 	m, _ = send(t, m, "enter")
-	if m.filter != "in_progress" {
-		t.Fatalf("filter = %q, want in_progress", m.filter)
+	if !m.filters.Status["in_progress"] {
+		t.Fatalf("filter = %v, want in_progress", m.filters.Status)
 	}
 	v := m.View()
-	if !strings.Contains(v, "Filter: in_progress · 1 issues") || !strings.Contains(v, "PRIV-2") || strings.Contains(v, "PRIV-1") {
+	if !strings.Contains(v, "Filter: status:in_progress · 1 issues") || !strings.Contains(v, "PRIV-2") || strings.Contains(v, "PRIV-1") {
 		t.Errorf("filtered view wrong:\n%s", v)
 	}
 	// Filter to done's complement: backlog matches nothing.
 	m, _ = send(t, m, "f")
+	m, _ = send(t, m, "c") // draft starts from applied; clear it first
 	m, _ = send(t, m, "G") // last filter option
+	m, _ = send(t, m, " ") // toggle cancelled in draft
 	m, _ = send(t, m, "enter")
-	if m.filter != "cancelled" {
-		t.Fatalf("filter = %q, want cancelled", m.filter)
+	if !m.filters.Status["cancelled"] {
+		t.Fatalf("filter = %v, want cancelled", m.filters.Status)
 	}
 	v = m.View()
-	if !strings.Contains(v, "No issues match filter: cancelled.") || !strings.Contains(v, "Press f to change filter.") {
+	if !strings.Contains(v, "No issues match filters.") || !strings.Contains(v, "Press c to clear.") {
 		t.Errorf("empty-filter view wrong:\n%s", v)
 	}
 	if strings.Contains(v, "No issues yet.") {
@@ -232,15 +243,15 @@ func TestFilterEscKeepsPrevious(t *testing.T) {
 	m, _ = send(t, m, "f")
 	m, _ = send(t, m, "down")
 	m, _ = send(t, m, "esc")
-	if m.filter != "" {
-		t.Fatalf("Esc changed filter to %q", m.filter)
+	if !m.filters.empty() {
+		t.Fatalf("Esc changed filter to %v", m.filters)
 	}
 }
 
 func TestEmptyState(t *testing.T) {
 	m := loadedModel(t, []api.Issue{}, nil)
 	v := m.View()
-	if !strings.Contains(v, "No issues yet. Press n to create one.") {
+	if !strings.Contains(v, "No issues yet.") || !strings.Contains(v, "create a new plan") {
 		t.Errorf("empty view wrong:\n%s", v)
 	}
 }
@@ -351,7 +362,7 @@ func TestMouseWheelAndClick(t *testing.T) {
 	if m.cursor != 1 {
 		t.Fatalf("wheel down cursor = %d, want 1", m.cursor)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 1})
+	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 2})
 	if m.cursor != 0 {
 		t.Fatalf("click row 0 cursor = %d, want 0", m.cursor)
 	}
@@ -361,7 +372,13 @@ func TestScreensRegistry(t *testing.T) {
 	if InitialScreen() != ScreenIssues {
 		t.Fatalf("initial screen = %q", InitialScreen())
 	}
-	if got := RegisteredScreens(); len(got) != 2 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail {
+	got := RegisteredScreens()
+	if len(got) != 11 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail || got[len(got)-1].ID != ScreenPlan {
 		t.Fatalf("registry = %v", got)
+	}
+	for _, s := range got[2 : len(got)-1] {
+		if s.Milestone == "" {
+			t.Errorf("slot %q should name its milestone", s.ID)
+		}
 	}
 }
