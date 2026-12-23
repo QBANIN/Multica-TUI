@@ -36,6 +36,7 @@ type viewKind int
 const (
 	viewList viewKind = iota
 	viewDetail
+	viewPlan
 )
 
 type detailMode int
@@ -103,6 +104,8 @@ type Model struct {
 
 	detailFetch DetailFetchFunc
 	postComment PostCommentFunc
+	createIssue CreateIssueFunc
+	plan        planState
 	view        viewKind
 
 	detailID         string
@@ -135,11 +138,21 @@ func NewModelWithDetail(fetch FetchFunc, detail DetailFetchFunc, post PostCommen
 	return newModelWithDetail(fetch, detail, post, host, st, dumb)
 }
 
+// NewModelWithPlan is NewModelWithDetail plus the plan create function.
+func NewModelWithPlan(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, host string) Model {
+	st, dumb := defaultStyles()
+	return newModelWithPlan(fetch, detail, post, create, host, st, dumb)
+}
+
 func newModel(fetch FetchFunc, host string, st styles, dumb bool) Model {
 	return newModelWithDetail(fetch, nil, nil, host, st, dumb)
 }
 
 func newModelWithDetail(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, host string, st styles, dumb bool) Model {
+	return newModelWithPlan(fetch, detail, post, nil, host, st, dumb)
+}
+
+func newModelWithPlan(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, host string, st styles, dumb bool) Model {
 	ta := textarea.New()
 	ta.Placeholder = "Write a comment…"
 	ta.SetHeight(3)
@@ -148,6 +161,8 @@ func newModelWithDetail(fetch FetchFunc, detail DetailFetchFunc, post PostCommen
 		fetch:         fetch,
 		detailFetch:   detail,
 		postComment:   post,
+		createIssue:   create,
+		plan:          newPlanState(),
 		host:          host,
 		st:            st,
 		dumb:          dumb,
@@ -185,6 +200,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.syncComposerSize()
 		if m.view == viewDetail {
 			m.clampDetailCursor()
+		} else if m.view == viewPlan {
+			m.syncPlanSize()
 		} else {
 			m.clampCursor()
 		}
@@ -210,7 +227,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyDetailLoaded(msg)
 	case commentPostedMsg:
 		return m.applyCommentPosted(msg)
+	case planCreatedMsg:
+		return m.applyPlanCreated(msg)
 	case tea.KeyMsg:
+		if m.view == viewPlan {
+			return m.handlePlanKey(msg)
+		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
 		}
@@ -270,6 +292,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 		m.refreshing, m.notice = true, ""
 		return m, m.fetchCmd()
+	case matches(Keys.NewPlan, key):
+		if m.currentScreen == ScreenIssues {
+			return m.openPlan()
+		}
 	case matches(Keys.Enter, key):
 		if filtered := m.filtered(); len(filtered) > 0 {
 			m2, cmd := m.openDetail(filtered[m.cursor])
@@ -322,6 +348,8 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		}
 		m.currentScreen, m.view, m.detailID = id, viewList, ""
 		return m, nil
+	case ScreenPlan:
+		return m.openPlan()
 	case ScreenIssues:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
@@ -515,8 +543,8 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	if m.currentScreen != ScreenIssues || m.view != viewList {
-		return m, nil // detail / placeholder bodies: no actionable rows
+	if m.view == viewPlan || m.currentScreen != ScreenIssues || m.view != viewList {
+		return m, nil // detail / plan / placeholder bodies: no actionable rows
 	}
 	idx := m.offset + msg.Y - m.bodyTop()
 	if idx < 0 || idx >= len(m.filtered()) {
@@ -830,6 +858,10 @@ func (m Model) renderHeader(width int) string {
 
 func (m Model) renderFooter(width int) string {
 	var line string
+	if m.view == viewPlan {
+		line = m.st.footer.Render(truncateRunes(planFooterText(width, m), width))
+		return line
+	}
 	if m.view == viewDetail {
 		line = m.detailFooter(width)
 	} else {
@@ -866,6 +898,10 @@ func (m Model) renderFooter(width int) string {
 func (m Model) renderBody(width, height int) string {
 	var lines []string
 	switch {
+	case m.view == viewPlan && m.overlay == overlayHelp:
+		lines = m.helpLines()
+	case m.view == viewPlan:
+		lines = m.planBodyLines(width, height)
 	case m.view == viewDetail && m.overlay == overlayHelp:
 		lines = m.helpLines()
 	case m.view == viewDetail:
@@ -902,7 +938,7 @@ func (m Model) listBodyLines(width, height int) []string {
 	if len(m.issues) == 0 {
 		return []string{
 			"No issues yet.",
-			"Create issues from the Multica web app for now — creation arrives in M5.",
+			"Press n to create a new plan (issue).",
 		}
 	}
 	filtered := m.filtered()

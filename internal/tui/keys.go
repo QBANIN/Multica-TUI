@@ -23,6 +23,9 @@ type KeyMap struct {
 	Comment    []string // detail: open composer (c)
 	ToggleFeed []string // detail: comments <-> activity (a)
 	Send       []string // composer: send (Ctrl+S)
+	NewPlan    []string // list: open plan-setup screen (n)
+	PlanSubmit []string // plan: submit (reuse Send)
+	PlanCancel []string // plan: cancel (reuse Close)
 }
 
 var Keys = KeyMap{
@@ -46,6 +49,9 @@ var Keys = KeyMap{
 	Comment:    []string{"c"},
 	ToggleFeed: []string{"a"},
 	Send:       []string{"ctrl+s"},
+	NewPlan:    []string{"n"},
+	PlanSubmit: []string{"ctrl+s"},
+	PlanCancel: []string{"esc"},
 }
 
 func matches(keys []string, s string) bool {
@@ -122,6 +128,16 @@ func (m Model) helpLines() []string {
 		"  Esc                            back (or close overlay)",
 		"  Mouse                          click tab / row, double-click opens, wheel scrolls",
 		"",
+	}
+	if m.view == viewPlan {
+		lines = append(lines,
+			"New plan:",
+			"  Tab / Shift+Tab           next / previous field",
+			"  Ctrl+S                     create plan",
+			"  Esc                        cancel (asks if dirty)",
+			"  ↑/↓ j/k                   choose status / priority",
+			"",
+		)
 	}
 	if m.view == viewDetail {
 		lines = append(lines,

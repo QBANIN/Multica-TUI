@@ -163,6 +163,12 @@ func (c *Client) PatchJSON(ctx context.Context, path string, body, out any) erro
 	return c.do(ctx, http.MethodPatch, path, body, out)
 }
 
+// PutJSON issues PUT path (upstream issue update) and decodes the 2xx
+// response into out.
+func (c *Client) PutJSON(ctx context.Context, path string, body, out any) error {
+	return c.do(ctx, http.MethodPut, path, body, out)
+}
+
 // DeleteJSON issues DELETE path and decodes a 2xx JSON body into out.
 func (c *Client) DeleteJSON(ctx context.Context, path string, out any) error {
 	return c.do(ctx, http.MethodDelete, path, nil, out)
