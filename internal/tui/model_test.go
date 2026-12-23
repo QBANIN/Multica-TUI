@@ -64,7 +64,7 @@ func keyMsg(s string) tea.KeyMsg {
 	case "backspace":
 		return tea.KeyMsg{Type: tea.KeyBackspace}
 	case " ":
-		return tea.KeyMsg{Type: tea.KeySpace}
+		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
 	case "ctrl+a":
 		return tea.KeyMsg{Type: tea.KeyCtrlA}
 	case "ctrl+i":
@@ -269,14 +269,15 @@ func TestErrorHints(t *testing.T) {
 		err  error
 		hint string
 	}{
-		{&api.APIError{StatusCode: 401, Message: "nope"}, "Check your token"},
-		{&api.APIError{StatusCode: 404, Message: "nope"}, "Workspace not found"},
-		{errors.New("boom"), "Press r to retry."},
+		{&api.APIError{StatusCode: 401, Message: "nope"}, "Session expired"},
+		{&api.APIError{StatusCode: 401, Message: "nope", IsTaskToken: true}, "Task token expired (mat_…"},
+		{&api.APIError{StatusCode: 404, Message: "nope"}, "! Not found (404)."},
+		{errors.New("boom"), "Offline — no data yet"},
 	}
 	for _, tc := range cases {
 		m := loadedModel(t, nil, tc.err)
 		v := m.View()
-		if !strings.Contains(v, "Error: "+tc.err.Error()) || !strings.Contains(v, tc.hint) {
+		if !strings.Contains(v, tc.hint) || !strings.Contains(v, "No issues yet — press r to retry.") {
 			t.Errorf("err %v view missing hint %q:\n%s", tc.err, tc.hint, v)
 		}
 		if !strings.Contains(v, "status: offline") {

@@ -329,8 +329,8 @@ func (c *Client) ListAssignees(ctx context.Context) ([]Assignee, error) {
 			}
 		}
 	}
-	if len(errs) > 0 && len(out) == 0 {
-		return nil, errs[0]
+	if len(errs) > 0 {
+		return out, errs[0] // partial list + error: banner shows, form stays usable
 	}
 	return out, nil
 }

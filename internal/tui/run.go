@@ -48,6 +48,6 @@ func Run(cfg config.Config) error {
 	if os.Getenv("TERM") != "dumb" {
 		opts = append(opts, tea.WithMouseAllMotion())
 	}
-	_, err = tea.NewProgram(NewModelWithPlan(fetch, detail, post, create, cfg.ServerURL).WithUpload(upload, ClipboardImagePath).WithDelete(del), opts...).Run()
+	_, err = tea.NewProgram(NewModelWithWrite(fetch, detail, post, create, client.UpdateIssue, client.ListAssignees, cfg.ServerURL).WithUpload(upload, ClipboardImagePath).WithDelete(del), opts...).Run()
 	return err
 }

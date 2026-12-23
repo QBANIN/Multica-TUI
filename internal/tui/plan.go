@@ -40,9 +40,6 @@ type planCreatedMsg struct {
 	err   error
 }
 
-// CreateIssueFunc creates an issue; injected like PostCommentFunc.
-type CreateIssueFunc func(ctx context.Context, req api.CreateIssueRequest) (api.Issue, error)
-
 type planState struct {
 	mode      planMode
 	focus     planField

@@ -260,7 +260,8 @@ func (m Model) applyDetailLoaded(msg detailLoadedMsg) (Model, tea.Cmd) {
 	m.detailLoading, m.detailRefreshing, m.detailFetched = false, false, true
 	if msg.err != nil {
 		if wasFetched {
-			m.notice = "Error: " + msg.err.Error()
+			m.detailRefreshErr = msg.err
+			m.notice = ""
 		} else {
 			m.detailErr = msg.err
 		}
@@ -277,7 +278,7 @@ func (m Model) applyDetailLoaded(msg detailLoadedMsg) (Model, tea.Cmd) {
 		m.activity = []api.ActivityEntry{}
 	}
 	m.activityErr = msg.detail.ActivityErr
-	m.detailErr, m.notice = nil, ""
+	m.detailErr, m.detailRefreshErr, m.notice = nil, nil, ""
 	m.clampDetailCursor()
 	return m, nil
 }
@@ -317,6 +318,9 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.composer.Focus()
 		}
 		return m, nil
+	}
+	if m.detailMode == detailEdit {
+		return m.handleEditKey(msg)
 	}
 	if m.posting || m.uploading {
 		return m, nil // Ctrl+S / Esc / Ctrl+C ignored while posting/uploading
@@ -410,6 +414,8 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.composer.Focus()
 		m.detailMode = detailComposer
 		m.postErr, m.notice = nil, ""
+	case matches(Keys.EditIssue, key):
+		return m.openEdit()
 	case matches(Keys.ToggleFeed, key):
 		m.detailTab = 1 - m.detailTab
 		m.detailCursor, m.detailOffset = 0, 0
@@ -517,6 +523,16 @@ func (m Model) detailFooter(width int) string {
 		line = "Esc / ? / q close"
 	case m.detailMode == detailDiscard:
 		line = "Discard draft? y/n"
+	case m.detailMode == detailEdit && m.editSaving:
+		line = "Saving…"
+	case m.detailMode == detailEdit && m.editErr != nil:
+		line = "! " + m.editErr.Error()
+	case m.detailMode == detailEdit:
+		if width < 40 {
+			line = "Enter save · Esc cancel"
+		} else {
+			line = "Tab next field · ↑/↓ change · Enter/Ctrl+S save · Esc cancel"
+		}
 	case m.uploading:
 		line = "Uploading…"
 	case m.posting:
@@ -552,12 +568,20 @@ func (m Model) detailBodyLines(width, height int) []string {
 		return []string{m.spinner.View() + " Loading issue…"}
 	}
 	if m.detailErr != nil {
-		return []string{"Error: " + m.detailErr.Error(), detailErrorHint(m.detailErr)}
+		if api.IsNotFound(m.detailErr) {
+			return []string{"Issue unavailable — press r to retry.", "Press Esc to go back."}
+		}
+		return []string{"Issue unavailable — press r to retry."}
 	}
 	if height <= 0 {
 		return nil
 	}
-	header := m.detailHeaderLines(width)
+	header := m.editBarLines(width)
+	if m.detailMode == detailEdit {
+		header = append(header, m.detailHeaderLines(width)...)
+	} else {
+		header = m.detailHeaderLines(width)
+	}
 	if len(header) >= height {
 		return header[:height]
 	}
@@ -807,15 +831,4 @@ func wrapText(s string, width int) []string {
 		return []string{""}
 	}
 	return out
-}
-
-func detailErrorHint(err error) string {
-	switch {
-	case api.IsUnauthorized(err):
-		return "Check your token (MULTICA_TOKEN / --token) and press r to retry."
-	case api.IsNotFound(err):
-		return "Issue not found — press Esc to go back."
-	default:
-		return "Press r to retry."
-	}
 }

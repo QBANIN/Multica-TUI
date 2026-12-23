@@ -22,7 +22,10 @@ type KeyMap struct {
 	Prev       []string // previous registered screen
 	Comment    []string // detail: open composer (c)
 	ToggleFeed []string // detail: comments <-> activity (a)
-	Send       []string // composer: send (Ctrl+S)
+	Send       []string // composer/form: send (Ctrl+S)
+	EditIssue  []string // detail: open edit bar (e)
+	FormNext   []string // form/edit: next field (Tab)
+	FormPrev   []string // form/edit: previous field (Shift+Tab)
 	NewPlan    []string // list: open plan-setup screen (n)
 	PlanSubmit []string // plan: submit (reuse Send)
 	PlanCancel []string // plan: cancel (reuse Close)
@@ -49,6 +52,9 @@ var Keys = KeyMap{
 	Comment:    []string{"c"},
 	ToggleFeed: []string{"a"},
 	Send:       []string{"ctrl+s"},
+	EditIssue:  []string{"e"},
+	FormNext:   []string{"tab"},
+	FormPrev:   []string{"shift+tab"},
 	NewPlan:    []string{"n"},
 	PlanSubmit: []string{"ctrl+s"},
 	PlanCancel: []string{"esc"},
@@ -101,7 +107,7 @@ func placeholderFooterText() string {
 }
 
 func detailFooterText() string {
-	return "↑/↓ j/k move · c comment · a activity · r refresh · Esc/b back · ? help · q quit"
+	return "↑/↓ j/k move · c comment · e edit · a activity · r refresh · Esc/b back · ? help · q quit"
 }
 
 func composerFooterText() string {
@@ -120,14 +126,13 @@ func (m Model) helpLines() []string {
 		"  " + keyLabel("PgUp", Keys.PageUp) + " / PgDn     page by viewport",
 		"  Enter                          open issue detail",
 		"  f                              filter by status/assignee/priority",
+		"  n                              create new plan (issue)",
 		"  r                              refresh issue list",
 		"  1-9 / Tab / Shift+Tab          switch screens",
 		"  " + keyLabel("b", Keys.Back) + " / B                          back / forward in history",
 		"  " + keyLabel("?", Keys.Help) + "                              toggle this help",
 		"  " + keyLabel("q", Keys.Quit) + "                     quit",
 		"  Esc                            back (or close overlay)",
-		"  Mouse                          click tab / row, double-click opens, wheel scrolls",
-		"",
 	}
 	if m.view == viewPlan {
 		lines = append(lines,
@@ -144,10 +149,11 @@ func (m Model) helpLines() []string {
 			"Issue detail:",
 			"  c                              write a comment",
 			"  a                              toggle comments / activity",
+			"  Ctrl+S                         send comment",
+			"  e                              edit status / priority / assignee",
 			"  Ctrl+S / Ctrl+Enter           send comment",
 			"  Ctrl+A / Ctrl+I/V             attach file / clipboard image; Up = chip row (x/Del)",
 			"  Esc / b                        back to list",
-			"",
 		)
 	}
 	lines = append(lines, "Status values (exactly as returned by the API):")

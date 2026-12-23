@@ -182,3 +182,18 @@ func TestListAssignees(t *testing.T) {
 		t.Errorf("ListAssignees() = %+v, err %v", got, err)
 	}
 }
+
+func TestListAssigneesPartialFailure(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/agents" {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"error":"boom"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`[{"user_id":"u-1","name":"Ann"}]`))
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
+	got, err := c.ListAssignees(context.Background())
+	if err == nil || len(got) != 1 || got[0].ID != "u-1" {
+		t.Errorf("ListAssignees() = %+v, err %v, want partial + error", got, err)
+	}
+}
