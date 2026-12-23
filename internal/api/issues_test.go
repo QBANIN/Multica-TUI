@@ -78,3 +78,58 @@ func TestListIssuesError(t *testing.T) {
 		t.Errorf("err = %v, want 401", err)
 	}
 }
+
+func TestGetIssueBareAndEnvelope(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/issues/9" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		_, _ = w.Write([]byte(`{"issue":{"id":"9","identifier":"PRIV-9","title":"Nine","status":"todo","description":"desc"}}`))
+	}, config.Config{Token: "tok"})
+	iss, err := c.GetIssue(context.Background(), "9")
+	if err != nil || iss.Identifier != "PRIV-9" || iss.Description != "desc" {
+		t.Errorf("GetIssue() = %+v, err %v", iss, err)
+	}
+	c2 := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"10","identifier":"PRIV-10","title":"Bare"}`))
+	}, config.Config{Token: "tok"})
+	iss, err = c2.GetIssue(context.Background(), "10")
+	if err != nil || iss.Identifier != "PRIV-10" {
+		t.Errorf("bare GetIssue() = %+v, err %v", iss, err)
+	}
+}
+
+func TestListCommentsAndPost(t *testing.T) {
+	var gotBody string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			if r.URL.Path != "/api/issues/1/comments" || !strings.Contains(r.URL.RawQuery, "limit=100") {
+				t.Errorf("GET %s?%s", r.URL.Path, r.URL.RawQuery)
+			}
+			_, _ = w.Write([]byte(`{"comments":[{"id":"c1","author_id":"u-1","body":"hi","updated_at":"2026-12-23T10:00:00Z"}]}`))
+		case http.MethodPost:
+			b, _ := readBody(r)
+			gotBody = string(b)
+			_, _ = w.Write([]byte(`{"comment":{"id":"c2","author":"u-2","body":"hello"}}`))
+		}
+	}, config.Config{Token: "tok"})
+	comments, err := c.ListComments(context.Background(), "1", 0)
+	if err != nil || len(comments) != 1 || comments[0].AuthorDisplay() != "u-1" {
+		t.Errorf("ListComments() = %+v, err %v", comments, err)
+	}
+	cm, err := c.PostComment(context.Background(), "1", "hello")
+	if err != nil || cm.ID != "c2" || cm.AuthorDisplay() != "u-2" || gotBody != `{"body":"hello"}` {
+		t.Errorf("PostComment() = %+v body=%s err %v", cm, gotBody, err)
+	}
+}
+
+func TestListActivity(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`[{"id":"a1","type":"status_change","actor_id":"u-1","text":"todo -> done"}]`))
+	}, config.Config{Token: "tok"})
+	entries, err := c.ListActivity(context.Background(), "1", 5)
+	if err != nil || len(entries) != 1 || entries[0].Text() != "todo -> done" {
+		t.Errorf("ListActivity() = %+v, err %v", entries, err)
+	}
+}

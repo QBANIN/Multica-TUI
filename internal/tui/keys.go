@@ -3,33 +3,41 @@ package tui
 // KeyMap is the single source of truth for keybindings. The footer and the
 // help overlay are generated from it, so they cannot drift from Update.
 type KeyMap struct {
-	Up       []string
-	Down     []string
-	Top      []string
-	Bottom   []string
-	PageUp   []string
-	PageDown []string
-	Enter    []string
-	Filter   []string
-	Refresh  []string
-	Help     []string
-	Quit     []string
-	Close    []string // overlay close (Esc); help/filter add their own keys
+	Up         []string
+	Down       []string
+	Top        []string
+	Bottom     []string
+	PageUp     []string
+	PageDown   []string
+	Enter      []string
+	Filter     []string
+	Refresh    []string
+	Help       []string
+	Quit       []string
+	Close      []string // overlay close (Esc); help/filter add their own keys
+	Back       []string // detail: return to list (b; Esc also)
+	Comment    []string // detail: open composer (c)
+	ToggleFeed []string // detail: comments <-> activity (a)
+	Send       []string // composer: send (Ctrl+S)
 }
 
 var Keys = KeyMap{
-	Up:       []string{"up", "k"},
-	Down:     []string{"down", "j"},
-	Top:      []string{"g", "home"},
-	Bottom:   []string{"G", "end"},
-	PageUp:   []string{"pgup", "ctrl+u"},
-	PageDown: []string{"pgdn", "pgdown", "ctrl+d"},
-	Enter:    []string{"enter"},
-	Filter:   []string{"f"},
-	Refresh:  []string{"r"},
-	Help:     []string{"?"},
-	Quit:     []string{"q", "ctrl+c"},
-	Close:    []string{"esc"},
+	Up:         []string{"up", "k"},
+	Down:       []string{"down", "j"},
+	Top:        []string{"g", "home"},
+	Bottom:     []string{"G", "end"},
+	PageUp:     []string{"pgup", "ctrl+u"},
+	PageDown:   []string{"pgdn", "pgdown", "ctrl+d"},
+	Enter:      []string{"enter"},
+	Filter:     []string{"f"},
+	Refresh:    []string{"r"},
+	Help:       []string{"?"},
+	Quit:       []string{"q", "ctrl+c"},
+	Close:      []string{"esc"},
+	Back:       []string{"b"},
+	Comment:    []string{"c"},
+	ToggleFeed: []string{"a"},
+	Send:       []string{"ctrl+s"},
 }
 
 func matches(keys []string, s string) bool {
@@ -73,9 +81,17 @@ func footerText() string {
 	return "↑/↓ j/k move · Enter open · f filter · r refresh · ? help · q quit"
 }
 
+func detailFooterText() string {
+	return "↑/↓ j/k move · c comment · a activity · r refresh · Esc/b back · ? help · q quit"
+}
+
+func composerFooterText() string {
+	return "Ctrl+S send · Esc cancel · Enter newline"
+}
+
 // helpLines returns the full help overlay body: every keybinding plus the
 // status legend. Generated from Keys so it stays in sync with Update.
-func helpLines() []string {
+func (m Model) helpLines() []string {
 	lines := []string{
 		"Help",
 		"",
@@ -83,15 +99,25 @@ func helpLines() []string {
 		"  " + keyLabel("↑/↓", Keys.Up) + "              move one row",
 		"  " + keyLabel("g", Keys.Top) + " / G / End      first / last row",
 		"  " + keyLabel("PgUp", Keys.PageUp) + " / PgDn     page by viewport",
-		"  Enter                          open issue (arrives in M4)",
+		"  Enter                          open issue detail",
 		"  f                              filter by status",
 		"  r                              refresh issue list",
 		"  ?                              toggle this help",
 		"  q / Ctrl+C                     quit",
 		"  Esc                            close overlay",
 		"",
-		"Status values (exactly as returned by the API):",
 	}
+	if m.view == viewDetail {
+		lines = append(lines,
+			"Issue detail:",
+			"  c                              write a comment",
+			"  a                              toggle comments / activity",
+			"  Ctrl+S                         send comment",
+			"  Esc / b                        back to list",
+			"",
+		)
+	}
+	lines = append(lines, "Status values (exactly as returned by the API):")
 	for _, s := range Statuses {
 		lines = append(lines, "  ["+s+"]")
 	}
