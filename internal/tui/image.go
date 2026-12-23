@@ -41,8 +41,9 @@ func (p ImageProtocol) String() string {
 
 // DetectImageProtocol picks the protocol for a terminal of width cols.
 // Order (M7.0 §5): MULTICA_IMAGE_PROTOCOL (alias MULTICATUI_IMAGE)
-// override > NO_COLOR/TERM=dumb/<40 cols -> none > Kitty markers >
-// TERM containing "sixel" > half-block. NO_COLOR/dumb/<40 always win.
+// override > NO_COLOR/TERM=dumb/<=40 cols -> none > Kitty markers >
+// TERM containing "sixel" > half-block. NO_COLOR/dumb/<=40 always win
+// (below the override): §2 requires a text placeholder at exactly 40.
 func DetectImageProtocol(getenv func(string) string, width int) ImageProtocol {
 	override := strings.ToLower(strings.TrimSpace(getenv("MULTICA_IMAGE_PROTOCOL")))
 	if override == "" {
@@ -58,7 +59,7 @@ func DetectImageProtocol(getenv func(string) string, width int) ImageProtocol {
 	case "none":
 		return ProtocolNone
 	}
-	if getenv("NO_COLOR") != "" || getenv("TERM") == "dumb" || width < 40 {
+	if getenv("NO_COLOR") != "" || getenv("TERM") == "dumb" || width <= 40 {
 		return ProtocolNone
 	}
 	if getenv("KITTY_WINDOW_ID") != "" {

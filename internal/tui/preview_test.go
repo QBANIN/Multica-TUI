@@ -74,8 +74,19 @@ func TestDetectImageProtocol(t *testing.T) {
 	if DetectImageProtocol(get, 120) != ProtocolNone {
 		t.Error("override none should win")
 	}
+	delete(env, "MULTICA_IMAGE_PROTOCOL")
 	if DetectImageProtocol(get, 30) != ProtocolNone {
 		t.Error("<40 cols should be none")
+	}
+	// M7.0 §2: exactly 40 cols is a text placeholder; 41+ renders blocks.
+	if DetectImageProtocol(get, 39) != ProtocolNone {
+		t.Error("39 cols should be none")
+	}
+	if DetectImageProtocol(get, 40) != ProtocolNone {
+		t.Error("40 cols should be none (text placeholder)")
+	}
+	if DetectImageProtocol(get, 41) != ProtocolHalfBlock {
+		t.Error("41 cols should be halfblock")
 	}
 }
 
