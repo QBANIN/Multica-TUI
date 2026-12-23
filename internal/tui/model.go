@@ -52,6 +52,7 @@ const (
 	overlayNone overlayKind = iota
 	overlayHelp
 	overlayFilter
+	overlaySearch
 )
 
 type issuesLoadedMsg struct {
@@ -81,10 +82,15 @@ type Model struct {
 	issues     []api.Issue
 	err        error
 
-	filter        string // "" means All
 	cursor        int
 	offset        int // first rendered row (viewport)
+	filters       Filters
+	search        string  // accepted `/` query, "" = no search
+	prevSearch    string  // query before the current search edit
+	filterDim     int     // filter overlay dimension: 0 status, 1 assignee, 2 priority
+	draftFilters  Filters // filter overlay draft, applied on Enter
 	filterCursor  int
+	meID          string // current-user assignee id for the "me" preset
 	overlay       overlayKind
 	notice        string
 	currentScreen ScreenID
@@ -218,6 +224,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	if m.overlay == overlaySearch {
+		return m.handleOverlayKey(key)
+	}
 	if matches(Keys.Quit, key) && key == "ctrl+c" {
 		return m, tea.Quit
 	}
@@ -240,8 +249,21 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
 		return m.switchByNumber(int(key[0] - '0'))
 	case matches(Keys.Filter, key):
-		m.overlay = overlayFilter
-		m.filterCursor = filterOptionIndex(m.filter)
+		if m.currentScreen == ScreenIssues {
+			m.draftFilters = m.filters.clone()
+			m.filterDim = 0
+			m.filterCursor = m.filterCursorForDim(0)
+			m.overlay = overlayFilter
+		}
+	case matches(Keys.Search, key):
+		if m.currentScreen == ScreenIssues {
+			m.prevSearch = m.search
+			m.overlay = overlaySearch
+		}
+	case matches(Keys.Comment, key): // c: clear filters + search (spec §6)
+		if m.currentScreen == ScreenIssues {
+			m.filters, m.search, m.cursor, m.offset = Filters{}, "", 0, 0
+		}
 	case matches(Keys.Refresh, key):
 		if m.loading || m.refreshing {
 			return m, nil
@@ -280,12 +302,12 @@ func (m *Model) saveState() {
 	if m.states == nil {
 		m.states = map[ScreenID]screenState{}
 	}
-	m.states[m.currentScreen] = screenState{cursor: m.cursor, offset: m.offset, filter: m.filter}
+	m.states[m.currentScreen] = screenState{cursor: m.cursor, offset: m.offset, filters: m.filters.clone(), search: m.search}
 }
 
 func (m *Model) restoreState() {
 	if st, ok := m.states[m.currentScreen]; ok {
-		m.cursor, m.offset, m.filter = st.cursor, st.offset, st.filter
+		m.cursor, m.offset, m.filters, m.search = st.cursor, st.offset, st.filters.clone(), st.search
 	}
 	m.clampCursor()
 }
@@ -385,31 +407,57 @@ func (m *Model) move(delta int) {
 func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 	switch m.overlay {
 	case overlayHelp:
-		if matches(Keys.Close, key) || matches(Keys.Help, key) || key == "q" {
+		if matches(Keys.Close, key) || matches(Keys.Help, key) || key == "q" || key == "ctrl+c" {
 			m.overlay = overlayNone
 		}
+	case overlaySearch:
+		switch {
+		case matches(Keys.Close, key) || key == "ctrl+c":
+			m.search, m.overlay, m.cursor, m.offset = m.prevSearch, overlayNone, 0, 0
+			m.clampCursor()
+		case matches(Keys.Enter, key):
+			m.overlay = overlayNone
+		case key == "ctrl+u":
+			m.search, m.cursor, m.offset = "", 0, 0
+		case key == "backspace":
+			r := []rune(m.search)
+			if len(r) > 0 {
+				m.search, m.cursor, m.offset = string(r[:len(r)-1]), 0, 0
+			}
+		case len([]rune(key)) == 1 && []rune(key)[0] >= ' ':
+			m.search, m.cursor, m.offset = m.search+key, 0, 0
+		}
 	case overlayFilter:
+		vals := m.filterValues(m.filterDim)
 		switch {
 		case matches(Keys.Close, key):
 			m.overlay = overlayNone
 		case matches(Keys.Enter, key):
-			opts := filterOptions()
-			if m.filterCursor >= 0 && m.filterCursor < len(opts) {
-				m.filter = opts[m.filterCursor].value
-			}
-			m.overlay, m.cursor, m.offset = overlayNone, 0, 0
+			// Apply the draft as-is: Space toggles are the OR within a
+			// dimension, so Enter must not collapse it to the cursor.
+			m.filters, m.overlay, m.cursor, m.offset = m.draftFilters.clone(), overlayNone, 0, 0
+		case key == "tab":
+			m.filterDim = (m.filterDim + 1) % 3
+			m.filterCursor = m.filterCursorForDim(m.filterDim)
+		case key == "shift+tab":
+			m.filterDim = (m.filterDim + 2) % 3
+			m.filterCursor = m.filterCursorForDim(m.filterDim)
+		case key == " ":
+			m.draftFilters.toggle(m.filterDim, vals[m.filterCursor])
+		case matches(Keys.Comment, key): // c clears all draft dimensions
+			m.draftFilters = Filters{}
 		case matches(Keys.Up, key):
 			if m.filterCursor > 0 {
 				m.filterCursor--
 			}
 		case matches(Keys.Down, key):
-			if m.filterCursor < len(filterOptions())-1 {
+			if m.filterCursor < len(vals)-1 {
 				m.filterCursor++
 			}
 		case matches(Keys.Top, key):
 			m.filterCursor = 0
 		case matches(Keys.Bottom, key):
-			m.filterCursor = len(filterOptions()) - 1
+			m.filterCursor = len(vals) - 1
 		case matches(Keys.PageUp, key):
 			m.filterCursor -= m.pageSize()
 			if m.filterCursor < 0 {
@@ -417,7 +465,7 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 			}
 		case matches(Keys.PageDown, key):
 			m.filterCursor += m.pageSize()
-			if max := len(filterOptions()) - 1; m.filterCursor > max {
+			if max := len(vals) - 1; m.filterCursor > max {
 				m.filterCursor = max
 			}
 		}
@@ -449,8 +497,15 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	if msg.Button != tea.MouseButtonLeft {
 		return m, nil
 	}
-	if msg.Y <= 0 || (m.height > 0 && msg.Y >= m.height-1) {
-		return m, nil // header / footer
+	if msg.Y <= 0 {
+		return m, nil // header
+	}
+	if m.height > 0 && msg.Y >= m.height-1 { // footer
+		if m.overlay == overlayNone && m.currentScreen == ScreenIssues {
+			m.prevSearch = m.search
+			m.overlay = overlaySearch
+		}
+		return m, nil
 	}
 	if m.showTabBar() && msg.Y == 1 {
 		for _, r := range m.tabRects() {
@@ -483,20 +538,31 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 }
 
 func (m *Model) handleOverlayMouse(msg tea.MouseMsg) {
-	if msg.Button != tea.MouseButtonLeft || m.overlay != overlayFilter {
+	if msg.Button != tea.MouseButtonLeft {
 		return
 	}
-	idx := msg.Y - m.bodyTop() - 2
-	if idx < 0 || idx >= len(filterOptions()) {
+	switch m.overlay {
+	case overlaySearch:
+		// Clicking the search field (first body row) or anywhere else
+		// keeps focus; there is nothing else to select while searching.
 		return
-	}
-	double := m.lastClick.screen == ScreenIssues && m.lastClick.row == idx &&
-		m.now().Sub(m.lastClick.at) <= 500*time.Millisecond
-	m.lastClick = clickMark{screen: ScreenIssues, row: idx, at: m.now()}
-	m.filterCursor = idx
-	if double {
-		m.filter = filterOptions()[idx].value
-		m.overlay, m.cursor, m.offset = overlayNone, 0, 0
+	case overlayFilter:
+		_, targets := m.filterOverlayLayout()
+		for _, t := range targets {
+			if msg.Y-m.bodyTop() != t.y {
+				continue
+			}
+			double := m.lastClick.screen == ScreenIssues && m.lastClick.row == t.y &&
+				m.now().Sub(m.lastClick.at) <= 500*time.Millisecond
+			m.lastClick = clickMark{screen: ScreenIssues, row: t.y, at: m.now()}
+			m.filterDim, m.filterCursor = t.dim, t.idx
+			if double {
+				m.draftFilters.toggle(t.dim, m.filterValues(t.dim)[t.idx])
+				m.filters, m.overlay, m.cursor, m.offset = m.draftFilters.clone(), overlayNone, 0, 0
+			}
+			return
+		}
+		m.overlay = overlayNone // click outside the overlay discards, like Esc
 	}
 }
 
@@ -622,16 +688,28 @@ func (m Model) placeholderBodyLines() []string {
 
 // filtered returns issues matching the current status filter.
 func (m Model) filtered() []api.Issue {
-	if m.filter == "" {
-		return m.issues
-	}
 	out := make([]api.Issue, 0, len(m.issues))
 	for _, iss := range m.issues {
-		if iss.Status == m.filter {
+		if m.filters.matches(iss, m.meID) && searchMatches(iss, m.search) {
 			out = append(out, iss)
 		}
 	}
 	return out
+}
+
+// activeFilterText is the header/footer summary, "" when nothing is active.
+func (m Model) activeFilterText() string {
+	parts := ""
+	if d := m.filters.describe(); d != "" {
+		parts = d
+	}
+	if m.search != "" {
+		if parts != "" {
+			parts += ","
+		}
+		parts += fmt.Sprintf("search:%q", m.search)
+	}
+	return parts
 }
 
 func (m *Model) clampCursor() {
@@ -670,29 +748,6 @@ func (m *Model) ensureVisible() {
 	if m.offset < 0 {
 		m.offset = 0
 	}
-}
-
-// filterOption is one entry in the filter overlay.
-type filterOption struct {
-	label string
-	value string // "" means All
-}
-
-func filterOptions() []filterOption {
-	opts := []filterOption{{label: "All", value: ""}}
-	for _, s := range Statuses {
-		opts = append(opts, filterOption{label: s, value: s})
-	}
-	return opts
-}
-
-func filterOptionIndex(filter string) int {
-	for i, opt := range filterOptions() {
-		if opt.value == filter {
-			return i
-		}
-	}
-	return 0
 }
 
 func (m Model) statusText() string {
@@ -767,6 +822,9 @@ func (m Model) renderHeader(width int) string {
 	} else {
 		line = fmt.Sprintf("multicatui — %s · status: %s", screenTitle(m.currentScreen), m.statusText())
 	}
+	if active := m.activeFilterText(); active != "" && m.view == viewList && m.currentScreen == ScreenIssues {
+		line += " · Filters: " + active + fmt.Sprintf(" (%d)", len(m.filtered()))
+	}
 	return m.st.header.Render(truncateRunes(line, width))
 }
 
@@ -781,7 +839,9 @@ func (m Model) renderFooter(width int) string {
 		case m.overlay == overlayHelp:
 			line = "Esc / ? / q close"
 		case m.overlay == overlayFilter:
-			line = "↑/↓ move · Enter apply · Esc cancel"
+			line = "↑/↓ move · Tab dimension · Space toggle · c clear · Enter apply · Esc cancel"
+		case m.overlay == overlaySearch:
+			line = "Enter accept · Esc/Ctrl+C cancel · Ctrl+U clear · Backspace delete"
 		case m.refreshing:
 			line = "Refreshing… · " + footerText()
 		case m.notice != "":
@@ -792,8 +852,10 @@ func (m Model) renderFooter(width int) string {
 			line = footerText()
 		}
 	}
-	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone && m.filter != "" {
-		line += fmt.Sprintf(" · Filter: %s · %d issues", m.filter, len(m.filtered()))
+	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone {
+		if active := m.activeFilterText(); active != "" {
+			line += fmt.Sprintf(" · Filter: %s · %d issues", active, len(m.filtered()))
+		}
 	}
 	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone && len(m.issues) >= api.DefaultIssueLimit {
 		line += fmt.Sprintf(" · Showing first %d issues", api.DefaultIssueLimit)
@@ -811,7 +873,11 @@ func (m Model) renderBody(width, height int) string {
 	case m.overlay == overlayHelp:
 		lines = m.helpLines()
 	case m.overlay == overlayFilter:
-		lines = m.filterOverlayLines()
+		for _, l := range m.filterOverlayLines() {
+			lines = append(lines, truncateRunes(l, width))
+		}
+	case m.overlay == overlaySearch:
+		lines = append([]string{truncateRunes("/ "+m.search+"▸", width)}, m.listBodyLines(width, height-1)...)
 	case m.currentScreen != ScreenIssues:
 		lines = m.placeholderBodyLines()
 	default:
@@ -821,26 +887,6 @@ func (m Model) renderBody(width, height int) string {
 		lines = lines[:height]
 	}
 	return joinLines(lines)
-}
-
-func (m Model) filterOverlayLines() []string {
-	lines := []string{"Filter by status", ""}
-	for i, opt := range filterOptions() {
-		line := "  " + opt.label
-		if opt.value == m.filter {
-			line += " (current)"
-		}
-		if i == m.filterCursor {
-			line = "> " + opt.label
-			if opt.value == m.filter {
-				line += " (current)"
-			}
-			lines = append(lines, m.st.selected.Render(line))
-		} else {
-			lines = append(lines, line)
-		}
-	}
-	return lines
 }
 
 func (m Model) listBodyLines(width, height int) []string {
@@ -861,9 +907,15 @@ func (m Model) listBodyLines(width, height int) []string {
 	}
 	filtered := m.filtered()
 	if len(filtered) == 0 {
+		if m.search != "" && m.filters.empty() {
+			return []string{
+				fmt.Sprintf("No issues match search: %q.", m.search),
+				"Press c to clear.",
+			}
+		}
 		return []string{
-			fmt.Sprintf("No issues match filter: %s.", m.filter),
-			"Press f to change filter.",
+			"No issues match filters.",
+			"Press c to clear.",
 		}
 	}
 	offset := m.offset
@@ -978,9 +1030,10 @@ func joinLines(lines []string) string {
 
 // screenState is the preserved per-screen list state (cursor/scroll/filter).
 type screenState struct {
-	cursor int
-	offset int
-	filter string
+	cursor  int
+	offset  int
+	filters Filters
+	search  string
 }
 
 // clickMark records the last single press for double-click detection.
