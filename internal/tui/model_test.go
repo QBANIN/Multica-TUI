@@ -61,6 +61,14 @@ func keyMsg(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyHome}
 	case "end":
 		return tea.KeyMsg{Type: tea.KeyEnd}
+	case "backspace":
+		return tea.KeyMsg{Type: tea.KeyBackspace}
+	case " ":
+		return tea.KeyMsg{Type: tea.KeySpace}
+	case "ctrl+u":
+		return tea.KeyMsg{Type: tea.KeyCtrlU}
+	case "shift+tab":
+		return tea.KeyMsg{Type: tea.KeyShiftTab}
 	default:
 		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
 	}
@@ -95,7 +103,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 		"multicatui — Issues · host: https://api.multica.ai · status: online",
 		"[todo] PRIV-1", "First issue", "user-1", "high", "2026-12-23",
 		"[in_progress] PRIV-2", "[done] PRIV-3",
-		"↑/↓ j/k move · Enter open · f filter · r refresh · 1-9/Tab · b/B · ? help · q",
+		"↑/↓ j/k move · Enter open · f filter · / search · r refresh · 1-9/Tab · q",
 		"> ",
 	} {
 		if !strings.Contains(v, want) {
@@ -204,22 +212,22 @@ func TestFilterOverlayAppliesAndEmptyFilterState(t *testing.T) {
 	m, _ = send(t, m, "down")
 	m, _ = send(t, m, "down")
 	m, _ = send(t, m, "enter")
-	if m.filter != "in_progress" {
-		t.Fatalf("filter = %q, want in_progress", m.filter)
+	if !m.filters.Status["in_progress"] {
+		t.Fatalf("filter = %v, want in_progress", m.filters.Status)
 	}
 	v := m.View()
-	if !strings.Contains(v, "Filter: in_progress · 1 issues") || !strings.Contains(v, "PRIV-2") || strings.Contains(v, "PRIV-1") {
+	if !strings.Contains(v, "Filter: status:in_progress · 1 issues") || !strings.Contains(v, "PRIV-2") || strings.Contains(v, "PRIV-1") {
 		t.Errorf("filtered view wrong:\n%s", v)
 	}
 	// Filter to done's complement: backlog matches nothing.
 	m, _ = send(t, m, "f")
 	m, _ = send(t, m, "G") // last filter option
 	m, _ = send(t, m, "enter")
-	if m.filter != "cancelled" {
-		t.Fatalf("filter = %q, want cancelled", m.filter)
+	if !m.filters.Status["cancelled"] {
+		t.Fatalf("filter = %v, want cancelled", m.filters.Status)
 	}
 	v = m.View()
-	if !strings.Contains(v, "No issues match filter: cancelled.") || !strings.Contains(v, "Press f to change filter.") {
+	if !strings.Contains(v, "No issues match filters.") || !strings.Contains(v, "Press c to clear.") {
 		t.Errorf("empty-filter view wrong:\n%s", v)
 	}
 	if strings.Contains(v, "No issues yet.") {
@@ -232,8 +240,8 @@ func TestFilterEscKeepsPrevious(t *testing.T) {
 	m, _ = send(t, m, "f")
 	m, _ = send(t, m, "down")
 	m, _ = send(t, m, "esc")
-	if m.filter != "" {
-		t.Fatalf("Esc changed filter to %q", m.filter)
+	if !m.filters.empty() {
+		t.Fatalf("Esc changed filter to %v", m.filters)
 	}
 }
 

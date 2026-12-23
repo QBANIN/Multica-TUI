@@ -11,6 +11,7 @@ type KeyMap struct {
 	PageDown   []string
 	Enter      []string
 	Filter     []string
+	Search     []string
 	Refresh    []string
 	Help       []string
 	Quit       []string
@@ -33,6 +34,7 @@ var Keys = KeyMap{
 	PageDown:   []string{"pgdn", "pgdown", "ctrl+d"},
 	Enter:      []string{"enter"},
 	Filter:     []string{"f"},
+	Search:     []string{"/"},
 	Refresh:    []string{"r"},
 	Help:       []string{"?"},
 	Quit:       []string{"q", "ctrl+c"},
@@ -84,7 +86,7 @@ func joinStrings(parts []string, sep string) string {
 // footerText is the normal-mode footer. The key names mirror Keys above;
 // footer and help both live in keys.go as the single keybinding source.
 func footerText() string {
-	return "↑/↓ j/k move · Enter open · f filter · r refresh · 1-9/Tab · b/B · ? help · q"
+	return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · 1-9/Tab · q"
 }
 
 // placeholderFooterText is the footer for not-yet-available screens.
@@ -111,7 +113,7 @@ func (m Model) helpLines() []string {
 		"  " + keyLabel("g", Keys.Top) + " / G / End      first / last row",
 		"  " + keyLabel("PgUp", Keys.PageUp) + " / PgDn     page by viewport",
 		"  Enter                          open issue detail",
-		"  f                              filter by status",
+		"  f                              filter by status/assignee/priority",
 		"  r                              refresh issue list",
 		"  1-9 / Tab / Shift+Tab          switch screens",
 		"  " + keyLabel("b", Keys.Back) + " / B                          back / forward in history",
