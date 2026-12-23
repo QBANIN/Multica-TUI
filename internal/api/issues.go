@@ -223,3 +223,35 @@ func (c *Client) ListActivity(ctx context.Context, issueID string, limit int) ([
 	}
 	return env.Activity, nil
 }
+
+// CreateIssueRequest is POST /api/issues body (upstream CreateIssue).
+// Description/AssigneeID are optional in v1; AssigneeID nil = Unassigned.
+type CreateIssueRequest struct {
+	Title       string  `json:"title"`
+	Description string  `json:"description,omitempty"`
+	Status      string  `json:"status,omitempty"`
+	Priority    string  `json:"priority,omitempty"`
+	AssigneeID  *string `json:"assignee_id,omitempty"`
+}
+
+// CreateIssue creates an issue ("plan"). Tolerates a bare Issue or an
+// envelope with an "issue" field, like GetIssue/PostComment.
+func (c *Client) CreateIssue(ctx context.Context, req CreateIssueRequest) (Issue, error) {
+	var raw json.RawMessage
+	if err := c.PostJSON(ctx, "/api/issues", req, &raw); err != nil {
+		return Issue{}, err
+	}
+	if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 && trimmed[0] == '{' {
+		var env struct {
+			Issue *Issue `json:"issue"`
+		}
+		if err := json.Unmarshal(trimmed, &env); err == nil && env.Issue != nil {
+			return *env.Issue, nil
+		}
+	}
+	var iss Issue
+	if err := json.Unmarshal(raw, &iss); err != nil {
+		return Issue{}, fmt.Errorf("decode post issue response: %w", err)
+	}
+	return iss, nil
+}

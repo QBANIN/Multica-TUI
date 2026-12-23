@@ -133,3 +133,44 @@ func TestListActivity(t *testing.T) {
 		t.Errorf("ListActivity() = %+v, err %v", entries, err)
 	}
 }
+
+func TestCreateIssueBareAndEnvelope(t *testing.T) {
+	var gotBody string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/issues" {
+			t.Errorf("request = %s %s", r.Method, r.URL.Path)
+		}
+		b, _ := readBody(r)
+		gotBody = string(b)
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"issue":{"id":"9","identifier":"PRIV-9","title":"Plan","status":"todo","priority":"none"}}`))
+	}, config.Config{Token: "tok"})
+	iss, err := c.CreateIssue(context.Background(), CreateIssueRequest{Title: "Plan", Status: "todo", Priority: "none"})
+	if err != nil || iss.Identifier != "PRIV-9" {
+		t.Errorf("CreateIssue() = %+v, err %v", iss, err)
+	}
+	for _, want := range []string{`"title":"Plan"`, `"status":"todo"`, `"priority":"none"`} {
+		if !strings.Contains(gotBody, want) {
+			t.Errorf("body %s missing %s", gotBody, want)
+		}
+	}
+	if strings.Contains(gotBody, "description") || strings.Contains(gotBody, "assignee_id") {
+		t.Errorf("empty optionals should be omitted: %s", gotBody)
+	}
+	c2 := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"10","identifier":"PRIV-10","title":"Bare"}`))
+	}, config.Config{Token: "tok"})
+	if iss, err := c2.CreateIssue(context.Background(), CreateIssueRequest{Title: "Bare"}); err != nil || iss.Identifier != "PRIV-10" {
+		t.Errorf("bare CreateIssue() = %+v, err %v", iss, err)
+	}
+}
+
+func TestCreateIssueError(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":"unauthorized"}`))
+	}, config.Config{Token: "tok"})
+	if _, err := c.CreateIssue(context.Background(), CreateIssueRequest{Title: "X"}); !IsUnauthorized(err) {
+		t.Errorf("err = %v, want 401", err)
+	}
+}
