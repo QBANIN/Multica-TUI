@@ -30,6 +30,11 @@ func Run(cfg config.Config) error {
 			return Detail{Issue: iss}, err
 		}
 		activity, actErr := client.ListActivity(ctx, id, api.DefaultIssueLimit)
+		if len(iss.Attachments) == 0 {
+			if atts, err := client.ListAttachments(ctx, id); err == nil {
+				iss.Attachments = atts
+			}
+		}
 		return Detail{Issue: iss, Comments: comments, Activity: activity, ActivityErr: actErr != nil}, nil
 	}
 	post := func(ctx context.Context, id, body string, ids []string) (api.Comment, error) {
@@ -48,6 +53,12 @@ func Run(cfg config.Config) error {
 	if os.Getenv("TERM") != "dumb" {
 		opts = append(opts, tea.WithMouseAllMotion())
 	}
-	_, err = tea.NewProgram(NewModelWithWrite(fetch, detail, post, create, client.UpdateIssue, client.ListAssignees, cfg.ServerURL).WithUpload(upload, ClipboardImagePath).WithDelete(del), opts...).Run()
+	download := func(ctx context.Context, att api.Attachment) ([]byte, error) {
+		if att.ThumbnailURL != "" {
+			return client.DownloadThumbnail(ctx, att)
+		}
+		return client.DownloadAttachment(ctx, att)
+	}
+	_, err = tea.NewProgram(NewModelWithWrite(fetch, detail, post, create, client.UpdateIssue, client.ListAssignees, cfg.ServerURL).WithUpload(upload, ClipboardImagePath).WithDelete(del).WithDownload(download, OpenExternal, SaveDownload), opts...).Run()
 	return err
 }

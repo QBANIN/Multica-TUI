@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -291,7 +292,7 @@ func (m Model) applyCommentPosted(msg commentPostedMsg) (Model, tea.Cmd) {
 	}
 	m.comments = append(m.comments, msg.comment)
 	m.detailTab = 0
-	m.detailCursor = len(m.comments) - 1
+	m.detailCursor = len(m.feedItems()) - 1
 	m.detailMode = detailBrowse
 	m.postErr, m.notice = nil, ""
 	m.attach.Reset()
@@ -387,7 +388,19 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, cmd
 		}
 	}
-	// Browse mode. Shell navigation first; b/Esc return to the list.
+	// Browse mode. Attachment rows first: v/Enter preview, o open, d download.
+	if item, ok := m.selectedFeedItem(); ok && item.kind == feedAttachment {
+		switch {
+		case matches(Keys.Preview, key) || matches(Keys.Enter, key):
+			return m.openPreview(item.atts, item.attIndex)
+		case matches(Keys.Open, key):
+			m.preview = previewState{open: true, transient: true, atts: item.atts, index: item.attIndex, zoom: 100, kittyID: 1}
+			return m, m.openExternalCmd()
+		case matches(Keys.Download, key):
+			m.preview = previewState{open: true, transient: true, atts: item.atts, index: item.attIndex, zoom: 100, kittyID: 1}
+			return m, m.downloadFileCmd()
+		}
+	}
 	switch {
 	case matches(Keys.Forward, key):
 		return m.goForward()
@@ -461,11 +474,83 @@ func (m *Model) moveDetail(delta int) {
 	m.clampDetailCursor()
 }
 
-func (m Model) feedCount() int {
+type feedKind int
+
+const (
+	feedComment feedKind = iota
+	feedActivity
+	feedAttachment
+)
+
+// feedItem is one selectable feed row: a comment, an activity entry,
+// or one attachment (of the issue or of a comment).
+type feedItem struct {
+	kind     feedKind
+	comment  int // comment index, feedComment/feedAttachment
+	activity int // activity index, feedActivity
+	atts     []api.Attachment
+	attIndex int
+}
+
+func (m Model) feedItems() []feedItem {
 	if m.detailTab == 1 {
-		return len(m.activity)
+		items := make([]feedItem, 0, len(m.activity))
+		for i := range m.activity {
+			items = append(items, feedItem{kind: feedActivity, activity: i})
+		}
+		return items
 	}
-	return len(m.comments)
+	var items []feedItem
+	for i := range m.detailIssue.Attachments {
+		items = append(items, feedItem{kind: feedAttachment, atts: m.detailIssue.Attachments, attIndex: i})
+	}
+	for ci, cm := range m.comments {
+		items = append(items, feedItem{kind: feedComment, comment: ci})
+		for i := range cm.Attachments {
+			items = append(items, feedItem{kind: feedAttachment, comment: ci, atts: cm.Attachments, attIndex: i})
+		}
+	}
+	return items
+}
+
+func (m Model) selectedFeedItem() (feedItem, bool) {
+	items := m.feedItems()
+	if m.detailCursor < 0 || m.detailCursor >= len(items) {
+		return feedItem{}, false
+	}
+	return items[m.detailCursor], true
+}
+
+func (m Model) feedCount() int { return len(m.feedItems()) }
+
+func (m Model) handleDetailFeedClick(msg tea.MouseMsg) (Model, tea.Cmd) {
+	headerLen := len(m.detailHeaderLines(m.width))
+	y := msg.Y - m.bodyTop() - headerLen
+	if y < 0 {
+		return m, nil
+	}
+	blocks := m.feedBlocks(m.width)
+	flat := m.detailOffset + y
+	for bi, b := range blocks {
+		if flat >= b.start && flat < b.start+len(b.lines) {
+			if bi != m.detailCursor {
+				m.detailCursor = bi
+				m.clampDetailCursor()
+			}
+			if item, ok := m.selectedFeedItem(); ok && item.kind == feedAttachment {
+				double := m.lastClick.screen == ScreenIssueDetail && m.lastClick.row == 20000+bi &&
+					m.now().Sub(m.lastClick.at) <= 500*time.Millisecond
+				m.lastClick = clickMark{screen: ScreenIssueDetail, row: 20000 + bi, at: m.now()}
+				if double {
+					m.preview = previewState{open: true, transient: true, atts: item.atts, index: item.attIndex, zoom: 100, kittyID: 1}
+					return m, m.openExternalCmd()
+				}
+				return m.openPreview(item.atts, item.attIndex)
+			}
+			return m, nil
+		}
+	}
+	return m, nil
 }
 
 func composerHeight() int { return 3 }
@@ -548,6 +633,17 @@ func (m Model) detailFooter(width int) string {
 			line = "Ctrl+S send · Esc cancel"
 		} else {
 			line = composerFooterText()
+		}
+	case m.detailMode == detailBrowse && func() bool {
+		if item, ok := m.selectedFeedItem(); ok {
+			return item.kind == feedAttachment
+		}
+		return false
+	}():
+		if width < 40 {
+			line = "o open · Esc back · ? help · q quit"
+		} else {
+			line = "v/Enter preview · o open · d download · Esc back · ? help · q quit"
 		}
 	case width < 40:
 		line = "c comment · Esc back · ? help · q quit"
@@ -686,22 +782,27 @@ func (m Model) feedBlocks(width int) []feedBlock {
 		blocks = append(blocks, feedBlock{start: start, lines: lines})
 		start += len(lines)
 	}
-	if m.detailTab == 1 {
-		for i, a := range m.activity {
+	for idx, item := range m.feedItems() {
+		switch item.kind {
+		case feedActivity:
+			a := m.activity[item.activity]
 			lines := []string{activityHead(a)}
 			if txt := a.Text(); txt != "" {
 				lines = append(lines, wrapText(txt, width)...)
 			}
-			add(m.markSelected(lines, width, i == m.detailCursor))
+			add(m.markSelected(lines, width, idx == m.detailCursor))
+		case feedComment:
+			cm := m.comments[item.comment]
+			lines := []string{commentHead(cm)}
+			if cm.Body != "" {
+				lines = append(lines, wrapText(cm.Body, width)...)
+			}
+			add(m.markSelected(lines, width, idx == m.detailCursor))
+		case feedAttachment:
+			att := item.atts[item.attIndex]
+			plain := m.dumb || os.Getenv("NO_COLOR") != ""
+			add(m.markSelected([]string{AttachmentRow(att, width, plain)}, width, idx == m.detailCursor))
 		}
-		return blocks
-	}
-	for i, cm := range m.comments {
-		lines := []string{commentHead(cm)}
-		if cm.Body != "" {
-			lines = append(lines, wrapText(cm.Body, width)...)
-		}
-		add(m.markSelected(lines, width, i == m.detailCursor))
 	}
 	return blocks
 }

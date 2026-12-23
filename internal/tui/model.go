@@ -6,6 +6,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
@@ -162,7 +163,11 @@ type Model struct {
 	assignees       []api.Assignee
 	assigneeErr     error
 	selectCreatedID string
-
+	download        DownloadFunc
+	openFn          OpenFunc
+	saveFn          SaveFunc
+	preview         previewState
+	previewClear    string // Kitty delete emitted while closing
 	// Create form (write.go).
 	formTitle      textinput.Model
 	formDesc       textarea.Model
@@ -265,6 +270,13 @@ func (m Model) WithUpload(u UploadFunc, cb ClipboardFunc) Model {
 	return m
 }
 
+// WithDownload returns m with injected preview download/open/save
+// functions (run.go). Download fetches the thumbnail when set.
+func (m Model) WithDownload(dl DownloadFunc, op OpenFunc, save SaveFunc) Model {
+	m.download, m.openFn, m.saveFn = dl, op, save
+	return m
+}
+
 func (m Model) Init() tea.Cmd {
 	if m.dumb {
 		return m.fetchCmd()
@@ -289,6 +301,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.syncComposerSize()
 		m.syncFormSize()
+		if m.preview.open {
+			m.preview.proto = DetectImageProtocol(os.Getenv, msg.Width)
+			m.renderPreview()
+		}
 		if m.view == viewDetail {
 			m.clampDetailCursor()
 		} else if m.view == viewPlan {
@@ -339,6 +355,28 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyAttachmentUploaded(msg)
 	case planCreatedMsg:
 		return m.applyPlanCreated(msg)
+	case previewLoadedMsg:
+		return m.applyPreviewLoaded(msg)
+	case previewOpenedMsg:
+		if msg.err != nil {
+			m.notice = "Open failed: " + msg.err.Error()
+		} else {
+			m.notice = "Opened: " + msg.path
+		}
+		if m.preview.transient {
+			m.preview.open, m.preview.transient = false, false
+		}
+		return m, nil
+	case previewSavedMsg:
+		if msg.err != nil {
+			m.notice = "Download failed: " + msg.err.Error()
+		} else {
+			m.notice = "Downloaded: " + msg.path
+		}
+		if m.preview.transient {
+			m.preview.open, m.preview.transient = false, false
+		}
+		return m, nil
 	case tea.KeyMsg:
 		if m.view == viewCreate {
 			return m.handleCreateKey(msg)
@@ -349,6 +387,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.Paste && m.view == viewDetail && m.detailMode == detailComposer && !m.picker {
 			return m.handlePaste(string(msg.Runes))
 		}
+		if m.preview.open {
+			return m.handlePreviewKey(msg)
+		}
 		if m.view == viewPlan {
 			return m.handlePlanKey(msg)
 		}
@@ -357,6 +398,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m.handleKey(msg)
 	case tea.MouseMsg:
+		if m.preview.open {
+			return m.handlePreviewMouse(msg)
+		}
 		return m.handleMouse(msg)
 	default:
 		return m, nil
@@ -632,12 +676,16 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	if msg.Button == tea.MouseButtonWheelUp {
 		if m.currentScreen == ScreenIssues && m.view == viewList {
 			m.move(-1)
+		} else if m.view == viewDetail && m.detailMode == detailBrowse {
+			m.moveDetail(-1)
 		}
 		return m, nil
 	}
 	if msg.Button == tea.MouseButtonWheelDown {
 		if m.currentScreen == ScreenIssues && m.view == viewList {
 			m.move(1)
+		} else if m.view == viewDetail && m.detailMode == detailBrowse {
+			m.moveDetail(1)
 		}
 		return m, nil
 	}
@@ -693,6 +741,9 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 				}
 				x += w + 2
 			}
+		}
+		if m.detailMode == detailBrowse {
+			return m.handleDetailFeedClick(msg)
 		}
 		return m, nil
 	}
@@ -974,6 +1025,10 @@ func (m Model) View() string {
 	if banner != "" {
 		bodyHeight--
 	}
+	if m.preview.open && !m.preview.transient {
+		lines, _ := m.previewBodyLines(width, bodyHeight)
+		return out + joinLines(lines) + "\n" + m.st.footer.Render(truncateRunes(m.previewFooter(width), width)) + m.previewClear
+	}
 	body := m.renderBody(width, bodyHeight)
 	if m.view == viewDetail && (m.detailMode == detailComposer || m.detailMode == detailDiscard) && height > 5 {
 		// Chips + picker sit above the textarea; shrink the body by
@@ -1006,7 +1061,7 @@ func (m Model) View() string {
 	if m.view == viewCreate && m.formErr != nil {
 		return out + body + "\n! " + m.formErr.Error() + "\n" + footer
 	}
-	return out + body + "\n" + footer
+	return out + body + "\n" + footer + m.previewClear
 }
 
 func (m Model) bannerLine(width int) string {

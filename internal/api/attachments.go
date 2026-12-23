@@ -170,3 +170,112 @@ func (c *Client) PostCommentWithAttachments(ctx context.Context, issueID, body s
 	}
 	return cm, nil
 }
+
+// GetAttachment fetches metadata for one attachment (M7.4). Tolerates a
+// bare Attachment or an {"attachment": …} envelope.
+func (c *Client) GetAttachment(ctx context.Context, id string) (Attachment, error) {
+	var raw json.RawMessage
+	if err := c.GetJSON(ctx, "/api/attachments/"+url.PathEscape(id), &raw); err != nil {
+		return Attachment{}, err
+	}
+	if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 && trimmed[0] == '{' {
+		var env struct {
+			Attachment *Attachment `json:"attachment"`
+		}
+		if err := json.Unmarshal(trimmed, &env); err == nil && env.Attachment != nil {
+			return *env.Attachment, nil
+		}
+	}
+	var att Attachment
+	if err := json.Unmarshal(raw, &att); err != nil {
+		return Attachment{}, fmt.Errorf("decode /api/attachments/%s response: %w", id, err)
+	}
+	return att, nil
+}
+
+// ListAttachments fetches the attachments bound to an issue (M7.4).
+// Tolerates a bare array or an {"attachments": …} envelope.
+func (c *Client) ListAttachments(ctx context.Context, issueID string) ([]Attachment, error) {
+	var raw json.RawMessage
+	if err := c.GetJSON(ctx, "/api/issues/"+url.PathEscape(issueID)+"/attachments", &raw); err != nil {
+		return nil, err
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return []Attachment{}, nil
+	}
+	if trimmed[0] == '[' {
+		var atts []Attachment
+		if err := json.Unmarshal(trimmed, &atts); err != nil {
+			return nil, fmt.Errorf("decode attachments response: %w", err)
+		}
+		if atts == nil {
+			return []Attachment{}, nil
+		}
+		return atts, nil
+	}
+	var env struct {
+		Attachments []Attachment `json:"attachments"`
+	}
+	if err := json.Unmarshal(trimmed, &env); err != nil {
+		return nil, fmt.Errorf("decode attachments response: %w", err)
+	}
+	if env.Attachments == nil {
+		return []Attachment{}, nil
+	}
+	return env.Attachments, nil
+}
+
+// DownloadAttachment returns the raw bytes of att, via its DownloadURL
+// when set (resolved against BaseURL) else /api/attachments/{id}/download.
+func (c *Client) DownloadAttachment(ctx context.Context, att Attachment) ([]byte, error) {
+	return c.downloadURL(ctx, att.DownloadURL, "/api/attachments/"+url.PathEscape(att.ID)+"/download", att.ID)
+}
+
+// DownloadThumbnail returns the raw bytes of att's thumbnail, via its
+// ThumbnailURL when set else /api/attachments/{id}/thumbnail.
+func (c *Client) DownloadThumbnail(ctx context.Context, att Attachment) ([]byte, error) {
+	return c.downloadURL(ctx, att.ThumbnailURL, "/api/attachments/"+url.PathEscape(att.ID)+"/thumbnail", att.ID)
+}
+
+func (c *Client) downloadURL(ctx context.Context, rawURL, fallback, id string) ([]byte, error) {
+	u := rawURL
+	if u == "" {
+		u = c.BaseURL + fallback
+	} else if !strings.Contains(u, "://") {
+		u = strings.TrimRight(c.BaseURL, "/") + "/" + strings.TrimLeft(u, "/")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, fmt.Errorf("build download request %s: %w", u, err)
+	}
+	c.setHeaders(req)
+	resp, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("GET %s: %w", u, err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read download %s: %w", u, err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, &APIError{StatusCode: resp.StatusCode, Message: decodeErrorMessage(raw), Body: string(raw), IsTaskToken: strings.HasPrefix(c.Token, TaskTokenPrefix)}
+	}
+	_ = id
+	return raw, nil
+}
+
+// IsImage reports whether att's content type is a decodable image.
+func (a Attachment) IsImage() bool {
+	switch strings.ToLower(strings.SplitN(a.ContentType, ";", 2)[0]) {
+	case "image/png", "image/jpeg", "image/gif":
+		return true
+	}
+	return false
+}
+
+// IsText reports whether att's content type is text.
+func (a Attachment) IsText() bool {
+	return strings.HasPrefix(strings.ToLower(strings.SplitN(a.ContentType, ";", 2)[0]), "text/")
+}

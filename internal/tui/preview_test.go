@@ -1,0 +1,155 @@
+package tui
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/png"
+	"os"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/QBANIN/multicatui/internal/api"
+)
+
+func pngBytes(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 4, 2))
+	for y := 0; y < 2; y++ {
+		for x := 0; x < 4; x++ {
+			img.Set(x, y, color.RGBA{255, 0, 0, 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestDecodeImagePNG(t *testing.T) {
+	img, err := DecodeImage(pngBytes(t))
+	if err != nil || img.Bounds().Dx() != 4 {
+		t.Fatalf("DecodeImage = %v %v", img, err)
+	}
+	if _, err := DecodeImage([]byte("not an image")); err == nil {
+		t.Error("expected decode error")
+	}
+}
+
+func pngImg(t *testing.T) image.Image {
+	t.Helper()
+	img, err := DecodeImage(pngBytes(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return img
+}
+
+func TestHalfBlockLines(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.RGBA{255, 0, 0, 255})
+	img.Set(1, 0, color.RGBA{0, 255, 0, 255})
+	img.Set(0, 1, color.RGBA{0, 0, 255, 255})
+	img.Set(1, 1, color.RGBA{255, 255, 255, 255})
+	rows := HalfBlockLines(img, 2, 1)
+	if len(rows) != 1 || strings.Count(rows[0], "▀") != 2 {
+		t.Fatalf("halfblock rows = %q", rows)
+	}
+}
+
+func TestDetectImageProtocol(t *testing.T) {
+	env := map[string]string{"TERM": "xterm-kitty"}
+	get := func(k string) string { return env[k] }
+	if DetectImageProtocol(get, 120) != ProtocolKitty {
+		t.Error("kitty TERM should be ProtocolKitty")
+	}
+	env["TERM"] = "xterm"
+	if DetectImageProtocol(get, 120) != ProtocolHalfBlock {
+		t.Error("plain TERM should be halfblock")
+	}
+	env["MULTICA_IMAGE_PROTOCOL"] = "none"
+	if DetectImageProtocol(get, 120) != ProtocolNone {
+		t.Error("override none should win")
+	}
+	if DetectImageProtocol(get, 30) != ProtocolNone {
+		t.Error("<40 cols should be none")
+	}
+}
+
+func TestAttachmentRow(t *testing.T) {
+	att := api.Attachment{Filename: "shot.png", ContentType: "image/png", SizeBytes: 2048, Width: intPtr(800), Height: intPtr(600)}
+	row := AttachmentRow(att, 80, true)
+	if !strings.Contains(row, "shot.png") || !strings.Contains(row, "800x600") || !strings.Contains(row, "2.0 KiB") {
+		t.Fatalf("row = %q", row)
+	}
+}
+
+func TestFeedAttachmentRow(t *testing.T) {
+	att := api.Attachment{Filename: "shot.png", ContentType: "image/png", SizeBytes: 2048, Width: intPtr(800), Height: intPtr(600)}
+	d := sampleDetail()
+	d.Issue.Attachments = []api.Attachment{att}
+	m := detailModel(t, d, nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	if !strings.Contains(m.View(), "shot.png") {
+		t.Fatalf("feed missing attachment row:\n%s", m.View())
+	}
+	// Cursor starts on last feed item (comment); move up past it.
+	m, _ = send(t, m, "up")
+	m, _ = send(t, m, "up")
+	if item, ok := m.selectedFeedItem(); !ok || item.kind != feedAttachment {
+		t.Fatalf("cursor not on attachment: %+v", item)
+	}
+}
+
+func TestPreviewKeyZoomAndClose(t *testing.T) {
+	m := Model{preview: previewState{open: true, atts: []api.Attachment{{Filename: "a.png"}}, zoom: 100, kittyID: 1, focusPane: true, img: pngImg(t)}, width: 80, height: 24}
+	m2, _ := sendKey(m, "-")
+	if m2.preview.zoom != 75 {
+		t.Fatalf("zoom out = %d", m2.preview.zoom)
+	}
+	m3, _ := sendKey(m2, "+")
+	if m3.preview.zoom != 100 {
+		t.Fatalf("zoom in = %d", m3.preview.zoom)
+	}
+	m4, _ := sendKey(m3, "esc")
+	if m4.preview.open {
+		t.Error("esc should close preview")
+	}
+}
+
+func sendKey(m Model, s string) (Model, tea.Cmd) {
+	var msg tea.Msg
+	switch s {
+	case "left":
+		msg = tea.KeyMsg{Type: tea.KeyLeft}
+	case "right":
+		msg = tea.KeyMsg{Type: tea.KeyRight}
+	case "esc":
+		msg = tea.KeyMsg{Type: tea.KeyEsc}
+	default:
+		msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+	}
+	m2, cmd := m.Update(msg)
+	return m2.(Model), cmd
+}
+
+func intPtr(v int) *int { return &v }
+
+func TestSaveDownloadNaming(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_DOWNLOAD_DIR", dir)
+	p, err := SaveDownload("shot.png", []byte("x"))
+	if err != nil || p != dir+"/shot.png" {
+		t.Fatalf("save = %q %v", p, err)
+	}
+	if _, err := os.ReadFile(p); err != nil {
+		t.Fatal(err)
+	}
+	p2, err := SaveDownload("shot.png", []byte("y"))
+	if err != nil || !strings.HasSuffix(p2, "shot-1.png") {
+		t.Fatalf("collision save = %q %v", p2, err)
+	}
+}
