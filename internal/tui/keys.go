@@ -15,7 +15,10 @@ type KeyMap struct {
 	Help       []string
 	Quit       []string
 	Close      []string // overlay close (Esc); help/filter add their own keys
-	Back       []string // detail: return to list (b; Esc also)
+	Back       []string // history back (b; Esc also; detail: return to list)
+	Forward    []string // history forward
+	Next       []string // next registered screen
+	Prev       []string // previous registered screen
 	Comment    []string // detail: open composer (c)
 	ToggleFeed []string // detail: comments <-> activity (a)
 	Send       []string // composer: send (Ctrl+S)
@@ -35,6 +38,9 @@ var Keys = KeyMap{
 	Quit:       []string{"q", "ctrl+c"},
 	Close:      []string{"esc"},
 	Back:       []string{"b"},
+	Forward:    []string{"B"},
+	Next:       []string{"tab"},
+	Prev:       []string{"shift+tab"},
 	Comment:    []string{"c"},
 	ToggleFeed: []string{"a"},
 	Send:       []string{"ctrl+s"},
@@ -78,7 +84,12 @@ func joinStrings(parts []string, sep string) string {
 // footerText is the normal-mode footer. The key names mirror Keys above;
 // footer and help both live in keys.go as the single keybinding source.
 func footerText() string {
-	return "↑/↓ j/k move · Enter open · f filter · r refresh · ? help · q quit"
+	return "↑/↓ j/k move · Enter open · f filter · r refresh · 1-9/Tab · b/B · ? help · q"
+}
+
+// placeholderFooterText is the footer for not-yet-available screens.
+func placeholderFooterText() string {
+	return "1-9/Tab switch · b/B back/fwd · ? help · q quit"
 }
 
 func detailFooterText() string {
@@ -102,9 +113,12 @@ func (m Model) helpLines() []string {
 		"  Enter                          open issue detail",
 		"  f                              filter by status",
 		"  r                              refresh issue list",
-		"  ?                              toggle this help",
-		"  q / Ctrl+C                     quit",
-		"  Esc                            close overlay",
+		"  1-9 / Tab / Shift+Tab          switch screens",
+		"  " + keyLabel("b", Keys.Back) + " / B                          back / forward in history",
+		"  " + keyLabel("?", Keys.Help) + "                              toggle this help",
+		"  " + keyLabel("q", Keys.Quit) + "                     quit",
+		"  Esc                            back (or close overlay)",
+		"  Mouse                          click tab / row, double-click opens, wheel scrolls",
 		"",
 	}
 	if m.view == viewDetail {

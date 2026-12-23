@@ -155,13 +155,22 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, cmd
 		}
 	}
-	// Browse mode.
+	// Browse mode. Shell navigation first; b/Esc return to the list.
 	switch {
+	case matches(Keys.Forward, key):
+		return m.goForward()
+	case matches(Keys.Next, key):
+		return m.switchRelative(1)
+	case matches(Keys.Prev, key):
+		return m.switchRelative(-1)
+	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
+		return m.switchByNumber(int(key[0] - '0'))
 	case matches(Keys.Quit, key):
 		return m, tea.Quit
 	case matches(Keys.Help, key):
 		m.overlay = overlayHelp
 	case matches(Keys.Close, key) || matches(Keys.Back, key):
+		m.forwardStack = append(m.forwardStack, ScreenIssueDetail)
 		m.view = viewList
 		m.currentScreen = ScreenIssues
 		m.detailMode = detailBrowse

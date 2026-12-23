@@ -95,7 +95,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 		"multicatui — Issues · host: https://api.multica.ai · status: online",
 		"[todo] PRIV-1", "First issue", "user-1", "high", "2026-12-23",
 		"[in_progress] PRIV-2", "[done] PRIV-3",
-		"↑/↓ j/k move · Enter open · f filter · r refresh · ? help · q quit",
+		"↑/↓ j/k move · Enter open · f filter · r refresh · 1-9/Tab · b/B · ? help · q",
 		"> ",
 	} {
 		if !strings.Contains(v, want) {
@@ -135,10 +135,10 @@ func TestPageNavigationUsesViewport(t *testing.T) {
 		issues[i] = api.Issue{ID: string(rune('a' + i%26)), Identifier: "PRIV-X", Title: "issue", Status: "todo"}
 	}
 	m := loadedModel(t, issues, nil)
-	// loadedModel sets 120x24: page = 22.
+	// loadedModel sets 120x24: page = 21 (header, tab bar, footer).
 	m, _ = send(t, m, "pgdown")
-	if m.cursor != 22 {
-		t.Fatalf("after PgDn cursor = %d, want 22", m.cursor)
+	if m.cursor != 21 {
+		t.Fatalf("after PgDn cursor = %d, want 21", m.cursor)
 	}
 	if m.offset != 1 {
 		t.Fatalf("after PgDn offset = %d, want 1 (cursor visible)", m.offset)
@@ -350,7 +350,7 @@ func TestMouseWheelAndClick(t *testing.T) {
 	if m.cursor != 1 {
 		t.Fatalf("wheel down cursor = %d, want 1", m.cursor)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 1})
+	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 2})
 	if m.cursor != 0 {
 		t.Fatalf("click row 0 cursor = %d, want 0", m.cursor)
 	}
@@ -360,7 +360,13 @@ func TestScreensRegistry(t *testing.T) {
 	if InitialScreen() != ScreenIssues {
 		t.Fatalf("initial screen = %q", InitialScreen())
 	}
-	if got := RegisteredScreens(); len(got) != 2 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail {
+	got := RegisteredScreens()
+	if len(got) != 10 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail || got[len(got)-1].ID != ScreenAutopilots {
 		t.Fatalf("registry = %v", got)
+	}
+	for _, s := range got[2:] {
+		if s.Milestone == "" {
+			t.Errorf("slot %q should name its milestone", s.ID)
+		}
 	}
 }
