@@ -124,8 +124,6 @@ type Model struct {
 	forwardStack []ScreenID
 	now          func() time.Time
 	lastClick    clickMark
-	loomFirst    int // first filtered row rendered by loomListBody
-	loomCount    int // rows rendered by loomListBody
 
 	detailFetch DetailFetchFunc
 	postComment PostCommentFunc
@@ -1421,10 +1419,7 @@ func (m Model) renderBody(width, height int) string {
 	case m.currentScreen != ScreenIssues:
 		lines = m.placeholderBodyLines()
 	default:
-		if out := m.loomListBody(width, height); out != "" {
-			return out
-		}
-		lines = m.listBodyLines(width, height)
+		return m.loomListBody(width, height)
 	}
 	if len(lines) > height {
 		lines = lines[:height]

@@ -58,6 +58,9 @@ func (m Model) loomListBody(width, height int) string {
 			} else if iss.AssigneeType != "" {
 				b.WriteString(`<text role="dim">` + xmlEscape(iss.AssigneeType) + `</text>`)
 			}
+			if width >= 200 && iss.UpdatedAt != "" {
+				b.WriteString(`<text role="dim">` + xmlEscape(formatUpdated(iss.UpdatedAt)) + `</text>`)
+			}
 		}
 		b.WriteString(`</row>`)
 	}
@@ -71,7 +74,6 @@ func (m Model) loomListBody(width, height int) string {
 		return joinLines(m.listBodyLines(width, height))
 	}
 	buf := s.Render(width, height)
-	m.loomFirst, m.loomCount = offset, end-offset // rows are one line each
 	return buf.Render()
 }
 
@@ -80,25 +82,36 @@ func (m Model) loomListBody(width, height int) string {
 // truecolor/24bit -> TrueColor, TERM *256color* -> Color256, else Color16.
 // A static swatch termconfig palette from $MULTICATUI_THEME, when set,
 // feeds the roles; ErrNotFound falls back to loom.DefaultPalette.
+var loomThemeCache = map[string]swatch.Palette{}
+
 func loomListPalette() *loom.Palette {
-	depth := loomListDepth(os.Getenv)
+	depth := loomListDepth(os.LookupEnv)
 	if path := os.Getenv("MULTICATUI_THEME"); path != "" {
-		if p, _, err := termconfig.Load(path); err == nil {
+		p, ok := loomThemeCache[path]
+		if !ok {
+			if loaded, _, err := termconfig.Load(path); err == nil {
+				loomThemeCache[path] = loaded
+				p, ok = loaded, true
+			}
+		}
+		if ok {
 			return loom.NewPalette(depth, loomRoles(p))
 		}
 	}
 	return loom.DefaultPalette(depth)
 }
 
-func loomListDepth(getenv func(string) string) loom.Depth {
-	if getenv("NO_COLOR") != "" || getenv("TERM") == "dumb" {
+func loomListDepth(lookup func(string) (string, bool)) loom.Depth {
+	if _, present := lookup("NO_COLOR"); present {
 		return loom.ASCII
 	}
-	switch getenv("COLORTERM") {
-	case "truecolor", "24bit":
+	if term, _ := lookup("TERM"); term == "dumb" {
+		return loom.ASCII
+	}
+	if ct, _ := lookup("COLORTERM"); strings.EqualFold(ct, "truecolor") || strings.EqualFold(ct, "24bit") {
 		return loom.TrueColor
 	}
-	if strings.Contains(getenv("TERM"), "256color") {
+	if term, _ := lookup("TERM"); strings.Contains(term, "256color") {
 		return loom.Color256
 	}
 	return loom.Color16
@@ -106,8 +119,9 @@ func loomListDepth(getenv func(string) string) loom.Depth {
 
 func loomRoles(p swatch.Palette) map[string]color.Color {
 	return map[string]color.Color{
-		"panel": p.Background, "text": p.Foreground, "accent": p.Accent,
-		"mute": p.Muted, "dim": p.Muted, "border": p.Border,
+		"fg": p.Foreground, "canvas": p.Background, "panel": p.Background,
+		"surface": p.Surface, "edge": p.Border, "accent": p.Accent,
+		"mute": p.Muted, "dim": p.Muted,
 		"success": p.Success, "error": p.Error, "warning": p.Warning, "info": p.Info,
 	}
 }
@@ -117,10 +131,10 @@ func loomRoles(p swatch.Palette) map[string]color.Color {
 func (m Model) loomRowAt(x, y int) (int, bool) {
 	// loom v0.2.2 has no Surface.Rect (main-only): rows are one line each,
 	// starting at the first visible row, so y maps directly to an index.
-	if y < 0 || y >= m.loomCount {
+	if x < 0 || y < 0 || m.offset+y >= len(m.filtered()) {
 		return 0, false
 	}
-	return m.loomFirst + y, true
+	return m.offset + y, true // rows are one line each, starting at m.offset
 }
 
 // loomHandleMouse routes a left press on the loom Issues list to a row.

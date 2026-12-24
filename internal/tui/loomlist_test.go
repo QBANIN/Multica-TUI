@@ -1,13 +1,17 @@
 package tui
 
 import (
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/lipgloss"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
+	"tuios.dev/swatch"
 )
 
 var ansiRe = regexp.MustCompile(`\x1b\[2J\x1b\[H|\x1b\[[0-9;]*m`)
@@ -21,18 +25,18 @@ func loomView(t *testing.T, width, height int) (string, Model) {
 
 func TestLoomListWidthsDropColumns(t *testing.T) {
 	for _, tc := range []struct {
-		width   int
-		want    []string
-		notWant []string
+		width, height int
+		want          []string
+		notWant       []string
 	}{
-		{39, []string{"PRIV-1", "First issue"}, []string{"todo", "high", "user-1"}},
-		{40, []string{"PRIV-1", "First issue"}, []string{"todo", "high", "user-1"}},
-		{80, []string{"PRIV-1", "todo"}, []string{"high", "user-1"}},
-		{120, []string{"PRIV-1", "todo", "high", "user-1"}, nil},
-		{200, []string{"PRIV-1", "todo", "high", "user-1"}, nil},
+		{39, 18, []string{"PRIV-1", "First issue"}, []string{"todo", "high", "user-1"}},
+		{40, 20, []string{"PRIV-1", "First issue"}, []string{"todo", "high", "user-1"}},
+		{80, 24, []string{"PRIV-1", "todo"}, []string{"high", "user-1"}},
+		{120, 35, []string{"PRIV-1", "todo", "high", "user-1"}, nil},
+		{200, 50, []string{"PRIV-1", "todo", "high", "user-1", "2026-12-23"}, nil},
 	} {
-		t.Run(strconv.Itoa(tc.width), func(t *testing.T) {
-			v, _ := loomView(t, tc.width, 24)
+		t.Run(strconv.Itoa(tc.width)+"x"+strconv.Itoa(tc.height), func(t *testing.T) {
+			v, _ := loomView(t, tc.width, tc.height)
 			plain := ansiRe.ReplaceAllString(v, "")
 			for _, w := range tc.want {
 				if !strings.Contains(plain, w) {
@@ -45,8 +49,8 @@ func TestLoomListWidthsDropColumns(t *testing.T) {
 				}
 			}
 			for _, line := range strings.Split(plain, "\n") {
-				if len([]rune(line)) > tc.width {
-					t.Errorf("%d: line %d runes > width: %q", tc.width, len([]rune(line)), line)
+				if lipgloss.Width(line) > tc.width {
+					t.Errorf("%dx%d: line display width %d > width: %q", tc.width, tc.height, lipgloss.Width(line), line)
 				}
 			}
 		})
@@ -66,19 +70,41 @@ func TestLoomListDepthMapping(t *testing.T) {
 		{map[string]string{"TERM": "xterm"}, loom.Color16},
 	}
 	for _, c := range cases {
-		if got := loomListDepth(func(k string) string { return c.env[k] }); got != c.want {
+		if got := loomListDepth(func(k string) (string, bool) { v, ok := c.env[k]; return v, ok }); got != c.want {
 			t.Errorf("env %v: depth %v, want %v", c.env, got, c.want)
 		}
 	}
 }
 
-func TestLoomMouseRowAt(t *testing.T) {
-	_, m := loomView(t, 80, 24)
-	m.loomFirst, m.loomCount = 2, 3
-	if idx, ok := m.loomRowAt(0, 1); !ok || idx != 3 {
-		t.Errorf("loomRowAt(0,1) = %d,%v, want 3,true", idx, ok)
+func TestLoomMouseIntegration(t *testing.T) {
+	_, m := loomView(t, 80, 24) // View() must populate hit-testing state
+	click := func(m Model, y int) Model {
+		m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
+		return m2.(Model)
 	}
-	if _, ok := m.loomRowAt(0, 3); ok {
+	if m2 := click(m, m.bodyTop()+1); m2.cursor != 1 {
+		t.Fatalf("click on row 1: cursor=%d, want 1", m2.cursor)
+	}
+	// Second click on the same row within 500ms opens the detail view.
+	m2 := click(click(m, m.bodyTop()+1), m.bodyTop()+1)
+	if m2.view != viewDetail {
+		t.Fatalf("double click: view=%v, want viewDetail", m2.view)
+	}
+	if _, ok := m.loomRowAt(0, 99); ok {
 		t.Error("loomRowAt past last row should miss")
+	}
+}
+
+func TestLoomListPaletteTheme(t *testing.T) {
+	path := t.TempDir() + "/theme.conf"
+	if err := os.WriteFile(path, []byte("foreground #ebdbb2\nbackground #282828\ncolor1 #cc241d\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MULTICATUI_THEME", path)
+	t.Setenv("TERM", "xterm")
+	t.Setenv("COLORTERM", "")
+	loomThemeCache = map[string]swatch.Palette{}
+	if got := loomListPalette(); got.Depth != loom.Color16 {
+		t.Errorf("palette depth = %v, want Color16", got.Depth)
 	}
 }
