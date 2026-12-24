@@ -34,8 +34,8 @@ func TestLoomListWidthsDropColumns(t *testing.T) {
 	}{
 		{39, 18, []string{"PRIV-1", "First issue"}, []string{"todo", "high", "user-1"}},
 		{40, 20, []string{"PRIV-1", "First issue"}, []string{"todo", "high", "user-1"}},
-		{80, 24, []string{"PRIV-1", "todo"}, []string{"high", "user-1"}},
-		{120, 35, []string{"PRIV-1", "todo", "high", "user-1"}, nil},
+		{80, 24, []string{"PRIV-1", "todo", "high"}, []string{"user-1"}},
+		{120, 35, []string{"PRIV-1", "todo", "high", "user-1", "2026-12-23"}, nil},
 		{200, 50, []string{"PRIV-1", "todo", "high", "user-1", "2026-12-23"}, nil},
 	} {
 		t.Run(strconv.Itoa(tc.width)+"x"+strconv.Itoa(tc.height), func(t *testing.T) {
@@ -73,7 +73,7 @@ func TestLoomListDepthMapping(t *testing.T) {
 		{map[string]string{"TERM": "xterm"}, loom.Color16},
 	}
 	for _, c := range cases {
-		if got := loomListDepth(func(k string) (string, bool) { v, ok := c.env[k]; return v, ok }); got != c.want {
+		if got := loomDepth(func(k string) (string, bool) { v, ok := c.env[k]; return v, ok }); got != c.want {
 			t.Errorf("env %v: depth %v, want %v", c.env, got, c.want)
 		}
 	}
@@ -93,7 +93,7 @@ func TestLoomMouseIntegration(t *testing.T) {
 	if m2.view != viewDetail {
 		t.Fatalf("double click: view=%v, want viewDetail", m2.view)
 	}
-	if _, ok := m.loomRowAt(0, 99); ok {
+	if _, ok := loomRowAt(0, 99, 3); ok {
 		t.Error("loomRowAt past last row should miss")
 	}
 }
@@ -107,7 +107,7 @@ func TestLoomListPaletteTheme(t *testing.T) {
 	t.Setenv("TERM", "xterm")
 	t.Setenv("COLORTERM", "")
 	loomThemeCache = map[string]swatch.Palette{}
-	if got := loomListPalette(); got.Depth != loom.Color16 {
+	if got := loomPalette(); got.Depth != loom.Color16 {
 		t.Errorf("palette depth = %v, want Color16", got.Depth)
 	}
 }

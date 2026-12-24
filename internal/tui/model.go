@@ -855,19 +855,17 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		m.handleOverlayMouse(msg)
 		return m, nil
 	}
-	if msg.Button == tea.MouseButtonWheelUp {
-		if m.currentScreen == ScreenIssues && m.view == viewList {
-			m.move(-1)
-		} else if m.view == viewDetail && m.detailMode == detailBrowse {
-			m.moveDetail(-1)
+	if msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown {
+		d := -3
+		if msg.Button == tea.MouseButtonWheelDown {
+			d = 3
 		}
-		return m, nil
-	}
-	if msg.Button == tea.MouseButtonWheelDown {
 		if m.currentScreen == ScreenIssues && m.view == viewList {
-			m.move(1)
+			m.move(d)
+		} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList && m.wsMode == wsList {
+			m.wsMove(d)
 		} else if m.view == viewDetail && m.detailMode == detailBrowse {
-			m.moveDetail(1)
+			m.moveDetail(d / 3)
 		}
 		return m, nil
 	}
@@ -934,6 +932,12 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 			return m2, cmd
 		}
 		// no loom rect yet (View not run): fall through to generic row math
+	}
+	if m.view == viewList && isWorkspaceScreen(m.currentScreen) && m.wsMode == wsList && m.overlay == overlayNone {
+		if m2, cmd, hit := m.loomWSHandleMouse(msg); hit {
+			return m2, cmd
+		}
+		return m, nil
 	}
 	if m.view == viewPlan || m.currentScreen != ScreenIssues || m.view != viewList {
 		return m, nil // detail / plan / placeholder bodies: no actionable rows
@@ -1409,6 +1413,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.detailBodyLines(width, height)
 	case m.overlay == overlayHelp:
 		lines = m.helpWindow(height)
+	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone && m.wsMode == wsList:
+		return m.loomWSBody(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone:
 		lines = m.workspaceBodyLines(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlaySearch:

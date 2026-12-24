@@ -127,3 +127,18 @@ gain here. `tuios.dev/shot` **is** adopted, test-only (`shot_test.go`:
 cell buffer → `shot.RenderText`). `vt` (ghostty backend, Go 1.26) and
 `swatch` (color science; palette already ANSI-256 in `styles.go`) and
 `pkg/tuios` (window manager) are not taken.
+
+## tuios-style UI (PRIV-137)
+
+List screens (Issues, Agents, Squads, Runs, Chat sessions) render
+through `tuios.dev/loom` v0.2.2 + `tuios.dev/tml` v0.1.1 (exact
+versions in `go.mod`, never `@latest`/`replace`); Config/Plan/Preview
+keep the tcell cell-buffer. Palette: `tuios.dev/swatch` v0.1.1 static
+only, `loom.DefaultPalette` fallback. Depth from env: `NO_COLOR`/
+`TERM=dumb` -> ASCII, `COLORTERM=truecolor|24bit` -> TrueColor,
+`*256color*` -> Color256, else Color16. `MULTICA_TUI_ANIMATIONS=0`
+forces reduced motion. Mouse: `tea.WithMouseAllMotion`, one
+`convertMouse` mapping; wheel is +-3 rows. Pinned: `loom v0.2.2`,
+`tml v0.1.1`, `swatch v0.1.1`, `shot v0.2.1` (test-only), Bubble Tea
+v1.3.11. Tests: `go test -race -timeout 60s ./...` + `go vet ./...`;
+`scripts/smoke.sh` is the one final pty smoke.
