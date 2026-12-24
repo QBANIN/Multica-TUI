@@ -56,6 +56,7 @@ const (
 	viewList viewKind = iota
 	viewDetail
 	viewPlan
+	viewConfig
 )
 
 type detailMode int
@@ -127,6 +128,7 @@ type Model struct {
 	postComment PostCommentFunc
 	createIssue CreateIssueFunc
 	plan        planState
+	config      configState
 	view        viewKind
 
 	detailID         string
@@ -312,6 +314,9 @@ func (m Model) WithDownload(dl DownloadFunc, op OpenFunc, save SaveFunc) Model {
 }
 
 func (m Model) Init() tea.Cmd {
+	if m.view == viewConfig {
+		return nil // gate: no API client/fetch until config is valid
+	}
 	if m.dumb {
 		return m.fetchCmd()
 	}
@@ -383,6 +388,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyAttachmentUploaded(msg)
 	case planCreatedMsg:
 		return m.applyPlanCreated(msg)
+	case loginSentMsg:
+		return m.applyLoginSent(msg)
+	case loginVerifiedMsg:
+		return m.applyLoginVerified(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
 	case wsDetailLoadedMsg:
@@ -423,6 +432,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.preview.open {
 			return m.handlePreviewKey(msg)
+		}
+		if m.view == viewConfig {
+			return m.handleConfigKey(msg)
 		}
 		if m.view == viewPlan {
 			return m.handlePlanKey(msg)
@@ -553,6 +565,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 		m.refreshing, m.notice = true, ""
 		return m, m.fetchCmd()
+	case matches(Keys.OpenConfig, key):
+		return m.openConfig()
 	case matches(Keys.NewPlan, key):
 		if m.currentScreen == ScreenIssues {
 			return m.openPlan()
@@ -610,6 +624,8 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		}
 		m.currentScreen, m.view, m.detailID = id, viewList, ""
 		return m, nil
+	case ScreenConfig:
+		return m.openConfig()
 	case ScreenPlan:
 		return m.openPlan()
 	case ScreenIssues:
@@ -824,6 +840,9 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 }
 
 func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
+	if m.view == viewConfig {
+		return m.handleConfigMouse(msg)
+	}
 	// Right button, motion and releases are no-ops.
 	if msg.Action != tea.MouseActionPress {
 		return m, nil
@@ -966,7 +985,7 @@ func (m Model) bodyTop() int {
 }
 
 // showTabBar: per M7.0 §2, 40 cols shows only the header title.
-func (m Model) showTabBar() bool { return m.width > 40 }
+func (m Model) showTabBar() bool { return m.view != viewConfig && m.width > 40 }
 
 func (m Model) tabLabel(s screen) string {
 	if m.width < 120 && s.Short != "" {
@@ -976,7 +995,7 @@ func (m Model) tabLabel(s screen) string {
 }
 
 // visibleTabs returns the tabs that fit in m.width, anchored on the
-// current screen and expanded outward. Compact form fits all ten at 80.
+// current screen and expanded outward. Compact form fits all thirteen at 80.
 func (m Model) visibleTabs() []screen {
 	screens := RegisteredScreens()
 	padded := m.width >= 120
@@ -1225,6 +1244,9 @@ func (m Model) View() string {
 }
 
 func (m Model) bannerLine(width int) string {
+	if m.view == viewConfig {
+		return ""
+	}
 	var err error
 	hasData, updated := false, ""
 	switch m.view {
@@ -1263,6 +1285,9 @@ func (m Model) bannerLine(width int) string {
 }
 
 func (m Model) renderHeader(width int) string {
+	if m.view == viewConfig {
+		return m.st.header.Render(truncateRunes("multicatui — Config", width))
+	}
 	if m.view == viewDetail {
 		ident := m.detailIssue.Identifier
 		if ident == "" {
@@ -1292,7 +1317,9 @@ func (m Model) renderHeader(width int) string {
 
 func (m Model) renderFooter(width int) string {
 	var line string
-	if m.view == viewPlan {
+	if m.view == viewConfig {
+		return m.st.footer.Render(truncateRunes(configFooterText(width, m), width))
+	} else if m.view == viewPlan {
 		line = m.st.footer.Render(truncateRunes(planFooterText(width, m), width))
 		return line
 	} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
@@ -1343,6 +1370,10 @@ func (m Model) renderFooter(width int) string {
 func (m Model) renderBody(width, height int) string {
 	var lines []string
 	switch {
+	case m.view == viewConfig && m.overlay == overlayHelp:
+		lines = m.helpWindow(height)
+	case m.view == viewConfig:
+		lines = m.configBodyLines(width, height)
 	case m.view == viewPlan && m.overlay == overlayHelp:
 		lines = m.helpWindow(height)
 	case m.view == viewPlan:

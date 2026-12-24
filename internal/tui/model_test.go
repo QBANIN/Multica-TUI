@@ -57,6 +57,10 @@ func keyMsg(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyPgUp}
 	case "pgdown":
 		return tea.KeyMsg{Type: tea.KeyPgDown}
+	case "left":
+		return tea.KeyMsg{Type: tea.KeyLeft}
+	case "right":
+		return tea.KeyMsg{Type: tea.KeyRight}
 	case "home":
 		return tea.KeyMsg{Type: tea.KeyHome}
 	case "end":
@@ -402,10 +406,10 @@ func TestScreensRegistry(t *testing.T) {
 		t.Fatalf("initial screen = %q", InitialScreen())
 	}
 	got := RegisteredScreens()
-	if len(got) != 12 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail || got[7].ID != ScreenRuns || got[len(got)-1].ID != ScreenPlan {
+	if len(got) != 13 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail || got[7].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig {
 		t.Fatalf("registry = %v", got)
 	}
-	for _, s := range got[2 : len(got)-1] {
+	for _, s := range got[2 : len(got)-2] { // exclude implemented Plan and Config
 		if s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns {
 			if s.Milestone != "" {
 				t.Errorf("M6 screen %q should have no milestone", s.ID)

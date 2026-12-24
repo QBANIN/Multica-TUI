@@ -34,6 +34,7 @@ type KeyMap struct {
 	Preview    []string // detail: preview selected attachment (v; Enter too)
 	Open       []string // detail/preview: open attachment externally (o)
 	Download   []string // detail/preview: download attachment (d)
+	OpenConfig []string // any screen: open config editor (,)
 }
 
 var Keys = KeyMap{
@@ -66,6 +67,7 @@ var Keys = KeyMap{
 	Preview:    []string{"v"},
 	Open:       []string{"o"},
 	Download:   []string{"d"},
+	OpenConfig: []string{","},
 }
 
 func matches(keys []string, s string) bool {
@@ -118,6 +120,28 @@ func detailFooterText() string {
 	return "↑/↓ j/k move · c comment · e edit · a activity · r refresh · Esc/b back · ? help · q quit"
 }
 
+func configFooterText(width int, m Model) string {
+	if m.overlay == overlayHelp {
+		return "Esc / ? / q close"
+	}
+	if m.config.loginPhase != loginIdle {
+		if m.config.loginPhase == loginCode {
+			return "Ctrl+S verify code · Esc back to email · ? help"
+		}
+		return "Ctrl+S send code · Esc back · ? help"
+	}
+	switch m.config.mode {
+	case configDiscard:
+		return "Discard changes? y/n"
+	case configSaved:
+		return "Enter open main screen · Esc edit · q quit"
+	}
+	if width < 40 {
+		return "Tab next · Ctrl+S save · Esc back · ? help · q quit"
+	}
+	return "Tab / Shift+Tab field · Enter next · Ctrl+S save · Esc back · ? help · q quit"
+}
+
 func composerFooterText() string {
 	return "Ctrl+S/Ctrl+Enter send · Esc cancel · Enter newline · Ctrl+A attach · Ctrl+I/V clipboard img · Up to chips, then x/Del"
 }
@@ -143,6 +167,7 @@ func (m Model) helpLines() []string {
 		"  " + keyLabel("?", Keys.Help) + "                              toggle this help",
 		"  " + keyLabel("q", Keys.Quit) + "                     quit",
 		"  Esc                            back (or close overlay)",
+		"  " + keyLabel(",", Keys.OpenConfig) + "                            open config (save writes the config file only; flags/env still win)",
 	}
 	if m.view == viewPlan {
 		lines = append(lines,
@@ -192,6 +217,19 @@ func (m Model) helpLines() []string {
 			"  o                              open attachment externally",
 			"  d                              download attachment",
 			"  Esc / b                        back to list",
+		)
+	}
+	if m.view == viewConfig {
+		lines = append(lines,
+			"Config:",
+			"  Tab / Shift+Tab           next / previous field (Server URL, Token, Workspace ID)",
+			"  Enter                     next field",
+			"  Ctrl+S                     save to the config file (flags/env still win)",
+			"  Esc / q                    back (asks if dirty)",
+			"  Ctrl+U                     clear field · ←/→ Home/End move cursor",
+			"  Token is shown only while its field is focused; saved values are masked.",
+			"  Sign in by email: Tab to it, Enter, then Ctrl+S to send the code and verify it.",
+			"",
 		)
 	}
 	lines = append(lines,

@@ -34,15 +34,14 @@ func newRootCmd() *cobra.Command {
 			if stat, err := os.Stdout.Stat(); err != nil || stat.Mode()&os.ModeCharDevice == 0 {
 				return cmd.Help()
 			}
-			cfg, err := config.LoadConfig(config.Flags{
+			// Config resolution and the incomplete-config gate live in
+			// tui.Run, so a TTY without a token opens the config
+			// screen instead of failing here.
+			return tui.Run(config.Flags{
 				ServerURL:   serverURL,
 				Token:       token,
 				WorkspaceID: workspace,
 			})
-			if err != nil {
-				return err
-			}
-			return tui.Run(cfg)
 		},
 	}
 	root.PersistentFlags().StringVar(&serverURL, "server-url", "", "Multica server URL (env: MULTICA_SERVER_URL)")
