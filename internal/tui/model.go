@@ -113,6 +113,7 @@ type Model struct {
 	filterCursor  int
 	meID          string // current-user assignee id for the "me" preset
 	overlay       overlayKind
+	helpOffset    int // first help line shown when the overlay scrolls
 	notice        string
 	currentScreen ScreenID
 
@@ -446,6 +447,64 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 }
 
+// scrollHelp moves the help overlay by one key, reporting whether the key
+// scrolled. The overlay is taller than a typical viewport.
+func (m *Model) scrollHelp(key string) bool {
+	max := len(m.helpLines()) - m.helpHeight()
+	if max < 0 {
+		max = 0
+	}
+	switch {
+	case matches(Keys.Down, key):
+		m.helpOffset++
+	case matches(Keys.Up, key):
+		m.helpOffset--
+	case matches(Keys.PageDown, key):
+		m.helpOffset += m.helpHeight()
+	case matches(Keys.PageUp, key):
+		m.helpOffset -= m.helpHeight()
+	case matches(Keys.Top, key):
+		m.helpOffset = 0
+	case matches(Keys.Bottom, key):
+		m.helpOffset = max
+	default:
+		return false
+	}
+	if m.helpOffset < 0 {
+		m.helpOffset = 0
+	}
+	if m.helpOffset > max {
+		m.helpOffset = max
+	}
+	return true
+}
+
+func (m Model) helpHeight() int {
+	h := m.height - 2
+	if m.showTabBar() {
+		h--
+	}
+	if h < 1 {
+		h = 1
+	}
+	return h
+}
+
+// helpWindow returns the help lines visible at the current scroll offset.
+func (m Model) helpWindow(height int) []string {
+	lines := m.helpLines()
+	if m.helpOffset >= len(lines) {
+		m.helpOffset = 0
+	}
+	if m.helpOffset < 0 {
+		m.helpOffset = 0
+	}
+	if len(lines)-m.helpOffset > height {
+		return lines[m.helpOffset : m.helpOffset+height]
+	}
+	return lines[m.helpOffset:]
+}
+
 func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.overlay == overlaySearch {
@@ -684,6 +743,9 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 			}
 			return m, nil
 		case overlayHelp:
+			if m.scrollHelp(key) {
+				return m, nil
+			}
 			if matches(Keys.Close, key) || matches(Keys.Help, key) || key == "q" || key == "ctrl+c" {
 				m.overlay = overlayNone
 			}
@@ -692,6 +754,9 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 	}
 	switch m.overlay {
 	case overlayHelp:
+		if m.scrollHelp(key) {
+			return m, nil
+		}
 		if matches(Keys.Close, key) || matches(Keys.Help, key) || key == "q" || key == "ctrl+c" {
 			m.overlay = overlayNone
 		}
@@ -1279,15 +1344,15 @@ func (m Model) renderBody(width, height int) string {
 	var lines []string
 	switch {
 	case m.view == viewPlan && m.overlay == overlayHelp:
-		lines = m.helpLines()
+		lines = m.helpWindow(height)
 	case m.view == viewPlan:
 		lines = m.planBodyLines(width, height)
 	case m.view == viewDetail && m.overlay == overlayHelp:
-		lines = m.helpLines()
+		lines = m.helpWindow(height)
 	case m.view == viewDetail:
 		lines = m.detailBodyLines(width, height)
 	case m.overlay == overlayHelp:
-		lines = m.helpLines()
+		lines = m.helpWindow(height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone:
 		lines = m.workspaceBodyLines(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlaySearch:

@@ -111,7 +111,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 		"multicatui — Issues · host: https://api.multica.ai · status: online",
 		"[todo] PRIV-1", "First issue", "user-1", "high", "2026-12-23",
 		"[in_progress] PRIV-2", "[done] PRIV-3",
-		"↑/↓ j/k move · Enter open · f filter · / search · r refresh · 1-9/Tab · q",
+		"↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q",
 		"> ",
 	} {
 		if !strings.Contains(v, want) {
@@ -197,12 +197,33 @@ func TestEnterOpensDetail(t *testing.T) {
 func TestHelpOverlay(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m, _ = send(t, m, "?")
-	if !strings.Contains(m.View(), "Status values") || !strings.Contains(m.View(), "[in_progress]") {
-		t.Errorf("help overlay missing legend:\n%s", m.View())
+	if !strings.Contains(strings.Join(m.helpLines(), "\n"), "[in_progress]") {
+		t.Errorf("help overlay missing legend")
 	}
-	m, _ = send(t, m, "j") // swallowed by overlay
-	if m.cursor != 0 {
-		t.Fatalf("overlay j moved cursor to %d", m.cursor)
+	// The footer must advertise help on the bare Issues list, and the
+	// overlay must list real CLI subcommands and screens.
+	if !strings.Contains(m.View(), "Esc / ? / q close") {
+		t.Errorf("help overlay footer wrong:\n%s", m.View())
+	}
+	lines := m.helpLines()
+	joined := strings.Join(lines, "\n")
+	for _, want := range []string{"CLI commands", "multicatui version", "multicatui help [command]", "multicatui completion <shell>", "Screens", "1 Issues", "10 Runtimes (Tab only)", "12 New plan (Tab only)", "clear filters and search"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("help overlay missing %q:\n%s", want, joined)
+		}
+	}
+	// The plain footer (before pressing ?) advertises help too.
+	m2 := loadedModel(t, sampleIssues(), nil)
+	if !strings.Contains(m2.View(), "? help") {
+		t.Errorf("Issues footer missing '? help':\n%s", m2.View())
+	}
+	m, _ = send(t, m, "j") // scrolls the help overlay, not the list
+	if m.cursor != 0 || m.helpOffset != 1 {
+		t.Fatalf("overlay j: cursor=%d helpOffset=%d, want 0/1", m.cursor, m.helpOffset)
+	}
+	m, _ = send(t, m, "G") // scroll to the bottom: status legend must appear
+	if !strings.Contains(m.View(), "Status values") {
+		t.Errorf("help overlay at bottom missing legend:\n%s", m.View())
 	}
 	m, _ = send(t, m, "q") // closes, does not quit
 	if m.overlay != overlayNone {

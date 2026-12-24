@@ -1389,13 +1389,13 @@ func (m Model) wsFooter(width int) string {
 func (m Model) wsListFooter(width int) string {
 	switch m.currentScreen {
 	case ScreenAgents:
-		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · 1-9/Tab · q"
+		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q"
 	case ScreenSquads:
-		return "↑/↓ j/k move · Enter open · / search · r refresh · 1-9/Tab · q"
+		return "↑/↓ j/k move · Enter open · / search · r refresh · ? help · q"
 	case ScreenRuns:
-		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · 1-9/Tab · q"
+		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q"
 	case ScreenChat:
-		return "↑/↓ j/k move · Enter open · / search · r refresh · 1-9/Tab · q"
+		return "↑/↓ j/k move · Enter open · / search · r refresh · ? help · q"
 	}
 	return placeholderFooterText()
 }
