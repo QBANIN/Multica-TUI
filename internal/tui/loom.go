@@ -1,9 +1,11 @@
 package tui
 
 import (
+	"encoding/json"
 	"fmt"
 	"image/color"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -66,6 +68,87 @@ func loomRowsBody(rows []loomRow, cursor, offset, width, height int, fallback fu
 		return fallback()
 	}
 	return s.Render(width, height).Render()
+}
+
+// loomListDoc is the one static document for the Issues list (PRIV-141).
+// Rows/cursor live in <state>; each="state.rows" expands them, so a state
+// change is a Patch/Set, never a TML rebuild + tml.Check + loom.New.
+// loom v0.2.2 has no public Surface.Rect(id), so host hit-testing stays
+// loomRowAt (see loomHandleMouse).
+const loomListDoc = `<tml version="1"><state>{"rows": [], "cursor": -1}</state><col gap="0"><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="accent">&gt;</text><text if="r.idx != state.cursor"> </text><text each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></tml>`
+
+// loomStateCell / loomStateRow are the JSON shape of state.rows.
+// Structs (not maps) keep the sync key deterministic.
+type loomStateCell struct {
+	Text string `json:"text"`
+	Role string `json:"role"`
+	W    string `json:"w"`
+}
+type loomStateRow struct {
+	Idx   int             `json:"idx"`
+	Cells []loomStateCell `json:"cells"`
+}
+
+// loomSurface is the one persistent *loom.Surface per Issues list.
+// Model is copied by Bubble Tea, so the holder is a pointer shared by
+// every copy; View (value receiver) patches/renders through it.
+type loomSurface struct {
+	surf   *loom.Surface
+	key    string // JSON of the last patched visible window
+	cursor int
+	depth  loom.Depth
+}
+
+func newLoomSurface() *loomSurface {
+	doc, problems, err := tml.Check([]byte(loomListDoc), nil)
+	if err != nil || len(problems) > 0 {
+		return nil
+	}
+	s, err := loom.New(doc, &loom.Options{Palette: loomPalette()})
+	if err != nil {
+		return nil
+	}
+	return &loomSurface{surf: s, cursor: -1, depth: loomDepth(os.LookupEnv)}
+}
+
+// sync patches only what changed (visible window / cursor / palette
+// depth), then renders. With no change, no Patch is issued and
+// Surface.Render repaints nothing. ok=false on any error -> fallback.
+func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int) (string, bool) {
+	if ls == nil || ls.surf == nil || len(rows) == 0 || width <= 0 || height <= 0 {
+		return "", false
+	}
+	if offset < 0 || offset >= len(rows) {
+		offset = 0
+	}
+	end := min(offset+height, len(rows))
+	state := make([]loomStateRow, 0, end-offset)
+	for i := offset; i < end; i++ {
+		sr := loomStateRow{Idx: i, Cells: make([]loomStateCell, len(rows[i].cells))}
+		for j, c := range rows[i].cells {
+			sr.Cells[j] = loomStateCell{Text: c.text, Role: c.role}
+			if c.fill {
+				sr.Cells[j].W = "fill"
+			}
+		}
+		state = append(state, sr)
+	}
+	key, _ := json.Marshal(state)
+	if string(key) != ls.key || cursor != ls.cursor {
+		raw, _ := json.Marshal(state)
+		if err := ls.surf.Patch([]tml.Op{
+			{Op: "replace", Path: "/rows", Value: raw},
+			{Op: "replace", Path: "/cursor", Value: json.RawMessage(strconv.Itoa(cursor))},
+		}); err != nil {
+			return "", false
+		}
+		ls.key, ls.cursor = string(key), cursor
+	}
+	if depth := loomDepth(os.LookupEnv); depth != ls.depth {
+		ls.surf.SetPalette(loomPalette())
+		ls.depth = depth
+	}
+	return ls.surf.Render(width, height).Render(), true
 }
 
 // loomDepth: first match wins (spec §3). NO_COLOR/TERM=dumb -> ASCII,

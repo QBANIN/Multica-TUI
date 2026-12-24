@@ -1,0 +1,35 @@
+multicatui — Issues · host: https://api.multica.ai · status: online
+ Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots 
+>  PRIV-1  First issue                                                                    todo  high  user-1  2026-12-23
+  PRIV-2  Second issue                                                                         in_progress    2026-12-23
+  PRIV-3  Third issue                                                                                             done  
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q

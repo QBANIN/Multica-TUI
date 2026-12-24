@@ -134,3 +134,73 @@ func TestLoomMouseWithBanner(t *testing.T) {
 		t.Fatalf("double click with banner: view=%v detailID=%q, want viewDetail/1", m2.view, m2.detailID)
 	}
 }
+
+// PRIV-141: one persistent surface; a View with no state change issues no
+// Patch (loom Render repaints nothing), a cursor move patches once.
+func TestLoomListPersistentSurface(t *testing.T) {
+	v, m := loomView(t, 80, 24)
+	if m.loomSurf == nil || m.loomSurf.surf == nil {
+		t.Fatal("loomSurf not initialized")
+	}
+	_ = v
+	ver := m.loomSurf.surf.Version()
+	if got := m.View(); got != v {
+		t.Error("second View with no change differs")
+	}
+	if m.loomSurf.surf.Version() != ver {
+		t.Errorf("no-change View patched: version %d -> %d", ver, m.loomSurf.surf.Version())
+	}
+	m2 := apply(m, tea.KeyMsg{Type: tea.KeyDown})
+	_ = m2.View()
+	if m.loomSurf.surf.Version() != ver+1 {
+		t.Errorf("cursor move: version %d -> %d, want +1 Patch", ver, m.loomSurf.surf.Version())
+	}
+}
+
+func TestLoomListNoColorView(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	_, m := loomView(t, 80, 24)
+	v := m.View() // second View: no resize clear, palette already ASCII
+	if rest := strings.TrimPrefix(v, "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") {
+		t.Errorf("NO_COLOR Issues view leaks ESC beyond resize clear: %q", rest)
+	}
+}
+
+func TestLoomListGolden(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		width, height int
+	}{
+		{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v, _ := loomView(t, tc.width, tc.height)
+			got := strings.TrimPrefix(stripANSIForTest(v), "\x1b[2J\x1b[H")
+			path := "testdata/golden/issues-list-" + tc.name + ".txt"
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
+	}
+}
+
+func BenchmarkLoomListBodyNoChange(b *testing.B) {
+	m := newModel(fakeFetch(sampleIssues(), nil), "https://api.multica.ai", newStyles(false), false)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	_ = m.View() // warm the persistent surface
+	b.ReportAllocs()
+	for range b.N {
+		_ = m.loomListBody(80, 21)
+	}
+}

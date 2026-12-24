@@ -88,10 +88,11 @@ type issuesLoadedMsg struct {
 // focus target; number/Tab/click activate it and focus lands on the
 // target screen's pane. An open overlay captures focus until closed.
 type Model struct {
-	fetch FetchFunc
-	host  string
-	st    styles
-	dumb  bool
+	fetch    FetchFunc
+	host     string
+	st       styles
+	dumb     bool
+	loomSurf *loomSurface // persistent Issues-list loom surface (PRIV-141)
 
 	width   int
 	height  int
@@ -263,6 +264,7 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		host:          host,
 		st:            st,
 		dumb:          dumb,
+		loomSurf:      newLoomSurface(),
 		spinner:       spinner.New(),
 		loading:       true,
 		currentScreen: InitialScreen(),
