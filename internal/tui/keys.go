@@ -124,6 +124,12 @@ func configFooterText(width int, m Model) string {
 	if m.overlay == overlayHelp {
 		return "Esc / ? / q close"
 	}
+	if m.config.loginPhase != loginIdle {
+		if m.config.loginPhase == loginCode {
+			return "Ctrl+S verify code · Esc back to email · ? help"
+		}
+		return "Ctrl+S send code · Esc back · ? help"
+	}
 	switch m.config.mode {
 	case configDiscard:
 		return "Discard changes? y/n"
@@ -159,7 +165,6 @@ func (m Model) helpLines() []string {
 		"  c                              clear filters and search (Issues list)",
 		"  " + keyLabel("b", Keys.Back) + " / B                          back / forward in history",
 		"  " + keyLabel("?", Keys.Help) + "                              toggle this help",
-		"  " + keyLabel("q", Keys.Quit) + "                     quit",
 		"  " + keyLabel("q", Keys.Quit) + "                     quit",
 		"  Esc                            back (or close overlay)",
 		"  " + keyLabel(",", Keys.OpenConfig) + "                            open config (save writes the config file only; flags/env still win)",
@@ -223,6 +228,7 @@ func (m Model) helpLines() []string {
 			"  Esc / q                    back (asks if dirty)",
 			"  Ctrl+U                     clear field · ←/→ Home/End move cursor",
 			"  Token is shown only while its field is focused; saved values are masked.",
+			"  Sign in by email: Tab to it, Enter, then Ctrl+S to send the code and verify it.",
 			"",
 		)
 	}

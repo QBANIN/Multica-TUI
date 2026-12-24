@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -182,5 +183,93 @@ func TestConfigShadowMessage(t *testing.T) {
 	m, _ = send(t, m, "ctrl+s")
 	if !strings.Contains(m.View(), "--server-url still takes precedence.") {
 		t.Errorf("shadow:\n%s", m.View())
+	}
+}
+
+func typeRunes(t *testing.T, m Model, s string) Model {
+	t.Helper()
+	for _, r := range s {
+		m, _ = send(t, m, string(r))
+	}
+	return m
+}
+
+func TestConfigEmailLoginFlow(t *testing.T) {
+	var saved config.Config
+	var sentEmail, verifiedCode string
+	m := newModel(fakeFetch(nil, nil), "", newStyles(false), false)
+	m = m.WithConfig(config.Config{ServerURL: "https://x.example", Token: ""}, nil, "p.json", nil,
+		func(c config.Config) error { saved = c; return nil },
+		func() (config.Config, []config.FieldOrigin, error) {
+			return config.Config{ServerURL: "https://x.example", Token: saved.Token}, []config.FieldOrigin{config.OriginFile, config.OriginFile, ""}, nil
+		},
+		func(m Model, c config.Config) (Model, tea.Cmd) {
+			m.view, m.currentScreen = viewList, ScreenIssues
+			return m, nil
+		}, true)
+	m.config.sendCode = func(_ context.Context, _, email string) error { sentEmail = email; return nil }
+	m.config.verifyCode = func(_ context.Context, _, _, code string) (string, error) { verifiedCode = code; return "tok-9", nil }
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	for i := 0; i < 3; i++ {
+		m, _ = send(t, m, "tab")
+	}
+	if m.config.focus != configLogin {
+		t.Fatalf("focus=%v want login", m.config.focus)
+	}
+	m, _ = send(t, m, "enter")
+	if m.config.loginPhase != loginEmail {
+		t.Fatalf("phase=%v", m.config.loginPhase)
+	}
+	m = typeRunes(t, m, "a@b.example")
+	m, cmd := send(t, m, "ctrl+s")
+	if cmd == nil {
+		t.Fatal("send-code should return cmd")
+	}
+	m = apply(m, cmd())
+	if m.config.loginPhase != loginCode || !strings.Contains(m.View(), "Code sent to a@b.example") {
+		t.Fatalf("after send: phase=%v\n%s", m.config.loginPhase, m.View())
+	}
+	_ = sentEmail
+	m = typeRunes(t, m, "000000")
+	m, cmd = send(t, m, "ctrl+s")
+	m = apply(m, cmd())
+	if m.config.mode != configSaved || saved.Token != "tok-9" || verifiedCode != "000000" {
+		t.Fatalf("saved mode=%v saved=%+v code=%q\n%s", m.config.mode, saved, verifiedCode, m.View())
+	}
+	if !strings.Contains(m.View(), "Config saved") || strings.Contains(m.View(), "tok-9") {
+		t.Errorf("saved view should mask token:\n%s", m.View())
+	}
+}
+
+func TestConfigEmailLoginBadCodeAndEmail(t *testing.T) {
+	m := newModel(fakeFetch(nil, nil), "", newStyles(false), false)
+	m = m.WithConfig(config.Config{ServerURL: "https://x.example"}, nil, "p", nil, nil, nil,
+		func(m Model, c config.Config) (Model, tea.Cmd) { return m, nil }, true)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	for i := 0; i < 3; i++ {
+		m, _ = send(t, m, "tab")
+	}
+	m, _ = send(t, m, "enter")
+	m = typeRunes(t, m, "nope")
+	m, cmd := send(t, m, "ctrl+s")
+	if cmd != nil || !strings.Contains(m.View(), "valid email") {
+		t.Fatalf("bad email: cmd=%v\n%s", cmd, m.View())
+	}
+	m, _ = send(t, m, "ctrl+u")
+	m.config.sendCode = func(context.Context, string, string) error { return nil }
+	m.config.verifyCode = func(context.Context, string, string, string) (string, error) {
+		return "", errors.New("multica: 400: invalid or expired code")
+	}
+	m = typeRunes(t, m, "a@b.example")
+	m, cmd = send(t, m, "ctrl+s")
+	m = apply(m, cmd())
+	if m.config.loginPhase != loginCode {
+		t.Fatalf("phase=%v", m.config.loginPhase)
+	}
+	m = typeRunes(t, m, "000000")
+	m, cmd = send(t, m, "ctrl+s")
+	m = apply(m, cmd())
+	if m.config.loginPhase != loginCode || !strings.Contains(m.View(), "invalid or expired code") {
+		t.Fatalf("bad code: phase=%v\n%s", m.config.loginPhase, m.View())
 	}
 }

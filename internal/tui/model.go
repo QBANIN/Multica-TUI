@@ -388,6 +388,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyAttachmentUploaded(msg)
 	case planCreatedMsg:
 		return m.applyPlanCreated(msg)
+	case loginSentMsg:
+		return m.applyLoginSent(msg)
+	case loginVerifiedMsg:
+		return m.applyLoginVerified(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
 	case wsDetailLoadedMsg:
@@ -991,7 +995,7 @@ func (m Model) tabLabel(s screen) string {
 }
 
 // visibleTabs returns the tabs that fit in m.width, anchored on the
-// current screen and expanded outward. Compact form fits all ten at 80.
+// current screen and expanded outward. Compact form fits all thirteen at 80.
 func (m Model) visibleTabs() []screen {
 	screens := RegisteredScreens()
 	padded := m.width >= 120

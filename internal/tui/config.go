@@ -1,10 +1,12 @@
 package tui
 
 import (
+	"context"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
 )
 
@@ -14,7 +16,25 @@ const (
 	configServer configField = iota
 	configToken
 	configWorkspace
+	configLogin // 4th Tab stop: email sign-in button
 )
+
+type loginPhase int
+
+const (
+	loginIdle loginPhase = iota
+	loginEmail
+	loginCode
+)
+
+type loginSentMsg struct{ err error }
+type loginVerifiedMsg struct {
+	token string
+	err   error
+}
+
+type SendCodeFunc func(ctx context.Context, baseURL, email string) error
+type VerifyCodeFunc func(ctx context.Context, baseURL, email, code string) (string, error)
 
 type configMode int
 
@@ -49,6 +69,15 @@ type configState struct {
 	shadow       string
 	appURL       string // preserved from the loaded config on save
 	effective    config.Config
+	// Email login (api.SendCode/VerifyCode, same config.Save on success).
+	loginPhase  loginPhase
+	loginEmail  string
+	loginCode   string
+	loginCursor int
+	loginErr    string
+	loginBusy   bool
+	sendCode    SendCodeFunc
+	verifyCode  VerifyCodeFunc
 }
 
 var configLabels = [3]string{"Server URL", "Token", "Workspace ID (optional)"}
@@ -58,14 +87,16 @@ var configLabels = [3]string{"Server URL", "Token", "Workspace ID (optional)"}
 // start empty (URL at the default) and the error is shown as the warning.
 func (m Model) WithConfig(cfg config.Config, origins []config.FieldOrigin, savePath string, loadErr error, save func(config.Config) error, reload func() (config.Config, []config.FieldOrigin, error), apply configApplyFunc, gate bool) Model {
 	c := configState{
-		fieldErr:  map[configField]string{},
-		savePath:  savePath,
-		save:      save,
-		reload:    reload,
-		apply:     apply,
-		gate:      gate,
-		appURL:    cfg.AppURL,
-		effective: cfg,
+		fieldErr:   map[configField]string{},
+		savePath:   savePath,
+		save:       save,
+		reload:     reload,
+		apply:      apply,
+		gate:       gate,
+		appURL:     cfg.AppURL,
+		effective:  cfg,
+		sendCode:   api.SendCode,
+		verifyCode: api.VerifyCode,
 	}
 	if loadErr != nil {
 		c.values = [3]string{config.DefaultServerURL, "", ""}
@@ -155,8 +186,10 @@ func (c *configState) validateField(f configField) bool {
 }
 
 func (m *Model) configMoveFocus(delta int) {
-	m.config.validateField(m.config.focus)
-	m.config.focus = configField((int(m.config.focus) + delta + 3) % 3)
+	if m.config.focus < configLogin {
+		m.config.validateField(m.config.focus)
+	}
+	m.config.focus = configField((int(m.config.focus) + delta + 4) % 4)
 }
 
 func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
@@ -166,6 +199,9 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if key == "ctrl+c" {
 		return m, tea.Quit
+	}
+	if m.config.loginPhase != loginIdle {
+		return m.handleLoginKey(msg)
 	}
 	switch m.config.mode {
 	case configDiscard:
@@ -188,6 +224,25 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	// Editing.
+	if m.config.focus == configLogin {
+		switch {
+		case matches(Keys.Enter, key):
+			return m.configOpenLogin(), nil
+		case matches(Keys.Close, key) || matches(Keys.Quit, key):
+			if m.config.dirty() {
+				m.config.mode = configDiscard
+				return m, nil
+			}
+			return m.configBack()
+		case matches(Keys.Help, key):
+			m.overlay = overlayHelp
+		case matches(Keys.Next, key):
+			m.configMoveFocus(1)
+		case matches(Keys.Prev, key):
+			m.configMoveFocus(-1)
+		}
+		return m, nil
+	}
 	switch {
 	case matches(Keys.Send, key):
 		return m.configSave(), nil
@@ -300,6 +355,197 @@ func (m Model) configSave() Model {
 	return m
 }
 
+// Email sign-in: configOpenLogin validates the Server URL, then
+// Ctrl+S sends the code (loginEmail) and verifies it (loginCode).
+func (m Model) configOpenLogin() Model {
+	if !config.ValidServerURL(strings.TrimSpace(m.config.values[configServer])) {
+		m.config.fieldErr[configServer] = "Server URL must be an absolute http(s) URL (e.g. https://api.multica.ai)."
+		m.config.focus = configServer
+		return m
+	}
+	m.config.loginPhase, m.config.loginEmail, m.config.loginCode = loginEmail, "", ""
+	m.config.loginCursor, m.config.loginErr, m.config.loginBusy = 0, "", false
+	return m
+}
+
+func (m Model) handleLoginKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+	key := msg.String()
+	if m.config.loginBusy {
+		return m, nil
+	}
+	switch {
+	case matches(Keys.Send, key):
+		return m.configLoginSubmit()
+	case matches(Keys.Close, key) || matches(Keys.Quit, key):
+		if m.config.loginPhase == loginCode {
+			m.config.loginPhase, m.config.loginCode, m.config.loginErr = loginEmail, "", ""
+		} else {
+			m.config.loginPhase, m.config.loginErr = loginIdle, ""
+		}
+	case matches(Keys.Help, key):
+		m.overlay = overlayHelp
+	case key == "ctrl+u":
+		m.configLoginClear()
+	case key == "backspace":
+		m.configLoginEdit(true)
+	case key == "delete":
+		m.configLoginEdit(false)
+	case key == "left":
+		if m.config.loginCursor > 0 {
+			m.config.loginCursor--
+		}
+	case key == "right":
+		if m.config.loginCursor < len([]rune(m.configLoginValue())) {
+			m.config.loginCursor++
+		}
+	case key == "home":
+		m.config.loginCursor = 0
+	case key == "end":
+		m.config.loginCursor = len([]rune(m.configLoginValue()))
+	case msg.Type == tea.KeySpace || msg.Type == tea.KeyRunes:
+		for _, r := range msg.Runes {
+			if r >= ' ' {
+				m.configLoginInsert(r)
+			}
+		}
+	}
+	return m, nil
+}
+
+func (m Model) configLoginValue() string {
+	if m.config.loginPhase == loginCode {
+		return m.config.loginCode
+	}
+	return m.config.loginEmail
+}
+
+func (m *Model) configLoginInsert(r rune) {
+	runes := []rune(m.configLoginValue())
+	cur := m.config.loginCursor
+	if cur > len(runes) {
+		cur = len(runes)
+	}
+	v := string(runes[:cur]) + string(r) + string(runes[cur:])
+	if m.config.loginPhase == loginCode {
+		m.config.loginCode = v
+	} else {
+		m.config.loginEmail = v
+	}
+	m.config.loginCursor, m.config.loginErr = cur+1, ""
+}
+
+func (m *Model) configLoginEdit(before bool) {
+	runes := []rune(m.configLoginValue())
+	cur := m.config.loginCursor
+	if before {
+		if cur == 0 {
+			return
+		}
+		m.config.loginCursor = cur - 1
+		runes = append(runes[:cur-1], runes[cur:]...)
+	} else {
+		if cur >= len(runes) {
+			return
+		}
+		runes = append(runes[:cur], runes[cur+1:]...)
+	}
+	if m.config.loginPhase == loginCode {
+		m.config.loginCode = string(runes)
+	} else {
+		m.config.loginEmail = string(runes)
+	}
+	m.config.loginErr = ""
+}
+
+func (m *Model) configLoginClear() {
+	if m.config.loginPhase == loginCode {
+		m.config.loginCode = ""
+	} else {
+		m.config.loginEmail = ""
+	}
+	m.config.loginCursor, m.config.loginErr = 0, ""
+}
+
+func (m Model) configLoginSubmit() (Model, tea.Cmd) {
+	c := &m.config
+	base := strings.TrimSpace(c.values[configServer])
+	if c.loginPhase == loginEmail {
+		email := strings.TrimSpace(c.loginEmail)
+		if email == "" {
+			c.loginErr = "Email is required."
+			return m, nil
+		}
+		local, domain, ok := strings.Cut(email, "@")
+		if !ok || local == "" || !strings.Contains(domain, ".") {
+			c.loginErr = "Enter a valid email address."
+			return m, nil
+		}
+		if c.sendCode == nil {
+			c.loginErr = "no send-code function"
+			return m, nil
+		}
+		c.loginEmail, c.loginCursor, c.loginBusy, c.loginErr = email, len([]rune(email)), true, ""
+		send := c.sendCode
+		return m, func() tea.Msg { return loginSentMsg{err: send(context.Background(), base, email)} }
+	}
+	code := strings.TrimSpace(c.loginCode)
+	if code == "" {
+		c.loginErr = "Code is required."
+		return m, nil
+	}
+	if c.verifyCode == nil {
+		c.loginErr = "no verify-code function"
+		return m, nil
+	}
+	c.loginCode, c.loginCursor, c.loginBusy, c.loginErr = code, len([]rune(code)), true, ""
+	verify := c.verifyCode
+	email := c.loginEmail
+	return m, func() tea.Msg {
+		token, err := verify(context.Background(), base, email, code)
+		return loginVerifiedMsg{token: token, err: err}
+	}
+}
+
+func (m Model) applyLoginSent(msg loginSentMsg) (Model, tea.Cmd) {
+	m.config.loginBusy = false
+	if msg.err != nil {
+		m.config.loginPhase, m.config.loginErr = loginEmail, msg.err.Error()
+		return m, nil
+	}
+	m.config.loginPhase, m.config.loginCode, m.config.loginCursor, m.config.loginErr = loginCode, "", 0, ""
+	return m, nil
+}
+
+func (m Model) applyLoginVerified(msg loginVerifiedMsg) (Model, tea.Cmd) {
+	m.config.loginBusy = false
+	if msg.err != nil {
+		m.config.loginPhase, m.config.loginErr = loginCode, msg.err.Error()
+		return m, nil
+	}
+	// Same save path as a manual token: file only, then re-resolve.
+	m.config.values[configServer] = strings.TrimSpace(m.config.values[configServer])
+	m.config.values[configWorkspace] = strings.TrimSpace(m.config.values[configWorkspace])
+	m.config.values[configToken] = msg.token
+	m.config.cursors = [3]int{len([]rune(m.config.values[0])), len([]rune(msg.token)), len([]rune(m.config.values[2]))}
+	if m.config.save != nil {
+		if err := m.config.save(config.Config{ServerURL: m.config.values[0], Token: msg.token, WorkspaceID: m.config.values[2], AppURL: m.config.appURL}); err != nil {
+			m.config.loginPhase, m.config.errMsg = loginIdle, "Could not save to "+m.config.savePath+": "+err.Error()
+			return m, nil
+		}
+	}
+	if m.config.reload != nil {
+		if cfg, origins, err := m.config.reload(); err == nil {
+			m.config.effective, m.config.appURL = cfg, cfg.AppURL
+			for i := 0; i < 3 && i < len(origins); i++ {
+				m.config.origins[i] = origins[i]
+			}
+			m.config.shadow = configShadow(m.config.origins)
+		}
+	}
+	m.config.snapshot, m.config.mode, m.config.loginPhase = m.config.values, configSaved, loginIdle
+	return m, nil
+}
+
 func configShadow(origins [3]config.FieldOrigin) string {
 	labels := [3][2]string{{"--server-url", config.EnvServerURL}, {"--token", config.EnvToken}, {"--workspace", config.EnvWorkspaceID}}
 	for i, o := range origins {
@@ -384,6 +630,9 @@ func (m Model) configBodyLines(width, height int) []string {
 		lines = append(lines, "", "Enter open main screen · Esc edit · q quit")
 		return lines
 	}
+	if m.config.loginPhase != loginIdle {
+		return m.configLoginFrame(width, height)
+	}
 	lines, _ := m.configFrame(width, height)
 	return lines
 }
@@ -430,6 +679,9 @@ func (m Model) configFrame(width, bodyHeight int) ([]string, []int) {
 		}
 	}
 	if compact {
+		if m.config.warning != "" {
+			body = append(body, "! "+m.st.err.Render(m.config.warning))
+		}
 		for f := configField(0); f < 3; f++ {
 			fieldRows = append(fieldRows, len(body)+1)
 			prefix := "· "
@@ -442,6 +694,13 @@ func (m Model) configFrame(width, bodyHeight int) ([]string, []int) {
 				line += "  ! " + m.st.err.Render(errMsg)
 			}
 			body = append(body, line)
+		}
+		{
+			prefix := "· "
+			if m.config.focus == configLogin {
+				prefix = planBar(m.dumb) + " "
+			}
+			body = append(body, prefix+"Sign in by email: Enter")
 		}
 		if m.config.errMsg != "" {
 			body = append(body, "! "+m.st.err.Render(m.config.errMsg))
@@ -465,6 +724,14 @@ func (m Model) configFrame(width, bodyHeight int) ([]string, []int) {
 			}
 			body = append(body, "")
 		}
+		{
+			prefix, labelStyle := "· ", m.st.label
+			if m.config.focus == configLogin {
+				prefix, labelStyle = planBar(m.dumb)+" ", m.st.accent
+			}
+			body = append(body, prefix+labelStyle.Render("Sign in by email")+" — Enter")
+			body = append(body, "")
+		}
 		flush()
 		if m.config.errMsg != "" {
 			body = append(body, "! "+m.st.err.Render(m.config.errMsg))
@@ -481,14 +748,65 @@ func (m Model) configFrame(width, bodyHeight int) ([]string, []int) {
 	return out, fieldRows
 }
 
+// configLoginFrame renders the email/code form in the same box style.
+func (m Model) configLoginFrame(width, bodyHeight int) []string {
+	w := m.planWidth(width)
+	if w < 12 {
+		w = width
+	}
+	inner := max(4, w-2)
+	h, v := "─", "│"
+	if m.dumb {
+		h, v = "-", "|"
+	}
+	show := func(v string, cur int) string {
+		if v == "" {
+			return m.st.selected.Render("▸")
+		}
+		runes := []rune(v)
+		if cur > len(runes) {
+			cur = len(runes)
+		}
+		return m.st.selected.Render(string(runes[:cur]) + "▸" + string(runes[cur:]))
+	}
+	var body []string
+	body = append(body, m.st.accent.Render(planStar(m.dumb)+" Sign in by email"))
+	if m.config.loginPhase == loginCode {
+		body = append(body, m.st.ok.Render("Code sent to "+m.config.loginEmail+" — check your inbox (expires in 10 minutes)."))
+	}
+	if m.config.loginErr != "" {
+		body = append(body, "! "+m.st.err.Render(m.config.loginErr))
+	}
+	if m.config.loginBusy {
+		body = append(body, "Working…")
+	}
+	body = append(body, "")
+	body = append(body, planBar(m.dumb)+" Email")
+	body = append(body, "  "+show(m.config.loginEmail, m.config.loginCursor))
+	if m.config.loginPhase == loginCode {
+		body = append(body, "")
+		body = append(body, planBar(m.dumb)+" Code")
+		body = append(body, "  "+show(m.config.loginCode, m.config.loginCursor))
+	}
+	out := []string{v + strings.Repeat(h, inner) + v}
+	for _, l := range body {
+		out = append(out, v+m.padInner(l, inner)+v)
+	}
+	out = append(out, v+strings.Repeat(h, inner)+v)
+	if len(out) > bodyHeight && bodyHeight > 0 {
+		out = out[:bodyHeight]
+	}
+	return out
+}
+
 func (m Model) handleConfigMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft || msg.Y <= 0 {
 		return m, nil
 	}
-	if m.config.mode != configEditing {
+	if m.config.mode != configEditing || m.config.loginPhase != loginIdle {
 		return m, nil
 	}
-	_, fieldRows := m.configFrame(m.width, m.height)
+	_, fieldRows := m.configFrame(m.width, max(1, m.height-2))
 	top := m.bodyTop()
 	for f, row := range fieldRows {
 		if msg.Y == top+row || msg.Y == top+row+1 {
