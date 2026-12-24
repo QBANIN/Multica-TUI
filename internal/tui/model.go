@@ -929,6 +929,12 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		}
 		return m, nil
 	}
+	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone {
+		if m2, cmd, hit := m.loomHandleMouse(msg); hit {
+			return m2, cmd
+		}
+		// no loom rect yet (View not run): fall through to generic row math
+	}
 	if m.view == viewPlan || m.currentScreen != ScreenIssues || m.view != viewList {
 		return m, nil // detail / plan / placeholder bodies: no actionable rows
 	}
@@ -980,12 +986,17 @@ func (m *Model) handleOverlayMouse(msg tea.MouseMsg) {
 	}
 }
 
-// bodyTop is the Y of the first body row.
+// bodyTop is the Y of the first body row: header (+ tab bar) plus the
+// banner row viewBody prints when bannerLine() is non-empty.
 func (m Model) bodyTop() int {
+	top := 1
 	if m.showTabBar() {
-		return 2
+		top = 2
 	}
-	return 1
+	if m.bannerLine(m.width) != "" {
+		top++
+	}
+	return top
 }
 
 // showTabBar: per M7.0 §2, 40 cols shows only the header title.
@@ -1413,7 +1424,7 @@ func (m Model) renderBody(width, height int) string {
 	case m.currentScreen != ScreenIssues:
 		lines = m.placeholderBodyLines()
 	default:
-		lines = m.listBodyLines(width, height)
+		return m.loomListBody(width, height)
 	}
 	if len(lines) > height {
 		lines = lines[:height]
