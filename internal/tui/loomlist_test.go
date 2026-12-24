@@ -106,6 +106,7 @@ func TestLoomListPaletteTheme(t *testing.T) {
 	t.Setenv("MULTICATUI_THEME", path)
 	t.Setenv("TERM", "xterm")
 	t.Setenv("COLORTERM", "")
+	t.Setenv("NO_COLOR", "")
 	loomThemeCache = map[string]swatch.Palette{}
 	if got := loomPalette(); got.Depth != loom.Color16 {
 		t.Errorf("palette depth = %v, want Color16", got.Depth)
