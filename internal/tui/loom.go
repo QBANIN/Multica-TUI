@@ -89,7 +89,8 @@ type loomStateRow struct {
 	Cells []loomStateCell `json:"cells"`
 }
 
-// loomSurface is the one persistent *loom.Surface per Issues list.
+// loomSurface is the one persistent *loom.Surface per list screen
+// (Issues, or one workspace list per ScreenID in Model.loomWS).
 // Model is copied by Bubble Tea, so the holder is a pointer shared by
 // every copy; View (value receiver) patches/renders through it.
 type loomSurface struct {
