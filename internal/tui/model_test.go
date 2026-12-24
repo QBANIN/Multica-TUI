@@ -393,8 +393,8 @@ func TestColorEnabledDetection(t *testing.T) {
 func TestMouseWheelAndClick(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonWheelDown})
-	if m.cursor != 1 {
-		t.Fatalf("wheel down cursor = %d, want 1", m.cursor)
+	if m.cursor != 2 {
+		t.Fatalf("wheel down cursor = %d, want 2 (clamped, wheel is +-3)", m.cursor)
 	}
 	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 2})
 	if m.cursor != 0 {

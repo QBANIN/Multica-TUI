@@ -1,0 +1,195 @@
+package tui
+
+import (
+	"fmt"
+	"image/color"
+	"os"
+	"strings"
+	"sync"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"tuios.dev/loom"
+	"tuios.dev/swatch"
+	"tuios.dev/swatch/termconfig"
+	"tuios.dev/tml"
+)
+
+// loomCell is one TML <text> in a loom row; fill makes it absorb slack.
+type loomCell struct {
+	text string
+	role string
+	fill bool
+}
+
+type loomRow struct{ cells []loomCell }
+
+// loomRowsBody renders rows through tuios loom/tml at the spec's
+// breakpoints (host-owned `view.width` drop rules, collapse is main-only).
+// The host owns cursor/offset; rows are one line each starting at offset.
+// Falls back to fallback() on any TML/loom error so View never blanks.
+func loomRowsBody(rows []loomRow, cursor, offset, width, height int, fallback func() string) string {
+	if len(rows) == 0 || width <= 0 || height <= 0 {
+		return fallback()
+	}
+	end := min(offset+height, len(rows))
+	if offset < 0 || offset >= len(rows) {
+		offset, end = 0, min(height, len(rows))
+	}
+	var b strings.Builder
+	b.WriteString(`<tml version="1"><col gap="0">`)
+	for i := offset; i < end; i++ {
+		fmt.Fprintf(&b, `<row id="row-%d" gap="2">`, i)
+		if i == cursor {
+			b.WriteString(`<text role="accent">&gt;</text>`)
+		} else {
+			b.WriteString(`<text> </text>`)
+		}
+		for _, c := range rows[i].cells {
+			attr := ""
+			if c.role != "" {
+				attr += ` role="` + c.role + `"`
+			}
+			if c.fill {
+				attr += ` w="fill"`
+			}
+			b.WriteString("<text" + attr + ">" + xmlEscape(c.text) + "</text>")
+		}
+		b.WriteString(`</row>`)
+	}
+	b.WriteString(`</col></tml>`)
+	doc, problems, err := tml.Check([]byte(b.String()), nil)
+	if err != nil || len(problems) > 0 {
+		return fallback()
+	}
+	s, err := loom.New(doc, &loom.Options{Palette: loomPalette()})
+	if err != nil {
+		return fallback()
+	}
+	return s.Render(width, height).Render()
+}
+
+// loomDepth: first match wins (spec §3). NO_COLOR/TERM=dumb -> ASCII,
+// COLORTERM truecolor/24bit -> TrueColor, *256color* -> Color256, else Color16.
+func loomDepth(lookup func(string) (string, bool)) loom.Depth {
+	if v, ok := lookup("NO_COLOR"); ok && v != "" {
+		return loom.ASCII
+	}
+	if term, _ := lookup("TERM"); term == "dumb" {
+		return loom.ASCII
+	}
+	if ct, _ := lookup("COLORTERM"); strings.EqualFold(ct, "truecolor") || strings.EqualFold(ct, "24bit") {
+		return loom.TrueColor
+	}
+	if term, _ := lookup("TERM"); strings.Contains(term, "256color") {
+		return loom.Color256
+	}
+	return loom.Color16
+}
+
+var (
+	loomThemeCache = map[string]swatch.Palette{}
+	loomThemeMu    sync.RWMutex
+)
+
+// loomPalette feeds roles from a static swatch termconfig palette at
+// $MULTICATUI_THEME when set; ErrNotFound/other errors -> DefaultPalette.
+func loomPalette() *loom.Palette {
+	depth := loomDepth(os.LookupEnv)
+	if path := os.Getenv("MULTICATUI_THEME"); path != "" {
+		loomThemeMu.RLock()
+		p, ok := loomThemeCache[path]
+		loomThemeMu.RUnlock()
+		if !ok {
+			if loaded, _, err := termconfig.Load(path); err == nil {
+				loomThemeMu.Lock()
+				loomThemeCache[path] = loaded
+				loomThemeMu.Unlock()
+				p, ok = loaded, true
+			}
+		}
+		if ok {
+			return loom.NewPalette(depth, loomRoles(p))
+		}
+	}
+	return loom.DefaultPalette(depth)
+}
+
+func loomRoles(p swatch.Palette) map[string]color.Color {
+	return map[string]color.Color{
+		"fg": p.Foreground, "canvas": p.Background, "panel": p.Background,
+		"surface": p.Surface, "edge": p.Border, "accent": p.Accent,
+		"mute": p.Muted, "dim": p.Muted,
+		"success": p.Success, "error": p.Error, "warning": p.Warning, "info": p.Info,
+	}
+}
+
+// convertMouse is the single tea.MouseMsg -> loom.Mouse mapping (spec §4).
+func convertMouse(msg tea.MouseMsg) loom.Mouse {
+	m := loom.Mouse{X: msg.X, Y: msg.Y}
+	switch msg.Button {
+	case tea.MouseButtonLeft:
+		m.Button = loom.MouseLeft
+	case tea.MouseButtonRight:
+		m.Button = loom.MouseRight
+	case tea.MouseButtonMiddle:
+		m.Button = loom.MouseMiddle
+	case tea.MouseButtonWheelUp:
+		m.Button = loom.WheelUp
+	case tea.MouseButtonWheelDown:
+		m.Button = loom.WheelDown
+	}
+	switch msg.Action {
+	case tea.MouseActionPress:
+		m.Action = loom.Press
+	case tea.MouseActionRelease:
+		m.Action = loom.Release
+	case tea.MouseActionMotion:
+		m.Action = loom.Motion
+	}
+	return m
+}
+
+// loomRowAt maps a body-relative Y (rows are one line each from offset)
+// to a row index in the full filtered list.
+func loomRowAt(offset, y, n int) (int, bool) {
+	if y < 0 || offset+y < 0 || offset+y >= n {
+		return 0, false
+	}
+	return offset + y, true
+}
+
+func statusGlyph(status string) string {
+	switch status {
+	case "done":
+		return "✓"
+	case "blocked", "cancelled":
+		return "!"
+	default:
+		return "…"
+	}
+}
+
+// reducedMotion: forced when MULTICA_TUI_ANIMATIONS=0, NO_COLOR set, or
+// TERM=dumb (spec §5). animations_enabled config defaults true and is
+// not yet a config field, so the env gate is the switch.
+// reducedMotion: forced when MULTICA_TUI_ANIMATIONS=0, NO_COLOR set, or
+// TERM=dumb (spec §5). lookup is os.LookupEnv-shaped so tests inject env.
+func reducedMotion(lookup func(string) (string, bool)) bool {
+	if v, _ := lookup("MULTICA_TUI_ANIMATIONS"); v == "0" {
+		return true
+	}
+	if term, _ := lookup("TERM"); term == "dumb" {
+		return true
+	}
+	_, ok := lookup("NO_COLOR")
+	return ok
+}
+
+// loadingText is the static "…" spinner under reduced motion, else the
+// animated spinner (spec §5).
+func (m Model) loadingText(msg string) string {
+	if reducedMotion(os.LookupEnv) {
+		return "… " + msg
+	}
+	return m.spinner.View() + " " + msg
+}

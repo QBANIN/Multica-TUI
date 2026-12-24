@@ -826,7 +826,7 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		if m.dumb {
 			return []string{"Loading…"}
 		}
-		return []string{m.spinner.View() + " " + wsLoadingText(m.currentScreen)}
+		return []string{m.loadingText(wsLoadingText(m.currentScreen))}
 	}
 	if m.wsErr != nil && !m.wsFetched {
 		return []string{fmt.Sprintf("%s unavailable — press r to retry.", wsScreenName(m.currentScreen))}
@@ -835,7 +835,7 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		if m.dumb {
 			return []string{"Loading…"}
 		}
-		return []string{m.spinner.View() + " Loading…"}
+		return []string{m.loadingText("Loading…")}
 	}
 	if m.wsDetailErr != nil && m.wsMode != wsList {
 		return []string{"Unavailable — press r to retry."}
@@ -1272,8 +1272,11 @@ func (m Model) wsChatLines(width int) []string {
 }
 
 func (m Model) wsChatLinesView(width, height int) []string {
-	if width >= 80 {
-		leftW := width / 3
+	if width >= 120 { // spec §2.1: two columns only at wide+
+		leftW := min(36, width/3)
+		if width >= 200 {
+			leftW = min(44, width/3)
+		}
 		rightW := width - leftW - 1
 		if leftW < 10 {
 			leftW = 10
