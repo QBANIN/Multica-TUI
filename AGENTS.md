@@ -1,0 +1,23 @@
+# Agent instructions
+
+## Tests: fast by default, pty only as a final smoke
+
+- Default verification is fast unit/render tests only: `Update`/`View`
+  and golden files (`internal/tui/testdata/golden/`, regenerate with
+  `go test ./internal/tui/ -run TestConfigGolden -update`). No `pty`,
+  `tmux`, or interactive process in the test loop.
+- Run `go test ./... -timeout 60s` (plus `go vet ./...`); it must be
+  green in seconds. Diagnose via unit tests, never by re-running pty.
+- `pty`/`tmux` is only one final smoke run per PR, with `timeout 10s`
+  (`scripts/smoke.sh` — skips cleanly when `tmux` is absent); record
+  its result in the PR comment. Never put it in a loop.
+- Developer: add/refresh goldens for layout changes. Tester: verify
+  against `go test -timeout 60s ./...` and the PR's single smoke
+  result, not by re-running pty repeatedly.
+
+## Rendering
+
+Boxed screens are painted into a tcell cell buffer (`internal/tui/cells.go`):
+truncate plain text first, then style; true corners; bottom border
+wins on short terminals; full repaint on resize. Bubble Tea owns only
+Model/Update/keys.

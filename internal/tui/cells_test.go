@@ -1,6 +1,9 @@
 package tui
 
 import (
+	"flag"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -116,7 +119,8 @@ func TestConfigResizeFullRepaintBottomWins(t *testing.T) {
 
 func TestConfigDumbFrameAndMask(t *testing.T) {
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok-1"}, nil, 80, 24, true)
-	m, _ = send(t, m, "tab"); m, _ = send(t, m, "tab") // unfocus token
+	m, _ = send(t, m, "tab")
+	m, _ = send(t, m, "tab") // unfocus token
 	v := m.View()
 	if strings.Contains(v, "\x1b") {
 		t.Errorf("dumb view must have no ANSI:\n%s", v)
@@ -177,5 +181,52 @@ func TestCellBufDiffAndSimulationScreen(t *testing.T) {
 	mainc, _, _, _ = screen.GetContent(2, 1)
 	if mainc != 'X' {
 		t.Errorf("screen cell=%q want X", mainc)
+	}
+}
+
+// Golden renders: Update/View only, no pty/tmux. Regenerate with
+// go test ./internal/tui/ -run TestConfigGolden -update.
+var updateGolden = flag.Bool("update", false, "update golden files")
+
+func TestConfigGolden(t *testing.T) {
+	cases := []struct {
+		name   string
+		width  int
+		height int
+		dumb   bool
+		login  bool
+	}{
+		{"120x35", 120, 35, false, false},
+		{"80x24", 80, 24, false, false},
+		{"40x20", 40, 20, false, false},
+		{"39x18", 39, 18, false, false},
+		{"80x24-dumb", 80, 24, true, false},
+		{"120x35-login", 120, 35, false, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok-123"}, []config.FieldOrigin{config.OriginFile, config.OriginFile, ""}, tc.width, tc.height, tc.dumb)
+			if tc.login {
+				for i := 0; i < 3; i++ {
+					m, _ = send(t, m, "tab")
+				}
+				m, _ = send(t, m, "enter")
+			}
+			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			path := filepath.Join("testdata", "golden", "config-"+tc.name+".txt")
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
 	}
 }
