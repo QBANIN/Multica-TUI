@@ -16,6 +16,24 @@ This repository is a **console / TUI version** of Multica: issues, agents, squad
 - Safe defaults: confirmation for destructive actions, no color / reduced-motion friendly, works on narrow terminals.
 - Non-goals (initially): full web feature parity, daemon execution, mobile.
 
+## Download (Linux amd64)
+
+Prebuilt binaries are published on the
+[GitHub Releases](https://github.com/QBANIN/Multica-TUI/releases) page.
+Debian/Ubuntu:
+
+```bash
+sudo dpkg -i multicatui_0.1.0_amd64.deb   # or: sudo apt install ./multicatui_0.1.0_amd64.deb
+multicatui version
+```
+
+Or download the bare static binary (`multicatui-linux-amd64`) and run it
+directly. To build both from source:
+
+```bash
+scripts/package.sh v0.1.0   # writes dist/multicatui-linux-amd64 and dist/*.deb
+```
+
 ## Running from the console
 
 ### Prerequisites
