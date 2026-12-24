@@ -16,14 +16,76 @@ This repository is a **console / TUI version** of Multica: issues, agents, squad
 - Safe defaults: confirmation for destructive actions, no color / reduced-motion friendly, works on narrow terminals.
 - Non-goals (initially): full web feature parity, daemon execution, mobile.
 
-## Development
+## Running from the console
+
+### Prerequisites
+
+- **Go 1.25 or newer** (see `go.mod`) — only to build/run from source.
+- A reachable **Multica server**: the default is the cloud
+  `https://api.multica.ai`; for a self-hosted server set the URL (see below).
+- The **`multica` CLI** — only to sign in and obtain an API token
+  (`mul_…`). `multicatui` talks to the server API directly and does not
+  invoke `multica` at runtime.
+- A real terminal: with no arguments, `multicatui` starts the TUI only when
+  stdout is a TTY; piped output prints `--help` instead.
+
+### 1. Sign in / get a token
 
 ```bash
+multica login            # browser sign-in; stores ~/.multica/config.json
+# or: multica login --token mul_…   # personal access token
+```
+
+`multicatui` reuses that file automatically (same `server_url` / `token` /
+`workspace_id` keys). Alternatively export the values yourself:
+
+```bash
+export MULTICA_TOKEN='mul_…'          # required, no default
+export MULTICA_SERVER_URL='http://localhost:8080'  # self-hosted only
+export MULTICA_WORKSPACE_ID='…'       # optional
+```
+
+### 2. Build and run
+
+```bash
+go build -o multicatui ./cmd/multicatui
+./multicatui                       # TUI (needs a TTY)
+./multicatui --help                # all flags/subcommands
+./multicatui version               # print build info
+# No build needed for a quick try:
+go run ./cmd/multicatui
+```
+
+### Configuration
+
+Precedence: command-line flags > environment > `.multica/config.json`
+(walked up from the current directory, then `$HOME/.multica/config.json`)
+> built-in defaults. The server URL defaults to `https://api.multica.ai`;
+there is no default token — startup fails with
+`Error: token is not set (use --token, MULTICA_TOKEN, or .multica/config.json)`
+until one is provided.
+
+| Flag | Environment | Meaning |
+|---|---|---|
+| `--server-url` | `MULTICA_SERVER_URL` | Multica server API base URL (must be `http(s)://…`) |
+| `--token` | `MULTICA_TOKEN` | API token (`mul_…`) |
+| `--workspace` | `MULTICA_WORKSPACE_ID` | Workspace ID (optional) |
+
+Other environment variables: `MULTICA_HTTP_TIMEOUT` (per-request timeout,
+e.g. `30s` or bare seconds; default `30s`); `NO_COLOR` or `TERM=dumb`
+disables color. Subcommands: `version`, `help`, and Cobra's generated
+`completion`. There are no other subcommands yet — the root command is the TUI.
+
+### 3. Development
+
+```bash
+go build ./...
+go vet ./...
 go test ./...
-go run ./cmd/multicatui --help
-go run ./cmd/multicatui version
 ```
 
 ## Status
 
-Skeleton. The first milestones are defined by the project issues.
+Implemented: issues, issue detail, agents, squads, runs, chat, projects,
+my issues, inbox, runtimes and autopilots (read-only where noted in the
+code). Further milestones are defined by the project issues.
