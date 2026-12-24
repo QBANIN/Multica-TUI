@@ -93,8 +93,9 @@ type Model struct {
 	st    styles
 	dumb  bool
 
-	width  int
-	height int
+	width   int
+	height  int
+	resized bool // full repaint pending: View clears, next Update clears flag
 
 	spinner spinner.Model
 
@@ -335,9 +336,12 @@ func (m Model) fetchCmd() tea.Cmd {
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if _, ok := msg.(tea.WindowSizeMsg); !ok {
+		m.resized = false
+	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		m.width, m.height = msg.Width, msg.Height
+		m.width, m.height, m.resized = msg.Width, msg.Height, true
 		m.syncComposerSize()
 		m.wsComposer.SetWidth(max(10, m.width-2))
 		if m.preview.open {
@@ -1171,7 +1175,17 @@ func (m Model) statusText() string {
 	}
 }
 
+// View renders from scratch. After a resize it first clears the
+// screen, so no orphan border cells from the previous size survive
+// (Bubble Tea would otherwise diff lines).
 func (m Model) View() string {
+	if m.resized {
+		return "\x1b[2J\x1b[H" + m.viewBody()
+	}
+	return m.viewBody()
+}
+
+func (m Model) viewBody() string {
 	width := m.width
 	if width <= 0 {
 		width = 80

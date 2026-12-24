@@ -107,3 +107,12 @@ go test ./...
 Implemented: issues, issue detail, agents, squads, runs, chat, projects,
 my issues, inbox, runtimes and autopilots (read-only where noted in the
 code). Further milestones are defined by the project issues.
+
+## Rendering
+
+Boxed screens (Configuration, login, New plan) are painted into a
+tcell cell buffer (`internal/tui/cells.go`) and only then turned into
+ANSI: text is truncated while plain, styled per cell run, frames use
+true corners, and a resize emits a full repaint. Bubble Tea owns only
+Model/Update/keys. Tests are fast unit/render tests (`go test ./...`,
+`-timeout 60s`); a pty/tmux smoke run is final-only.
