@@ -26,8 +26,18 @@ func (m Model) loomListBody(width, height int) string {
 	for i, iss := range filtered {
 		rows[i] = issueLoomRow(iss, width)
 	}
-	return loomRowsBody(rows, m.cursor, m.offset, width, height,
-		func() string { return joinLines(m.listBodyLines(width, height)) })
+	fallback := func() string { return joinLines(m.listBodyLines(width, height)) }
+	ls := m.loomSurf
+	if ls == nil { // Model literal (tests) bypassing newModelWithWrite: ephemeral, still correct.
+		ls = newLoomSurface()
+		if ls == nil {
+			return fallback()
+		}
+	}
+	if v, ok := ls.sync(rows, m.cursor, m.offset, width, height); ok {
+		return v
+	}
+	return fallback()
 }
 
 func issueLoomRow(iss api.Issue, width int) loomRow {
@@ -66,6 +76,12 @@ func (m Model) loomHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	lm := convertMouse(msg)
 	if lm.Button != loom.MouseLeft || lm.Action != loom.Press {
 		return m, nil, false
+	}
+	if m.loomSurf != nil && m.loomSurf.surf != nil {
+		// Surface-local coords (body top = 0); rows have no actions,
+		// so this only flushes pending state. Index stays loomRowAt:
+		// loom v0.2.2 exposes no Surface.Rect(id).
+		_, _ = m.loomSurf.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - m.bodyTop(), Button: lm.Button, Action: lm.Action})
 	}
 	idx, ok := loomRowAt(m.offset, msg.Y-m.bodyTop(), len(m.filtered()))
 	if !ok {
