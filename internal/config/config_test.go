@@ -122,3 +122,56 @@ func TestValidateRejectsRelativeURL(t *testing.T) {
 		t.Errorf("Validate(localhost) = %v, want nil", err)
 	}
 }
+
+func TestResolveWithOrigins(t *testing.T) {
+	file := writeConfig(t, `{"server_url":"https://file.example","workspace_id":"ws-file","token":"tok-file"}`)
+	cfg, origins, err := ResolveWithOrigins(Flags{Token: "tok-flag"}, envOf(map[string]string{EnvServerURL: "https://env.example"}), file)
+	if err != nil {
+		t.Fatalf("ResolveWithOrigins: %v", err)
+	}
+	if cfg.ServerURL != "https://env.example" || cfg.Token != "tok-flag" || cfg.WorkspaceID != "ws-file" {
+		t.Errorf("cfg = %+v", cfg)
+	}
+	if len(origins) != 3 || origins[0] != OriginEnv || origins[1] != OriginFlag || origins[2] != OriginFile {
+		t.Errorf("origins = %v", origins)
+	}
+	_, origins, _ = ResolveWithOrigins(Flags{}, envOf(nil), "")
+	if origins[0] != OriginDefault || origins[1] != "" || origins[2] != "" {
+		t.Errorf("default origins = %v", origins)
+	}
+}
+
+func TestSavePreservesKeysAndPerms(t *testing.T) {
+	path := writeConfig(t, `{"server_url":"https://old.example","app_url":"https://app.example","token":"old","custom":"keep"}`)
+	if err := Save(path, Config{ServerURL: "https://new.example", Token: "new-tok", WorkspaceID: "ws-1"}); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	got, err := Resolve(Flags{ConfigPath: path}, envOf(nil), path) // LoadConfig would see the real MULTICA_* env
+	if err != nil {
+		t.Fatalf("LoadConfig after Save: %v", err)
+	}
+	if got.ServerURL != "https://new.example" || got.Token != "new-tok" || got.WorkspaceID != "ws-1" || got.AppURL != "https://app.example" {
+		t.Errorf("reloaded = %+v", got)
+	}
+	data, _ := os.ReadFile(path)
+	if !strings.Contains(string(data), `"custom": "keep"`) {
+		t.Errorf("unknown key lost:\n%s", data)
+	}
+	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+		t.Errorf("perm = %v, want 0600", info.Mode().Perm())
+	}
+	// Empty workspace removes the key; saving to a fresh path creates dirs.
+	if err := Save(path, Config{ServerURL: "https://new.example", Token: "new-tok"}); err != nil {
+		t.Fatalf("Save empty ws: %v", err)
+	}
+	if data, _ := os.ReadFile(path); strings.Contains(string(data), "workspace_id") {
+		t.Errorf("empty workspace should drop key:\n%s", data)
+	}
+	fresh := filepath.Join(t.TempDir(), ".multica", "config.json")
+	if err := Save(fresh, Config{ServerURL: DefaultServerURL, Token: "t"}); err != nil {
+		t.Fatalf("Save fresh: %v", err)
+	}
+	if _, err := os.Stat(fresh); err != nil {
+		t.Errorf("fresh file missing: %v", err)
+	}
+}

@@ -10,12 +10,52 @@ import (
 	"github.com/QBANIN/multicatui/internal/config"
 )
 
-// Run builds the API client from cfg and starts the Bubble Tea program
-// (alt screen, mouse cell motion). It blocks until the user quits.
-func Run(cfg config.Config) error {
+// Run resolves flags/env/file and starts the Bubble Tea program (alt
+// screen, mouse cell motion). With an incomplete or unparsable config it
+// opens the config screen first — no API client, no fetch — and only
+// builds the client after a saved config validates.
+func Run(flags config.Flags) error {
+	path := config.SavePath(flags)
+	cfg, origins, loadErr := config.ResolveWithOrigins(flags, os.Getenv, path)
+	if loadErr != nil {
+		cfg = config.Config{ServerURL: config.DefaultServerURL}
+	}
+	st, dumb := defaultStyles()
+	m := newModelWithWrite(nil, nil, nil, nil, nil, nil, cfg.ServerURL, st, dumb)
+	m = m.WithConfig(cfg, origins, path, loadErr,
+		func(c config.Config) error { return config.Save(path, c) },
+		func() (config.Config, []config.FieldOrigin, error) {
+			return config.ResolveWithOrigins(flags, os.Getenv, path)
+		},
+		func(m Model, c config.Config) (Model, tea.Cmd) { return m.applyClient(c) },
+		true)
+	if loadErr == nil && cfg.Validate() == nil {
+		// Valid startup config: main screen, no config gate.
+		// Init re-issues the first fetch.
+		m, _ = m.applyClient(cfg)
+		opts := []tea.ProgramOption{tea.WithAltScreen()}
+		if os.Getenv("TERM") != "dumb" {
+			opts = append(opts, tea.WithMouseAllMotion())
+		}
+		_, err := tea.NewProgram(m, opts...).Run()
+		return err
+	}
+	opts := []tea.ProgramOption{tea.WithAltScreen()}
+	if os.Getenv("TERM") != "dumb" {
+		opts = append(opts, tea.WithMouseAllMotion())
+	}
+	_, err := tea.NewProgram(m, opts...).Run()
+	return err
+}
+
+// applyClient wires every fetch/write function to a client for cfg and
+// switches to the main screen with a first fetch. On client construction
+// failure it stays on the config screen with the error shown.
+func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	client, err := api.New(cfg)
 	if err != nil {
-		return err
+		m.config.mode, m.config.errMsg = configEditing, err.Error()
+		return m, nil
 	}
 	fetch := func(ctx context.Context) ([]api.Issue, error) {
 		return client.ListIssues(ctx, api.DefaultIssueLimit)
@@ -47,20 +87,23 @@ func Run(cfg config.Config) error {
 	create := func(ctx context.Context, req api.CreateIssueRequest) (api.Issue, error) {
 		return client.CreateIssue(ctx, req)
 	}
-	// All-motion mouse: the M7.1 map needs presses, double-clicks and the
-	// wheel; TERM=dumb terminals get no mouse at all.
-	opts := []tea.ProgramOption{tea.WithAltScreen()}
-	if os.Getenv("TERM") != "dumb" {
-		opts = append(opts, tea.WithMouseAllMotion())
-	}
 	download := func(ctx context.Context, att api.Attachment) ([]byte, error) {
 		if att.ThumbnailURL != "" {
 			return client.DownloadThumbnail(ctx, att)
 		}
 		return client.DownloadAttachment(ctx, att)
 	}
-	_, err = tea.NewProgram(NewModelWithWorkspace(fetch, detail, post, create, client.UpdateIssue, client.ListAssignees, client.ListAgents, func(ctx context.Context, id string) ([]api.Run, error) {
+	m.fetch, m.detailFetch, m.postComment, m.createIssue = fetch, detail, post, create
+	m.updateIssue, m.assigneesFn = client.UpdateIssue, client.ListAssignees
+	m.upload, m.deleteAttachment = upload, del
+	m.download, m.openFn, m.saveFn = download, OpenExternal, SaveDownload
+	m.wsAgentsFn, m.wsAgentRunsFn, m.wsSquadsFn, m.wsMembersFn = client.ListAgents, func(ctx context.Context, id string) ([]api.Run, error) {
 		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)
-	}, client.ListSquads, client.ListSquadMembers, client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage, cfg.ServerURL).WithUpload(upload, ClipboardImagePath).WithDelete(del).WithDownload(download, OpenExternal, SaveDownload), opts...).Run()
-	return err
+	}, client.ListSquads, client.ListSquadMembers
+	m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage
+	m.host = cfg.ServerURL
+	m.view, m.currentScreen = viewList, InitialScreen()
+	m.config.gate, m.config.errMsg = false, ""
+	m.loading, m.fetched, m.err = true, false, nil
+	return m, m.fetchCmd()
 }

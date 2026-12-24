@@ -665,6 +665,8 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchByNumber(int(key[0] - '0'))
 	case matches(Keys.Close, key) || matches(Keys.Back, key):
 		return m.wsBack()
+	case matches(Keys.OpenConfig, key):
+		return m.openConfig()
 	case matches(Keys.Forward, key):
 		if m.wsMode == wsList {
 			return m.goForward()

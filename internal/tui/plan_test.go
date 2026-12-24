@@ -206,6 +206,7 @@ func TestPlanNarrowWidthsNoOverflow(t *testing.T) {
 
 func TestPlanHelpSection(t *testing.T) {
 	m := planModel(t, nil, 80, newStyles(false), false)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 40}) // help grew with Config
 	m, _ = send(t, m, "?")
 	if !strings.Contains(m.View(), "New plan:") || !strings.Contains(m.View(), "create plan") {
 		t.Errorf("help missing plan section:\n%s", m.View())

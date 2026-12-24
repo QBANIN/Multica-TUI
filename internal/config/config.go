@@ -54,12 +54,22 @@ type fileConfig struct {
 	Token       string `json:"token"`
 }
 
-// Resolve merges the three sources in priority order: flags > env > file >
-// default. getenv is injected so tests do not depend on the process env.
-// A configPath that does not exist is not an error; other read/parse errors
-// are wrapped and returned.
-func Resolve(flags Flags, getenv func(string) string, configPath string) (Config, error) {
+// FieldOrigin names which source supplied a resolved field, for the
+// TUI config screen's per-field badges. "" means no source set it.
+type FieldOrigin string
+
+const (
+	OriginFlag    FieldOrigin = "flag"
+	OriginEnv     FieldOrigin = "env"
+	OriginFile    FieldOrigin = "file"
+	OriginDefault FieldOrigin = "default"
+)
+
+// ResolveWithOrigins is Resolve plus, in field order ServerURL, Token,
+// WorkspaceID, the origin of each field.
+func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath string) (Config, []FieldOrigin, error) {
 	cfg := Config{}
+	origins := make([]FieldOrigin, 3)
 
 	if configPath != "" {
 		data, err := os.ReadFile(configPath)
@@ -67,47 +77,58 @@ func Resolve(flags Flags, getenv func(string) string, configPath string) (Config
 		case err == nil:
 			var fc fileConfig
 			if err := json.Unmarshal(data, &fc); err != nil {
-				return Config{}, fmt.Errorf("parse config %s: %w", configPath, err)
+				return Config{}, origins, fmt.Errorf("parse config %s: %w", configPath, err)
 			}
-			cfg = Config{
-				ServerURL:   fc.ServerURL,
-				AppURL:      fc.AppURL,
-				WorkspaceID: fc.WorkspaceID,
-				Token:       fc.Token,
+			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token}
+			if fc.ServerURL != "" {
+				origins[0] = OriginFile
+			}
+			if fc.Token != "" {
+				origins[1] = OriginFile
+			}
+			if fc.WorkspaceID != "" {
+				origins[2] = OriginFile
 			}
 		case errors.Is(err, os.ErrNotExist):
 			// No file: fall through to env/defaults.
 		default:
-			return Config{}, fmt.Errorf("read config %s: %w", configPath, err)
+			return Config{}, origins, fmt.Errorf("read config %s: %w", configPath, err)
 		}
 	}
 
-	// Env overlays the file.
 	if v := getenv(EnvServerURL); v != "" {
-		cfg.ServerURL = v
+		cfg.ServerURL, origins[0] = v, OriginEnv
 	}
 	if v := getenv(EnvToken); v != "" {
-		cfg.Token = v
+		cfg.Token, origins[1] = v, OriginEnv
 	}
 	if v := getenv(EnvWorkspaceID); v != "" {
-		cfg.WorkspaceID = v
+		cfg.WorkspaceID, origins[2] = v, OriginEnv
 	}
 
-	// Flags overlay env.
 	if flags.ServerURL != "" {
-		cfg.ServerURL = flags.ServerURL
+		cfg.ServerURL, origins[0] = flags.ServerURL, OriginFlag
 	}
 	if flags.Token != "" {
-		cfg.Token = flags.Token
+		cfg.Token, origins[1] = flags.Token, OriginFlag
 	}
 	if flags.WorkspaceID != "" {
-		cfg.WorkspaceID = flags.WorkspaceID
+		cfg.WorkspaceID, origins[2] = flags.WorkspaceID, OriginFlag
 	}
 
 	if cfg.ServerURL == "" {
-		cfg.ServerURL = DefaultServerURL
+		cfg.ServerURL, origins[0] = DefaultServerURL, OriginDefault
 	}
-	return cfg, nil
+	return cfg, origins, nil
+}
+
+// Resolve merges the three sources in priority order: flags > env > file >
+// default. getenv is injected so tests do not depend on the process env.
+// A configPath that does not exist is not an error; other read/parse errors
+// are wrapped and returned.
+func Resolve(flags Flags, getenv func(string) string, configPath string) (Config, error) {
+	cfg, _, err := ResolveWithOrigins(flags, getenv, configPath)
+	return cfg, err
 }
 
 // LoadConfig discovers a config file and resolves the configuration using
@@ -120,6 +141,77 @@ func LoadConfig(flags Flags) (Config, error) {
 		path = discoverConfigFile()
 	}
 	return Resolve(flags, os.Getenv, path)
+}
+
+// SavePath is the file a TUI save writes to: Flags.ConfigPath if set, the
+// discovered file if one exists, otherwise $HOME/.multica/config.json
+// (never a fresh file in the current directory).
+func SavePath(flags Flags) string {
+	if flags.ConfigPath != "" {
+		return flags.ConfigPath
+	}
+	if p := discoverConfigFile(); p != "" {
+		return p
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		return filepath.Join(home, ".multica", "config.json")
+	}
+	return filepath.Join(".multica", "config.json")
+}
+
+// Save writes cfg's server_url/token/workspace_id to path, preserving
+// every other existing key (app_url, unknown keys) and writing atomically
+// (tmp file + rename) with dir 0700 and file 0600. An empty workspace_id
+// removes the key. A malformed existing file is replaced.
+func Save(path string, cfg Config) error {
+	if path == "" {
+		return errors.New("config path is empty")
+	}
+	raw := map[string]json.RawMessage{}
+	if data, err := os.ReadFile(path); err == nil {
+		_ = json.Unmarshal(data, &raw)
+	}
+	set := func(key, v string) {
+		b, _ := json.Marshal(v)
+		raw[key] = b
+	}
+	set("server_url", cfg.ServerURL)
+	set("token", cfg.Token)
+	if cfg.WorkspaceID == "" {
+		delete(raw, "workspace_id")
+	} else {
+		set("workspace_id", cfg.WorkspaceID)
+	}
+	data, err := json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshal config: %w", err)
+	}
+	data = append(data, '\n')
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("create config dir %s: %w", dir, err)
+	}
+	tmp, err := os.CreateTemp(dir, ".config-*.tmp")
+	if err != nil {
+		return fmt.Errorf("create config tmp: %w", err)
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return fmt.Errorf("chmod config tmp: %w", err)
+	}
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return fmt.Errorf("write config: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close config: %w", err)
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return fmt.Errorf("rename config %s: %w", path, err)
+	}
+	return nil
 }
 
 // discoverConfigFile returns the first .multica/config.json found walking
@@ -147,6 +239,12 @@ func discoverConfigFile() string {
 	return ""
 }
 
+// ValidServerURL reports whether s is an absolute http(s) URL with a host.
+func ValidServerURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
 // Validate reports the first missing required value. The workspace is
 // optional: the X-Workspace-ID header is only sent when it is set.
 func (c Config) Validate() error {
@@ -156,8 +254,7 @@ func (c Config) Validate() error {
 	if c.Token == "" {
 		return errors.New("token is not set (use --token, MULTICA_TOKEN, or .multica/config.json)")
 	}
-	u, err := url.Parse(c.ServerURL)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	if !ValidServerURL(c.ServerURL) {
 		return fmt.Errorf("server URL %q must be an absolute http(s) URL", c.ServerURL)
 	}
 	return nil

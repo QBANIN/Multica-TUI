@@ -1,0 +1,186 @@
+package tui
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/QBANIN/multicatui/internal/config"
+)
+
+func configModel(t *testing.T, cfg config.Config, origins []config.FieldOrigin, width, height int, dumb bool) Model {
+	t.Helper()
+	m := newModel(fakeFetch(sampleIssues(), nil), cfg.ServerURL, newStyles(!dumb), dumb)
+	m = m.WithConfig(cfg, origins, "/tmp/cfg.json", nil,
+		func(config.Config) error { return nil },
+		func() (config.Config, []config.FieldOrigin, error) { return cfg, origins, nil },
+		func(m Model, c config.Config) (Model, tea.Cmd) {
+			m.view, m.currentScreen = viewList, ScreenIssues
+			return m, nil
+		}, true)
+	m = apply(m, tea.WindowSizeMsg{Width: width, Height: height})
+	if m.view != viewConfig {
+		t.Fatalf("WithConfig view=%v", m.view)
+	}
+	return m
+}
+
+func TestConfigGateNoFetchAndView(t *testing.T) {
+	m := configModel(t, config.Config{ServerURL: config.DefaultServerURL}, []config.FieldOrigin{config.OriginDefault, "", ""}, 80, 24, false)
+	if m.Init() != nil {
+		t.Error("gate Init should not fetch")
+	}
+	v := m.View()
+	for _, want := range []string{"Configuration", "Server URL", "Token", "Workspace ID", "Token is not set", "Ctrl+S save"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("config view missing %q\n%s", want, v)
+		}
+	}
+}
+
+func TestConfigSaveValidationAndMask(t *testing.T) {
+	var saved config.Config
+	m := newModel(fakeFetch(nil, nil), "", newStyles(false), false)
+	m = m.WithConfig(config.Config{ServerURL: "bad", Token: ""}, nil, "p.json", nil,
+		func(c config.Config) error { saved = c; return nil },
+		func() (config.Config, []config.FieldOrigin, error) {
+			return config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, nil
+		},
+		func(m Model, c config.Config) (Model, tea.Cmd) {
+			m.view, m.currentScreen = viewList, ScreenIssues
+			return m, nil
+		}, true)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ = send(t, m, "ctrl+s")
+	if m.config.mode != configEditing || m.config.focus != configServer || !strings.Contains(m.View(), "Server URL must be an absolute") {
+		t.Fatalf("bad URL save: mode=%v focus=%v\n%s", m.config.mode, m.config.focus, m.View())
+	}
+	m, _ = send(t, m, "ctrl+u")
+	m, _ = send(t, m, "h")
+	m, _ = send(t, m, "t")
+	m, _ = send(t, m, "t")
+	m, _ = send(t, m, "p")
+	m, _ = send(t, m, "s")
+	m, _ = send(t, m, ":")
+	m, _ = send(t, m, "//")
+	m, _ = send(t, m, "x")
+	m, _ = send(t, m, ".")
+	m, _ = send(t, m, "e")
+	m, _ = send(t, m, "x")
+	m, _ = send(t, m, "a")
+	m, _ = send(t, m, "m")
+	m, _ = send(t, m, "p")
+	m, _ = send(t, m, "l")
+	m, _ = send(t, m, "e")
+	m, _ = send(t, m, "tab") // URL valid now; focus token
+	m, _ = send(t, m, "t")
+	m, _ = send(t, m, "o")
+	m, _ = send(t, m, "k")
+	m, _ = send(t, m, "-")
+	m, _ = send(t, m, "1")
+	m, _ = send(t, m, "2")
+	m, _ = send(t, m, "3")
+	m, _ = send(t, m, "tab") // token masked now
+	if !strings.Contains(m.View(), "••••••••") || strings.Contains(m.View(), "tok-123") {
+		t.Errorf("unfocused token should be masked:\n%s", m.View())
+	}
+	m, _ = send(t, m, "ctrl+s")
+	if m.config.mode != configSaved || saved.ServerURL != "https://x.example" || saved.Token != "tok-123" {
+		t.Fatalf("saved mode=%v saved=%+v\n%s", m.config.mode, saved, m.View())
+	}
+	if !strings.Contains(m.View(), "Config saved") {
+		t.Errorf("saved view:\n%s", m.View())
+	}
+	m, _ = send(t, m, "enter")
+	if m.view != viewList || m.currentScreen != ScreenIssues {
+		t.Errorf("Enter from saved: view=%v screen=%q", m.view, m.currentScreen)
+	}
+}
+
+func TestConfigEmptyTokenBlocks(t *testing.T) {
+	m := configModel(t, config.Config{ServerURL: "https://x.example"}, []config.FieldOrigin{config.OriginFile, "", ""}, 80, 24, false)
+	m, _ = send(t, m, "tab")
+	m, _ = send(t, m, "ctrl+s")
+	if m.config.mode != configEditing || !strings.Contains(m.View(), "Token is required.") {
+		t.Fatalf("empty token: mode=%v\n%s", m.config.mode, m.View())
+	}
+}
+
+func TestConfigReentryCommaAndBack(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	m = m.WithConfig(config.Config{ServerURL: "https://x.example", Token: "tok"}, []config.FieldOrigin{config.OriginFile, config.OriginFile, ""}, "p", nil, nil,
+		func() (config.Config, []config.FieldOrigin, error) {
+			return config.Config{ServerURL: "https://x.example", Token: "tok"}, []config.FieldOrigin{config.OriginFile, config.OriginFile, ""}, nil
+		}, func(m Model, c config.Config) (Model, tea.Cmd) { return m, nil }, false)
+	// Back to main screen state, then ',' re-opens.
+	m.view, m.currentScreen = viewList, ScreenIssues
+	m, _ = send(t, m, ",")
+	if m.view != viewConfig || m.config.gate {
+		t.Fatalf("comma: view=%v gate=%v", m.view, m.config.gate)
+	}
+	m, _ = send(t, m, "esc") // clean -> back to Issues
+	if m.view != viewList || m.currentScreen != ScreenIssues {
+		t.Errorf("Esc back: view=%v screen=%q", m.view, m.currentScreen)
+	}
+}
+
+func TestConfigDirtyDiscard(t *testing.T) {
+	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 80, 24, false)
+	m, _ = send(t, m, "X")
+	m, _ = send(t, m, "esc")
+	if m.config.mode != configDiscard {
+		t.Fatalf("dirty Esc mode=%v", m.config.mode)
+	}
+	m, _ = send(t, m, "n")
+	if m.config.mode != configEditing {
+		t.Fatalf("n mode=%v", m.config.mode)
+	}
+	m, _ = send(t, m, "esc")
+	_, cmd := send(t, m, "y") // gate -> quit cmd
+	if cmd == nil {
+		t.Error("y on gate discard should quit")
+	}
+}
+
+func TestConfigNarrowAndDumb(t *testing.T) {
+	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "secret"}, nil, 30, 12, true)
+	v := m.View()
+	for _, line := range strings.Split(v, "\n") {
+		if len([]rune(stripANSIForTest(line))) > 30 {
+			t.Errorf("narrow line %d runes: %q", len([]rune(line)), line)
+		}
+	}
+	if !strings.Contains(v, "********") || strings.Contains(v, "secret") {
+		t.Errorf("dumb mask:\n%s", v)
+	}
+	if !strings.Contains(v, "Server URL:") || !strings.Contains(v, "Token:") {
+		t.Errorf("narrow compact lines:\n%s", v)
+	}
+}
+
+func TestConfigSaveErrorShown(t *testing.T) {
+	m := newModel(fakeFetch(nil, nil), "", newStyles(false), false)
+	m = m.WithConfig(config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, "ro.json", nil,
+		func(config.Config) error { return errors.New("permission denied") }, nil, nil, true)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ = send(t, m, "ctrl+s")
+	if m.config.mode != configEditing || !strings.Contains(m.View(), "Could not save to ro.json: permission denied") {
+		t.Fatalf("save error: mode=%v\n%s", m.config.mode, m.View())
+	}
+}
+
+func TestConfigShadowMessage(t *testing.T) {
+	m := newModel(fakeFetch(nil, nil), "", newStyles(false), false)
+	m = m.WithConfig(config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, "p", nil,
+		func(config.Config) error { return nil },
+		func() (config.Config, []config.FieldOrigin, error) {
+			return config.Config{ServerURL: "https://flag.example", Token: "tok"}, []config.FieldOrigin{config.OriginFlag, config.OriginFile, ""}, nil
+		}, nil, true)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ = send(t, m, "ctrl+s")
+	if !strings.Contains(m.View(), "--server-url still takes precedence.") {
+		t.Errorf("shadow:\n%s", m.View())
+	}
+}

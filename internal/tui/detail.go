@@ -402,6 +402,8 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 	}
 	switch {
+	case matches(Keys.OpenConfig, key):
+		return m.openConfig()
 	case matches(Keys.Forward, key):
 		return m.goForward()
 	case matches(Keys.Next, key):
