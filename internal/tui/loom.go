@@ -71,7 +71,7 @@ func loomRowsBody(rows []loomRow, cursor, offset, width, height int, fallback fu
 // loomDepth: first match wins (spec §3). NO_COLOR/TERM=dumb -> ASCII,
 // COLORTERM truecolor/24bit -> TrueColor, *256color* -> Color256, else Color16.
 func loomDepth(lookup func(string) (string, bool)) loom.Depth {
-	if _, ok := lookup("NO_COLOR"); ok {
+	if v, ok := lookup("NO_COLOR"); ok && v != "" {
 		return loom.ASCII
 	}
 	if term, _ := lookup("TERM"); term == "dumb" {
