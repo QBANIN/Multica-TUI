@@ -116,3 +116,14 @@ ANSI: text is truncated while plain, styled per cell run, frames use
 true corners, and a resize emits a full repaint. Bubble Tea owns only
 Model/Update/keys. Tests are fast unit/render tests (`go test ./...`,
 `-timeout 60s`); a pty/tmux smoke run is final-only.
+
+## tuios (PRIV-134 addendum)
+
+Checked against tuios.dev / github.com/Gaurav-Gosain/tuios:
+Bubble Tea stays **v1** (`github.com/charmbracelet/bubbletea v1.3.11`)
+— v2 (`charm.land/bubbletea/v2`) would rewrite all 21 `tea`/`lipgloss`/
+`bubbles` files (KeyMsg, WindowSize, mouse, Program) for no functional
+gain here. `tuios.dev/shot` **is** adopted, test-only (`shot_test.go`:
+cell buffer → `shot.RenderText`). `vt` (ghostty backend, Go 1.26) and
+`swatch` (color science; palette already ANSI-256 in `styles.go`) and
+`pkg/tuios` (window manager) are not taken.

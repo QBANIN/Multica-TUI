@@ -21,3 +21,9 @@ Boxed screens are painted into a tcell cell buffer (`internal/tui/cells.go`):
 truncate plain text first, then style; true corners; bottom border
 wins on short terminals; full repaint on resize. Bubble Tea owns only
 Model/Update/keys.
+
+## tuios / Bubble Tea v2 decision (PRIV-134)
+
+Stay on Bubble Tea v1.3.11; `tuios.dev/shot` test-only for render
+checks. Do not migrate to `charm.land/bubbletea/v2`, `vt`, `swatch`
+or `pkg/tuios` without a separate issue with its own justification.
