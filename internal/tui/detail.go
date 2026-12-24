@@ -662,7 +662,7 @@ func (m Model) detailBodyLines(width, height int) []string {
 		if m.dumb {
 			return []string{"Loading issue…"}
 		}
-		return []string{m.spinner.View() + " Loading issue…"}
+		return []string{m.loadingText("Loading issue…")}
 	}
 	if m.detailErr != nil {
 		if api.IsNotFound(m.detailErr) {
@@ -673,11 +673,19 @@ func (m Model) detailBodyLines(width, height int) []string {
 	if height <= 0 {
 		return nil
 	}
-	header := m.editBarLines(width)
+	railW := 0
+	if width >= 120 && m.detailFetched && m.detailMode != detailEdit {
+		railW = min(36, width/4)
+	}
+	effW := width - railW
+	if railW > 0 {
+		effW-- // separator column
+	}
+	header := m.editBarLines(effW)
 	if m.detailMode == detailEdit {
-		header = append(header, m.detailHeaderLines(width)...)
+		header = append(header, m.detailHeaderLines(effW)...)
 	} else {
-		header = m.detailHeaderLines(width)
+		header = m.detailHeaderLines(effW)
 	}
 	if len(header) >= height {
 		return header[:height]
@@ -687,32 +695,89 @@ func (m Model) detailBodyLines(width, height int) []string {
 	if m.detailTab == 1 && m.activityErr {
 		return append(lines, "Activity unavailable.")
 	}
-	blocks := m.feedBlocks(width)
+	blocks := m.feedBlocks(effW)
 	if len(blocks) == 0 {
 		if m.detailTab == 1 {
-			return append(lines, "No activity yet.")
+			lines = append(lines, "No activity yet.")
+		} else {
+			lines = append(lines, "No comments yet. Press c to write the first one.")
 		}
-		return append(lines, "No comments yet. Press c to write the first one.")
+		if railW == 0 {
+			return lines
+		}
+	} else {
+		// Flatten blocks and slice the visible window.
+		var flat []string
+		for _, b := range blocks {
+			flat = append(flat, b.lines...)
+		}
+		if m.detailOffset < 0 {
+			m.detailOffset = 0
+		}
+		if m.detailOffset > len(flat) {
+			m.detailOffset = len(flat)
+		}
+		end := m.detailOffset + feedHeight
+		if end > len(flat) {
+			end = len(flat)
+		}
+		if m.detailOffset < end {
+			lines = append(lines, flat[m.detailOffset:end]...)
+		}
 	}
-	// Flatten blocks and slice the visible window.
-	var flat []string
-	for _, b := range blocks {
-		flat = append(flat, b.lines...)
+	if railW == 0 {
+		return lines
 	}
-	if m.detailOffset < 0 {
-		m.detailOffset = 0
+	rail := m.detailRailLines(railW)
+	if len(lines) > height {
+		lines = lines[:height]
 	}
-	if m.detailOffset > len(flat) {
-		m.detailOffset = len(flat)
+	if len(rail) > height {
+		rail = rail[:height]
 	}
-	end := m.detailOffset + feedHeight
-	if end > len(flat) {
-		end = len(flat)
+	out := make([]string, 0, len(lines))
+	for i := 0; i < len(lines) || i < len(rail); i++ {
+		l, r := "", ""
+		if i < len(lines) {
+			l = lines[i]
+		}
+		if i < len(rail) {
+			r = rail[i]
+		}
+		out = append(out, truncateRunes(padRight(l, effW)+" "+r, width))
 	}
-	if m.detailOffset < end {
-		lines = append(lines, flat[m.detailOffset:end]...)
+	return out
+}
+
+// detailRailLines is the right rail at >=120: meta, attachments, activity.
+func (m Model) detailRailLines(width int) []string {
+	iss := m.detailIssue
+	var lines []string
+	add := func(s string) {
+		if s != "" {
+			lines = append(lines, truncateRunes(s, width))
+		}
 	}
+	add("Status: " + iss.Status)
+	add("Priority: " + iss.Priority)
+	if iss.AssigneeID != nil && *iss.AssigneeID != "" {
+		add("Assignee: " + *iss.AssigneeID)
+	} else if iss.AssigneeType != "" {
+		add("Assignee: " + iss.AssigneeType)
+	}
+	if iss.UpdatedAt != "" {
+		add("Updated: " + formatUpdated(iss.UpdatedAt))
+	}
+	add(fmt.Sprintf("Attachments: %d", len(iss.Attachments)))
+	add(fmt.Sprintf("Activity: %d", len(m.activity)))
 	return lines
+}
+
+func padRight(s string, width int) string {
+	if n := width - len([]rune(s)); n > 0 {
+		return s + strings.Repeat(" ", n)
+	}
+	return truncateRunes(s, width)
 }
 
 func (m Model) detailHeaderLines(width int) []string {
@@ -735,10 +800,21 @@ func (m Model) detailHeaderLines(width int) []string {
 		if iss.Title != "" {
 			line += "  " + iss.Title
 		}
-		for _, seg := range detailSecondarySegments(iss) {
-			line += " · " + seg
-		}
 		lines = append(lines, truncateRunes(line, width))
+		// Meta kv in two columns above the feed (spec §2.1).
+		segs := detailSecondarySegments(iss)
+		if len(segs) > 0 {
+			left := "[" + iss.Status + "]"
+			if len(segs) > 0 {
+				left += " · " + segs[0]
+			}
+			right := strings.Join(segs[1:], " · ")
+			if right == "" {
+				lines = append(lines, truncateRunes(left, width))
+			} else {
+				lines = append(lines, truncateRunes(padRight(left, width/2)+" "+right, width))
+			}
+		}
 	}
 	if iss.Description == "" {
 		lines = append(lines, "No description.")

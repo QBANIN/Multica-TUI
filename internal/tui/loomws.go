@@ -26,7 +26,7 @@ func (m Model) loomWSBody(width, height int) string {
 		}
 	case ScreenSquads:
 		for _, s := range m.wsFilteredSquads() {
-			rows = append(rows, squadLoomRow(s, width))
+			rows = append(rows, squadLoomRow(m, s, width))
 		}
 	case ScreenRuns:
 		for _, r := range m.wsFilteredRuns() {
@@ -66,21 +66,22 @@ func agentLoomRow(m Model, a api.Agent, width int) loomRow {
 		if act := m.wsLastActivity(a.ID); act != "" {
 			cells = append(cells, loomCell{text: act, role: "dim"})
 		}
-		if a.Model != "" {
-			cells = append(cells, loomCell{text: a.Model, role: "dim"})
-		}
 	}
 	return loomRow{cells: cells}
 }
 
-func squadLoomRow(s api.Squad, width int) loomRow {
+func squadLoomRow(m Model, s api.Squad, width int) loomRow {
 	name := s.Name
 	if name == "" {
 		name = s.ID
 	}
 	cells := []loomCell{{text: name, fill: true}}
 	if width < 40 {
-		return loomRow{cells: append(cells, loomCell{text: fmt.Sprintf("%d members", s.MemberCount), role: "info"})}
+		glyph := "○"
+		if m.wsActiveRunsForSquad(s.ID) > 0 {
+			glyph = "●"
+		}
+		return loomRow{cells: append(cells, loomCell{text: glyph, role: "info"})}
 	}
 	if s.Description != "" {
 		cells = append(cells, loomCell{text: s.Description})
@@ -98,9 +99,7 @@ func squadLoomRow(s api.Squad, width int) loomRow {
 func runLoomRow(r api.Run, width int) loomRow {
 	cells := []loomCell{{text: r.ID, role: "accent"}}
 	if width < 40 {
-		return loomRow{cells: append(cells,
-			loomCell{text: "[" + r.Status + "]", role: "info"},
-			loomCell{text: runDuration(r)})}
+		return loomRow{cells: append(cells, loomCell{text: "[" + r.Status + "]", role: "info"})}
 	}
 	if r.AgentID != "" {
 		cells = append(cells, loomCell{text: r.AgentID, fill: true})

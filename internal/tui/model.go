@@ -318,8 +318,8 @@ func (m Model) Init() tea.Cmd {
 	if m.view == viewConfig {
 		return nil // gate: no API client/fetch until config is valid
 	}
-	if m.dumb {
-		return m.fetchCmd()
+	if m.dumb || reducedMotion(os.LookupEnv) {
+		return m.fetchCmd() // reduced motion: no spinner ticks
 	}
 	return tea.Batch(m.fetchCmd(), spinner.Tick)
 }
@@ -1443,7 +1443,7 @@ func (m Model) listBodyLines(width, height int) []string {
 		if m.dumb {
 			return []string{"Loading…"}
 		}
-		return []string{m.spinner.View() + " Loading issues…"}
+		return []string{m.loadingText("Loading issues…")}
 	}
 	if m.err != nil && len(m.issues) == 0 {
 		return []string{"No issues yet — press r to retry."}

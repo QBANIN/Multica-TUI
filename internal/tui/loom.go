@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"os"
 	"strings"
+	"sync"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
@@ -85,17 +86,24 @@ func loomDepth(lookup func(string) (string, bool)) loom.Depth {
 	return loom.Color16
 }
 
-var loomThemeCache = map[string]swatch.Palette{}
+var (
+	loomThemeCache = map[string]swatch.Palette{}
+	loomThemeMu    sync.RWMutex
+)
 
 // loomPalette feeds roles from a static swatch termconfig palette at
 // $MULTICATUI_THEME when set; ErrNotFound/other errors -> DefaultPalette.
 func loomPalette() *loom.Palette {
 	depth := loomDepth(os.LookupEnv)
 	if path := os.Getenv("MULTICATUI_THEME"); path != "" {
+		loomThemeMu.RLock()
 		p, ok := loomThemeCache[path]
+		loomThemeMu.RUnlock()
 		if !ok {
 			if loaded, _, err := termconfig.Load(path); err == nil {
+				loomThemeMu.Lock()
 				loomThemeCache[path] = loaded
+				loomThemeMu.Unlock()
 				p, ok = loaded, true
 			}
 		}
@@ -164,10 +172,24 @@ func statusGlyph(status string) string {
 // reducedMotion: forced when MULTICA_TUI_ANIMATIONS=0, NO_COLOR set, or
 // TERM=dumb (spec §5). animations_enabled config defaults true and is
 // not yet a config field, so the env gate is the switch.
-func reducedMotion(getenv func(string) string) bool {
-	if getenv("MULTICA_TUI_ANIMATIONS") == "0" || getenv("TERM") == "dumb" {
+// reducedMotion: forced when MULTICA_TUI_ANIMATIONS=0, NO_COLOR set, or
+// TERM=dumb (spec §5). lookup is os.LookupEnv-shaped so tests inject env.
+func reducedMotion(lookup func(string) (string, bool)) bool {
+	if v, _ := lookup("MULTICA_TUI_ANIMATIONS"); v == "0" {
 		return true
 	}
-	_, ok := os.LookupEnv("NO_COLOR")
+	if term, _ := lookup("TERM"); term == "dumb" {
+		return true
+	}
+	_, ok := lookup("NO_COLOR")
 	return ok
+}
+
+// loadingText is the static "…" spinner under reduced motion, else the
+// animated spinner (spec §5).
+func (m Model) loadingText(msg string) string {
+	if reducedMotion(os.LookupEnv) {
+		return "… " + msg
+	}
+	return m.spinner.View() + " " + msg
 }
