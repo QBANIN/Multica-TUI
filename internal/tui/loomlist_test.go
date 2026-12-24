@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"os"
 	"regexp"
 	"strconv"
@@ -13,6 +14,8 @@ import (
 	"tuios.dev/loom"
 	"tuios.dev/swatch"
 )
+
+var errTestBanner = errors.New("offline")
 
 var ansiRe = regexp.MustCompile(`\x1b\[2J\x1b\[H|\x1b\[[0-9;]*m`)
 
@@ -106,5 +109,27 @@ func TestLoomListPaletteTheme(t *testing.T) {
 	loomThemeCache = map[string]swatch.Palette{}
 	if got := loomListPalette(); got.Depth != loom.Color16 {
 		t.Errorf("palette depth = %v, want Color16", got.Depth)
+	}
+}
+
+func TestLoomMouseWithBanner(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, issuesLoadedMsg{issues: sampleIssues(), err: errTestBanner})
+	if m.bannerLine(m.width) == "" {
+		t.Fatal("probe: banner should be visible")
+	}
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View() // populate hit-testing state
+	click := func(m Model, y int) Model {
+		m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
+		return m2.(Model)
+	}
+	// First visible row is at bodyTop() (header + tab bar + banner).
+	if m2 := click(m, m.bodyTop()); m2.cursor != 0 {
+		t.Fatalf("click on first row with banner: cursor=%d, want 0", m2.cursor)
+	}
+	m2 := click(click(m, m.bodyTop()), m.bodyTop())
+	if m2.view != viewDetail || m2.detailID != "1" {
+		t.Fatalf("double click with banner: view=%v detailID=%q, want viewDetail/1", m2.view, m2.detailID)
 	}
 }

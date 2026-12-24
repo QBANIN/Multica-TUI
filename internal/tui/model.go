@@ -986,12 +986,17 @@ func (m *Model) handleOverlayMouse(msg tea.MouseMsg) {
 	}
 }
 
-// bodyTop is the Y of the first body row.
+// bodyTop is the Y of the first body row: header (+ tab bar) plus the
+// banner row viewBody prints when bannerLine() is non-empty.
 func (m Model) bodyTop() int {
+	top := 1
 	if m.showTabBar() {
-		return 2
+		top = 2
 	}
-	return 1
+	if m.bannerLine(m.width) != "" {
+		top++
+	}
+	return top
 }
 
 // showTabBar: per M7.0 §2, 40 cols shows only the header title.
