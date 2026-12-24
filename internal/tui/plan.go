@@ -384,10 +384,7 @@ func (m Model) planFrameH(width, bodyHeight int) []string {
 	if width >= 40 {
 		pad = (width - w) / 2
 	}
-	hBorder, vBorder := "─", "│"
-	if m.dumb {
-		hBorder, vBorder = "-", "|"
-	}
+	tl, tr, bl, br, hBorder, vBorder := frameCorners(m.dumb)
 	place := func(s string) string {
 		if pad > 0 {
 			s = strings.Repeat(" ", pad) + s
@@ -404,11 +401,12 @@ func (m Model) planFrameH(width, bodyHeight int) []string {
 	if len(body) > 0 && body[len(body)-1] == "" {
 		body = body[:len(body)-1]
 	}
-	out := []string{place(vBorder + strings.Repeat(hBorder, inner) + vBorder)}
+	out := []string{place(tl + strings.Repeat(hBorder, inner) + tr)}
 	for _, l := range body {
 		out = append(out, place(vBorder+m.padInner(l, inner)+vBorder))
 	}
-	return append(out, place(vBorder+strings.Repeat(hBorder, inner)+vBorder))
+	out = append(out, place(bl+strings.Repeat(hBorder, inner)+br))
+	return fitBox(out, bodyHeight)
 }
 
 func (m Model) padInner(s string, inner int) string {
@@ -600,16 +598,13 @@ func (m Model) planFieldBody(f planField, w int) []string {
 func (m Model) planCompactFrame(width int) []string {
 	w := m.planWidth(width)
 	inner := w - 2
-	h, v := "─", "│"
-	if m.dumb {
-		h, v = "-", "|"
-	}
-	out := []string{v + strings.Repeat(h, inner) + v}
+	tl, tr, bl, br, h, v := frameCorners(m.dumb)
+	out := []string{tl + strings.Repeat(h, inner) + tr}
 	for _, f := range []planField{planTitle, planDesc, planStatus, planPriority} {
 		out = append(out, v+m.padInner(m.planCompactLine(f, inner), inner)+v)
 	}
 	out = append(out, v+m.padInner(m.st.muted.Render("Assignee: Unassigned —"), inner)+v)
-	return append(out, v+strings.Repeat(h, inner)+v)
+	return append(out, bl+strings.Repeat(h, inner)+br)
 }
 
 func (m Model) planCompactLine(f planField, inner int) string {
