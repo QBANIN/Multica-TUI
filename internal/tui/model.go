@@ -124,6 +124,8 @@ type Model struct {
 	forwardStack []ScreenID
 	now          func() time.Time
 	lastClick    clickMark
+	loomFirst    int // first filtered row rendered by loomListBody
+	loomCount    int // rows rendered by loomListBody
 
 	detailFetch DetailFetchFunc
 	postComment PostCommentFunc
@@ -929,6 +931,12 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		}
 		return m, nil
 	}
+	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone {
+		if m2, cmd, hit := m.loomHandleMouse(msg); hit {
+			return m2, cmd
+		}
+		// no loom rect yet (View not run): fall through to generic row math
+	}
 	if m.view == viewPlan || m.currentScreen != ScreenIssues || m.view != viewList {
 		return m, nil // detail / plan / placeholder bodies: no actionable rows
 	}
@@ -1413,6 +1421,9 @@ func (m Model) renderBody(width, height int) string {
 	case m.currentScreen != ScreenIssues:
 		lines = m.placeholderBodyLines()
 	default:
+		if out := m.loomListBody(width, height); out != "" {
+			return out
+		}
 		lines = m.listBodyLines(width, height)
 	}
 	if len(lines) > height {

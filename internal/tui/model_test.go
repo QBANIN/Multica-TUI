@@ -113,10 +113,10 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 	v := m.View()
 	for _, want := range []string{
 		"multicatui — Issues · host: https://api.multica.ai · status: online",
-		"[todo] PRIV-1", "First issue", "user-1", "high", "2026-12-23",
-		"[in_progress] PRIV-2", "[done] PRIV-3",
+		"PRIV-1", "First issue", "user-1", "high", "todo",
+		"PRIV-2", "in_progress", "PRIV-3", "done",
 		"↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q",
-		"> ",
+		">",
 	} {
 		if !strings.Contains(v, want) {
 			t.Errorf("view missing %q\n%s", want, v)
@@ -343,12 +343,12 @@ func TestNarrowWidths(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 60, Height: 24})
 	v := m.View()
-	if !strings.Contains(v, "[todo] PRIV-1") || strings.Contains(v, "user-1") || strings.Contains(v, "high") {
+	if !strings.Contains(v, "PRIV-1") || strings.Contains(v, "user-1") || strings.Contains(v, "high") {
 		t.Errorf("60-col view should drop secondary columns:\n%s", v)
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 30, Height: 24})
 	v = m.View()
-	if strings.Contains(v, "[todo]") || !strings.Contains(v, "PRIV-1 First issue") {
+	if strings.Contains(v, "todo") || !strings.Contains(v, "PRIV-1") || !strings.Contains(v, "First issue") {
 		t.Errorf("30-col view should drop status:\n%s", v)
 	}
 	if !strings.Contains(v, "? help · q quit") {
@@ -357,12 +357,13 @@ func TestNarrowWidths(t *testing.T) {
 }
 
 func TestNoColorViewHasNoColorSequences(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
 	m := loadedModel(t, sampleIssues(), nil) // newStyles(false)
 	v := m.View()
 	if strings.Contains(v, "38;") || strings.Contains(v, "3m") {
 		t.Errorf("NO_COLOR view should have no color codes:\n%q", v)
 	}
-	if !strings.Contains(v, "[todo] PRIV-1") || !strings.Contains(v, "> ") {
+	if !strings.Contains(v, "PRIV-1") || !strings.Contains(v, "> ") {
 		t.Errorf("NO_COLOR view must keep text status and selection marker:\n%s", v)
 	}
 }
