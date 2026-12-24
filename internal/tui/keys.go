@@ -1,5 +1,7 @@
 package tui
 
+import "fmt"
+
 // KeyMap is the single source of truth for keybindings. The footer and the
 // help overlay are generated from it, so they cannot drift from Update.
 type KeyMap struct {
@@ -104,7 +106,7 @@ func joinStrings(parts []string, sep string) string {
 // footerText is the normal-mode footer. The key names mirror Keys above;
 // footer and help both live in keys.go as the single keybinding source.
 func footerText() string {
-	return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · 1-9/Tab · q"
+	return "↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q"
 }
 
 // placeholderFooterText is the footer for not-yet-available screens.
@@ -134,7 +136,9 @@ func (m Model) helpLines() []string {
 		"  f                              filter by status/assignee/priority",
 		"  n                              create new plan (issue)",
 		"  r                              refresh issue list",
-		"  1-9 / Tab / Shift+Tab          switch screens",
+		"  1-9                            jump to numbered screen below",
+		"  Tab / Shift+Tab                cycle all screens",
+		"  c                              clear filters and search (Issues list)",
 		"  " + keyLabel("b", Keys.Back) + " / B                          back / forward in history",
 		"  " + keyLabel("?", Keys.Help) + "                              toggle this help",
 		"  " + keyLabel("q", Keys.Quit) + "                     quit",
@@ -190,6 +194,25 @@ func (m Model) helpLines() []string {
 			"  Esc / b                        back to list",
 		)
 	}
+	lines = append(lines,
+		"CLI commands (outside the TUI):",
+		"  multicatui [flags]             open the TUI (needs a TTY)",
+		"  multicatui --help              list subcommands and flags",
+		"  multicatui version             print version information",
+		"  multicatui help [command]      help for a subcommand",
+		"  multicatui completion <shell>  generate shell completion",
+		"  --server-url / --token / --workspace  override config (env: MULTICA_*)",
+		"",
+		"Screens (Tab / Shift+Tab cycle all; digits jump to 1-9 only):",
+	)
+	for i, s := range RegisteredScreens() {
+		label := s.Title
+		if i >= 9 {
+			label += " (Tab only)"
+		}
+		lines = append(lines, "  "+keyLabel(fmt.Sprint(i+1), nil)+" "+label)
+	}
+	lines = append(lines, "")
 	lines = append(lines, "Status values (exactly as returned by the API):")
 	for _, s := range Statuses {
 		lines = append(lines, "  ["+s+"]")
