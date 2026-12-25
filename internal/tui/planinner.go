@@ -53,7 +53,7 @@ func (m Model) planInnerLines(width, bodyHeight int) (lines []string, starts, en
 // planFrameInner builds the inner lines of the form (no frame).
 func (m Model) planFrameInner(width, bodyHeight int) (lines []string, starts, ends []int) {
 	inner := max(0, width-4)
-	if bodyHeight < 20 {
+	if bodyHeight < 18 {
 		return m.planCompactInner(inner)
 	}
 	lines = append(lines, "✦ New plan", "")

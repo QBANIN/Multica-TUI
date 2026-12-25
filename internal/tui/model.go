@@ -105,6 +105,7 @@ type Model struct {
 	loomPlan       *loomFormHolder                // persistent loom surface for plan (PRIV-151)
 	loomChromeSurf *loomChromeHolder              // persistent loom surface for chrome (PRIV-145)
 	loomHelp       *loomHelpHolder                // persistent loom surface for help overlay (PRIV-145)
+	root           *rootHolder                    // the one persistent loom Surface for the whole screen (PRIV-168)
 
 	width   int
 	height  int
@@ -287,6 +288,7 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		loomPlan:       &loomFormHolder{ls: newLoomFormSurface()},
 		loomChromeSurf: &loomChromeHolder{ls: newLoomChromeSurface()},
 		loomHelp:       &loomHelpHolder{ls: newLoomHelpSurface()},
+		root:           &rootHolder{ls: newRootSurface()},
 		spinner:        spinner.New(),
 		loading:        true,
 		currentScreen:  InitialScreen(),
@@ -530,6 +532,8 @@ func (m Model) helpHeight() int {
 		h--
 	}
 	h -= 2 // help <modal> border rows (loomHelpBody renders height-2 lines)
+	h -= 2 // root <modal> border rows (rootView renders body 2 rows shorter)
+	h -= 2 // rootView passes body 2 rows shorter than the modal interior
 	if h < 1 {
 		h = 1
 	}
@@ -927,6 +931,7 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 }
 
 func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
+	m.root.flushMouse(msg)
 	m.loomChromeSurf.flushMouse(msg, 0)
 	if m.overlay == overlayHelp {
 		m.loomHelp.flushMouse(msg, m.bodyTop())
@@ -1092,9 +1097,9 @@ func (m *Model) handleOverlayMouse(msg tea.MouseMsg) {
 // bodyTop is the Y of the first body row: header (+ tab bar) plus the
 // banner row viewBody prints when bannerLine() is non-empty.
 func (m Model) bodyTop() int {
-	top := 1
+	top := 2 // header + root modal top border
 	if m.showTabBar() {
-		top = 2
+		top = 3
 	}
 	if m.bannerLine(m.width) != "" {
 		top++
@@ -1103,7 +1108,7 @@ func (m Model) bodyTop() int {
 }
 
 // showTabBar: per M7.0 §2, 40 cols shows only the header title.
-func (m Model) showTabBar() bool { return m.view != viewConfig && m.width > 40 }
+func (m Model) showTabBar() bool { return m.view != viewConfig && m.width >= 40 }
 
 func (m Model) tabLabel(s screen) string { return m.tabLabelAt(s, m.width) }
 
@@ -1296,9 +1301,9 @@ func (m Model) statusText() string {
 // (Bubble Tea would otherwise diff lines).
 func (m Model) View() string {
 	if m.resized {
-		return "\x1b[2J\x1b[H" + m.viewBody()
+		return "\x1b[2J\x1b[H" + m.rootView()
 	}
-	return m.viewBody()
+	return m.rootView()
 }
 
 func (m Model) viewBody() string {

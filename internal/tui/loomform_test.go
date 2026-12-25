@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 
 	"github.com/QBANIN/multicatui/internal/config"
 )
@@ -88,8 +87,8 @@ func TestLoomConfigResize80To40(t *testing.T) {
 		t.Errorf("40-col config missing content:\n%s", plain)
 	}
 	for _, line := range strings.Split(plain, "\n") {
-		if lipgloss.Width(line) > 40 {
-			t.Errorf("40-col line width %d > 40: %q", lipgloss.Width(line), line)
+		if cellWidth(line) > 40 {
+			t.Errorf("40-col line width %d > 40: %q", cellWidth(line), line)
 		}
 	}
 }
@@ -186,7 +185,7 @@ func TestLoomPlanResize80To40(t *testing.T) {
 	}
 	plain := ansiRe.ReplaceAllString(strings.TrimPrefix(v, "\x1b[2J\x1b[H"), "")
 	for _, line := range strings.Split(plain, "\n") {
-		if lipgloss.Width(line) > 40 {
+		if cellWidth(line) > 40 {
 			t.Errorf("40-col line width > 40: %q", line)
 		}
 	}

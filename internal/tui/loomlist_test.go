@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
 	"tuios.dev/swatch"
@@ -53,8 +51,8 @@ func TestLoomListWidthsDropColumns(t *testing.T) {
 				}
 			}
 			for _, line := range strings.Split(plain, "\n") {
-				if lipgloss.Width(line) > tc.width {
-					t.Errorf("%dx%d: line display width %d > width: %q", tc.width, tc.height, lipgloss.Width(line), line)
+				if cellWidth(line) > tc.width {
+					t.Errorf("%dx%d: line display width %d > width: %q", tc.width, tc.height, cellWidth(line), line)
 				}
 			}
 		})

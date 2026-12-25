@@ -107,19 +107,19 @@ func issueLoomRow(iss api.Issue, width int) loomRow {
 		{text: iss.Identifier, role: "accent-bright"},
 		{text: iss.Title, role: "fg", fill: true},
 	}
-	if width < 48 { // frame inner width is Dx-4; a status badge would wrap rows
+	if width < 44 { // frame inner width is Dx-4; a status badge would wrap rows
 		return loomRow{cells: append(cells, loomCell{text: statusGlyph(iss.Status), role: statusRole(iss.Status)})}
 	}
 	if iss.Status != "" {
 		cells = append(cells, loomCell{text: "● " + iss.Status, role: statusRole(iss.Status)})
 	}
-	if width < 80 {
+	if width < 76 {
 		return loomRow{cells: cells}
 	}
 	if iss.Priority != "" {
 		cells = append(cells, loomCell{text: "▲ " + iss.Priority, role: priorityRole(iss.Priority)})
 	}
-	if width < 120 {
+	if width < 116 {
 		return loomRow{cells: cells}
 	}
 	assignee := iss.AssigneeID != nil && *iss.AssigneeID != ""

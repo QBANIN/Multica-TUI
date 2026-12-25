@@ -62,7 +62,7 @@ func newWindowRegistry() *windowRegistry {
 // rendered (Short below 120, "│" separators, padding at >=120), so
 // the registry's tabs and the loom tabbar row always agree.
 func computeTabRects(m Model) []tabRect {
-	if m.width <= 40 { // tabbar geometry exists above 40 even for config (hidden)
+	if m.width < 40 { // tabbar geometry exists from 40 even for config (hidden)
 		return nil
 	}
 	var rects []tabRect
@@ -155,6 +155,7 @@ func (r *windowRegistry) layoutDetail(m Model, width, height int) {
 	if m.bannerLine(width) != "" {
 		y++
 	}
+	y++ // root <modal> top border: body surface starts below it
 	bodyH := height - y - 1 // footer
 	if bodyH < 0 {
 		bodyH = 0
@@ -195,6 +196,7 @@ func (r *windowRegistry) layoutForm(m Model, width, height int, starts, ends []i
 	if m.bannerLine(width) != "" {
 		y++
 	}
+	y++ // root <modal> top border: body surface starts below it
 	bodyH := height - y - 1 // footer
 	if bodyH < 0 {
 		bodyH = 0
@@ -249,7 +251,7 @@ func (r *windowRegistry) RowRect(offset, idx int) (loom.Rect, bool) {
 	if !ok || idx < offset {
 		return loom.Rect{}, false
 	}
-	y := body.Min.Y + 2 + (idx - offset)
+	y := body.Min.Y + 3 + (idx - offset)
 	if y >= body.Max.Y {
 		return loom.Rect{}, false
 	}

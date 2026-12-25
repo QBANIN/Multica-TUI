@@ -1,0 +1,228 @@
+package tui
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"tuios.dev/loom"
+	"tuios.dev/tml"
+)
+
+// rootDoc is the one document for the whole screen (PRIV-168): header,
+// tabbar, banner, one loom <modal> window for the body and footer.
+// Per-screen loom surfaces only produce body lines; this persistent
+// *loom.Surface is the only thing View() renders. No string View
+// joining, no lipgloss, no loom.ASCII anywhere in the path.
+const rootDoc = `<tml version="1"><state>{"header": "", "tabs": [], "showTabs": false, "banner": "", "showBanner": false, "lines": [], "footer": ""}</state><col gap="0"><text role="accent-bright" w="fill">{state.header}</text><row if="state.showTabs" gap="0"><text each="state.tabs" as="t" role="{t.role}">{t.text}</text></row><text if="state.showBanner" role="warning" w="fill">{state.banner}</text><modal open="true"><col gap="0"><row each="state.lines" as="l" gap="0"><text role="{l.role}" w="fill">{l.text}</text></row></col></modal><text role="dim" w="fill">{state.footer}</text></col></tml>`
+
+type rootLine struct {
+	Text string `json:"text"`
+	Role string `json:"role"`
+}
+
+type rootState struct {
+	Header     string          `json:"header"`
+	Tabs       []loomChromeTab `json:"tabs"`
+	ShowTabs   bool            `json:"showTabs"`
+	Banner     string          `json:"banner"`
+	ShowBanner bool            `json:"showBanner"`
+	Lines      []rootLine      `json:"lines"`
+	Footer     string          `json:"footer"`
+}
+
+type rootSurface struct {
+	surf  *loom.Surface
+	key   string
+	depth loom.Depth
+	mono  bool
+}
+
+func newRootSurface() *rootSurface {
+	doc, problems, err := tml.Check([]byte(rootDoc), nil)
+	if err != nil || len(problems) > 0 {
+		return nil
+	}
+	s, err := loom.New(doc, &loom.Options{Palette: loomPalette()})
+	if err != nil {
+		return nil
+	}
+	return &rootSurface{surf: s, depth: depthFor(os.LookupEnv), mono: monoFor(os.LookupEnv)}
+}
+
+type rootHolder struct{ ls *rootSurface }
+
+func (h *rootHolder) get() *rootSurface {
+	if h == nil {
+		return newRootSurface()
+	}
+	if h.ls == nil {
+		h.ls = newRootSurface()
+	}
+	return h.ls
+}
+
+func (h *rootHolder) flushMouse(msg tea.MouseMsg) {
+	if h == nil {
+		return
+	}
+	if ls := h.get(); ls != nil && ls.surf != nil {
+		lm := convertMouse(msg)
+		_, _ = ls.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y, Button: lm.Button, Action: lm.Action})
+	}
+}
+
+func (ls *rootSurface) sync(st rootState, width, height int) (string, bool) {
+	if ls == nil || ls.surf == nil || width <= 0 || height <= 0 {
+		return "", false
+	}
+	raw, _ := json.Marshal(st)
+	if string(raw) != ls.key {
+		if err := ls.surf.Patch([]tml.Op{
+			{Op: "replace", Path: "/header", Value: json.RawMessage(mustJSON(st.Header))},
+			{Op: "replace", Path: "/tabs", Value: json.RawMessage(mustJSON(st.Tabs))},
+			{Op: "replace", Path: "/showTabs", Value: json.RawMessage(mustJSON(st.ShowTabs))},
+			{Op: "replace", Path: "/banner", Value: json.RawMessage(mustJSON(st.Banner))},
+			{Op: "replace", Path: "/showBanner", Value: json.RawMessage(mustJSON(st.ShowBanner))},
+			{Op: "replace", Path: "/lines", Value: json.RawMessage(mustJSON(st.Lines))},
+			{Op: "replace", Path: "/footer", Value: json.RawMessage(mustJSON(st.Footer))},
+		}); err != nil {
+			return "", false
+		}
+		ls.key = string(raw)
+	}
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
+		ls.surf.SetPalette(loomPaletteFor(depth, mono))
+		ls.depth, ls.mono = depth, mono
+	}
+	buf := ls.surf.Render(width, height)
+	if buf == nil {
+		return "", false
+	}
+	return buf.Render(), true
+}
+
+// lineRole gives every body line its own palette role: selection,
+// status, priority and errors are never plain fg.
+func lineRole(line string) string {
+	switch {
+	case strings.HasPrefix(line, "> ") || strings.HasPrefix(line, "▸ "):
+		return "accent"
+	case strings.Contains(line, "● done"), strings.Contains(line, "[completed]"):
+		return "success"
+	case strings.Contains(line, "● in_progress"), strings.Contains(line, "[running]"):
+		return "busy"
+	case strings.Contains(line, "● in_review"):
+		return "attention"
+	case strings.Contains(line, "● todo"), strings.Contains(line, "[queued]"):
+		return "info"
+	case strings.Contains(line, "● blocked"), strings.Contains(line, "▲ błąd"):
+		return "error"
+	case strings.Contains(line, "● cancelled"):
+		return "mute"
+	case strings.Contains(line, "● backlog"):
+		return "dim"
+	case strings.Contains(line, "▲ urgent"), strings.Contains(line, "▲ high"):
+		return "warning"
+	case strings.Contains(line, "▲ "):
+		return "info"
+	case strings.HasPrefix(line, "▲"):
+		return "warning"
+	}
+	return "fg"
+}
+
+// rootView renders the whole screen through the one persistent root
+// Surface. Composer/preview paths keep viewBody (textarea is host UI,
+// not a loom window).
+func (m Model) rootView() string {
+	width := m.width
+	if width <= 0 {
+		width = 80
+	}
+	height := m.height
+	if height <= 0 {
+		height = 24
+	}
+	if m.windows == nil {
+		m.windows = newWindowRegistry()
+	}
+	switch {
+	case m.isWindowedList():
+		m.windows.layout(m, width, height)
+	case m.view == viewDetail || (isWorkspaceScreen(m.currentScreen) && (m.wsMode == wsChatHistory || m.wsMode == wsChatConfirm || m.wsMode == wsChatDiscard)):
+		m.windows.layoutDetail(m, width, height)
+	default:
+		m.windows.layout(m, width, height)
+	}
+	if m.preview.open && !m.preview.transient || m.wsMode == wsChatComposer && isWorkspaceScreen(m.currentScreen) && height > 5 ||
+		m.view == viewDetail && (m.detailMode == detailComposer || m.detailMode == detailDiscard) && height > 5 {
+		return m.viewBody()
+	}
+	header := stripANSI(m.renderHeader(width))
+	footer := stripANSI(m.renderFooter(width))
+	show := m.showTabBar()
+	tabs := []loomChromeTab{}
+	if show {
+		for i, s := range m.visibleTabs() {
+			seg := m.tabLabelAt(s, width)
+			if width >= 120 {
+				seg = " " + seg + " "
+			}
+			if i > 0 {
+				seg = "│" + seg
+			}
+			role := "dim"
+			if s.ID == m.currentScreen {
+				role = "accent"
+			}
+			tabs = append(tabs, loomChromeTab{Text: seg, Role: role})
+		}
+	}
+	switch m.winFocus {
+	case WinHeader:
+		header = "▸ " + header
+	case WinTabbar:
+		if show {
+			tabs[0].Text = "▸ " + tabs[0].Text
+		}
+	case WinFooter:
+		footer = "▸ " + footer
+	}
+	banner := m.bannerLine(width)
+	chrome := 2 // header + footer
+	if show {
+		chrome++
+	}
+	if banner != "" {
+		chrome++
+	}
+	innerH := height - chrome - 2 // modal border rows
+	if innerH < 1 {
+		innerH = 1
+	}
+	bodyH := innerH
+	if m.overlay == overlayHelp {
+		bodyH = innerH - 2
+	}
+	lines := []rootLine{}
+	if body := m.renderBody(width-4, bodyH); body != "" {
+		for _, l := range strings.Split(body, "\n") {
+			l = truncateCells(stripANSI(l), width-4)
+			if l == "" {
+				continue
+			}
+			lines = append(lines, rootLine{Text: sanitizeLine(l), Role: lineRole(l)})
+		}
+	}
+	st := rootState{
+		Header: header, Tabs: tabs, ShowTabs: show,
+		Banner: banner, ShowBanner: banner != "",
+		Lines: lines, Footer: footer,
+	}
+	if v, ok := m.root.get().sync(st, width, height); ok {
+		return v
+	}
+	return m.viewBody()
+}

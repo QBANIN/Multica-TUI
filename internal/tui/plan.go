@@ -348,6 +348,9 @@ func (m Model) planCompactLine(f planField, inner int) string {
 		if v == "" {
 			v = truncateRunes("e.g. Fix login timeout…", inner-9)
 		}
+		if errMsg, ok := m.plan.fieldErr[f]; ok {
+			return prefix + "Title: " + v + "  ! " + errMsg
+		}
 		return prefix + "Title: " + v
 	case planDesc:
 		v := strings.Split(m.plan.desc.Value(), "\n")[0]

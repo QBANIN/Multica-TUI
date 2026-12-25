@@ -119,11 +119,11 @@ func TestMouseTabClickAndDoubleClick(t *testing.T) {
 	if m.currentScreen != ScreenIssues {
 		t.Fatalf("back screen = %q", m.currentScreen)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 3})
+	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 6})
 	if m.cursor != 1 || m.view != viewList {
 		t.Fatalf("single click cursor=%d view=%v", m.cursor, m.view)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 20, Y: 3})
+	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 20, Y: 6})
 	if m.view != viewDetail || m.detailID != "2" {
 		t.Fatalf("double-click (different X, same row) view=%v detailID=%q", m.view, m.detailID)
 	}
@@ -152,11 +152,11 @@ func TestMouseNonActionableNoOp(t *testing.T) {
 	}
 }
 
-func TestTabBarAbsentAt40PresentAbove(t *testing.T) {
+func TestTabBarAbsentAt39PresentAt40(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 24})
+	m = apply(m, tea.WindowSizeMsg{Width: 39, Height: 24})
 	if v := m.View(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
-		t.Errorf("40-col view should have no tab bar:\n%s", v)
+		t.Errorf("39-col view should have no tab bar:\n%s", v)
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 41, Height: 24})
 	if !strings.Contains(stripANSIForTest(m.View()), "Issues│Detail") {
@@ -222,14 +222,14 @@ func TestSwitchByNumberBeyondRegistryAndForwardCleared(t *testing.T) {
 	}
 }
 
-func TestNoColorEnvNoTabBarAt40(t *testing.T) {
+func TestNoColorEnvNoTabBarAt39(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	m := NewModel(fakeFetch(sampleIssues(), nil), "")
-	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 24})
+	m = apply(m, tea.WindowSizeMsg{Width: 39, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
 	v := m.View()
 	if strings.Contains(v, "│Detail") || strings.Contains(v, "\x1b[") {
-		t.Errorf("NO_COLOR 40-col view should be plain, no tab bar:\n%q", v)
+		t.Errorf("NO_COLOR 39-col view should be plain, no tab bar:\n%q", v)
 	}
 	if !strings.Contains(v, "PRIV-1") {
 		t.Errorf("NO_COLOR view missing rows:\n%s", v)

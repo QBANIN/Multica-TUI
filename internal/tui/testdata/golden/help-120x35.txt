@@ -1,35 +1,35 @@
 multicatui — Issues · host: https://api.multica.ai · status: online
  Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Help                                                                                                                 │
-│                                                                                                                      │
-│ Keys:                                                                                                                │
-│   ↑/↓ / up k              move one row                                                                               │
-│   g / home / G / End      first / last row                                                                           │
-│   PgUp / pgup ctrl+u / PgDn     page by viewport                                                                     │
-│   Enter                          open issue detail                                                                   │
-│   f                              filter by status/assignee/priority                                                  │
-│   n                              create new plan (issue)                                                             │
-│   r                              refresh issue list                                                                  │
-│   1-9                            jump to numbered screen below                                                       │
-│   Tab / Shift+Tab                cycle all screens                                                                   │
-│   c                              clear filters and search (Issues list)                                              │
-│   b / B                          back / forward in history                                                           │
-│   ?                              toggle this help                                                                    │
-│   q / ctrl+c                     quit                                                                                │
-│   Esc                            back (or close overlay)                                                             │
-│   ,                            open config (save writes the config file only; flags/env still win)                   │
-│ CLI commands (outside the TUI):                                                                                      │
-│   multicatui [flags]             open the TUI (needs a TTY)                                                          │
-│   multicatui --help              list subcommands and flags                                                          │
-│   multicatui version             print version information                                                           │
-│   multicatui help [command]      help for a subcommand                                                               │
-│   multicatui completion <shell>  generate shell completion                                                           │
-│   --server-url / --token / --workspace  override config (env: MULTICA_*)                                             │
-│                                                                                                                      │
-│ Screens (Tab / Shift+Tab cycle all; digits jump to 1-9 only):                                                        │
-│   1 Issues                                                                                                           │
-│   2 Issue detail                                                                                                     │
-│   3 My issues                                                                                                        │
+│ ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ Help                                                                                                             │ │
+│ │                                                                                                                  │ │
+│ │ Keys:                                                                                                            │ │
+│ │   ↑/↓ / up k              move one row                                                                           │ │
+│ │   g / home / G / End      first / last row                                                                       │ │
+│ │   PgUp / pgup ctrl+u / PgDn     page by viewport                                                                 │ │
+│ │   Enter                          open issue detail                                                               │ │
+│ │   f                              filter by status/assignee/priority                                              │ │
+│ │   n                              create new plan (issue)                                                         │ │
+│ │   r                              refresh issue list                                                              │ │
+│ │   1-9                            jump to numbered screen below                                                   │ │
+│ │   Tab / Shift+Tab                cycle all screens                                                               │ │
+│ │   c                              clear filters and search (Issues list)                                          │ │
+│ │   b / B                          back / forward in history                                                       │ │
+│ │   ?                              toggle this help                                                                │ │
+│ │   q / ctrl+c                     quit                                                                            │ │
+│ │   Esc                            back (or close overlay)                                                         │ │
+│ │   ,                            open config (save writes the config file only; flags/env still win)               │ │
+│ │ CLI commands (outside the TUI):                                                                                  │ │
+│ │   multicatui [flags]             open the TUI (needs a TTY)                                                      │ │
+│ │   multicatui --help              list subcommands and flags                                                      │ │
+│ │   multicatui version             print version information                                                       │ │
+│ │   multicatui help [command]      help for a subcommand                                                           │ │
+│ │   multicatui completion <shell>  generate shell completion                                                       │ │
+│ │   --server-url / --token / --workspace  override config (env: MULTICA_*)                                         │ │
+│ │                                                                                                                  │ │
+│ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 Esc / ? / q close
+
+

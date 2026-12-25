@@ -148,9 +148,23 @@ func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int, h
 	}
 	end := min(offset+rowHeight, len(rows))
 	state := make([]loomStateRow, 0, end-offset)
+	innerW := width
+	if ls.framed {
+		innerW = width - 4 // modal border + inset
+	}
 	for i := offset; i < end; i++ {
 		sr := loomStateRow{Idx: i, Cells: make([]loomStateCell, len(rows[i].cells))}
+		// One line per row (spec): truncate the fill cell, never wrap.
+		reserved := 2 * len(rows[i].cells) // gaps after cursor and between cells
+		for _, c := range rows[i].cells {
+			if !c.fill {
+				reserved += cellWidth(c.text)
+			}
+		}
 		for j, c := range rows[i].cells {
+			if c.fill && innerW-reserved-1 > 4 {
+				c.text = truncateCells(c.text, innerW-reserved-1)
+			}
 			sr.Cells[j] = loomStateCell{Text: c.text, Role: c.role}
 			if c.fill {
 				sr.Cells[j].W = "fill"

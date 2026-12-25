@@ -97,7 +97,19 @@ func TestIssuesViewDistinctColors(t *testing.T) {
 	v := colorIssuesModel(t, 80, "xterm-256color").View()
 	codes := map[string]bool{}
 	for _, st := range []string{"todo", "in_progress", "in_review", "done", "blocked", "backlog", "cancelled"} {
-		c := sgrBefore(v, "● "+st)
+		c := ""
+		for _, ln := range strings.Split(v, "\n") {
+			if idx := strings.Index(ln, "● "+st); idx >= 0 {
+				c = ""
+				for i := strings.LastIndex(ln[:idx], "\x1b["); i >= 0; i = strings.LastIndex(ln[:i], "\x1b[") {
+					if end := strings.Index(ln[i:], "m"); end >= 0 {
+						c = ln[i : i+end+1]
+						break
+					}
+				}
+				break
+			}
+		}
 		if c == "" {
 			t.Fatalf("no SGR before status %q", st)
 		}

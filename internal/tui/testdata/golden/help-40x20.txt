@@ -1,20 +1,20 @@
 multicatui — Issues · host: https://api…
+Issues│Detail│My issues│Inbox│Chat
 ╭──────────────────────────────────────╮
-│ Help                                 │
-│                                      │
-│ Keys:                                │
-│   ↑/↓ / up k              move one … │
-│   g / home / G / End      first / l… │
-│   PgUp / pgup ctrl+u / PgDn     pag… │
-│   Enter                          op… │
-│   f                              fi… │
-│   n                              cr… │
-│   r                              re… │
-│   1-9                            ju… │
-│   Tab / Shift+Tab                cy… │
-│   c                              cl… │
-│   b / B                          ba… │
-│   ?                              to… │
-│   q / ctrl+c                     qu… │
+│ ╭──────────────────────────────────╮ │
+│ │ Help                             │ │
+│ │                                  │ │
+│ │ Keys:                            │ │
+│ │   ↑/↓ / up k              move … │ │
+│ │   g / home / G / End      first… │ │
+│ │   PgUp / pgup ctrl+u / PgDn    … │ │
+│ │   Enter                        … │ │
+│ │   f                            … │ │
+│ │   n                            … │ │
+│ │   r                            … │ │
+│ │   1-9                          … │ │
+│ ╰──────────────────────────────────╯ │
 ╰──────────────────────────────────────╯
 Esc / ? / q close
+
+
