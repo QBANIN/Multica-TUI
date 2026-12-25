@@ -52,12 +52,18 @@ func statusRole(status string) string {
 	switch status {
 	case "done":
 		return "success"
-	case "blocked", "cancelled":
+	case "blocked":
 		return "error"
+	case "cancelled":
+		return "edge"
 	case "in_progress":
+		return "busy"
+	case "in_review":
+		return "attention"
+	case "todo":
 		return "info"
 	case "backlog":
-		return "warning"
+		return "mute"
 	default:
 		return "dim"
 	}
@@ -69,11 +75,31 @@ func priorityRole(priority string) string {
 		return "error"
 	case "high":
 		return "warning"
+	case "medium":
+		return "info"
 	case "low":
-		return "dim"
+		return "mute"
 	default:
-		return "dim"
+		return "edge"
 	}
+}
+
+// wsStatusRole colours workspace statuses (runs/agents/sessions) by
+// meaning, falling back to the issue statusRole for shared names.
+func wsStatusRole(status string) string {
+	switch strings.ToLower(status) {
+	case "running", "active":
+		return "busy"
+	case "failed", "error":
+		return "error"
+	case "completed", "online":
+		return "success"
+	case "queued", "paused":
+		return "warning"
+	case "offline", "idle":
+		return "mute"
+	}
+	return statusRole(status)
 }
 
 func issueLoomRow(iss api.Issue, width int) loomRow {
@@ -103,7 +129,7 @@ func issueLoomRow(iss api.Issue, width int) loomRow {
 		cells = append(cells, loomCell{text: iss.AssigneeType, role: "dim"})
 	}
 	if iss.UpdatedAt != "" {
-		cells = append(cells, loomCell{text: formatUpdated(iss.UpdatedAt), role: "dim"})
+		cells = append(cells, loomCell{text: formatUpdated(iss.UpdatedAt), role: "mute"})
 	}
 	return loomRow{cells: cells}
 }
