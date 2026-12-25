@@ -1,0 +1,89 @@
+package tui
+
+import (
+	"encoding/json"
+	"os"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"tuios.dev/loom"
+	"tuios.dev/tml"
+)
+
+// loomBlockDoc is the one static document for multi-line loom bodies
+// (issue detail feed, chat history, workspace details, PRIV-143).
+// Lines live in <state>; a state change is a Patch/Set, never a TML
+// rebuild + tml.Check + loom.New. Host owns cursor/offset/scroll and
+// composes the already-windowed plain lines.
+const loomBlockDoc = `<tml version="1"><state>{"lines": []}</state><col gap="0"><row each="state.lines" as="l" gap="0"><text if="l.sel" role="accent" w="fill">{l.text}</text><text if="!l.sel" w="fill">{l.text}</text></row></col></tml>`
+
+// loomBlockLine is one rendered body line; sel marks lines of the
+// selected feed block (accent role, host already prefixed "> ").
+type loomBlockLine struct {
+	Text string `json:"text"`
+	Sel  bool   `json:"sel"`
+}
+
+// loomBlockSurface is the one persistent *loom.Surface per block
+// screen (Model is copied by Bubble Tea, so the holder is a pointer
+// shared by every copy; View patches/renders through it).
+type loomBlockSurface struct {
+	surf  *loom.Surface
+	key   string // JSON of the last patched lines
+	depth loom.Depth
+}
+
+func newLoomBlockSurface() *loomBlockSurface {
+	doc, problems, err := tml.Check([]byte(loomBlockDoc), nil)
+	if err != nil || len(problems) > 0 {
+		return nil
+	}
+	s, err := loom.New(doc, &loom.Options{Palette: loomPalette()})
+	if err != nil {
+		return nil
+	}
+	return &loomBlockSurface{surf: s, depth: loomDepth(os.LookupEnv)}
+}
+
+// loomBlockHolder is a pointer-shared holder for one block surface, so
+// a surface created lazily from a value-receiver View survives copies.
+type loomBlockHolder struct{ ls *loomBlockSurface }
+
+func (h *loomBlockHolder) get() *loomBlockSurface {
+	if h == nil {
+		return newLoomBlockSurface() // ephemeral, still correct
+	}
+	if h.ls == nil {
+		h.ls = newLoomBlockSurface()
+	}
+	return h.ls
+}
+
+// sync patches only when the visible lines changed, then renders.
+// With no change, no Patch is issued. ok=false on any error -> fallback.
+func (ls *loomBlockSurface) sync(lines []loomBlockLine, width, height int) (string, bool) {
+	if ls == nil || ls.surf == nil || width <= 0 || height <= 0 {
+		return "", false
+	}
+	raw, _ := json.Marshal(lines)
+	if string(raw) != ls.key {
+		if err := ls.surf.Patch([]tml.Op{{Op: "replace", Path: "/lines", Value: raw}}); err != nil {
+			return "", false
+		}
+		ls.key = string(raw)
+	}
+	if depth := loomDepth(os.LookupEnv); depth != ls.depth {
+		ls.surf.SetPalette(loomPalette()) // no error return in loom v0.2.2
+		ls.depth = depth
+	}
+	return ls.surf.Render(width, height).Render(), true
+}
+
+// flushMouse forwards a tea.MouseMsg to the surface (body-relative
+// coords); rows have no actions, so this only flushes pending state.
+func (ls *loomBlockSurface) flushMouse(msg tea.MouseMsg, bodyTop int) {
+	if ls == nil || ls.surf == nil {
+		return
+	}
+	lm := convertMouse(msg)
+	_, _ = ls.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - bodyTop, Button: lm.Button, Action: lm.Action})
+}
