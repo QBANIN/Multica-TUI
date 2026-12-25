@@ -275,3 +275,42 @@ func TestReviewFixes(t *testing.T) {
 		t.Error("shadow should differ from canvas")
 	}
 }
+
+func TestSplitButtonsMinMax(t *testing.T) {
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("MULTICATUI_ICONS", "unicode")
+	clickBtn := func(m Model, idx int, btn int) Model {
+		panes, _, _ := m.multiLayout()
+		p := panes[idx]
+		btns := winBtnXs(p, m)
+		if btns[btn] < 0 {
+			t.Fatalf("pane %d has no buttons", idx)
+		}
+		mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: 2 + btns[btn], Y: m.multiChromeRows() + p.y})
+		return mm.(Model)
+	}
+	m := multiModel(t, 120, 35)
+	m, _ = mwSendKey(t, m, "\\")
+	if !m.multi.split {
+		t.Fatal("want split")
+	}
+	// primary (pane 0) has no buttons in split
+	if btns := winBtnXs(multiLayout0(m), m); btns[0] >= 0 {
+		t.Fatal("primary in split should show no buttons")
+	}
+	m = clickBtn(m, 1, 0) // min
+	if !m.multi.wins[1].minimized || m.multi.split {
+		t.Fatalf("split min: minimized=%v split=%v", m.multi.wins[1].minimized, m.multi.split)
+	}
+	m, _ = mwSendKey(t, m, "M") // restore
+	m = clickBtn(m, 1, 1)       // max
+	if !m.multi.wins[1].maximized || m.multi.split {
+		t.Fatalf("split max: maximized=%v split=%v", m.multi.wins[1].maximized, m.multi.split)
+	}
+}
+
+func multiLayout0(m Model) paneRect {
+	panes, _, _ := m.multiLayout()
+	return panes[0]
+}

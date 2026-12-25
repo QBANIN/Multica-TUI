@@ -506,8 +506,8 @@ func winBtnXs(p paneRect, m Model) [3]int {
 	if m.multi == nil || m.width < 40 || p.w < 12 {
 		return [3]int{-1, -1, -1}
 	}
-	// Non-split primary shows no buttons; every other pane (incl. split) does.
-	if !m.multi.split && m.multi.wins[p.winIdx].kind == m.primaryKind() && !m.multi.wins[p.winIdx].maximized {
+	// Primary shows no buttons (spec §4); every other pane does.
+	if m.multi.wins[p.winIdx].kind == m.primaryKind() && !m.multi.wins[p.winIdx].maximized {
 		return [3]int{-1, -1, -1}
 	}
 	return [3]int{p.x + p.w - 7, p.x + p.w - 5, p.x + p.w - 3}
@@ -1177,13 +1177,15 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 			m.focusWin(p.winIdx)
 			switch act {
 			case "min":
-				if !m.multi.split && win.kind != m.primaryKind() {
+				if win.kind != m.primaryKind() {
 					win.minimized = true
 					m.multi.minStack = append(m.multi.minStack, win.id)
+					m.multi.split = false
 					m.cycleWin(1)
 				}
 			case "max", "restore":
-				if !m.multi.split && win.kind != m.primaryKind() {
+				if win.kind != m.primaryKind() {
+					m.multi.split = false
 					win.maximized = !win.maximized
 				}
 			case "close":
