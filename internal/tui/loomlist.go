@@ -55,7 +55,7 @@ func statusRole(status string) string {
 	case "blocked":
 		return "error"
 	case "cancelled":
-		return "edge"
+		return "mute" // slate grey (spec §2), strikethrough in statusLabel
 	case "in_progress":
 		return "busy"
 	case "in_review":

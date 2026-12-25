@@ -78,14 +78,14 @@ func loomRowsBody(rows []loomRow, cursor, offset, width, height int, fallback fu
 // change is a Patch/Set, never a TML rebuild + tml.Check + loom.New.
 // loom v0.2.2 has no public Surface.Rect(id), so host hit-testing stays
 // loomRowAt (see loomHandleMouse).
-const loomListDoc = `<tml version="1"><state>{"rows": [], "cursor": -1}</state><col gap="0"><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="accent">▌</text><text if="r.idx != state.cursor"> </text><badge if="c.badge" each="r.cells" as="c" role="{c.role}">{c.text}</badge><text if="!c.badge" each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></tml>`
+const loomListDoc = `<tml version="1"><state>{"rows": [], "cursor": -1}</state><col gap="0"><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="{r.bar}">▌</text><text if="r.idx != state.cursor"> </text><badge if="c.badge" each="r.cells" as="c" role="{c.role}">{c.text}</badge><text if="!c.badge" each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></tml>`
 
 // loomIssuesDoc is the redesigned Issues-list document: a loom <modal>
 // frame (Unicode at every depth; mono drops colour only) with a dim
 // header line, then the same state.rows/cursor patch model as loomListDoc.
 // loomIssuesDoc is the unframed Issues body (PRIV-168 round 2): header line
 // + rows, no <modal> — the root Surface owns the only window frame.
-const loomIssuesDoc = `<tml version="1"><state>{"rows": [], "cursor": -1, "header": ""}</state><col gap="0"><text role="dim">{state.header}</text><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="accent">▌</text><text if="r.idx != state.cursor"> </text><badge if="c.badge" each="r.cells" as="c" role="{c.role}">{c.text}</badge><text if="!c.badge" each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></tml>`
+const loomIssuesDoc = `<tml version="1"><state>{"rows": [], "cursor": -1, "header": ""}</state><col gap="0"><text role="dim">{state.header}</text><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="{r.bar}">▌</text><text if="r.idx != state.cursor"> </text><badge if="c.badge" each="r.cells" as="c" role="{c.role}">{c.text}</badge><text if="!c.badge" each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></tml>`
 
 // loomStateCell / loomStateRow are the JSON shape of state.rows.
 // Structs (not maps) keep the sync key deterministic.
@@ -97,6 +97,7 @@ type loomStateCell struct {
 }
 type loomStateRow struct {
 	Idx   int             `json:"idx"`
+	Bar   string          `json:"bar"` // selected-row bar hue (status role)
 	Cells []loomStateCell `json:"cells"`
 }
 
@@ -158,7 +159,7 @@ func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int, h
 		innerW = width - 4 // modal border + inset
 	}
 	for i := offset; i < end; i++ {
-		sr := loomStateRow{Idx: i, Cells: make([]loomStateCell, len(rows[i].cells))}
+		sr := loomStateRow{Idx: i, Bar: "accent", Cells: make([]loomStateCell, len(rows[i].cells))}
 		// One line per row (spec): truncate the fill cell, never wrap.
 		reserved := 2 * len(rows[i].cells) // gaps after cursor and between cells
 		for _, c := range rows[i].cells {
@@ -171,6 +172,9 @@ func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int, h
 				c.text = truncateCells(c.text, innerW-reserved-1)
 			}
 			sr.Cells[j] = loomStateCell{Text: c.text, Role: c.role, Badge: c.badge && depthFor(os.LookupEnv) != loom.Color16 && !monoFor(os.LookupEnv)} // badge tint needs a grounded palette
+			if c.badge && sr.Bar == "accent" {
+				sr.Bar = c.role
+			}
 			if c.fill {
 				sr.Cells[j].W = "fill"
 			}
@@ -305,6 +309,17 @@ var specPalette = map[string]specRole{
 	"error-tint":   {"#3A1414", 52, 9, true},
 	// Type hues (spec §2): run (warning), agent, squad, project, runtime,
 	// autopilot; series6 is the backlog slate.
+	"busy-tint":      {"#0E2E30", 23, 6, true},
+	"attention-tint": {"#332A0B", 94, 3, true},
+	"info-tint":      {"#10293D", 17, 12, true},
+	"series1-tint":   {"#351A28", 88, 13, true},
+	"series2-tint":   {"#16233E", 17, 12, true},
+	"series3-tint":   {"#123226", 22, 10, true},
+	"series4-tint":   {"#332F12", 94, 3, true},
+	"series5-tint":   {"#232A33", 235, 7, true},
+	"series6-tint":   {"#1F2730", 234, 12, true},
+	"mute-tint":      {"#232323", 235, 7, true},
+
 	"warning":      {"#FF9E4F", 208, 11, false},
 	"warning-tint": {"#33200F", 94, 11, true},
 	"series1":      {"#FF7BAC", 211, 13, false},

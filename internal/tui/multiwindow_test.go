@@ -212,14 +212,24 @@ func TestMultiWindowPNGs(t *testing.T) {
 		t.Helper()
 		_ = m.View()
 		buf := m.root.ls.surf.Render(m.width, m.height)
+		// Paint grounds (Major 2): loom Buffer leaves Bg nil on empty
+		// cells, so fill them with the palette canvas — never black.
+		canvas := shot.RGB(0x17, 0x15, 0x12)
+		if c := loomPalette().Color("canvas"); c != nil {
+			r, gg, b, _ := c.RGBA()
+			canvas = shot.RGB(byte(r>>8), byte(gg>>8), byte(b>>8))
+		}
 		g := shot.NewGrid(m.width, m.height, shot.RGB(0xe5, 0xe5, 0xe5), shot.RGB(0, 0, 0))
 		for y := 0; y < m.height; y++ {
 			for x := 0; x < m.width; x++ {
 				c := buf.Cell(x, y)
+				cell := &g.Cells[y][x]
 				if c.Content == "" {
+					cell.Cluster = " "
+					cell.BG = canvas
+					cell.BGDefault = false // else bgRuns skips the cell
 					continue
 				}
-				cell := &g.Cells[y][x]
 				cell.Cluster = c.Content
 				if c.Fg != nil {
 					r, gg, b, _ := c.Fg.RGBA()
@@ -228,7 +238,10 @@ func TestMultiWindowPNGs(t *testing.T) {
 				if c.Bg != nil {
 					r, gg, b, _ := c.Bg.RGBA()
 					cell.BG = shot.RGB(byte(r>>8), byte(gg>>8), byte(b>>8))
+				} else {
+					cell.BG = canvas // text cells sit on the ground, not black
 				}
+				cell.BGDefault = false
 				cell.Bold = c.Bold
 			}
 		}
@@ -240,16 +253,18 @@ func TestMultiWindowPNGs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	m := multiModel(t, 120, 35)
+	m := multiModel(t, 120, 40)
 	m.issues = dePurpleIssues()
 	m, _ = mwSendKey(t, m, "\\")
 	m = apply(m, detailLoadedMsg{detail: sampleDetail()})
 	render("split.png", m)
 	m2 := multiModel(t, 80, 24)
+	m2.issues = dePurpleIssues()
 	m2, _ = mwSendKey(t, m2, "enter")
 	m2 = apply(m2, detailLoadedMsg{detail: sampleDetail()})
 	render("floating.png", m2)
-	m3 := multiModel(t, 40, 20)
+	m3 := multiModel(t, 40, 18)
+	m3.issues = dePurpleIssues()
 	m3, _ = mwSendKey(t, m3, "enter")
 	m3 = apply(m3, detailLoadedMsg{detail: sampleDetail()})
 	render("narrow40.png", m3)

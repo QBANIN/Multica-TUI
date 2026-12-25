@@ -118,6 +118,13 @@ func statusLabel(status string, width int) string {
 	if status == "" {
 		return ""
 	}
+	if strings.ToLower(status) == "cancelled" { // strikethrough, not colour alone (spec §2)
+		word := ""
+		for _, r := range status {
+			word += string(r) + "̶"
+		}
+		return statusIcon(status) + " " + word
+	}
 	return statusIcon(status) + " " + status
 }
 

@@ -547,8 +547,10 @@ func (m Model) multiComposite() []rootLine {
 		win := &m.multi.wins[p.winIdx]
 		focused := m.multi.focus == p.winIdx
 		titleRole, edgeRole, bodyRole := "dim", "edge", "mute"
+		topRole := edgeRole // focused: accent only on the top edge (spec §1: <3% purple)
 		if focused {
-			titleRole, edgeRole, bodyRole = "accent-bright", "accent", "fg"
+			titleRole, bodyRole = "accent-bright", "fg"
+			topRole = "accent"
 		}
 		title := win.kind.title(m)
 		if focused {
@@ -556,8 +558,13 @@ func (m Model) multiComposite() []rootLine {
 		}
 		// Title bar: ╭─ <title> ─… <buttons> ╮ ; buttons are the
 		// last 3 cells, separated by a space.
-		draw(p.x, p.y, '╭', edgeRole)
-		draw(p.x+1, p.y, '─', edgeRole)
+		if focused {
+			draw(p.x, p.y, '╦', topRole)
+			draw(p.x+1, p.y, '═', topRole)
+		} else {
+			draw(p.x, p.y, '╭', edgeRole)
+			draw(p.x+1, p.y, '─', edgeRole)
+		}
 		draw(p.x+2, p.y, ' ', edgeRole)
 		btns := winBtnXs(p, m)
 		limit := p.x + p.w - 1
@@ -572,7 +579,11 @@ func (m Model) multiComposite() []rootLine {
 			}
 		}
 		for ; tx < limit; tx++ {
-			draw(tx, p.y, '─', edgeRole)
+			if focused {
+				draw(tx, p.y, '═', topRole)
+			} else {
+				draw(tx, p.y, '─', edgeRole)
+			}
 		}
 		if btns[0] >= 0 && p.w >= 10 {
 			acts := []string{"min", "max", "close"}
@@ -590,7 +601,11 @@ func (m Model) multiComposite() []rootLine {
 				draw(bx, p.y, []rune(winButtonIcon(acts[i]))[0], role)
 			}
 		}
-		draw(p.x+p.w-1, p.y, '╮', edgeRole)
+		if focused {
+			draw(p.x+p.w-1, p.y, '╦', topRole)
+		} else {
+			draw(p.x+p.w-1, p.y, '╮', edgeRole)
+		}
 		// Body.
 		innerW := p.w - 4
 		innerH := p.h - 2

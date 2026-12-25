@@ -229,6 +229,21 @@ func TestDePurplePalette(t *testing.T) {
 				seen[v] = role
 			}
 		}
+		if statusRole("cancelled") != "mute" {
+			t.Errorf("cancelled role = %q, want mute", statusRole("cancelled"))
+		}
+		// Every status/type role has a distinct tint value (spec §2).
+		tintNames := []string{"success-tint", "busy-tint", "attention-tint", "info-tint", "error-tint", "series6-tint", "mute-tint", "warning-tint", "series1-tint", "series2-tint", "series3-tint", "series4-tint", "series5-tint"}
+		seenT := map[string]string{}
+		for _, tn := range tintNames {
+			if sr, ok := specPalette[tn]; !ok {
+				t.Errorf("specPalette missing tint %s", tn)
+			} else if prev, dup := seenT[sr.hex]; dup {
+				t.Errorf("tints %s and %s share %s", prev, tn, sr.hex)
+			} else {
+				seenT[sr.hex] = tn
+			}
+		}
 		if d != loom.Color16 { // Color16 tints are reverse video
 			for _, tint := range []string{"success-tint", "error-tint", "warning-tint"} {
 				if rgb(tint) == ([3]uint32{}) {
