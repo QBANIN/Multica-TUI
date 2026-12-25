@@ -185,7 +185,7 @@ func TestChatRunlogSplit(t *testing.T) {
 	if !m.multi.split || len(m.multi.wins) != 2 || m.multi.wins[1].kind != winRunlog {
 		t.Fatalf("chat \\ should split with runlog: %+v", m.multi)
 	}
-	if v := m.View(); !strings.Contains(v, "Czat") || !strings.Contains(v, "Log runu") {
+	if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, "Czat") || !strings.Contains(v, "Log runu") {
 		t.Fatalf("chat split view missing panes:\n%s", v)
 	}
 }
