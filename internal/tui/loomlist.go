@@ -35,7 +35,10 @@ func (m Model) loomListBody(width, height int) string {
 			return fallback()
 		}
 	}
-	header := fmt.Sprintf("ISSUES · %d", len(filtered))
+	header := "ISSUES · " + fmt.Sprint(len(filtered))
+	if m.winFocus == WinBody {
+		header = "▸ " + header
+	}
 	if m.search != "" || !m.filters.empty() {
 		header += " · filtered"
 	}
@@ -112,15 +115,24 @@ func (m Model) loomHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	if lm.Button != loom.MouseLeft || lm.Action != loom.Press {
 		return m, nil, false
 	}
-	y := msg.Y - m.bodyTop()
-	if m.loomSurf != nil && m.loomSurf.surf != nil {
-		// Surface-local coords; framed surface: rows start 2 lines
-		// below the body top (frame + header). Rows have no actions,
-		// so this only flushes pending state. Index stays loomRowAt:
-		// loom v0.2.2 exposes no Surface.Rect(id).
-		_, _ = m.loomSurf.surf.Mouse(loom.Mouse{X: msg.X, Y: y - 2, Button: lm.Button, Action: lm.Action})
+	// Row hit-test via the window registry (Rect(id) equivalent):
+	// RowRect(idx) for every filtered row; loomRowAt stays the
+	// fallback when View has not laid out yet.
+	idx, ok := 0, false
+	if m.windows != nil {
+		for i := range m.filtered() {
+			if rect, hit := m.windows.RowRect(m.offset, i); hit && inRect(rect, msg.X, msg.Y) {
+				idx, ok = i, true
+				break
+			}
+		}
 	}
-	idx, ok := loomRowAt(m.offset, y-2, len(m.filtered()))
+	if !ok {
+		idx, ok = loomRowAt(m.offset, msg.Y-m.bodyTop()-2, len(m.filtered()))
+	}
+	if m.loomSurf != nil && m.loomSurf.surf != nil {
+		_, _ = m.loomSurf.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - m.bodyTop() - 2, Button: lm.Button, Action: lm.Action})
+	}
 	if !ok {
 		return m, nil, false
 	}

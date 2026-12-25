@@ -93,6 +93,9 @@ type Model struct {
 	st             styles
 	dumb           bool
 	loomSurf       *loomSurface                   // persistent Issues-list loom surface (PRIV-141)
+	windows        *windowRegistry                // window rects/focus for the Issues screen
+	winFocus       WindowID                       // focused window (default WinBody)
+	winStack       []overlayKind                  // overlay stack; top == overlay
 	loomWS         map[ScreenID]*loomSurface      // one persistent loom surface per workspace list (PRIV-142)
 	loomDetail     *loomBlockHolder               // persistent loom surface for issue detail (PRIV-143)
 	loomChat       *loomBlockHolder               // persistent loom surface for chat history (PRIV-143)
@@ -273,6 +276,8 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		st:             st,
 		dumb:           dumb,
 		loomSurf:       newLoomIssuesSurface(),
+		windows:        newWindowRegistry(),
+		winFocus:       WinBody,
 		loomWS:         map[ScreenID]*loomSurface{},
 		loomDetail:     &loomBlockHolder{ls: newLoomBlockSurface()},
 		loomChat:       &loomBlockHolder{ls: newLoomBlockSurface()},
@@ -376,6 +381,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.syncPlanSize()
 		} else {
 			m.clampCursor()
+		}
+		if m.view == viewList && m.currentScreen == ScreenIssues {
+			m.clampOffset()
 		}
 		if m.previewClear != "" {
 			return m, func() tea.Msg { return previewClearedMsg{} }
@@ -541,6 +549,30 @@ func (m Model) helpWindow(height int) []string {
 
 func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	if m.view == viewList {
+		if (key == "tab" || key == "shift+tab") && m.overlay != overlayFilter {
+			if m.winFocus == WinTabbar {
+				dir := 1
+				if key == "shift+tab" {
+					dir = -1
+				}
+				m2, cmd := m.switchRelative(dir)
+				m2.winFocus = WinBody
+				return m2, cmd
+			}
+			dir := 1
+			if key == "shift+tab" {
+				dir = -1
+			}
+			return m.cycleFocus(dir), nil
+		}
+		if m.currentScreen == ScreenIssues && m.overlay == overlayNone && m.winFocus != WinBody && m.winFocus != WinTabbar {
+			// Body actions go to the focused window only.
+			if key != "q" && key != "ctrl+c" && key != "?" && key != "esc" {
+				return m, nil
+			}
+		}
+	}
 	if m.overlay == overlaySearch {
 		return m.handleOverlayKey(key)
 	}
@@ -554,7 +586,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.Quit, key):
 		return m, tea.Quit
 	case matches(Keys.Help, key):
-		m.overlay = overlayHelp
+		if m.view == viewList && m.currentScreen == ScreenIssues {
+			m.pushOverlay(overlayHelp)
+		} else {
+			m.overlay = overlayHelp
+		}
 	case matches(Keys.Close, key) || matches(Keys.Back, key):
 		return m.goBack()
 	case matches(Keys.Forward, key):
@@ -570,12 +606,12 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.draftFilters = m.filters.clone()
 			m.filterDim = 0
 			m.filterCursor = m.filterCursorForDim(0)
-			m.overlay = overlayFilter
+			m.pushOverlay(overlayFilter)
 		}
 	case matches(Keys.Search, key):
 		if m.currentScreen == ScreenIssues {
 			m.prevSearch = m.search
-			m.overlay = overlaySearch
+			m.pushOverlay(overlaySearch)
 		}
 	case matches(Keys.Comment, key): // c: clear filters + search (spec §6)
 		if m.currentScreen == ScreenIssues {
@@ -673,6 +709,7 @@ func (m Model) gotoScreen(id ScreenID) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.saveState()
+	m.winFocus = WinBody
 	m.backStack = append(m.backStack, m.currentScreen)
 	m.forwardStack = nil
 	return m.enterScreen(id)
@@ -713,6 +750,7 @@ func (m Model) goForward() (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.saveState()
+	m.winFocus = WinBody
 	m.backStack = append(m.backStack, m.currentScreen)
 	target := m.forwardStack[len(m.forwardStack)-1]
 	m.forwardStack = m.forwardStack[:len(m.forwardStack)-1]
@@ -733,6 +771,27 @@ func (m *Model) move(delta int) {
 	}
 	m.notice = ""
 	m.ensureVisible()
+}
+
+// pushOverlay opens an overlay on the stack (body state is untouched).
+func (m *Model) pushOverlay(k overlayKind) {
+	m.overlay = k
+	m.winStack = append(m.winStack, k)
+	m.winFocus = overlayWindowID(k)
+}
+
+// popOverlay closes the top overlay, restoring the previous one.
+func (m *Model) popOverlay() {
+	if len(m.winStack) > 0 {
+		m.winStack = m.winStack[:len(m.winStack)-1]
+	}
+	if len(m.winStack) > 0 {
+		m.overlay = m.winStack[len(m.winStack)-1]
+		m.winFocus = overlayWindowID(m.overlay)
+	} else {
+		m.overlay = overlayNone
+		m.winFocus = WinBody
+	}
 }
 
 func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
@@ -796,15 +855,16 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 			return m, nil
 		}
 		if matches(Keys.Close, key) || matches(Keys.Help, key) || key == "q" || key == "ctrl+c" {
-			m.overlay = overlayNone
+			m.popOverlay()
 		}
 	case overlaySearch:
 		switch {
 		case matches(Keys.Close, key) || key == "ctrl+c":
-			m.search, m.overlay, m.cursor, m.offset = m.prevSearch, overlayNone, 0, 0
+			m.search, m.cursor, m.offset = m.prevSearch, 0, 0
+			m.popOverlay()
 			m.clampCursor()
 		case matches(Keys.Enter, key):
-			m.overlay = overlayNone
+			m.popOverlay()
 		case key == "ctrl+u":
 			m.search, m.cursor, m.offset = "", 0, 0
 		case key == "backspace":
@@ -819,11 +879,12 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 		vals := m.filterValues(m.filterDim)
 		switch {
 		case matches(Keys.Close, key):
-			m.overlay = overlayNone
+			m.popOverlay()
 		case matches(Keys.Enter, key):
 			// Apply the draft as-is: Space toggles are the OR within a
 			// dimension, so Enter must not collapse it to the cursor.
-			m.filters, m.overlay, m.cursor, m.offset = m.draftFilters.clone(), overlayNone, 0, 0
+			m.filters, m.cursor, m.offset = m.draftFilters.clone(), 0, 0
+			m.popOverlay()
 		case key == "tab":
 			m.filterDim = (m.filterDim + 1) % 3
 			m.filterCursor = m.filterCursorForDim(m.filterDim)
@@ -876,6 +937,11 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	// Right button, motion and releases are no-ops.
 	if msg.Action != tea.MouseActionPress {
 		return m, nil
+	}
+	if msg.Button == tea.MouseButtonLeft && m.view == viewList && m.currentScreen == ScreenIssues {
+		if m.windows != nil {
+			m.winFocus = m.windows.Hit(msg.X, msg.Y)
+		}
 	}
 	if m.overlay != overlayNone {
 		m.handleOverlayMouse(msg)
@@ -1237,9 +1303,26 @@ func (m Model) viewBody() string {
 	if height <= 0 {
 		height = 24
 	}
+	if m.windows == nil {
+		m.windows = newWindowRegistry()
+	}
+	if m.view == viewList && m.currentScreen == ScreenIssues {
+		m.windows.layout(m, width, height)
+	}
 	header, tabbar, footer, ok := m.loomChrome(width)
 	if !ok {
 		header, footer = m.renderHeader(width), m.renderFooter(width)
+	}
+	if m.view == viewList && m.currentScreen == ScreenIssues {
+		// Visible focus marker, distinct from row selection (">").
+		switch m.winFocus {
+		case WinHeader:
+			header = "▸ " + header
+		case WinTabbar:
+			tabbar = "▸ " + tabbar
+		case WinFooter:
+			footer = "▸ " + footer
+		}
 	}
 	chrome := 2 // header + footer
 	if m.showTabBar() {
