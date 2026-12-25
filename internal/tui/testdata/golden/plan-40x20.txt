@@ -1,0 +1,20 @@
+multicatui — New plan · status: online
+┌──────────────────────────────────┐    
+│┃ Title: e.g. Fix login timeout…  │    
+│· Description: Add details…       │    
+│· Status: ▶ todo                  │    
+│· Priority: ▶ none                │    
+│Assignee: Unassigned —            │    
+└──────────────────────────────────┘    
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+Tab next field · ctrl+s create · esc ca…

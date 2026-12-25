@@ -3,6 +3,7 @@ package tui
 import (
 	"encoding/json"
 	"os"
+	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
@@ -27,9 +28,11 @@ type loomBlockLine struct {
 // screen (Model is copied by Bubble Tea, so the holder is a pointer
 // shared by every copy; View patches/renders through it).
 type loomBlockSurface struct {
-	surf  *loom.Surface
-	key   string // JSON of the last patched lines
-	depth loom.Depth
+	surf        *loom.Surface
+	key         string          // JSON of the last patched lines
+	last        []loomBlockLine // last patched lines, compared without marshaling
+	depth       loom.Depth
+	depthLocked bool // dumb host: keep ASCII regardless of env (PRIV-144)
 }
 
 func newLoomBlockSurface() *loomBlockSurface {
@@ -57,6 +60,27 @@ func (h *loomBlockHolder) get() *loomBlockSurface {
 	}
 	return h.ls
 }
+func (h *loomBlockHolder) flushMouse(msg tea.MouseMsg, bodyTop int) {
+	if h == nil {
+		return
+	}
+	if ls := h.get(); ls != nil {
+		ls.flushMouse(msg, bodyTop)
+	}
+}
+
+// lockDumbDepth pins a form surface to ASCII when the host is dumb
+// (TERM=dumb / NO_COLOR styles), regardless of process env (PRIV-144).
+func lockDumbDepth(ls *loomBlockSurface, dumb bool) {
+	if !dumb || ls == nil || ls.depthLocked {
+		return
+	}
+	ls.depthLocked = true
+	if ls.depth != loom.ASCII {
+		ls.surf.SetPalette(loom.DefaultPalette(loom.ASCII))
+		ls.depth = loom.ASCII
+	}
+}
 
 // sync patches only when the visible lines changed, then renders.
 // With no change, no Patch is issued. ok=false on any error -> fallback.
@@ -64,16 +88,18 @@ func (ls *loomBlockSurface) sync(lines []loomBlockLine, width, height int) (stri
 	if ls == nil || ls.surf == nil || width <= 0 || height <= 0 {
 		return "", false
 	}
-	raw, _ := json.Marshal(lines)
-	if string(raw) != ls.key {
+	if !slices.EqualFunc(ls.last, lines, func(a, b loomBlockLine) bool { return a == b }) {
+		raw, _ := json.Marshal(lines)
 		if err := ls.surf.Patch([]tml.Op{{Op: "replace", Path: "/lines", Value: raw}}); err != nil {
 			return "", false
 		}
-		ls.key = string(raw)
+		ls.key, ls.last = string(raw), append([]loomBlockLine(nil), lines...)
 	}
-	if depth := loomDepth(os.LookupEnv); depth != ls.depth {
-		ls.surf.SetPalette(loomPalette()) // no error return in loom v0.2.2
-		ls.depth = depth
+	if !ls.depthLocked {
+		if depth := loomDepth(os.LookupEnv); depth != ls.depth {
+			ls.surf.SetPalette(loomPalette()) // no error return in loom v0.2.2
+			ls.depth = depth
+		}
 	}
 	return ls.surf.Render(width, height).Render(), true
 }
