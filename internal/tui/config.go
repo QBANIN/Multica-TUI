@@ -747,6 +747,7 @@ func (m Model) configLoginFrame(width, bodyHeight int) []string {
 }
 
 func (m Model) handleConfigMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
+	m.loomConfig.flushMouse(msg, m.bodyTop())
 	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft || msg.Y <= 0 {
 		return m, nil
 	}

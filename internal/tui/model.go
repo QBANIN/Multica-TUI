@@ -97,6 +97,8 @@ type Model struct {
 	loomDetail   *loomBlockHolder               // persistent loom surface for issue detail (PRIV-143)
 	loomChat     *loomBlockHolder               // persistent loom surface for chat history (PRIV-143)
 	loomWSDetail map[ScreenID]*loomBlockSurface // one persistent loom surface per workspace detail (PRIV-143)
+	loomConfig   *loomBlockHolder               // persistent loom surface for config (PRIV-144)
+	loomPlan     *loomBlockHolder               // persistent loom surface for plan (PRIV-144)
 
 	width   int
 	height  int
@@ -273,6 +275,8 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		loomDetail:    &loomBlockHolder{ls: newLoomBlockSurface()},
 		loomChat:      &loomBlockHolder{ls: newLoomBlockSurface()},
 		loomWSDetail:  map[ScreenID]*loomBlockSurface{},
+		loomConfig:    &loomBlockHolder{ls: newLoomBlockSurface()},
+		loomPlan:      &loomBlockHolder{ls: newLoomBlockSurface()},
 		spinner:       spinner.New(),
 		loading:       true,
 		currentScreen: InitialScreen(),
@@ -857,6 +861,10 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	if m.view == viewConfig {
 		return m.handleConfigMouse(msg)
 	}
+	if m.view == viewPlan && msg.Y >= m.bodyTop() {
+		m.loomPlan.flushMouse(msg, m.bodyTop())
+		return m, nil
+	}
 	// Right button, motion and releases are no-ops.
 	if msg.Action != tea.MouseActionPress {
 		return m, nil
@@ -1412,11 +1420,11 @@ func (m Model) renderBody(width, height int) string {
 	case m.view == viewConfig && m.overlay == overlayHelp:
 		lines = m.helpWindow(height)
 	case m.view == viewConfig:
-		lines = m.configBodyLines(width, height)
+		return m.loomConfigBody(width, height)
 	case m.view == viewPlan && m.overlay == overlayHelp:
 		lines = m.helpWindow(height)
 	case m.view == viewPlan:
-		lines = m.planBodyLines(width, height)
+		return m.loomPlanBody(width, height)
 	case m.view == viewDetail && m.overlay == overlayHelp:
 		lines = m.helpWindow(height)
 	case m.view == viewDetail && (m.detailMode == detailComposer || m.detailMode == detailDiscard):
