@@ -152,6 +152,16 @@ func (m Model) focusableWindows() []WindowID {
 	return append(ids, WinFooter)
 }
 
+// isWindowedList reports whether the current screen is a loom list
+// (Issues or a workspace list) owned by the window registry.
+func (m Model) isWindowedList() bool {
+	if m.view != viewList {
+		return false
+	}
+	return m.currentScreen == ScreenIssues ||
+		(isWorkspaceScreen(m.currentScreen) && m.wsMode == wsList)
+}
+
 func (m Model) cycleFocus(dir int) Model {
 	ids := m.focusableWindows()
 	if len(ids) == 0 {
