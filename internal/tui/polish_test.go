@@ -62,10 +62,10 @@ func TestIconsModes(t *testing.T) {
 	if priorityIcon("urgent") != "▲▲" || priorityIcon("medium") != "▽" {
 		t.Errorf("unicode priority icons: %q %q", priorityIcon("urgent"), priorityIcon("medium"))
 	}
-	if typeIcon("agent") != "◈" || typeIcon("autopilot") != "↻" {
+	if typeIcon("agent") != "◆" || typeIcon("squad") != "◇" || typeIcon("project") != "■" || typeIcon("runtime") != "◎" || typeIcon("autopilot") != "↻" {
 		t.Errorf("type icons: %q %q", typeIcon("agent"), typeIcon("autopilot"))
 	}
-	if winButtonIcon("close") != "✕" || winButtonIcon("max") != "⛶" {
+	if winButtonIcon("close") != "✕" || winButtonIcon("max") != "□" || winButtonIcon("restore") != "◻" {
 		t.Errorf("window buttons: %q %q", winButtonIcon("close"), winButtonIcon("max"))
 	}
 	t.Setenv("MULTICATUI_ICONS", "text")
@@ -86,6 +86,53 @@ func TestIconsModes(t *testing.T) {
 	}
 }
 
+// TestNoRareGlyphs: unicode-mode icons must be glyphs present in
+// DejaVu Sans Mono and Liberation Mono (no emoji, chess, gear,
+// dingbat or private-use tofu), each exactly one cell wide.
+func TestNoRareGlyphs(t *testing.T) {
+	t.Setenv("MULTICATUI_ICONS", "unicode")
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("TERM", "xterm-256color")
+	icons := []string{
+		statusIcon("done"), statusIcon("in_progress"), statusIcon("in_review"),
+		statusIcon("todo"), statusIcon("backlog"), statusIcon("blocked"), statusIcon("cancelled"),
+		priorityIcon("urgent"), priorityIcon("high"), priorityIcon("medium"), priorityIcon("low"),
+		typeIcon("agent"), typeIcon("squad"), typeIcon("run"), typeIcon("project"),
+		typeIcon("runtime"), typeIcon("autopilot"),
+		winButtonIcon("min"), winButtonIcon("max"), winButtonIcon("restore"), winButtonIcon("close"),
+		headingIcon(), cursorIcon(), fieldIcon(), errIcon(), attachIcon(),
+		dotIcon(true), dotIcon(false),
+	}
+	rare := map[rune]bool{'♞': true, '⚙': true, '⛶': true, '◫': true, '◈': true, '▣': true, '✦': true, '📎': true}
+	for _, ic := range icons {
+		for _, r := range ic {
+			if rare[r] || r >= 0xE000 || r >= 0x1F000 {
+				t.Errorf("rare/tofu glyph %U in icon %q", r, ic)
+			}
+			if w := cellWidth(string(r)); w != 1 {
+				t.Errorf("icon %q glyph %U width %d, want 1", ic, r, w)
+			}
+		}
+	}
+	if cellWidth(attachIcon()) != 1 {
+		t.Errorf("attachIcon width %d, want 1 (emoji 📎 was 2)", cellWidth(attachIcon()))
+	}
+}
+
+func TestIconHelpersASCII(t *testing.T) {
+	t.Setenv("MULTICATUI_ICONS", "ascii")
+	for _, want := range []struct {
+		got, want string
+	}{
+		{headingIcon(), "*"}, {cursorIcon(), ">"}, {fieldIcon(), ">"},
+		{errIcon(), "x"}, {attachIcon(), ">"}, {dotIcon(true), "*"}, {dotIcon(false), "o"},
+	} {
+		if want.got != want.want {
+			t.Errorf("ascii icon = %q, want %q", want.got, want.want)
+		}
+	}
+}
+
 func TestFloatingButtonsAndMouse(t *testing.T) {
 	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("NO_COLOR", "")
@@ -93,7 +140,7 @@ func TestFloatingButtonsAndMouse(t *testing.T) {
 	m := multiModel(t, 80, 24)
 	m, _ = mwSendKey(t, m, "enter")
 	v := m.View()
-	for _, b := range []string{"▁", "⛶", "✕"} {
+	for _, b := range []string{"▁", "□", "✕"} {
 		if !strings.Contains(v, b) {
 			t.Errorf("floating title missing button %q\n%s", b, v)
 		}
@@ -125,13 +172,13 @@ func TestFloatingButtonsAndMouse(t *testing.T) {
 		t.Fatal("▁ should minimize")
 	}
 	m, _ = mwSendKey(t, m, "M")
-	// max via ⛶
+	// max via □
 	panes, _, _ = m.multiLayout()
 	p = panes[1]
 	btns = winBtnXs(p, m)
 	click(2+btns[1], chrome+p.y)
 	if !m.multi.wins[1].maximized {
-		t.Fatal("⛶ should maximize")
+		t.Fatal("□ should maximize")
 	}
 	// double-click title toggles restore
 	m.multi.clickID = ""
@@ -252,7 +299,7 @@ func TestReviewFixes(t *testing.T) {
 	}
 	// buttons separated by spaces, shadow not over border
 	v := m.View()
-	if strings.Contains(v, "▁─") || strings.Contains(v, "⛶─") {
+	if strings.Contains(v, "▁─") || strings.Contains(v, "□─") {
 		t.Errorf("buttons glued to fill:\n%s", v)
 	}
 	if strings.Contains(v, "─░░░░") || strings.Contains(v, "╰─░░") {

@@ -583,7 +583,7 @@ func (m Model) configBadge(f configField) string {
 
 func (m Model) configBodyLines(width, height int) []string {
 	if m.config.mode == configSaved {
-		lines := []string{"✓ Config saved", ""}
+		lines := []string{statusIcon("done") + " Config saved", ""}
 		lines = append(lines, "Server URL: "+truncateRunes(m.config.values[0], max(0, width-13)))
 		lines = append(lines, "Token: ••••••••")
 		if m.config.values[2] != "" {
@@ -619,7 +619,7 @@ func (m Model) configValueSegs(f configField) string {
 	}
 	if v == "" {
 		if focused {
-			return "▸"
+			return cursorIcon()
 		}
 		switch f {
 		case configToken:
@@ -636,7 +636,7 @@ func (m Model) configValueSegs(f configField) string {
 		if cur > len(runes) {
 			cur = len(runes)
 		}
-		return string(runes[:cur]) + "▸" + string(runes[cur:])
+		return string(runes[:cur]) + cursorIcon() + string(runes[cur:])
 	}
 	return v
 }

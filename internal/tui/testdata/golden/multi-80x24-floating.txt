@@ -2,7 +2,7 @@ multicatui — Issues · status: online
 Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ ╭─ Issues──────────────────────────────────────────────────────────────────╮ │
-│ │ ╦═ ▸ PRIV-1 Detal════════════════════════════════ ▁ ⛶ ✕ ╦░               │ │
+│ │ ╦═ ▸ PRIV-1 Detal════════════════════════════════ ▁ □ ✕ ╦░               │ │
 │ │ │ PRIV-1 First issue                                    │░               │ │
 │ │ │ [in_progress] · high · user-1 · 2026-12-23            │░               │ │
 │ │ │ Long description here.                                │░               │ │

@@ -359,7 +359,7 @@ func (m Model) planCompactLine(f planField, inner int) string {
 		}
 		return prefix + "Description: " + truncateRunes(v, inner-14)
 	case planStatus:
-		return prefix + "Status: ▶ " + Statuses[m.plan.statusIdx]
+		return prefix + "Status: " + fieldIcon() + " " + Statuses[m.plan.statusIdx]
 	}
-	return prefix + "Priority: ▶ " + planPriorities[m.plan.prioIdx]
+	return prefix + "Priority: " + fieldIcon() + " " + planPriorities[m.plan.prioIdx]
 }

@@ -1,7 +1,7 @@
 multicatui — Issues · host: https://api…
 Issues│Detail│My issues│Inbox│Chat
 ╭──────────────────────────────────────╮
-│ ▸ ISSUES · 3                         │
+│ > ISSUES · 3                         │
 │ ▌  PRIV-1  First issue        [todo] │
 │   PRIV-2  Second issue          [ip] │
 │   PRIV-3  Third issue         [done] │

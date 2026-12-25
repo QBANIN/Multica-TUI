@@ -310,6 +310,7 @@ func TestLoomChatResizeClampsScroll(t *testing.T) {
 }
 
 func TestLoomDetailTabCyclesFocus(t *testing.T) {
+	t.Setenv("MULTICATUI_ICONS", "unicode")
 	_, m := detailViewAt(t, 80, 24)
 	want := []WindowID{WinFeed, WinHeader, WinTabbar}
 	for _, w := range want {

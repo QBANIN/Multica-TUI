@@ -116,6 +116,18 @@ func TestAttachmentRow(t *testing.T) {
 	}
 }
 
+func TestAttachmentRowIcon(t *testing.T) {
+	att := api.Attachment{Filename: "shot.png", ContentType: "image/png", SizeBytes: 2048, Width: intPtr(800), Height: intPtr(600)}
+	t.Setenv("MULTICATUI_ICONS", "unicode")
+	if row := AttachmentRow(att, 80, false); !strings.HasPrefix(row, "▸ ") || strings.Contains(row, "📎") {
+		t.Errorf("unicode row = %q, want ▸ prefix, no emoji", row)
+	}
+	t.Setenv("MULTICATUI_ICONS", "ascii")
+	if row := AttachmentRow(att, 80, false); !strings.HasPrefix(row, "> ") {
+		t.Errorf("ascii row = %q, want > prefix", row)
+	}
+}
+
 func TestFeedAttachmentRow(t *testing.T) {
 	att := api.Attachment{Filename: "shot.png", ContentType: "image/png", SizeBytes: 2048, Width: intPtr(800), Height: intPtr(600)}
 	d := sampleDetail()

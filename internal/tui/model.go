@@ -1369,14 +1369,14 @@ func (m Model) viewBody() string {
 		switch m.winFocus {
 		case WinBody:
 			if isWorkspaceScreen(m.currentScreen) && m.wsMode == wsChatHistory {
-				header = "▸ " + header // chat body marker on the chrome header
+				header = cursorIcon() + " " + header // chat body marker on the chrome header
 			}
 		case WinHeader:
-			header = "▸ " + header
+			header = cursorIcon() + " " + header
 		case WinTabbar:
-			tabbar = "▸ " + tabbar
+			tabbar = cursorIcon() + " " + tabbar
 		case WinFooter:
-			footer = "▸ " + footer
+			footer = cursorIcon() + " " + footer
 		}
 	}
 	chrome := 2 // header + footer
@@ -1410,9 +1410,9 @@ func (m Model) viewBody() string {
 	body := m.renderBody(width, bodyHeight)
 	if body != "" && (m.view == viewDetail && m.detailMode == detailBrowse && m.winFocus == WinFeed) {
 		if i := strings.IndexByte(body, '\n'); i >= 0 {
-			body = "▸ " + body[:i] + body[i:]
+			body = cursorIcon() + " " + body[:i] + body[i:]
 		} else {
-			body = "▸ " + body
+			body = cursorIcon() + " " + body
 		}
 	}
 	if m.wsMode == wsChatComposer && isWorkspaceScreen(m.currentScreen) && height > 5 {
@@ -1602,7 +1602,7 @@ func (m Model) renderBody(width, height int) string {
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone:
 		lines = m.workspaceBodyLines(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlaySearch:
-		lines = append([]string{truncateRunes("/ "+m.wsSearch+"▸", width)}, m.wsListLines(width, height-1)...)
+		lines = append([]string{truncateRunes("/ "+m.wsSearch+cursorIcon(), width)}, m.wsListLines(width, height-1)...)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayFilter:
 		lines = m.wsFilterOverlayLines(width)
 	case m.overlay == overlayFilter:
@@ -1610,7 +1610,7 @@ func (m Model) renderBody(width, height int) string {
 			lines = append(lines, truncateRunes(l, width))
 		}
 	case m.overlay == overlaySearch:
-		lines = append([]string{truncateRunes("/ "+m.search+"▸", width)}, m.listBodyLines(width, height-1)...)
+		lines = append([]string{truncateRunes("/ "+m.search+cursorIcon(), width)}, m.listBodyLines(width, height-1)...)
 	case m.currentScreen != ScreenIssues:
 		lines = m.placeholderBodyLines()
 	default:

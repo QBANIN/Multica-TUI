@@ -104,6 +104,7 @@ func TestLoomPlanGolden(t *testing.T) {
 		{"40x20", 40, 20},
 	}
 	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("NO_COLOR", "")
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

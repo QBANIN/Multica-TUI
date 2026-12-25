@@ -187,15 +187,15 @@ func typeIcon(kind string) string {
 	}
 	switch kind {
 	case "agent":
-		return "◈"
+		return "◆"
 	case "squad":
-		return "♞"
+		return "◇"
 	case "run":
 		return "▶"
 	case "project":
-		return "▣"
+		return "■"
 	case "runtime":
-		return "⚙"
+		return "◎"
 	case "autopilot":
 		return "↻"
 	}
@@ -221,13 +221,66 @@ func winButtonIcon(action string) string {
 	case "min":
 		return "▁" // low line: shrink to taskbar
 	case "max":
-		return "⛶" // corner brackets: fill the screen
+		return "□" // square: fill the screen
 	case "restore":
-		return "◫" // overlapping windows: back to previous size
+		return "◻" // square in square: back to previous size
 	case "close":
 		return "✕"
 	}
 	return ""
+}
+
+// Glyph helpers for sites that used to hard-code a unicode pictogram
+// (and so rendered tofu in a mono font without it, or in NO_COLOR /
+// TERM=dumb). Only glyphs present in DejaVu Sans Mono and Liberation
+// Mono are used in unicode mode; ascii/text modes get plain ASCII.
+// No emoji, chess, gear, dingbat or private-use glyphs.
+func headingIcon() string { // screen heading marker
+	if iconMode() == "unicode" {
+		return "★"
+	}
+	return "*"
+}
+
+func cursorIcon() string { // focus / search caret
+	if iconMode() == "unicode" {
+		return "▸"
+	}
+	return ">"
+}
+
+func fieldIcon() string { // plan field value marker
+	if iconMode() == "unicode" {
+		return "▶"
+	}
+	return ">"
+}
+
+func errIcon() string {
+	if iconMode() == "unicode" {
+		return "✗"
+	}
+	return "x"
+}
+
+func attachIcon() string { // attachment row (was U+1F4CE, width 2, emoji font only)
+	if iconMode() == "unicode" {
+		return "▸"
+	}
+	return ">"
+}
+
+func dotIcon(on bool) string { // squad active-run dot
+	if iconMode() != "unicode" {
+		if on {
+			return "*"
+		}
+		return "o"
+	}
+	if on {
+		return "●"
+	}
+	return "○"
 }
 
 func shadowAllowed(width int) bool {

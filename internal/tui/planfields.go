@@ -86,9 +86,9 @@ func (m Model) planFieldValue(f planField, w int) string {
 		}
 		return truncateRunes(strings.Split(m.plan.desc.Value(), "\n")[0], w)
 	case planStatus:
-		return "▶ " + Statuses[m.plan.statusIdx]
+		return fieldIcon() + " " + Statuses[m.plan.statusIdx]
 	case planPriority:
-		return "▶ " + planPriorities[m.plan.prioIdx]
+		return fieldIcon() + " " + planPriorities[m.plan.prioIdx]
 	}
 	return m.st.muted.Render("Unassigned —")
 }
@@ -138,14 +138,14 @@ func (m Model) planFieldBody(f planField, w int) []string {
 			list, idx = planPriorities, m.plan.prioIdx
 		}
 		if m.plan.focus != f || m.plan.mode != planEditing {
-			return []string{"  ▶ " + list[idx]}
+			return []string{"  " + fieldIcon() + " " + list[idx]}
 		}
 		// Focused picker: all options on one wrapped line, current marked + reversed.
 		parts := make([]string, len(list))
 		for i, v := range list {
 			seg := v
 			if i == idx {
-				seg = "▶ " + v
+				seg = fieldIcon() + " " + v
 			}
 			parts[i] = seg
 		}
@@ -166,7 +166,7 @@ func (m Model) planFieldBody(f planField, w int) []string {
 		}
 		// Reverse the current option only.
 		for i, l := range lines {
-			if strings.Contains(l, "▶ "+list[idx]) {
+			if strings.Contains(l, fieldIcon()+" "+list[idx]) {
 				lines[i] = m.st.selected.Render(l)
 			}
 		}

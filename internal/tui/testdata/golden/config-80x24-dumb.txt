@@ -1,9 +1,9 @@
 multicatui — Config
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ ✦ Configuration                                                              │
+│ * Configuration                                                              │
 │                                                                              │
 │ ┃ Server URL [file]                                                          │
-│   ▸https://api.multica.ai                                                    │
+│   >https://api.multica.ai                                                    │
 │                                                                              │
 │ · Token [file]                                                               │
 │   ••••••••                                                                   │

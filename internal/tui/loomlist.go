@@ -37,7 +37,7 @@ func (m Model) loomListBody(width, height int) string {
 	}
 	header := "ISSUES · " + fmt.Sprint(len(filtered))
 	if m.winFocus == WinBody {
-		header = "▸ " + header
+		header = cursorIcon() + " " + header
 	}
 	if m.search != "" || !m.filters.empty() {
 		header += " · filtered"

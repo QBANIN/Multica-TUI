@@ -49,7 +49,12 @@ func (c AttachmentChip) Label() string {
 	mark := ""
 	switch c.Status {
 	case chipUploading:
-		mark = " ↑"
+		mark = " " + (func() string {
+			if iconMode() == "unicode" {
+				return "↑"
+			}
+			return "^"
+		})()
 	case chipFailed:
 		mark = " !"
 	}
