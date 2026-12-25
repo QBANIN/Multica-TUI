@@ -153,8 +153,8 @@ func TestConfigNarrowAndDumb(t *testing.T) {
 			t.Errorf("narrow line %d runes: %q", len([]rune(line)), line)
 		}
 	}
-	if !strings.Contains(v, "********") || strings.Contains(v, "secret") {
-		t.Errorf("dumb mask:\n%s", v)
+	if !strings.Contains(v, "••••••••") || strings.Contains(v, "secret") {
+		t.Errorf("mask:\n%s", v)
 	}
 	if !strings.Contains(v, "Server URL:") || !strings.Contains(v, "Token:") {
 		t.Errorf("narrow compact lines:\n%s", v)

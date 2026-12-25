@@ -228,7 +228,7 @@ func TestNoColorEnvNoTabBarAt40(t *testing.T) {
 	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
 	v := m.View()
-	if strings.Contains(v, "│") || strings.Contains(v, "\x1b[") {
+	if strings.Contains(v, "│Detail") || strings.Contains(v, "\x1b[") {
 		t.Errorf("NO_COLOR 40-col view should be plain, no tab bar:\n%q", v)
 	}
 	if !strings.Contains(v, "PRIV-1") {

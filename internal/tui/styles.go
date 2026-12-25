@@ -73,19 +73,8 @@ func (s styles) chip(m map[string]lipgloss.Style, v string) string {
 	return "[" + v + "]"
 }
 
-// glyph returns a plan glyph, ASCII when dumb (spec §4 fallback).
-func glyph(dumb bool, uni, ascii string) string {
-	if dumb {
-		return ascii
-	}
-	return uni
-}
-func planStar(dumb bool) string   { return glyph(dumb, "✦", "*") }
-func planMarker(dumb bool) string { return glyph(dumb, "▶", ">") }
-func planBar(dumb bool) string    { return glyph(dumb, "┃", "|") }
-func planCross(dumb bool) string  { return glyph(dumb, "✗", "x") }
-func planCheck(dumb bool) string  { return glyph(dumb, "✓", "OK") }
-func planDots(dumb bool) string   { return glyph(dumb, "…", "...") }
+// Form glyphs are always Unicode: markers come from loom, and
+// NO_COLOR/TERM=dumb drops colour only (see monoFor in loom.go).
 
 // defaultStyles builds styles from the process environment.
 func defaultStyles() (styles, bool) {

@@ -111,7 +111,7 @@ func TestConfigResizeFullRepaintBottomWins(t *testing.T) {
 	}
 }
 
-func TestConfigDumbFrameAndMask(t *testing.T) {
+func TestConfigMonoFrameAndMask(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok-1"}, nil, 80, 24, true)
 	m, _ = send(t, m, "tab")
@@ -120,8 +120,8 @@ func TestConfigDumbFrameAndMask(t *testing.T) {
 	if strings.Contains(v, "\x1b") {
 		t.Errorf("dumb view must have no ANSI:\n%s", v)
 	}
-	if !strings.Contains(v, "+---") || !strings.Contains(v, "********") {
-		t.Errorf("dumb frame/mask:\n%s", v)
+	if !strings.Contains(v, "╭─") || !strings.Contains(v, "••••••••") {
+		t.Errorf("mono frame/mask:\n%s", v)
 	}
 }
 

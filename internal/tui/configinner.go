@@ -33,7 +33,7 @@ func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, 
 			add(m.configErrRow("", m.config.errMsg))
 		}
 	} else {
-		add(planStar(m.dumb) + " Configuration")
+		add("✦ Configuration")
 		if m.config.warning != "" {
 			add("! " + m.config.warning)
 		}
@@ -83,7 +83,7 @@ func (m Model) configLoginInnerLines(width, bodyHeight int) []string {
 	innerW := max(0, width-4)
 	var lines []string
 	add := func(s string) { lines = append(lines, truncateRunes(s, innerW)) }
-	add(planStar(m.dumb) + " Sign in by email")
+	add("✦ Sign in by email")
 	if m.config.loginPhase == loginCode {
 		add("Code sent to " + m.config.loginEmail + " — check your inbox (expires in 10 minutes).")
 	}
@@ -94,11 +94,11 @@ func (m Model) configLoginInnerLines(width, bodyHeight int) []string {
 		add("Working…")
 	}
 	add("")
-	add(planBar(m.dumb) + " Email")
+	add("┃ Email")
 	add("  " + loginValueText(m.config.loginEmail, m.config.loginCursor))
 	if m.config.loginPhase == loginCode {
 		add("")
-		add(planBar(m.dumb) + " Code")
+		add("┃ Code")
 		add("  " + loginValueText(m.config.loginCode, m.config.loginCursor))
 	}
 	if maxLines := bodyHeight - 2; maxLines >= 0 && len(lines) > maxLines {

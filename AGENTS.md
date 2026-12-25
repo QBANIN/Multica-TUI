@@ -17,10 +17,11 @@
 
 ## Rendering
 
-Boxed screens are painted into a tcell cell buffer (`internal/tui/cells.go`):
-truncate plain text first, then style; true corners; bottom border
-wins on short terminals; full repaint on resize. Bubble Tea owns only
-Model/Update/keys.
+Boxed screens are drawn only by tuios `loom` (`Surface.Render`, `<modal>`
+frames, role palettes): NO_COLOR/TERM=dumb drop colour only (mono
+palette, `loom.Color16` with nil roles), frames stay Unicode `╭─╮`;
+the host never picks `loom.ASCII` or draws `+-` borders. Bubble Tea owns
+only Model/Update/keys.
 
 ## tuios / Bubble Tea v2 decision (PRIV-134)
 
