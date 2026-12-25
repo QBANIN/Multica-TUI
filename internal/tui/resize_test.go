@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
@@ -20,7 +20,7 @@ var resizeSeqSizes = [][2]int{{120, 40}, {80, 24}, {40, 20}, {39, 24}, {41, 24},
 // lines than h (after stripping the resize clear prefix).
 func assertResizeFit(t *testing.T, label string, m Model, w, h int) {
 	t.Helper()
-	v := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H")
+	v := strings.TrimPrefix(m.renderString(), "\x1b[2J\x1b[H")
 	lines := strings.Split(v, "\n")
 	if len(lines) > h {
 		t.Errorf("%s %dx%d: %d lines > height %d:\n%s", label, w, h, len(lines), h, v)
@@ -209,7 +209,7 @@ func TestResizeTinyAndZeroNoPanic(t *testing.T) {
 		if sz[0] > 0 && sz[1] > 0 {
 			assertResizeFit(t, "tiny-list", m, sz[0], sz[1])
 		} else {
-			_ = m.View() // no panic
+			_ = m.renderString() // no panic
 		}
 		d := detailModel(t, sampleDetail(), nil)
 		d, _ = send(t, d, "c")
@@ -218,7 +218,7 @@ func TestResizeTinyAndZeroNoPanic(t *testing.T) {
 		if sz[0] > 0 && sz[1] > 0 {
 			assertResizeFit(t, "tiny-detail-composer", d, sz[0], sz[1])
 		} else {
-			_ = d.View()
+			_ = d.renderString()
 		}
 	}
 }

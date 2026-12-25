@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -149,7 +149,7 @@ func (m Model) whatsNewSeenCmd() tea.Cmd {
 	}
 }
 
-func (m Model) handlePinsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handlePinsKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	switch m.wsMode {
 	case wsPinsForm:

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -157,7 +157,7 @@ func (m *Model) inboxClamp() {
 	m.inboxEnsureVisible()
 }
 
-func (m Model) handleInboxKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleInboxKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	switch {
 	case matches(Keys.Quit, key), key == "ctrl+c":

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/bubbles/textarea"
+	"charm.land/bubbles/v2/textarea"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -32,9 +32,9 @@ func TestP2WorkspaceSettingsTab(t *testing.T) {
 	m, cmd = m.enterScreen(ScreenSettings)
 	m = drain(t, m, cmd)
 	m.settingsTab = settingsTabWorkspace
-	m2, _, _ := m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
+	m2, _, _ := m.handleSettingsKey(keyMsg{s: "e", text: "e"})
 	m2.settingsWSName.SetValue("New name")
-	m2, cmd, _ = m2.handleSettingsKey(tea.KeyMsg{Type: tea.KeyCtrlS})
+	m2, cmd, _ = m2.handleSettingsKey(keyMsg{s: "ctrl+s"})
 	if cmd == nil {
 		t.Fatal("no save cmd")
 	}
@@ -59,7 +59,7 @@ func TestP2DocPresencePolling(t *testing.T) {
 	if m.wsMode != wsDocDetail {
 		t.Fatalf("mode = %v", m.wsMode)
 	}
-	m3, cmd, _ := m.handleDocKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
+	m3, cmd, _ := m.handleDocKey(keyMsg{s: "p", text: "p"})
 	if !m3.docPresence || cmd == nil {
 		t.Fatalf("presence not on: %+v", m3.docPresence)
 	}
@@ -68,7 +68,7 @@ func TestP2DocPresencePolling(t *testing.T) {
 	if !m4.docPresenceEnabled || !strings.Contains(m4.docPresenceLine(), "live editing enabled") {
 		t.Fatalf("presence line = %q", m4.docPresenceLine())
 	}
-	if v := m4.View(); !strings.Contains(v, "Collab presence") {
+	if v := m4.renderString(); !strings.Contains(v, "Collab presence") {
 		t.Fatalf("detail view missing presence:\n%s", v)
 	}
 	// One tick schedules exactly one next tick (no doubling chain).
@@ -90,7 +90,7 @@ func TestP2DocPresencePolling(t *testing.T) {
 		t.Fatal("applyDocPresence scheduled a tick (doubling)")
 	}
 
-	m6, _, _ := mTick.handleDocKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
+	m6, _, _ := mTick.handleDocKey(keyMsg{s: "p", text: "p"})
 	if m6.docPresence {
 		t.Fatal("presence did not stop")
 	}
@@ -277,7 +277,7 @@ func TestP2ChatQuoteAndProject(t *testing.T) {
 		t.Errorf("context = %q", line)
 	}
 	// q key in history sets quote
-	m2, _ := m.handleWorkspaceKey(keyMsg("q"))
+	m2, _ := m.handleWorkspaceKey(keyMsg{s: "q"})
 	if m2.chatQuoteID != "m1" {
 		t.Errorf("q key quote = %q", m2.chatQuoteID)
 	}
@@ -293,12 +293,12 @@ func TestP2BuilderConversation(t *testing.T) {
 	}, func(ctx context.Context, id string) ([]api.ChatMessage, error) {
 		return []api.ChatMessage{{ID: "m1", Role: "user", Content: sent}}, nil
 	}, nil, nil)
-	m2, _, _ := m.handleAgentBuilderKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
+	m2, _, _ := m.handleAgentBuilderKey(keyMsg{s: "c", text: "c"})
 	if !m2.agBuilderEditing {
 		t.Fatal("c must open composer")
 	}
 	m2.agBuilderComposer.SetValue("build a reviewer")
-	m5, sendCmd, _ := m2.handleAgentBuilderKey(keyMsg("ctrl+enter"))
+	m5, sendCmd, _ := m2.handleAgentBuilderKey(keyMsg{s: "ctrl+enter"})
 	if sendCmd == nil {
 		t.Fatal("ctrl+enter must send")
 	}
@@ -321,12 +321,12 @@ func TestP2BuilderDispatchViaWorkspaceKey(t *testing.T) {
 		return []api.ChatMessage{{ID: "m1", Role: "assistant", Content: "hello"}}, nil
 	}, nil, nil)
 	// c via real dispatch opens composer (was swallowed by wsAgentBuilder case)
-	m2, _ := m.handleWorkspaceKey(keyMsg("c"))
+	m2, _ := m.handleWorkspaceKey(keyMsg{s: "c"})
 	if !m2.agBuilderEditing {
 		t.Fatal("c via handleWorkspaceKey must open composer")
 	}
 	// r via real dispatch reloads history
-	m3, cmd := m.handleWorkspaceKey(keyMsg("r"))
+	m3, cmd := m.handleWorkspaceKey(keyMsg{s: "r"})
 	if cmd == nil {
 		t.Fatal("r via handleWorkspaceKey must load messages")
 	}

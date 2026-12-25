@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -321,7 +321,7 @@ func setPrefRowValue(p *api.UserPreferences, row int, v string) {
 	}
 }
 
-func (m Model) settingsPrefChatKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) settingsPrefChatKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	switch msg.String() {
 	case "esc":
 		m.settingsMode = stBrowse
@@ -335,7 +335,7 @@ func (m Model) settingsPrefChatKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	return m, cmd, true
 }
 
-func (m Model) settingsShortcutCaptureKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) settingsShortcutCaptureKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	m.settingsMode = stBrowse
 	if key == "esc" || key == "" {
@@ -374,7 +374,7 @@ func (m Model) settingsActionCmd(fn func() (settingsActionMsg, error)) tea.Cmd {
 	}
 }
 
-func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleSettingsKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	switch m.settingsMode {
 	case stAccountForm:
@@ -517,7 +517,7 @@ func (m Model) settingsAccountKey(key string) (Model, tea.Cmd, bool) {
 	return m, nil, false
 }
 
-func (m Model) settingsAccountFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) settingsAccountFormKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	if m.settingsLoading {
 		return m, nil, true
@@ -574,7 +574,7 @@ func (m Model) settingsAccountFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	return m, cmd, true
 }
 
-func (m Model) settingsCodeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) settingsCodeKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	if m.settingsLoading {
 		return m, nil, true
@@ -740,7 +740,7 @@ func (m Model) settingsTaxKey(key string) (Model, tea.Cmd, bool) {
 	return m, nil, false
 }
 
-func (m Model) settingsTaxFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) settingsTaxFormKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	if m.settingsLoading {
 		return m, nil, true

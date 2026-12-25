@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -123,11 +123,11 @@ func TestArrowsFilterDim(t *testing.T) {
 
 func TestArrowsPreviewSelect(t *testing.T) {
 	m := Model{preview: previewState{open: true, atts: []api.Attachment{{Filename: "a.png"}, {Filename: "b.png"}}, index: 0}, width: 80, height: 24}
-	m2, _ := m.handlePreviewKey(keyMsg("right"))
+	m2, _ := m.handlePreviewKey(keyMsg{s: "right"})
 	if m2.preview.index != 1 {
 		t.Fatalf("right: index=%d, want 1", m2.preview.index)
 	}
-	m3, _ := m2.handlePreviewKey(keyMsg("h"))
+	m3, _ := m2.handlePreviewKey(keyMsg{s: "h"})
 	if m3.preview.index != 0 {
 		t.Fatalf("h: index=%d, want 0", m3.preview.index)
 	}

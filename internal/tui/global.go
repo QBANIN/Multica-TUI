@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -121,7 +121,7 @@ func (m Model) globalFilteredCounts() (issues, projects, docs int) {
 	return len(m.gsIssues), len(m.gsProjects), len(m.gsDocs)
 }
 
-func (m Model) globalKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) globalKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	switch m.overlay {
 	case overlayGlobalActions:
@@ -180,8 +180,8 @@ func (m Model) globalKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 				m.gsLoading = m.gsQuery != ""
 				return m, m.globalSearchCmd()
 			}
-		case msg.Paste || len(msg.Runes) > 0 && []rune(key)[0] >= ' ':
-			m.gsQuery, m.gsCursor, m.gsSeq = m.gsQuery+string(msg.Runes), 0, m.gsSeq+1
+		case msg.paste || len(msg.Runes()) > 0 && []rune(key)[0] >= ' ':
+			m.gsQuery, m.gsCursor, m.gsSeq = m.gsQuery+string(msg.Runes()), 0, m.gsSeq+1
 			m.gsLoading = m.gsQuery != ""
 			return m, m.globalSearchCmd()
 		}

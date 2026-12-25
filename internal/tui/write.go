@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -223,7 +223,7 @@ func fmtPropertyValue(v any) string {
 	}
 }
 
-func (m Model) handleEditKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleEditKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if key == "ctrl+c" {
 		return m, tea.Quit
@@ -252,8 +252,8 @@ func (m Model) handleEditKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		case key == "ctrl+u":
 			m.editTextClear()
 			return m, nil
-		case len(msg.Runes) > 0 && key != "left" && key != "right" && key != "home" && key != "end":
-			m.editTextInsert(string(msg.Runes))
+		case len(msg.Runes()) > 0 && key != "left" && key != "right" && key != "home" && key != "end":
+			m.editTextInsert(string(msg.Runes()))
 			return m, nil
 		}
 		return m, nil

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -62,17 +62,17 @@ func TestAgentDetailTabs(t *testing.T) {
 		if m.wsTab != i {
 			t.Fatalf("tab=%d want %d", m.wsTab, i)
 		}
-		if !strings.Contains(m.View(), tab) {
-			t.Errorf("tab %q not in view:\n%s", tab, m.View())
+		if !strings.Contains(m.renderString(), tab) {
+			t.Errorf("tab %q not in view:\n%s", tab, m.renderString())
 		}
-		if i == 2 && !strings.Contains(m.View(), "K=V") {
-			t.Errorf("env tab missing K=V:\n%s", m.View())
+		if i == 2 && !strings.Contains(m.renderString(), "K=V") {
+			t.Errorf("env tab missing K=V:\n%s", m.renderString())
 		}
-		if i == 3 && !strings.Contains(m.View(), "Go [on]") {
-			t.Errorf("skills tab missing Go:\n%s", m.View())
+		if i == 3 && !strings.Contains(m.renderString(), "Go [on]") {
+			t.Errorf("skills tab missing Go:\n%s", m.renderString())
 		}
-		if i == 8 && !strings.Contains(m.View(), "github [team, read]") {
-			t.Errorf("apps tab missing github:\n%s", m.View())
+		if i == 8 && !strings.Contains(m.renderString(), "github [team, read]") {
+			t.Errorf("apps tab missing github:\n%s", m.renderString())
 		}
 		if i < len(agentTabs)-1 {
 			m, _ = send(t, m, "a")
@@ -90,14 +90,14 @@ func TestAgentDetailEnvEditAndSkillToggle(t *testing.T) {
 		t.Fatalf("env edit mode=%v value=%q", m.wsMode, m.adEditor.Value())
 	}
 	m.adEditor.SetValue("K=V2\nNEW=1")
-	m2, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	m2, cmd := m.Update(keyMsg{s: "ctrl+s"})
 	m = drain(t, m2.(Model), cmd)
 	// applyADAction reloads; drain applies adLoadedMsg too.
 	if m.wsMode != wsAgentDetail {
 		t.Fatalf("after env save mode=%v err=%v", m.wsMode, m.adErr)
 	}
 	m.wsTab = 3
-	m2, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m2, cmd = m.Update(keyMsg{s: "enter"})
 	m = drain(t, m2.(Model), cmd)
 	if m.wsMode != wsAgentDetail {
 		t.Fatalf("after skill toggle mode=%v", m.wsMode)
@@ -119,8 +119,8 @@ func TestAgentDetailQoderSetSkillsAndENoop(t *testing.T) {
 	}
 	// Qoder tab renders runtime_config fields.
 	m.wsTab = 7
-	if !strings.Contains(m.View(), "Qoder") {
-		t.Fatalf("qoder tab missing:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Qoder") {
+		t.Fatalf("qoder tab missing:\n%s", m.renderString())
 	}
 	// S opens set picker pre-selected with bound skills.
 	m.wsTab = 3

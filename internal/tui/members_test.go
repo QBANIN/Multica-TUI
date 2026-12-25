@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/QBANIN/multicatui/internal/api"
 )
 
@@ -78,15 +76,15 @@ func memModel(t *testing.T) Model {
 
 func TestMembersListDetailAndRole(t *testing.T) {
 	m := memModel(t)
-	if !strings.Contains(m.View(), "Ann") || !strings.Contains(m.View(), "[admin]") {
-		t.Errorf("list view missing member:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Ann") || !strings.Contains(m.renderString(), "[admin]") {
+		t.Errorf("list view missing member:\n%s", m.renderString())
 	}
 	m = wsGo(t, m, "enter")
 	if m.wsMode != wsMemberDetail || m.wsMemDetail.Name != "Ann" {
 		t.Fatalf("detail mode=%v member=%+v", m.wsMode, m.wsMemDetail)
 	}
-	if !strings.Contains(m.View(), "projects: Alpha") {
-		t.Errorf("detail view missing project name:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "projects: Alpha") {
+		t.Errorf("detail view missing project name:\n%s", m.renderString())
 	}
 	m = wsGo(t, m, "e")
 	if m.wsMode != wsMemberRole {
@@ -135,8 +133,8 @@ func TestMembersInviteForm(t *testing.T) {
 func TestMembersTabsInvitationsAndMy(t *testing.T) {
 	m := memModel(t)
 	m = wsGo(t, m, "a") // invitations
-	if m.wsTab != 1 || !strings.Contains(m.View(), "c@x.io") {
-		t.Fatalf("tab1 tab=%d view:\n%s", m.wsTab, m.View())
+	if m.wsTab != 1 || !strings.Contains(m.renderString(), "c@x.io") {
+		t.Fatalf("tab1 tab=%d view:\n%s", m.wsTab, m.renderString())
 	}
 	m = wsGo(t, m, "a") // my invitations
 	if m.wsTab != 2 {
@@ -152,8 +150,8 @@ func TestMembersTabsInvitationsAndMy(t *testing.T) {
 	}
 	// share links tab (accept left us on tab 2)
 	m = wsGo(t, m, "a")
-	if m.wsTab != 3 || !strings.Contains(m.View(), "abc123") {
-		t.Fatalf("tab3 tab=%d view:\n%s", m.wsTab, m.View())
+	if m.wsTab != 3 || !strings.Contains(m.renderString(), "abc123") {
+		t.Fatalf("tab3 tab=%d view:\n%s", m.wsTab, m.renderString())
 	}
 	m = wsGo(t, m, "n")
 	if m.wsMode != wsShareForm {
@@ -175,5 +173,5 @@ func TestMembersDeleteConfirm(t *testing.T) {
 	if m.wsMode != wsList {
 		t.Fatalf("after delete mode = %v err=%v", m.wsMode, m.memErr)
 	}
-	_ = tea.KeyMsg{}
+	_ = keyMsg{}
 }

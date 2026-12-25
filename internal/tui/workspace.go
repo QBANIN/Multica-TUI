@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -945,12 +945,7 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 
 // ---- key handling ----
 
-func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
-	if m.overlay == overlayNone && m.wsMode == wsList {
-		if len(msg.String()) == 1 && ((msg.String()[0] >= '1' && msg.String()[0] <= '9') || msg.String()[0] == '0') {
-			return m.switchByNumber(int(msg.String()[0] - '0'))
-		}
-	}
+func (m Model) handleWorkspaceKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.wsSending {
 		return m, nil
@@ -970,7 +965,9 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m.wsBack()
 		default:
 			var cmd tea.Cmd
-			m.wsComposer, cmd = updTA(m.wsComposer, msg)
+			u, c := m.wsComposer.Update(toTeaKey(msg))
+			cmd = c
+			m.wsComposer = &u
 			return m, cmd
 		}
 	}
@@ -1348,7 +1345,7 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 				return m.skillOpen(f[m.wsCursor].ID)
 			}
 		case ScreenWorkspaces:
-			if m2, cmd, ok := m.handleWorkspacesKey(tea.KeyMsg{Type: tea.KeyEnter}); ok {
+			if m2, cmd, ok := m.handleWorkspacesKey(keyMsg{s: "enter"}); ok {
 				return m2, cmd
 			}
 		case ScreenApps:

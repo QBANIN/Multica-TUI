@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -45,14 +45,14 @@ func TestRuntimesListDetailDeleteUnbind(t *testing.T) {
 	if m.currentScreen != ScreenRuntimes || len(m.wsRuntimes) != 1 {
 		t.Fatalf("screen=%q runtimes=%v err=%v", m.currentScreen, m.wsRuntimes, m.wsErr)
 	}
-	if v := m.View(); !strings.Contains(v, "mac") || !strings.Contains(v, "[online]") {
+	if v := m.renderString(); !strings.Contains(v, "mac") || !strings.Contains(v, "[online]") {
 		t.Errorf("list view missing runtime:\n%s", v)
 	}
 	m = wsGo(t, m, "enter")
 	if m.wsMode != wsRuntimeDetail || m.wsRuntime.ID != "r1" || len(m.rtUsage) != 1 || m.rtLimits == nil {
 		t.Fatalf("detail mode=%v runtime=%+v usage=%v limits=%v", m.wsMode, m.wsRuntime, m.rtUsage, m.rtLimits)
 	}
-	if v := m.View(); !strings.Contains(v, "Usage (30 days): 10 input") || !strings.Contains(v, "Rate limits (pro)") {
+	if v := m.renderString(); !strings.Contains(v, "Usage (30 days): 10 input") || !strings.Contains(v, "Rate limits (pro)") {
 		t.Errorf("detail view missing usage/limits:\n%s", v)
 	}
 	// Strict delete 409 -> unbind confirm listing agents.
@@ -64,7 +64,7 @@ func TestRuntimesListDetailDeleteUnbind(t *testing.T) {
 	if m.wsMode != wsRuntimeConfirm || m.rtConfirm != "unbind" || len(m.rtConflictIDs) != 2 {
 		t.Fatalf("after 409 mode=%v action=%q ids=%v", m.wsMode, m.rtConfirm, m.rtConflictIDs)
 	}
-	if v := m.View(); !strings.Contains(v, "Alpha") || !strings.Contains(v, "unbind") {
+	if v := m.renderString(); !strings.Contains(v, "Alpha") || !strings.Contains(v, "unbind") {
 		t.Errorf("unbind confirm view:\n%s", v)
 	}
 	m = wsGo(t, m, "y")
@@ -111,7 +111,7 @@ func TestRuntimesListGolden(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			m := rtModelW(t, tc.width)
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/runtimes-list-" + tc.name + ".txt"
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
@@ -142,7 +142,7 @@ func TestRuntimesProfilesPricingGuide(t *testing.T) {
 	if m.wsMode != wsRuntimeProfiles || len(m.rtProfiles) != 1 {
 		t.Fatalf("profiles mode=%v profiles=%v err=%v", m.wsMode, m.rtProfiles, m.rtProfilesErr)
 	}
-	if v := m.View(); !strings.Contains(v, "Dev") || !strings.Contains(v, "claude --fast") || !strings.Contains(v, "Built-in targets") {
+	if v := m.renderString(); !strings.Contains(v, "Dev") || !strings.Contains(v, "claude --fast") || !strings.Contains(v, "Built-in targets") {
 		t.Errorf("profiles view:\n%s", v)
 	}
 	m = wsGo(t, m, "esc")
@@ -152,18 +152,18 @@ func TestRuntimesProfilesPricingGuide(t *testing.T) {
 	// esc reloads usage via mock; restore priced usage for pricing view.
 	m.rtUsage = []api.RuntimeUsage{{Date: "2026-12-25", Provider: "claude", Model: "opus", InputTokens: 10, OutputTokens: 20, TaskCount: 2, CostUSDTicks: &ticks}}
 	m = wsGo(t, m, "P")
-	if v := m.View(); m.wsMode != wsRuntimePricing || !strings.Contains(v, "claude/opus") || !strings.Contains(v, "$2.5000") {
+	if v := m.renderString(); m.wsMode != wsRuntimePricing || !strings.Contains(v, "claude/opus") || !strings.Contains(v, "$2.5000") {
 		t.Fatalf("pricing mode=%v view:\n%s", m.wsMode, v)
 	}
 	m = wsGo(t, m, "esc")
 	m = wsGo(t, m, "g")
-	if v := m.View(); m.wsMode != wsRuntimeGuide || !strings.Contains(v, "multica daemon restart") || !strings.Contains(v, "profile: default") {
+	if v := m.renderString(); m.wsMode != wsRuntimeGuide || !strings.Contains(v, "multica daemon restart") || !strings.Contains(v, "profile: default") {
 		t.Fatalf("guide mode=%v view:\n%s", m.wsMode, v)
 	}
 	// Cost chart appears on detail.
 	m = wsGo(t, m, "esc")
 	m.rtUsage = []api.RuntimeUsage{{Date: "2026-12-25", Provider: "claude", Model: "opus", InputTokens: 10, OutputTokens: 20, TaskCount: 2, CostUSDTicks: &ticks}}
-	if v := m.View(); !strings.Contains(v, "Daily cost") {
+	if v := m.renderString(); !strings.Contains(v, "Daily cost") {
 		t.Errorf("detail missing cost chart:\n%s", v)
 	}
 }

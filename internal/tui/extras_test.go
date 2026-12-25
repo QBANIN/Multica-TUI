@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/QBANIN/multicatui/internal/api"
 )
 
@@ -85,8 +83,8 @@ func TestExtrasViewsAndWorkflows(t *testing.T) {
 	if m2.view != viewExtras || len(m2.exViews) != 1 {
 		t.Fatalf("views: view=%v n=%d err=%v", m2.view, len(m2.exViews), m2.exErr)
 	}
-	if !strings.Contains(m2.View(), "Mine") {
-		t.Fatalf("views body:\n%s", m2.View())
+	if !strings.Contains(m2.renderString(), "Mine") {
+		t.Fatalf("views body:\n%s", m2.renderString())
 	}
 	m3, cmd := m.openExtras(exWorkflows)
 	m3 = apply(m3, cmd())
@@ -118,7 +116,7 @@ func TestExtrasDeliverablesAndExport(t *testing.T) {
 	if _, err := os.Stat("issues.csv"); err != nil {
 		t.Fatalf("export: %v notice=%q", err, m3.notice)
 	}
-	_ = tea.KeyMsg{}
+	_ = keyMsg{}
 }
 
 func TestExtrasEscReturnsToDetail(t *testing.T) {
@@ -278,7 +276,7 @@ func TestExtrasQoder(t *testing.T) {
 	if m.exView != "qoder" || !m.exQoder.Configured {
 		t.Fatalf("qoder open: view=%q %+v", m.exView, m.exQoder)
 	}
-	if v := m.View(); !strings.Contains(v, "QODER") {
+	if v := m.renderString(); !strings.Contains(v, "QODER") {
 		t.Fatalf("qoder view:\n%s", v)
 	}
 	m = exKey(t, m, "s") // edit mode: typing, no save
@@ -352,5 +350,5 @@ func TestExtrasSquadExport(t *testing.T) {
 	if !strings.Contains(m.exNotice, "Exported to") {
 		t.Fatalf("export: %q err=%v", m.exNotice, m.exErr)
 	}
-	_ = tea.KeyMsg{}
+	_ = keyMsg{}
 }

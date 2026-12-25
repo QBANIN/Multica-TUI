@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -72,7 +72,7 @@ func TestDocsTreeAndDetail(t *testing.T) {
 	if len(m.wsDocFolders) != 1 || len(m.wsDocs) != 2 {
 		t.Fatalf("tree: folders=%d docs=%d err=%v", len(m.wsDocFolders), len(m.wsDocs), m.wsErr)
 	}
-	if v := m.View(); !strings.Contains(v, "Guides") || !strings.Contains(v, "Getting started") {
+	if v := m.renderString(); !strings.Contains(v, "Guides") || !strings.Contains(v, "Getting started") {
 		t.Errorf("tree view missing:\n%s", v)
 	}
 	m = wsGo(t, m, "j")
@@ -80,7 +80,7 @@ func TestDocsTreeAndDetail(t *testing.T) {
 	if m.wsMode != wsDocDetail || m.wsDoc.Title != "Getting started" {
 		t.Fatalf("detail: mode=%v doc=%+v", m.wsMode, m.wsDoc)
 	}
-	if v := m.View(); !strings.Contains(v, "# Hello") {
+	if v := m.renderString(); !strings.Contains(v, "# Hello") {
 		t.Errorf("detail view missing content:\n%s", v)
 	}
 }
@@ -185,7 +185,7 @@ func TestLoomWSGoldenDocs(t *testing.T) {
 			m2, cmd := m.gotoScreen(ScreenDocs)
 			m = drain(t, m2, cmd)
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/docs-list-" + tc.name + ".txt"
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {

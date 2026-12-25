@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -37,7 +37,7 @@ func (m Model) settingsWorkspaceKey(key string) (Model, tea.Cmd, bool) {
 	return m, nil, true
 }
 
-func (m Model) settingsWorkspaceFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) settingsWorkspaceFormKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	if m.settingsLoading {
 		return m, nil, true

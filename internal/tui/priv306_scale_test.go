@@ -2,10 +2,8 @@ package tui
 
 import (
 	"fmt"
-	"time"
 	"testing"
-
-	tea "github.com/charmbracelet/bubbletea"
+	"time"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -24,12 +22,12 @@ func TestPriv306AgentsViewScale(t *testing.T) {
 	// Feed through applyWSLoaded: the returned Model keeps the
 	// aggregates, so timed renders don't rebuild them per View copy.
 	m, _ = m.applyWSLoaded(wsLoadedMsg{screen: ScreenAgents, agents: agents, runs: runs})
-	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m2, _ := m.Update(keyMsg{s: "down"})
 	m = m2.(Model)
-	_ = m.View() // warm
+	_ = m.renderString() // warm
 	start := time.Now()
 	for i := 0; i < 3; i++ {
-		_ = m.View()
+		_ = m.renderString()
 	}
 	if d := time.Since(start); d > 300*time.Millisecond {
 		t.Fatalf("Agents View too slow: %v for 3 renders (200 agents x 100000 runs); per-row O(len(runs)) scans regressed", d)
