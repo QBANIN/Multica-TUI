@@ -108,7 +108,8 @@ func wsGo(t *testing.T, m Model, key string) Model {
 }
 
 func TestAgentsListAndDetail(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "5")
+	m := wsGo(t, wsModel(t, 120), "5")	t.Setenv("MULTICATUI_ICONS", "unicode") // icons must not follow NO_COLOR/TERM
+	m := wsGo(t, wsModel(t, 120), "6")
 	if m.currentScreen != ScreenAgents || len(m.wsAgents) != 2 {
 		t.Fatalf("agents: screen=%q n=%d err=%v", m.currentScreen, len(m.wsAgents), m.wsErr)
 	}
@@ -367,7 +368,8 @@ func TestCursorRestoreNonzero(t *testing.T) {
 }
 
 func TestWorkspaceNOColor(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "5")
+	m := wsGo(t, wsModel(t, 120), "5")	t.Setenv("MULTICATUI_ICONS", "unicode") // NO_COLOR drops colour only, icons stay unicode
+	m := wsGo(t, wsModel(t, 120), "6")
 	m.dumb = true
 	v := m.renderString()
 	for _, want := range []string{"Alpha", "[online]"} {
