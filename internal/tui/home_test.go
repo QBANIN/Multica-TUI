@@ -202,3 +202,21 @@ func TestHomeStates(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+func TestHomeStatsLayoutByWidth(t *testing.T) {
+	// Spec §2: >=120 three fields, 80-119 two rows (2+1), <80 one per row.
+	m := wsModel(t, 80)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	lines := m.homeBodyLines(67, 20) // content width at 80 cols
+	if strings.Contains(lines[1], "Aktywne runy") {
+		t.Errorf("80: third field should wrap to second row:\n%v", lines[:4])
+	}
+	if !strings.Contains(lines[3], "Aktywne runy") {
+		t.Errorf("80: expected wrapped field on row 3:\n%v", lines[:4])
+	}
+	lines = m.homeBodyLines(36, 20) // content width at 40 cols
+	if strings.Contains(lines[1], "Agenci online") || strings.Contains(lines[2], "Agenci online") {
+		t.Errorf("40: fields should be stacked one per row:\n%v", lines[:6])
+	}
+}

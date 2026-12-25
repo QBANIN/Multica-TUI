@@ -1,15 +1,17 @@
 multicatui — Home · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ WIDOKI │ ┌─ Statystyki ────────────────────────────────────────────────────┐ │
-│ 1 ▸Ho  │ │ Moje issue           Agenci online        Aktywne runy          │ │
-│ 2  Is  │ │ 3                    —                    —                     │ │
-│ 3  In  │ └─────────────────────────────────────────────────────────────────┘ │
-│ 4  Ch  │                                                                     │
-│ 5  Ag  │ ┌─ Moje issue (3) ────────────────────────────────────────────────┐ │
-│ 6  Sq  │ │ ▌ PRIV-1 First issue [todo]                                     │ │
-│ 7  Ru  │ │   PRIV-2 Second issue [in_progress]                             │ │
-│ 8  Pr  │ │   PRIV-3 Third issue [done]                                     │ │
-│ 9  Cf  │ │ Enter: otwórz · n: nowe                                         │ │
+│ 1 ▸Ho  │ │ Moje issue                      Agenci online                   │ │
+│ 2  Is  │ │ 3                               —                               │ │
+│ 3  In  │ │ Aktywne runy                                                    │ │
+│ 4  Ch  │ │ —                                                               │ │
+│ 5  Ag  │ └─────────────────────────────────────────────────────────────────┘ │
+│ 6  Sq  │                                                                     │
+│ 7  Ru  │ ┌─ Moje issue (3) ────────────────────────────────────────────────┐ │
+│ 8  Pr  │ │ ▌ PRIV-1 First issue [todo]                                     │ │
+│ 9  Cf  │ │   PRIV-2 Second issue [in_progress]                             │ │
+│        │ │   PRIV-3 Third issue [done]                                     │ │
+│        │ │ Enter: otwórz · n: nowe                                         │ │
 │        │ └─────────────────────────────────────────────────────────────────┘ │
 │        │                                                                     │
 │        │ ┌─ Agenci ────────────────────────────────────────────────────────┐ │
@@ -18,7 +20,5 @@ multicatui — Home · host: https://api.multica.ai · status: online
 │        │ └─────────────────────────────────────────────────────────────────┘ │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 1–9 widoki · Tab: rail ↔ treść · Enter otwórz · n nowe · r odśwież · Ctrl+W wor…
-
-
 
 

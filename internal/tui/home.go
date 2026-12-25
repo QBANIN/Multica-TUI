@@ -52,8 +52,11 @@ func (m Model) homeBodyLines(width, height int) []string {
 		runsVal = fmt.Sprintf("%d", active)
 	}
 	var errLine string
-	if m.wsErr != nil && m.wsFetched {
-		errLine = "Błąd: " + m.wsErr.Error() + " · r spróbuj ponownie · stare dane"
+	if m.wsErr != nil {
+		errLine = "Błąd: " + m.wsErr.Error() + " · r spróbuj ponownie"
+		if m.wsFetched {
+			errLine += " · stare dane"
+		}
 	}
 	lines := m.statsCard(width, []struct{ label, value string }{
 		{"Moje issue", issuesVal}, {"Agenci online", agentsVal}, {"Aktywne runy", runsVal},
@@ -91,10 +94,10 @@ func cardFrame(w int, title string, rows []string) []string {
 
 func (m Model) statsCard(width int, fields []struct{ label, value string }, errLine string) []string {
 	cols := 3
-	if width < 60 {
+	if width < 75 {
 		cols = 2
 	}
-	if width < 34 {
+	if width < 50 {
 		cols = 1
 	}
 	colW := max(8, (width-2)/cols)
@@ -167,8 +170,12 @@ func (m Model) homeAgentsCard(width int, total int) []string {
 			rows = append(rows, fmt.Sprintf("%s %s [%s] · %d aktywnych runów", g, a.Name, a.StatusText(), m.wsActiveRunsForAgent(a.ID)))
 		}
 	}
-	if m.wsErr != nil && m.wsFetched {
-		rows = append(rows, "Błąd: "+m.wsErr.Error()+" · r spróbuj ponownie · stare dane")
+	if m.wsErr != nil {
+		row := "Błąd: " + m.wsErr.Error() + " · r spróbuj ponownie"
+		if m.wsFetched {
+			row += " · stare dane"
+		}
+		rows = append(rows, row)
 	}
 	rows = append(rows, "r: odśwież")
 	return cardFrame(width, "Agenci", rows)

@@ -428,6 +428,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.err = nil
 		m.cursor, m.offset = 0, 0
+		if m.homeCursor >= len(m.issues) {
+			m.homeCursor = max(0, len(m.issues)-1)
+		}
 		return m, nil
 	case detailLoadedMsg:
 		return m.applyDetailLoaded(msg)
@@ -778,7 +781,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 				if m.homeRailCursor < len(railScreens)-1 {
 					m.homeRailCursor++
 				}
-			} else if m.homeCursor < len(m.issues)-1 {
+			} else if m.homeCursor < min(len(m.issues), 3)-1 {
 				m.homeCursor++
 			}
 			return m, nil
@@ -800,7 +803,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			if m.homeRail {
 				m.homeRailCursor = len(railScreens) - 1
 			} else if len(m.issues) > 0 {
-				m.homeCursor = len(m.issues) - 1
+				m.homeCursor = min(len(m.issues), 3) - 1
 			}
 			return m, nil
 		}

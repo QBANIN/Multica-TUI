@@ -2,8 +2,10 @@ multicatui — Home · host: https://api.m…
 Work│Issues│Detail│My issues│Inbox│Chat
 ╭──────────────────────────────────────╮
 │ ┌─ Statystyki ─────────────────────┐ │
-│ │ Moje issue       Agenci online   │ │
-│ │ 3                —               │ │
+│ │ Moje issue                       │ │
+│ │ 3                                │ │
+│ │ Agenci online                    │ │
+│ │ —                                │ │
 │ │ Aktywne runy                     │ │
 │ │ —                                │ │
 │ └──────────────────────────────────┘ │
@@ -14,7 +16,5 @@ Work│Issues│Detail│My issues│Inbox│Chat
 │ │   PRIV-3 Third i… [done]         │ │
 │ │ Enter: otwórz · n: nowe          │ │
 │ └──────────────────────────────────┘ │
-│                                      │
-│ ┌─ Agenci ─────────────────────────┐ │
 ╰──────────────────────────────────────╯
 1–9 widoki · Enter · n nowe · ? pomoc ·…
