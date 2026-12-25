@@ -83,6 +83,7 @@ func newRootCmdWithFactory(factory clientFactory) *cobra.Command {
 			fmt.Fprintln(cmd.OutOrStdout(), version.Info())
 		},
 	})
+	root.AddCommand(cliCmd()...)
 
 	for _, c := range crudCommands(f, factory) {
 		root.AddCommand(c)
