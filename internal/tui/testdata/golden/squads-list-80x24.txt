@@ -1,24 +1,24 @@
 multicatui — Squads · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│  W│ > SQUADS · 1                                                             │
-│  I│ ▌  S Squad One  desc  1 members                                          │
-│  D│                                                                          │
-│  M│                                                                          │
-│  I│                                                                          │
-│  C│                                                                          │
-│  A│                                                                          │
-│ ▸S│                                                                          │
-│  R│                                                                          │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
+│  Ho│ > SQUADS · 1                                                            │
+│  Is│ ▌  S Squad One  desc  1 members                                         │
+│  In│                                                                         │
+│  Ch│                                                                         │
+│  Ag│                                                                         │
+│ ▸Sq│                                                                         │
+│  Ru│                                                                         │
+│  Pr│                                                                         │
+│  Cf│                                                                         │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ j/k move · Enter open · / search · r refresh · ? help · q

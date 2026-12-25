@@ -279,12 +279,19 @@ func (m Model) helpLines() []string {
 		"",
 		"Screens (Tab / Shift+Tab cycle all; digits jump to 1-9 only):",
 	)
-	for i, s := range RegisteredScreens() {
-		label := s.Title
-		if i >= 9 {
-			label += " (Tab only)"
+	for i, id := range railScreens {
+		lines = append(lines, "  "+keyLabel(fmt.Sprint(i+1), nil)+" "+screenTitle(id))
+	}
+	for _, s := range RegisteredScreens() {
+		inRail := false
+		for _, id := range railScreens {
+			if s.ID == id {
+				inRail = true
+			}
 		}
-		lines = append(lines, "  "+keyLabel(fmt.Sprint(i+1), nil)+" "+label)
+		if !inRail {
+			lines = append(lines, "  "+keyLabel("", nil)+" "+s.Title+" (Tab only)")
+		}
 	}
 	lines = append(lines, "")
 	lines = append(lines, "Status values (exactly as returned by the API):")

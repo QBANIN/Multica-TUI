@@ -1,16 +1,16 @@
 multicatui — Home · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ ▸W│ > Home · https://api.multica.ai                                          │
-│  I│ My issues: 3 · Agents online: 0/0 · Active runs: 0                       │
-│  D│                                                                          │
-│  M│ > My issues                                                              │
-│  I│ ▌ PRIV-1 First issue [todo]                                              │
-│  C│   PRIV-2 Second issue [in_progress]                                      │
-│  A│   PRIV-3 Third issue [done]                                              │
-│  S│                                                                          │
-│  R│ > Agents                                                                 │
-│    │                                                                         │
-│    │ Agents: loading…                                                        │
+│ ▸Ho│ > Home · https://api.multica.ai                                         │
+│  Is│ My issues: 3 · Agents online: 0/0 · Active runs: 0                      │
+│  In│                                                                         │
+│  Ch│ > My issues                                                             │
+│  Ag│ ▌ PRIV-1 First issue [todo]                                             │
+│  Sq│   PRIV-2 Second issue [in_progress]                                     │
+│  Ru│   PRIV-3 Third issue [done]                                             │
+│  Pr│                                                                         │
+│  Cf│ > Agents                                                                │
+│     │                                                                        │
+│     │ Agents: loading…                                                       │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit
 

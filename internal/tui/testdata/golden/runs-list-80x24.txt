@@ -1,24 +1,24 @@
-multicatui — Squads · host: https://api.multica.ai · status: loading
+multicatui — Runs · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│  W│ > SQUADS · 1                                                             │
-│  I│ ▌  S Squad One  desc  1 members                                          │
-│  D│                                                                          │
-│  M│                                                                          │
-│  I│                                                                          │
-│  C│                                                                          │
-│  A│                                                                          │
-│ ▸S│                                                                          │
-│  R│                                                                          │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
+│  Ho│ > RUNS · 2                                                              │
+│  Is│ ▌  > r1  a1                                                [ip] running │
+│  In│   > r2  a1                                       [failed] failed  1m30s │
+│  Ch│                                                                         │
+│  Ag│                                                                         │
+│  Sq│                                                                         │
+│ ▸Ru│                                                                         │
+│  Pr│                                                                         │
+│  Cf│                                                                         │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter open · / search · r refresh · ? help · q
+↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q

@@ -623,6 +623,9 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 		m.wsMode, m.wsTab, m.wsScroll = wsList, 0, 0
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
 		m.wsDetailErr = nil
+		if m.currentScreen == ScreenRuns {
+			return m, tea.Tick(5*time.Second, func(time.Time) tea.Msg { return runsTickMsg{} })
+		}
 		return m, nil
 	case wsChatHistory:
 		m.wsMode = wsList

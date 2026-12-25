@@ -95,7 +95,7 @@ func wsGo(t *testing.T, m Model, key string) Model {
 }
 
 func TestAgentsListAndDetail(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "7")
+	m := wsGo(t, wsModel(t, 120), "5")
 	if m.currentScreen != ScreenAgents || len(m.wsAgents) != 2 {
 		t.Fatalf("agents: screen=%q n=%d err=%v", m.currentScreen, len(m.wsAgents), m.wsErr)
 	}
@@ -127,7 +127,7 @@ func TestAgentsListAndDetail(t *testing.T) {
 }
 
 func TestAgentsFilterAndSearch(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "7")
+	m := wsGo(t, wsModel(t, 120), "5")
 	m, _ = send(t, m, "f")
 	m, _ = send(t, m, "down") // online
 	m, _ = send(t, m, "enter")
@@ -149,7 +149,7 @@ func TestAgentsFilterAndSearch(t *testing.T) {
 }
 
 func TestSquadsDetailLeaderAndRuns(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "8")
+	m := wsGo(t, wsModel(t, 120), "6")
 	m = wsGo(t, m, "enter")
 	if m.wsMode != wsSquadDetail || m.wsSquad.Name != "Squad One" {
 		t.Fatalf("squad detail: mode=%v %+v", m.wsMode, m.wsSquad)
@@ -168,7 +168,7 @@ func TestSquadsDetailLeaderAndRuns(t *testing.T) {
 }
 
 func TestRunsListFilterAndDetail(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "9")
+	m := wsGo(t, wsModel(t, 120), "7")
 	if m.currentScreen != ScreenRuns || len(m.wsRuns) != 2 {
 		t.Fatalf("runs: %q %d", m.currentScreen, len(m.wsRuns))
 	}
@@ -197,7 +197,7 @@ func TestRunsListFilterAndDetail(t *testing.T) {
 }
 
 func TestChatHistoryComposerConfirm(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "6")
+	m := wsGo(t, wsModel(t, 120), "4")
 	m = wsGo(t, m, "enter")
 	if m.wsMode != wsChatHistory || len(m.wsMessages) != 1 {
 		t.Fatalf("chat history: mode=%v msgs=%v", m.wsMode, m.wsMessages)
@@ -234,7 +234,7 @@ func TestChatHistoryComposerConfirm(t *testing.T) {
 }
 
 func TestChatEmptyAndNarrow(t *testing.T) {
-	m := wsGo(t, wsModel(t, 40), "6")
+	m := wsGo(t, wsModel(t, 40), "4")
 	if !strings.Contains(m.View(), "Run chat") {
 		t.Errorf("40-col chat list:\n%s", m.View())
 	}
@@ -251,7 +251,7 @@ func TestChatEmptyAndNarrow(t *testing.T) {
 }
 
 func TestChatDiscardDirty(t *testing.T) {
-	m := wsGo(t, wsModel(t, 80), "6")
+	m := wsGo(t, wsModel(t, 80), "4")
 	m = wsGo(t, m, "enter")
 	m, _ = send(t, m, "c")
 	m.wsComposer.SetValue("draft")
@@ -268,21 +268,21 @@ func TestChatDiscardDirty(t *testing.T) {
 func TestWorkspaceErrorAndEmpty(t *testing.T) {
 	m := wsModel(t, 120)
 	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) { return nil, errors.New("boom") }
-	m = wsGo(t, m, "7")
+	m = wsGo(t, m, "5")
 	if !strings.Contains(m.View(), "agents unavailable — press r to retry.") {
 		t.Errorf("error view:\n%s", m.View())
 	}
 	m = wsModel(t, 120)
 	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) { return []api.Agent{}, nil }
 	m.wsRunsFn = func(context.Context) ([]api.Run, error) { return []api.Run{}, nil }
-	m = wsGo(t, m, "7")
+	m = wsGo(t, m, "5")
 	if !strings.Contains(m.View(), "No agents yet.") {
 		t.Errorf("empty view:\n%s", m.View())
 	}
 }
 
 func TestWorkspaceHelpSections(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "9")
+	m := wsGo(t, wsModel(t, 120), "7")
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 60})
 	m, _ = send(t, m, "?")
 	v := m.View()
@@ -316,7 +316,7 @@ func TestChatOpensAtBottom(t *testing.T) {
 		}
 		return out, nil
 	}
-	m = wsGo(t, m, "6")
+	m = wsGo(t, m, "4")
 	m = wsGo(t, m, "enter")
 	if m.wsMaxScroll() == 0 || m.wsScroll != m.wsMaxScroll() {
 		t.Fatalf("chat open: scroll=%d max=%d", m.wsScroll, m.wsMaxScroll())
@@ -324,7 +324,7 @@ func TestChatOpensAtBottom(t *testing.T) {
 }
 
 func TestAgentDetailDoesNotClobberSnapshot(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "7")
+	m := wsGo(t, wsModel(t, 120), "5")
 	m = wsGo(t, m, "enter") // agent detail
 	if len(m.wsRuns) != 2 {
 		t.Fatalf("global snapshot clobbered: %d runs", len(m.wsRuns))
@@ -336,7 +336,7 @@ func TestAgentDetailDoesNotClobberSnapshot(t *testing.T) {
 }
 
 func TestCursorRestoreNonzero(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "7")
+	m := wsGo(t, wsModel(t, 120), "5")
 	m, _ = send(t, m, "j")
 	m = wsGo(t, m, "enter")
 	m, _ = send(t, m, "esc")
@@ -346,7 +346,7 @@ func TestCursorRestoreNonzero(t *testing.T) {
 }
 
 func TestWorkspaceNOColor(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "7")
+	m := wsGo(t, wsModel(t, 120), "5")
 	m.dumb = true
 	v := m.View()
 	for _, want := range []string{"Alpha", "[online]"} {

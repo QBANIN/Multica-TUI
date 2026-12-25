@@ -281,6 +281,10 @@ func (m Model) rootView() string {
 			lines = append(lines, singleLine(sanitizeLine(l), lineRole(l)))
 		}
 	}
+	// PRIV-200 §4: do not pad content with trailing empty rows.
+	for len(lines) > 0 && len(lines[len(lines)-1].Segs) == 1 && lines[len(lines)-1].Segs[0].Text == "" {
+		lines = lines[:len(lines)-1]
+	}
 	if extra := m.multiFooter(); extra != "" {
 		footer += extra
 	}

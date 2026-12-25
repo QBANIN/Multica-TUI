@@ -17,7 +17,7 @@ func detailViewAt(t *testing.T, width, height int) (string, Model) {
 
 func chatModelAt(t *testing.T, width, height int) Model {
 	t.Helper()
-	m := wsGo(t, wsModel(t, width), "6")
+	m := wsGo(t, wsModel(t, width), "4")
 	m = wsGo(t, m, "enter")
 	if m.wsMode != wsChatHistory {
 		t.Fatalf("chat mode=%v, want wsChatHistory", m.wsMode)
@@ -149,7 +149,7 @@ func TestLoomChatPersistentSurface(t *testing.T) {
 }
 
 func TestLoomWSDetailPersistentSurface(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "7")
+	m := wsGo(t, wsModel(t, 120), "5")
 	m = wsGo(t, m, "enter")
 	if m.wsMode != wsAgentDetail {
 		t.Fatalf("mode=%v, want wsAgentDetail", m.wsMode)
@@ -174,9 +174,12 @@ func TestLoomDetailGolden(t *testing.T) {
 		name          string
 		width, height int
 	}{
-		{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35},
+		{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35}, {"80x24-dumb", 80, 24},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if strings.HasSuffix(tc.name, "-dumb") {
+				t.Setenv("TERM", "dumb")
+			}
 			v, _ := detailViewAt(t, tc.width, tc.height)
 			got := strings.TrimPrefix(stripANSIForTest(v), "\x1b[2J\x1b[H")
 			path := "testdata/golden/detail-" + tc.name + ".txt"
@@ -202,9 +205,12 @@ func TestLoomChatGolden(t *testing.T) {
 		name          string
 		width, height int
 	}{
-		{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35},
+		{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35}, {"80x24-dumb", 80, 24},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if strings.HasSuffix(tc.name, "-dumb") {
+				t.Setenv("TERM", "dumb")
+			}
 			m := chatModelAt(t, tc.width, tc.height)
 			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/chat-" + tc.name + ".txt"

@@ -714,6 +714,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 	case matches(Keys.Enter, key):
 		if m.currentScreen == ScreenHome {
+			if m.homeCursor < len(m.issues) {
+				m2, cmd := m.openDetail(m.issues[m.homeCursor])
+				m2.backStack = append(m2.backStack, ScreenHome)
+				return m2, cmd
+			}
 			return m.gotoScreen(ScreenIssues)
 		}
 		if filtered := m.filtered(); len(filtered) > 0 {
@@ -722,8 +727,20 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m2, cmd
 		}
 	case matches(Keys.Up, key):
+		if m.currentScreen == ScreenHome {
+			if m.homeCursor > 0 {
+				m.homeCursor--
+			}
+			return m, nil
+		}
 		m.move(-1)
 	case matches(Keys.Down, key):
+		if m.currentScreen == ScreenHome {
+			if m.homeCursor < len(m.issues)-1 {
+				m.homeCursor++
+			}
+			return m, nil
+		}
 		m.move(1)
 	case matches(Keys.Top, key):
 		m.cursor, m.notice = 0, ""
@@ -812,12 +829,11 @@ func (m Model) gotoScreen(id ScreenID) (Model, tea.Cmd) {
 }
 
 func (m Model) switchByNumber(n int) (Model, tea.Cmd) {
-	screens := RegisteredScreens()
-	if n < 1 || n > len(screens) {
+	if n < 1 || n > len(railScreens) {
 		m.notice = fmt.Sprintf("No screen %d", n)
 		return m, nil
 	}
-	return m.gotoScreen(screens[n-1].ID)
+	return m.gotoScreen(railScreens[n-1])
 }
 
 func (m Model) switchRelative(delta int) (Model, tea.Cmd) {
@@ -1627,6 +1643,21 @@ func (m Model) renderHeader(width int) string {
 	}
 	if active := m.activeFilterText(); active != "" && m.view == viewList && m.currentScreen == ScreenIssues {
 		line += " · Filters: " + active + fmt.Sprintf(" (%d)", len(m.filtered()))
+	}
+	if m.view == viewList && m.currentScreen == ScreenRuns {
+		if m.wsStatusFilter != "" || m.wsSearch != "" {
+			chip := ""
+			if m.wsStatusFilter != "" {
+				chip = "status:" + m.wsStatusFilter
+			}
+			if m.wsSearch != "" {
+				if chip != "" {
+					chip += ","
+				}
+				chip += fmt.Sprintf("search:%q", m.wsSearch)
+			}
+			line += " · Filters: " + chip
+		}
 	}
 	return m.st.header.Render(truncateRunes(line, width))
 }

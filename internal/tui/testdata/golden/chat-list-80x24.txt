@@ -1,24 +1,24 @@
-multicatui — Inbox · host: https://api.multica.ai · status: loading
+multicatui — Chat · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│  W│ Not yet available: Inbox.                                                │
-│  I│ This screen arrives in PRIV-113 (M6).                                    │
-│  D│ Press 1-9 or Tab to switch screens · b to go back.                       │
+│  Ho│ > CHAT · 2                                                              │
+│  Is│ ▌  Run chat                                                             │
+│  In│   Plain chat                                                            │
+│ ▸Ch│                                                                         │
+│  Ag│                                                                         │
+│  Sq│                                                                         │
+│  Ru│                                                                         │
+│  Pr│                                                                         │
+│  Cf│                                                                         │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-1-9/Tab switch · b/B back/fwd · ? help · q quit
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+↑/↓ j/k move · Enter open · / search · r refresh · ? help · q

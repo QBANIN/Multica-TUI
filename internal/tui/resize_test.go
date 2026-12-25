@@ -123,7 +123,7 @@ func TestResizeSequenceConfig(t *testing.T) {
 }
 
 func TestResizeSequenceWSAgents(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "7")
+	m := wsGo(t, wsModel(t, 120), "5")
 	for _, sz := range resizeSeqSizes {
 		m = apply(m, tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
 		assertResizeFit(t, "ws-agents", m, sz[0], sz[1])

@@ -1,35 +1,35 @@
-multicatui — Inbox · host: https://api.multica.ai · status: loading
+multicatui — Chat · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   Home│ Not yet available: Inbox.                                                                                    │
-│   Issues│ This screen arrives in PRIV-113 (M6).                                                                      │
-│   Detail│ Press 1-9 or Tab to switch screens · b to go back.                                                         │
+│   Home│ > CHAT · 2                                                                                                   │
+│   Issues│ ▌  Run chat                                                                                                │
+│   Inbox│   Plain chat                                                                                                │
+│ ▸ Chat│                                                                                                              │
+│   Agents│                                                                                                            │
+│   Squads│                                                                                                            │
+│   Runs│                                                                                                              │
+│   Projects│                                                                                                          │
+│   Config│                                                                                                            │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-1-9/Tab switch · b/B back/fwd · ? help · q quit
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+↑/↓ j/k move · Enter open · / search · r refresh · ? help · q

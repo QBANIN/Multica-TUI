@@ -48,6 +48,38 @@ var registry = []screen{
 	{ID: ScreenConfig, Title: "Config", Short: "Config"},
 }
 
+// railScreens is the spec §2 rail order: digits 1-9 and the rail.
+var railScreens = []ScreenID{
+	ScreenHome, ScreenIssues, ScreenInbox, ScreenChat,
+	ScreenAgents, ScreenSquads, ScreenRuns, ScreenProjects, ScreenConfig,
+}
+
+// railCode is the 2-letter rail icon at 80-119 cols (spec §3).
+func railCode(id ScreenID) string {
+	switch id {
+	case ScreenHome:
+		return "Ho"
+	case ScreenIssues:
+		return "Is"
+	case ScreenInbox:
+		return "In"
+	case ScreenChat:
+		return "Ch"
+	case ScreenAgents:
+		return "Ag"
+	case ScreenSquads:
+		return "Sq"
+	case ScreenRuns:
+		return "Ru"
+	case ScreenProjects:
+		return "Pr"
+	case ScreenConfig:
+		return "Cf"
+	default:
+		return "??"
+	}
+}
+
 // RegisteredScreens returns the registered screens in registration order.
 func RegisteredScreens() []screen {
 	out := make([]screen, len(registry))

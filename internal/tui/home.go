@@ -3,8 +3,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"strings"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -64,7 +62,9 @@ func (m Model) homeBodyLines(width, height int) []string {
 		}
 	}
 	lines = append(lines, "", "> Agents", "")
-	if total == 0 {
+	if total == 0 && m.wsFetched {
+		lines = append(lines, "No agents yet. [r] retry")
+	} else if total == 0 {
 		lines = append(lines, "Agents: loading…")
 	} else {
 		for _, a := range m.wsAgents {
@@ -192,7 +192,7 @@ func railWidth(width int) int {
 	case width >= 120:
 		return 14
 	case width >= 80:
-		return 3
+		return 4
 	default:
 		return 0
 	}
@@ -204,16 +204,11 @@ func railLines(m Model, width int) []string {
 		return nil
 	}
 	var lines []string
-	for i, s := range registry {
-		if i >= 9 {
-			break
-		}
-		sel := m.currentScreen == s.ID
+	for _, id := range railScreens {
+		s, _ := screenByID(id)
+		sel := m.currentScreen == id
 		if w >= 14 {
-			label := s.Short
-			if label == "Work" {
-				label = "Home"
-			}
+			label := s.Title
 			prefix := "  "
 			if sel {
 				prefix = "▸ "
@@ -224,20 +219,8 @@ func railLines(m Model, width int) []string {
 			if sel {
 				ch = "▸"
 			}
-			lines = append(lines, fmt.Sprintf("%s%s│", ch, labelInitial(s.Short)))
+			lines = append(lines, fmt.Sprintf("%s%s│", ch, railCode(id)))
 		}
 	}
 	return lines
 }
-
-func labelInitial(s string) string {
-	r := []rune(s)
-	if len(r) == 0 {
-		return " "
-	}
-	return string(r[0])
-}
-
-var _ = context.Background
-var _ = time.Second
-var _ = strings.TrimSpace

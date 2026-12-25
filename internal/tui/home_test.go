@@ -29,8 +29,8 @@ func TestHomeInitialAndDigits(t *testing.T) {
 	}
 	m, _ = send(t, m, "1")
 	m, _ = send(t, m, "enter")
-	if m.currentScreen != ScreenIssues {
-		t.Fatalf("home Enter = %q, want issues", m.currentScreen)
+	if m.view != viewDetail || m.detailID != "1" {
+		t.Fatalf("home Enter = view %v id %q, want detail of first issue", m.view, m.detailID)
 	}
 }
 
@@ -129,7 +129,7 @@ func TestHomeGoldenDumb(t *testing.T) {
 }
 
 func TestRunsTickRefreshes(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "9")
+	m := wsGo(t, wsModel(t, 120), "7")
 	if m.currentScreen != ScreenRuns {
 		t.Fatalf("screen=%q", m.currentScreen)
 	}

@@ -1,24 +1,24 @@
 multicatui — Issues · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│  W│ > ISSUES · 3                                                             │
-│ ▸I│ ▌  PRIV-1  First issue                                       [todo] todo │
-│  D│   PRIV-2  Second issue                                  [ip] in_progress │
-│  M│   PRIV-3  Third issue                                        [done] done │
-│  I│                                                                          │
-│  C│                                                                          │
-│  A│                                                                          │
-│  S│                                                                          │
-│  R│                                                                          │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
-│    │                                                                         │
+│  Ho│ > ISSUES · 3                                                            │
+│ ▸Is│ ▌  PRIV-1  First issue                                      [todo] todo │
+│  In│   PRIV-2  Second issue                                 [ip] in_progress │
+│  Ch│   PRIV-3  Third issue                                       [done] done │
+│  Ag│                                                                         │
+│  Sq│                                                                         │
+│  Ru│                                                                         │
+│  Pr│                                                                         │
+│  Cf│                                                                         │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q
