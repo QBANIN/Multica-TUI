@@ -35,8 +35,8 @@ func TestPolishPaletteDistinct(t *testing.T) {
 			if got := rgbOf(p, "busy"); got != [3]uint32{0, 200, 200} {
 				t.Errorf("busy = %v, want #00C8C8", got)
 			}
-			if got := rgbOf(p, "attention"); got != [3]uint32{0xFF, 0xD7, 0} {
-				t.Errorf("attention = %v, want #FFD700", got)
+			if got := rgbOf(p, "attention"); got != [3]uint32{0xFF, 0xC4, 0x00} {
+				t.Errorf("attention = %v, want #FFC400", got)
 			}
 			if rgbOf(p, "shadow") == ([3]uint32{}) {
 				t.Error("shadow missing at TrueColor")

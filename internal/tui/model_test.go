@@ -120,7 +120,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 		"PRIV-1", "First issue", "user-1", "high", "todo",
 		"PRIV-2", "in_progress", "PRIV-3", "done",
 		"↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q",
-		">",
+		"▌",
 	} {
 		if !strings.Contains(v, want) {
 			t.Errorf("view missing %q\n%s", want, v)
@@ -372,7 +372,7 @@ func TestNoColorViewHasNoColorSequences(t *testing.T) {
 	if strings.Contains(v, "38;") || strings.Contains(v, "3m") {
 		t.Errorf("NO_COLOR view should have no color codes:\n%q", v)
 	}
-	if !strings.Contains(v, "PRIV-1") || !strings.Contains(v, "> ") {
+	if !strings.Contains(v, "PRIV-1") || !strings.Contains(v, "▌") {
 		t.Errorf("NO_COLOR view must keep text status and selection marker:\n%s", v)
 	}
 }

@@ -28,7 +28,7 @@ func polishRole(name string) string {
 	case "win-body-inactive":
 		return "mute"
 	case "scroll-thumb":
-		return "accent"
+		return "dim" // spec §3: grey + weight, never purple
 	case "scroll-track", "track":
 		return loom.RoleTrack
 	case "composer":

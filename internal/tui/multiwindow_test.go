@@ -185,12 +185,28 @@ func TestChatRunlogSplit(t *testing.T) {
 	}
 }
 
+// dePurpleIssues covers every status hue (spec PRIV-179 §2) so the
+// split PNG measures >=5 hue families.
+func dePurpleIssues() []api.Issue {
+	return []api.Issue{
+		{ID: "1", Identifier: "PRIV-1", Title: "Backlog item", Status: "backlog", Priority: "low"},
+		{ID: "2", Identifier: "PRIV-2", Title: "Todo item", Status: "todo", Priority: "high"},
+		{ID: "3", Identifier: "PRIV-3", Title: "In progress item", Status: "in_progress", Priority: "urgent"},
+		{ID: "4", Identifier: "PRIV-4", Title: "In review item", Status: "in_review", Priority: "medium"},
+		{ID: "5", Identifier: "PRIV-5", Title: "Done item", Status: "done"},
+		{ID: "6", Identifier: "PRIV-6", Title: "Blocked item", Status: "blocked"},
+		{ID: "7", Identifier: "PRIV-7", Title: "Cancelled item", Status: "cancelled"},
+	}
+}
+
 func TestMultiWindowPNGs(t *testing.T) {
 	dir := os.Getenv("MULTICATUI_PNG_DIR")
 	if dir == "" {
 		t.Skip("set MULTICATUI_PNG_DIR to render PNGs")
 	}
+	// Screenshot protocol (PRIV-179 §6): truecolor, no NO_COLOR.
 	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("COLORTERM", "truecolor")
 	t.Setenv("NO_COLOR", "")
 	render := func(name string, m Model) {
 		t.Helper()
@@ -225,6 +241,7 @@ func TestMultiWindowPNGs(t *testing.T) {
 		}
 	}
 	m := multiModel(t, 120, 35)
+	m.issues = dePurpleIssues()
 	m, _ = mwSendKey(t, m, "\\")
 	m = apply(m, detailLoadedMsg{detail: sampleDetail()})
 	render("split.png", m)

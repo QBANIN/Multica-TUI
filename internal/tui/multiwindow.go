@@ -605,6 +605,9 @@ func (m Model) multiComposite() []rootLine {
 					rowRole = "accent-bright"
 				}
 				if i < len(lines) {
+					if win.kind == winList {
+						rowRole = lineRole(lines[i]) // status hue per row (spec §2)
+					}
 					drawStr(p.x+1, y, " "+padRight(truncateCells(stripANSI(lines[i]), innerW), innerW)+" ", rowRole)
 				} else {
 					draw(p.x+1, y, ' ', rowRole)
@@ -622,7 +625,7 @@ func (m Model) multiComposite() []rootLine {
 					for i := 0; i < innerH; i++ {
 						y := p.y + 1 + i
 						if i >= top && i < top+thumb {
-							draw(sx, y, '┃', "accent") // scroll-thumb
+							draw(sx, y, '┃', "dim") // scroll-thumb (spec §3: grey, not purple)
 						} else {
 							draw(sx, y, '│', "track") // scroll-track
 						}

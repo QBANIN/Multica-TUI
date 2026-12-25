@@ -15,7 +15,7 @@ import (
 // Per-screen loom surfaces only produce body lines; this persistent
 // *loom.Surface is the only thing View() renders. No string View
 // joining, no lipgloss, no loom.ASCII anywhere in the path.
-const rootDoc = `<tml version="1"><state>{"header": "", "tabs": [], "showTabs": false, "banner": "", "showBanner": false, "bannerRole": "warning", "lines": [], "footer": ""}</state><col gap="0"><text role="accent-bright" w="fill">{state.header}</text><row if="state.showTabs" gap="0"><text each="state.tabs" as="t" role="{t.role}">{t.text}</text></row><text if="state.showBanner" role="{state.bannerRole}" w="fill">{state.banner}</text><modal open="true"><col gap="0"><row each="state.lines" as="l" gap="0"><text each="l.segs" as="s" role="{s.role}">{s.text}</text></row></col></modal><text role="dim" w="fill">{state.footer}</text></col></tml>`
+const rootDoc = `<tml version="1"><state>{"header": "", "tabs": [], "showTabs": false, "banner": "", "showBanner": false, "bannerRole": "warning", "lines": [], "footer": ""}</state><col gap="0"><text role="fg" w="fill">{state.header}</text><row if="state.showTabs" gap="0"><text each="state.tabs" as="t" role="{t.role}">{t.text}</text></row><text if="state.showBanner" role="{state.bannerRole}" w="fill">{state.banner}</text><modal open="true"><col gap="0"><row each="state.lines" as="l" gap="0"><text each="l.segs" as="s" role="{s.role}">{s.text}</text></row></col></modal><text role="dim" w="fill">{state.footer}</text></col></tml>`
 
 type rootSeg struct {
 	Text string `json:"text"`
@@ -117,7 +117,17 @@ func (ls *rootSurface) sync(st rootState, width, height int) (string, bool) {
 // status, priority and errors are never plain fg.
 func lineRole(line string) string {
 	switch {
-	case strings.HasPrefix(line, "> ") || strings.HasPrefix(line, "▸ "):
+	case strings.HasPrefix(line, "> "):
+		// Selected row: status hue + ▌ bar (spec §2–§3), not purple.
+		if i := strings.Index(line, "["); i >= 0 {
+			if j := strings.Index(line[i:], "]"); j > 0 {
+				if r := statusRole(line[i+1 : i+j]); r != "dim" {
+					return r
+				}
+			}
+		}
+		return "accent"
+	case strings.HasPrefix(line, "▸ "):
 		return "accent"
 	case strings.Contains(line, "✓"), strings.Contains(line, "[done]"), strings.Contains(line, "[completed]"):
 		return "success"
@@ -132,7 +142,16 @@ func lineRole(line string) string {
 	case strings.Contains(line, "⊘"), strings.Contains(line, "[x]"):
 		return "mute"
 	case strings.Contains(line, "◌"), strings.Contains(line, "[bl]"):
-		return "dim"
+		return "series6" // backlog slate (spec §2)
+	case strings.Contains(line, "[backlog]"), strings.Contains(line, "[todo]"), strings.Contains(line, "[in_progress]"), strings.Contains(line, "[in_review]"), strings.Contains(line, "[done]"), strings.Contains(line, "[blocked]"), strings.Contains(line, "[cancelled]"):
+		// Multi-window plain rows: [status] bracket, not glyph.
+		if i := strings.Index(line, "["); i >= 0 {
+			if j := strings.Index(line[i:], "]"); j > 0 {
+				if r := statusRole(line[i+1 : i+j]); r != "dim" {
+					return r
+				}
+			}
+		}
 	case strings.Contains(line, "▲▲"), strings.Contains(line, "▲ urgent"), strings.Contains(line, "▲ high"), strings.Contains(line, "! "):
 		return "warning"
 	case strings.Contains(line, "▲ "), strings.Contains(line, "^ "):
@@ -195,7 +214,7 @@ func (m Model) rootView() string {
 			}
 			role := "dim"
 			if s.ID == m.currentScreen {
-				role = "accent"
+				role = "accent-bright" // active tab: sole purple in chrome
 			}
 			tabs = append(tabs, loomChromeTab{Text: seg, Role: role})
 		}
