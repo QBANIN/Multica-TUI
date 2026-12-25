@@ -175,6 +175,7 @@ func TestConfigGolden(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Hermetic: modal glyphs follow loom depth, not the shell env.
+			t.Setenv("DBUS_SESSION_BUS_ADDRESS", "")
 			if tc.dumb {
 				t.Setenv("NO_COLOR", "1")
 			} else {
