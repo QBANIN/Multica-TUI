@@ -26,7 +26,7 @@ func (m Model) planFieldLines(f planField, inner int) []string {
 	focused := m.plan.focus == f && m.plan.mode != planSubmitting
 	prefix := "· "
 	if focused {
-		prefix = planBar(m.dumb) + " "
+		prefix = "┃ "
 	}
 	labelStyle := m.st.label
 	if focused {
@@ -85,9 +85,9 @@ func (m Model) planFieldValue(f planField, w int) string {
 		}
 		return truncateRunes(strings.Split(m.plan.desc.Value(), "\n")[0], w)
 	case planStatus:
-		return planMarker(m.dumb) + " " + Statuses[m.plan.statusIdx]
+		return "▶ " + Statuses[m.plan.statusIdx]
 	case planPriority:
-		return planMarker(m.dumb) + " " + planPriorities[m.plan.prioIdx]
+		return "▶ " + planPriorities[m.plan.prioIdx]
 	}
 	return m.st.muted.Render("Unassigned —")
 }
@@ -137,14 +137,14 @@ func (m Model) planFieldBody(f planField, w int) []string {
 			list, idx = planPriorities, m.plan.prioIdx
 		}
 		if m.plan.focus != f || m.plan.mode != planEditing {
-			return []string{"  " + planMarker(m.dumb) + " " + list[idx]}
+			return []string{"  ▶ " + list[idx]}
 		}
 		// Focused picker: all options on one wrapped line, current marked + reversed.
 		parts := make([]string, len(list))
 		for i, v := range list {
 			seg := v
 			if i == idx {
-				seg = planMarker(m.dumb) + " " + v
+				seg = "▶ " + v
 			}
 			parts[i] = seg
 		}
@@ -165,7 +165,7 @@ func (m Model) planFieldBody(f planField, w int) []string {
 		}
 		// Reverse the current option only.
 		for i, l := range lines {
-			if strings.Contains(l, planMarker(m.dumb)+" "+list[idx]) {
+			if strings.Contains(l, "▶ "+list[idx]) {
 				lines[i] = m.st.selected.Render(l)
 			}
 		}

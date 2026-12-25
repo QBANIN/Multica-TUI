@@ -11,8 +11,8 @@ import (
 )
 
 // loomFormDoc is the one static document for config/plan forms
-// (PRIV-151): a loom <modal> frame (rounded in colour, ASCII at ASCII
-// depth) whose inner lines live in <state>.fields, so a state change is
+// (PRIV-151): a loom <modal> frame (Unicode at every depth; mono drops
+// colour only) whose inner lines live in <state>.fields, so a state change is
 // a Patch, never a TML rebuild + tml.Check + loom.New. sel comes from
 // the host focus, not from matching a bar glyph in the text.
 const loomFormDoc = `<tml version="1"><state>{"fields": []}</state><modal open="true"><col gap="0"><row each="state.fields" as="f" gap="0"><text if="f.sel" role="accent" w="fill">{f.text}</text><text if="!f.sel" w="fill">{f.text}</text></row></col></modal></tml>`
@@ -27,10 +27,10 @@ type loomFormLine struct {
 // Model is copied by Bubble Tea, so the holder is a pointer shared by
 // every copy; View patches/renders through it.
 type loomFormSurface struct {
-	surf        *loom.Surface
-	last        []loomFormLine
-	depth       loom.Depth
-	depthLocked bool // dumb host: keep ASCII regardless of env
+	surf  *loom.Surface
+	last  []loomFormLine
+	depth loom.Depth
+	mono  bool // NO_COLOR/TERM=dumb: Unicode, no colour
 }
 
 func newLoomFormSurface() *loomFormSurface {
@@ -42,7 +42,7 @@ func newLoomFormSurface() *loomFormSurface {
 	if err != nil {
 		return nil
 	}
-	return &loomFormSurface{surf: s, depth: loomDepth(os.LookupEnv)}
+	return &loomFormSurface{surf: s, depth: depthFor(os.LookupEnv), mono: monoFor(os.LookupEnv)}
 }
 
 // loomFormHolder is a pointer-shared holder for one form surface, so a
@@ -68,19 +68,6 @@ func (h *loomFormHolder) flushMouse(msg tea.MouseMsg, bodyTop int) {
 	}
 }
 
-// lockDumbDepthForm pins a form surface to ASCII when the host is dumb
-// (TERM=dumb / NO_COLOR styles), regardless of process env.
-func lockDumbDepthForm(ls *loomFormSurface, dumb bool) {
-	if !dumb || ls == nil || ls.depthLocked {
-		return
-	}
-	ls.depthLocked = true
-	if ls.depth != loom.ASCII {
-		ls.surf.SetPalette(loom.DefaultPalette(loom.ASCII))
-		ls.depth = loom.ASCII
-	}
-}
-
 // sync patches /fields only when the visible lines changed, then
 // renders. With no change, no Patch is issued. ok=false on any error
 // -> fallback.
@@ -95,11 +82,9 @@ func (ls *loomFormSurface) sync(lines []loomFormLine, width, height int) (string
 		}
 		ls.last = append([]loomFormLine(nil), lines...)
 	}
-	if !ls.depthLocked {
-		if depth := loomDepth(os.LookupEnv); depth != ls.depth {
-			ls.surf.SetPalette(loomPalette())
-			ls.depth = depth
-		}
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
+		ls.surf.SetPalette(loomPaletteFor(depth, mono))
+		ls.depth, ls.mono = depth, mono
 	}
 	return ls.surf.Render(width, height).Render(), true
 }
@@ -163,7 +148,6 @@ func (m Model) loomConfigBody(width, height int) string {
 	if ls == nil {
 		return fallback()
 	}
-	lockDumbDepthForm(ls, m.dumb)
 	if v, ok := ls.sync(formLines(lines, selFrom, selTo), width, height); ok {
 		return v
 	}
@@ -195,7 +179,6 @@ func (m Model) loomPlanBody(width, height int) string {
 	if ls == nil {
 		return fallback()
 	}
-	lockDumbDepthForm(ls, m.dumb)
 	if v, ok := ls.sync(formLines(lines, selFrom, selTo), width, height); ok {
 		return v
 	}

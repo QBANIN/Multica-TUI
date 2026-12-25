@@ -30,13 +30,13 @@ type loomBlockLine struct {
 // screen (Model is copied by Bubble Tea, so the holder is a pointer
 // shared by every copy; View patches/renders through it).
 type loomBlockSurface struct {
-	surf        *loom.Surface
-	key         string          // JSON of the last patched lines
-	last        []loomBlockLine // last patched lines, compared without marshaling
-	lastRail    []string        // last patched rail lines (detail, >=120)
-	lastRailW   int             // last patched rail width
-	depth       loom.Depth
-	depthLocked bool // dumb host: keep ASCII regardless of env (PRIV-144)
+	surf      *loom.Surface
+	key       string          // JSON of the last patched lines
+	last      []loomBlockLine // last patched lines, compared without marshaling
+	lastRail  []string        // last patched rail lines (detail, >=120)
+	lastRailW int             // last patched rail width
+	depth     loom.Depth
+	mono      bool // NO_COLOR/TERM=dumb: Unicode, no colour
 }
 
 func newLoomBlockSurface() *loomBlockSurface {
@@ -48,7 +48,7 @@ func newLoomBlockSurface() *loomBlockSurface {
 	if err != nil {
 		return nil
 	}
-	return &loomBlockSurface{surf: s, depth: loomDepth(os.LookupEnv)}
+	return &loomBlockSurface{surf: s, depth: depthFor(os.LookupEnv), mono: monoFor(os.LookupEnv)}
 }
 
 // loomBlockHolder is a pointer-shared holder for one block surface, so
@@ -70,19 +70,6 @@ func (h *loomBlockHolder) flushMouse(msg tea.MouseMsg, bodyTop int) {
 	}
 	if ls := h.get(); ls != nil {
 		ls.flushMouse(msg, bodyTop)
-	}
-}
-
-// lockDumbDepth pins a form surface to ASCII when the host is dumb
-// (TERM=dumb / NO_COLOR styles), regardless of process env (PRIV-144).
-func lockDumbDepth(ls *loomBlockSurface, dumb bool) {
-	if !dumb || ls == nil || ls.depthLocked {
-		return
-	}
-	ls.depthLocked = true
-	if ls.depth != loom.ASCII {
-		ls.surf.SetPalette(loom.DefaultPalette(loom.ASCII))
-		ls.depth = loom.ASCII
 	}
 }
 
@@ -129,11 +116,9 @@ func (ls *loomBlockSurface) syncDetailRail(lines []loomBlockLine, rail []string,
 		}
 		ls.lastRailW = railW
 	}
-	if !ls.depthLocked {
-		if depth := loomDepth(os.LookupEnv); depth != ls.depth {
-			ls.surf.SetPalette(loomPalette()) // no error return in loom v0.2.2
-			ls.depth = depth
-		}
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
+		ls.surf.SetPalette(loomPaletteFor(depth, mono)) // no error return in loom v0.2.2
+		ls.depth, ls.mono = depth, mono
 	}
 	return ls.surf.Render(width, height).Render(), true
 }

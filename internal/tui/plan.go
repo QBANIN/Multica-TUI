@@ -320,9 +320,9 @@ func planFooterText(width int, m Model) string {
 		return "Discard changes? y/n"
 	case planSubmitting:
 		if m.dumb {
-			return "Creating" + planDots(m.dumb)
+			return "Creating…"
 		}
-		return m.spinner.View() + " Creating" + planDots(m.dumb)
+		return m.spinner.View() + " Creating…"
 	case planSuccess:
 		return "Enter open detail · Esc back to list"
 	}
@@ -340,7 +340,7 @@ func (m Model) planBodyLines(width, height int) []string {
 func (m Model) planCompactLine(f planField, inner int) string {
 	prefix := "· "
 	if m.plan.focus == f {
-		prefix = planBar(m.dumb) + " "
+		prefix = "┃ "
 	}
 	switch f {
 	case planTitle:
@@ -356,7 +356,7 @@ func (m Model) planCompactLine(f planField, inner int) string {
 		}
 		return prefix + "Description: " + truncateRunes(v, inner-14)
 	case planStatus:
-		return prefix + "Status: " + planMarker(m.dumb) + " " + Statuses[m.plan.statusIdx]
+		return prefix + "Status: ▶ " + Statuses[m.plan.statusIdx]
 	}
-	return prefix + "Priority: " + planMarker(m.dumb) + " " + planPriorities[m.plan.prioIdx]
+	return prefix + "Priority: ▶ " + planPriorities[m.plan.prioIdx]
 }

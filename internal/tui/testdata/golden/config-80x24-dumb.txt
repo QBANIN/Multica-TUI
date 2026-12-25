@@ -1,24 +1,24 @@
 multicatui — Config
-+------------------------------------------------------------------------------+
-| * Configuration                                                              |
-|                                                                              |
-| | Server URL [file]                                                          |
-|   ▸https://api.multica.ai                                                    |
-|                                                                              |
-| · Token [file]                                                               |
-|   ********                                                                   |
-|                                                                              |
-| · Workspace ID (optional)                                                    |
-|   Optional — leave empty…                                                    |
-|                                                                              |
-| · Sign in by email — Enter                                                   |
-|                                                                              |
-|                                                                              |
-|                                                                              |
-|                                                                              |
-|                                                                              |
-|                                                                              |
-|                                                                              |
-|                                                                              |
-+------------------------------------------------------------------------------+
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ ✦ Configuration                                                              │
+│                                                                              │
+│ ┃ Server URL [file]                                                          │
+│   ▸https://api.multica.ai                                                    │
+│                                                                              │
+│ · Token [file]                                                               │
+│   ••••••••                                                                   │
+│                                                                              │
+│ · Workspace ID (optional)                                                    │
+│   Optional — leave empty…                                                    │
+│                                                                              │
+│ · Sign in by email — Enter                                                   │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
 Tab / Shift+Tab field · Enter next · Ctrl+S save · Esc back · ? help · q quit

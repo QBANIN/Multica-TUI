@@ -583,9 +583,9 @@ func (m Model) configBadge(f configField) string {
 
 func (m Model) configBodyLines(width, height int) []string {
 	if m.config.mode == configSaved {
-		lines := []string{configCheck(m.dumb) + " Config saved", ""}
+		lines := []string{"✓ Config saved", ""}
 		lines = append(lines, "Server URL: "+truncateRunes(m.config.values[0], max(0, width-13)))
-		lines = append(lines, "Token: "+configMask(m.dumb))
+		lines = append(lines, "Token: ••••••••")
 		if m.config.values[2] != "" {
 			lines = append(lines, "Workspace ID: "+truncateRunes(m.config.values[2], max(0, width-16)))
 		}
@@ -602,18 +602,10 @@ func (m Model) configBodyLines(width, height int) []string {
 	return lines
 }
 
-func configMask(dumb bool) string {
-	if dumb {
-		return "********"
-	}
-	return "••••••••"
-}
-func configCheck(dumb bool) string { return planCheck(dumb) }
-
 // configPrefix returns the focus glyph + label kind for a field.
 func (m Model) configPrefix(f configField) string {
 	if m.config.focus == f && m.config.mode == configEditing {
-		return planBar(m.dumb) + " "
+		return "┃ "
 	}
 	return "· "
 }
@@ -623,7 +615,7 @@ func (m Model) configValueSegs(f configField) string {
 	focused := m.config.focus == f && m.config.mode == configEditing
 	v := m.config.values[f]
 	if f == configToken && !focused && v != "" {
-		return configMask(m.dumb)
+		return "••••••••"
 	}
 	if v == "" {
 		if focused {

@@ -143,7 +143,7 @@ func TestLoomPaletteDepthsRender(t *testing.T) {
 	rows := []loomRow{{cells: []loomCell{{text: "PRIV-1", role: "accent"}, {text: "First", fill: true}}}}
 	t.Setenv("NO_COLOR", "1")
 	if v := loomRowsBody(rows, 0, 0, 80, 24, func() string { return "fallback" }); strings.Contains(v, "\x1b[") {
-		t.Errorf("ASCII render leaks ESC: %q", v)
+		t.Errorf("mono render leaks ESC: %q", v)
 	}
 	t.Setenv("NO_COLOR", "")
 	t.Setenv("TERM", "xterm-256color")
@@ -469,7 +469,7 @@ func TestLoomWSGoldenRunsChat(t *testing.T) {
 	}
 }
 
-func TestLoomWSDumbTermASCII(t *testing.T) {
+func TestLoomWSDumbTermUnicode(t *testing.T) {
 	t.Setenv("TERM", "dumb")
 	t.Setenv("NO_COLOR", "")
 	m := wsGo(t, wsModel(t, 80), "6") // Agents
@@ -479,7 +479,7 @@ func TestLoomWSDumbTermASCII(t *testing.T) {
 	if strings.Contains(rest, "\x1b[") {
 		t.Errorf("TERM=dumb Agents view leaks ESC beyond resize clear: %q", rest)
 	}
-	if !strings.Contains(rest, "+------------------------------------------------------------------------------+") {
-		t.Errorf("TERM=dumb should render ASCII frame:\n%s", rest)
+	if !strings.Contains(rest, "╭─") || strings.Contains(rest, "+-") {
+		t.Errorf("TERM=dumb should render Unicode frame without ANSI:\n%s", rest)
 	}
 }

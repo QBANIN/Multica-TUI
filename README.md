@@ -110,11 +110,10 @@ code). Further milestones are defined by the project issues.
 
 ## Rendering
 
-Boxed screens (Configuration, login, New plan) are painted into a
-tcell cell buffer (`internal/tui/cells.go`) and only then turned into
-ANSI: text is truncated while plain, styled per cell run, frames use
-true corners, and a resize emits a full repaint. Bubble Tea owns only
-Model/Update/keys. Tests are fast unit/render tests (`go test ./...`,
+Boxed screens are drawn only by tuios `loom` (`Surface.Render`, `<modal>`
+frames, role palettes). `NO_COLOR`/`TERM=dumb` drop colour only, frames
+stay Unicode `╭─╮`; the host never picks `loom.ASCII` or draws `+-`
+borders. Bubble Tea owns only Model/Update/keys. Tests are fast unit/render tests (`go test ./...`,
 `-timeout 60s`); a pty/tmux smoke run is final-only.
 
 ## tuios (PRIV-134 addendum)

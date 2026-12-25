@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
 	"tuios.dev/swatch"
+	"tuios.dev/tml"
 )
 
 var errTestBanner = errors.New("offline")
@@ -60,22 +61,57 @@ func TestLoomListWidthsDropColumns(t *testing.T) {
 	}
 }
 
-func TestLoomListDepthMapping(t *testing.T) {
-	cases := []struct {
+func TestDepthForAndMono(t *testing.T) {
+	lookup := func(env map[string]string) func(string) (string, bool) {
+		return func(k string) (string, bool) { v, ok := env[k]; return v, ok }
+	}
+	// depthFor never returns ASCII: NO_COLOR/TERM=dumb only set mono.
+	for _, c := range []struct {
 		env  map[string]string
 		want loom.Depth
 	}{
-		{map[string]string{"NO_COLOR": "1"}, loom.ASCII},
-		{map[string]string{"TERM": "dumb"}, loom.ASCII},
+		{map[string]string{"NO_COLOR": "1"}, loom.Color16},
+		{map[string]string{"NO_COLOR": ""}, loom.Color16},
+		{map[string]string{"TERM": "dumb"}, loom.Color16},
 		{map[string]string{"COLORTERM": "truecolor"}, loom.TrueColor},
 		{map[string]string{"COLORTERM": "24bit"}, loom.TrueColor},
 		{map[string]string{"TERM": "xterm-256color"}, loom.Color256},
 		{map[string]string{"TERM": "xterm"}, loom.Color16},
-	}
-	for _, c := range cases {
-		if got := loomDepth(func(k string) (string, bool) { v, ok := c.env[k]; return v, ok }); got != c.want {
+	} {
+		if got := depthFor(lookup(c.env)); got != c.want {
 			t.Errorf("env %v: depth %v, want %v", c.env, got, c.want)
 		}
+	}
+	for _, c := range []struct {
+		env  map[string]string
+		want bool
+	}{
+		{map[string]string{"NO_COLOR": "1"}, true},
+		{map[string]string{"NO_COLOR": ""}, false},
+		{map[string]string{"TERM": "dumb"}, true},
+		{map[string]string{"TERM": "xterm-256color"}, false},
+		{map[string]string{}, false},
+	} {
+		if got := monoFor(lookup(c.env)); got != c.want {
+			t.Errorf("env %v: mono %v, want %v", c.env, got, c.want)
+		}
+	}
+}
+
+func TestMonoPaletteUnicodeNoANSI(t *testing.T) {
+	// NO_COLOR must keep the Unicode frame and drop only colour.
+	doc, _, err := tml.Check([]byte(loomIssuesDoc), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NO_COLOR", "1")
+	s, err := loom.New(doc, &loom.Options{Palette: loomPalette()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := s.Render(40, 6).Render()
+	if strings.Contains(v, "\x1b[") || !strings.Contains(v, "╭─") || strings.Contains(v, "+-") {
+		t.Errorf("mono palette should be Unicode without ANSI:\n%q", v)
 	}
 }
 
@@ -167,7 +203,7 @@ func TestLoomListNoColorView(t *testing.T) {
 }
 
 func TestLoomListGolden(t *testing.T) {
-	t.Setenv("NO_COLOR", "1") // ASCII frame is the golden; colour frame is TestLoomListFramedAndColored
+	t.Setenv("NO_COLOR", "1") // Unicode frame, no colour; colour frame is TestLoomListFramedAndColored
 	for _, tc := range []struct {
 		name          string
 		width, height int
@@ -206,7 +242,7 @@ func BenchmarkLoomListBodyNoChange(b *testing.B) {
 	}
 }
 
-// Redesign: framed body, colour in colour mode, ASCII frame under NO_COLOR.
+// Redesign: framed body, colour in colour mode, Unicode frame under NO_COLOR.
 func TestLoomListFramedAndColored(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	t.Setenv("COLORTERM", "truecolor")
@@ -220,7 +256,7 @@ func TestLoomListFramedAndColored(t *testing.T) {
 	}
 	t.Setenv("NO_COLOR", "1")
 	_, m := loomView(t, 80, 24)
-	if rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") || !strings.Contains(rest, "+-") {
-		t.Errorf("NO_COLOR framed list should be ASCII-only:\n%q", rest)
+	if rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") || !strings.Contains(rest, "╭─") || strings.Contains(rest, "+-") {
+		t.Errorf("NO_COLOR framed list should be Unicode without ANSI:\n%q", rest)
 	}
 }

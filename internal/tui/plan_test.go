@@ -160,6 +160,7 @@ func TestPlanTitleTooLong(t *testing.T) {
 }
 
 func TestPlanNoColorAndDumb(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
 	m := planModel(t, nil, 80, newStyles(false), false)
 	v := m.View()
 	if strings.Contains(v, "38;5;") || strings.Contains(v, "48;5;") {
@@ -168,19 +169,17 @@ func TestPlanNoColorAndDumb(t *testing.T) {
 	if !strings.Contains(v, "┃") || !strings.Contains(v, "▶") {
 		t.Errorf("NO_COLOR must keep markers:\n%s", v)
 	}
+	// Glyphs stay Unicode even on a dumb host: dumb drops the spinner
+	// only, never the markers (frames come from loom).
 	d := planModel(t, nil, 80, newStyles(false), true)
 	dv := d.View()
-	for _, want := range []string{"* New plan", "> todo", "| Title"} {
+	for _, want := range []string{"✦ New plan", "▶ todo", "┃ Title"} {
 		if !strings.Contains(dv, want) {
 			t.Errorf("dumb view missing %q:\n%s", want, dv)
 		}
 	}
-	if strings.Contains(dv, "✦") || strings.Contains(dv, "▶") || strings.Contains(dv, "┃") {
-		t.Errorf("dumb view has unicode glyphs:\n%s", dv)
-	}
-	// Dumb submitting footer is text only.
 	d.plan.mode = planSubmitting
-	if got := planFooterText(80, d); got != "Creating..." {
+	if got := planFooterText(80, d); got != "Creating…" {
 		t.Errorf("dumb submitting footer = %q", got)
 	}
 }

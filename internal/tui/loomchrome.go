@@ -36,10 +36,10 @@ type loomChromeState struct {
 // (Model is copied by Bubble Tea, so the holder is a pointer shared
 // by every copy; View patches/renders through it).
 type loomChromeSurface struct {
-	surf        *loom.Surface
-	key         string
-	depth       loom.Depth
-	depthLocked bool // dumb host: keep ASCII regardless of env
+	surf  *loom.Surface
+	key   string
+	depth loom.Depth
+	mono  bool // NO_COLOR/TERM=dumb: Unicode, no colour
 }
 
 func newLoomChromeSurface() *loomChromeSurface {
@@ -51,7 +51,7 @@ func newLoomChromeSurface() *loomChromeSurface {
 	if err != nil {
 		return nil
 	}
-	return &loomChromeSurface{surf: s, depth: loomDepth(os.LookupEnv)}
+	return &loomChromeSurface{surf: s, depth: depthFor(os.LookupEnv), mono: monoFor(os.LookupEnv)}
 }
 
 type loomChromeHolder struct{ ls *loomChromeSurface }
@@ -93,11 +93,9 @@ func (ls *loomChromeSurface) sync(st loomChromeState, width, height int) (*loom.
 		}
 		ls.key = string(raw)
 	}
-	if !ls.depthLocked {
-		if depth := loomDepth(os.LookupEnv); depth != ls.depth {
-			ls.surf.SetPalette(loomPalette())
-			ls.depth = depth
-		}
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
+		ls.surf.SetPalette(loomPaletteFor(depth, mono))
+		ls.depth, ls.mono = depth, mono
 	}
 	buf := ls.surf.Render(width, height)
 	if buf == nil || buf.Height() != height {
@@ -191,13 +189,6 @@ func (m Model) loomChrome(width int) (header, tabbar, footer string, ok bool) {
 	if ls == nil {
 		return "", "", "", false
 	}
-	if m.dumb && !ls.depthLocked {
-		ls.depthLocked = true
-		if ls.depth != loom.ASCII {
-			ls.surf.SetPalette(loom.DefaultPalette(loom.ASCII))
-			ls.depth = loom.ASCII
-		}
-	}
 	want := 2
 	if show {
 		want = 3
@@ -219,11 +210,11 @@ func (m Model) loomChrome(width int) (header, tabbar, footer string, ok bool) {
 const loomHelpDoc = `<tml version="1"><state>{"lines": [], "show": false}</state><stack><col gap="0"></col><modal open="{state.show}"><col gap="0"><row each="state.lines" as="l" gap="0"><text w="fill">{l}</text></row></col></modal></stack></tml>`
 
 type loomHelpSurface struct {
-	surf        *loom.Surface
-	last        []string
-	shown       bool
-	depth       loom.Depth
-	depthLocked bool
+	surf  *loom.Surface
+	last  []string
+	shown bool
+	depth loom.Depth
+	mono  bool // NO_COLOR/TERM=dumb: Unicode, no colour
 }
 
 func newLoomHelpSurface() *loomHelpSurface {
@@ -235,7 +226,7 @@ func newLoomHelpSurface() *loomHelpSurface {
 	if err != nil {
 		return nil
 	}
-	return &loomHelpSurface{surf: s, depth: loomDepth(os.LookupEnv)}
+	return &loomHelpSurface{surf: s, depth: depthFor(os.LookupEnv), mono: monoFor(os.LookupEnv)}
 }
 
 type loomHelpHolder struct{ ls *loomHelpSurface }
@@ -276,11 +267,9 @@ func (ls *loomHelpSurface) sync(lines []string, width, height int) (string, bool
 		}
 		ls.last = append([]string(nil), lines...)
 	}
-	if !ls.depthLocked {
-		if depth := loomDepth(os.LookupEnv); depth != ls.depth {
-			ls.surf.SetPalette(loomPalette())
-			ls.depth = depth
-		}
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
+		ls.surf.SetPalette(loomPaletteFor(depth, mono))
+		ls.depth, ls.mono = depth, mono
 	}
 	return ls.surf.Render(width, height).Render(), true
 }
@@ -312,20 +301,8 @@ func (m Model) loomHelpBody(width, height int) string {
 	if ls == nil {
 		return fallback()
 	}
-	lockDumbDepthHelp(ls, m.dumb)
 	if v, ok := ls.sync(lines, width, height); ok {
 		return v
 	}
 	return fallback()
-}
-
-func lockDumbDepthHelp(ls *loomHelpSurface, dumb bool) {
-	if !dumb || ls == nil || ls.depthLocked {
-		return
-	}
-	ls.depthLocked = true
-	if ls.depth != loom.ASCII {
-		ls.surf.SetPalette(loom.DefaultPalette(loom.ASCII))
-		ls.depth = loom.ASCII
-	}
 }

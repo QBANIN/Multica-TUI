@@ -78,8 +78,8 @@ func loomRowsBody(rows []loomRow, cursor, offset, width, height int, fallback fu
 const loomListDoc = `<tml version="1"><state>{"rows": [], "cursor": -1}</state><col gap="0"><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="accent">&gt;</text><text if="r.idx != state.cursor"> </text><text each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></tml>`
 
 // loomIssuesDoc is the redesigned Issues-list document: a loom <modal>
-// frame (rounded in colour, ASCII in ASCII depth) with a dim header
-// line, then the same state.rows/cursor patch model as loomListDoc.
+// frame (Unicode at every depth; mono drops colour only) with a dim
+// header line, then the same state.rows/cursor patch model as loomListDoc.
 const loomIssuesDoc = `<tml version="1"><state>{"rows": [], "cursor": -1, "header": ""}</state><modal open="true"><col gap="0"><text role="dim">{state.header}</text><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="accent">&gt;</text><text if="r.idx != state.cursor"> </text><text each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></modal></tml>`
 
 // loomStateCell / loomStateRow are the JSON shape of state.rows.
@@ -104,6 +104,7 @@ type loomSurface struct {
 	cursor int
 	header string
 	depth  loom.Depth
+	mono   bool // NO_COLOR/TERM=dumb: Unicode frame, no colour
 	framed bool // modal frame + header line (Issues only)
 }
 
@@ -120,7 +121,7 @@ func newLoomSurfaceDoc(src string, framed bool) *loomSurface {
 	if err != nil {
 		return nil
 	}
-	return &loomSurface{surf: s, cursor: -1, depth: loomDepth(os.LookupEnv), framed: framed}
+	return &loomSurface{surf: s, cursor: -1, depth: depthFor(os.LookupEnv), mono: monoFor(os.LookupEnv), framed: framed}
 }
 
 // sync patches only what changed (visible window / cursor / palette
@@ -170,21 +171,20 @@ func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int, h
 		}
 		ls.key, ls.cursor, ls.header = string(key), cursor, header
 	}
-	if depth := loomDepth(os.LookupEnv); depth != ls.depth {
-		ls.surf.SetPalette(loomPalette())
-		ls.depth = depth
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
+		ls.surf.SetPalette(loomPaletteFor(depth, mono))
+		ls.depth, ls.mono = depth, mono
 	}
 	return ls.surf.Render(width, height).Render(), true
 }
 
-// loomDepth: first match wins (spec §3). NO_COLOR/TERM=dumb -> ASCII,
-// COLORTERM truecolor/24bit -> TrueColor, *256color* -> Color256, else Color16.
-func loomDepth(lookup func(string) (string, bool)) loom.Depth {
-	if v, ok := lookup("NO_COLOR"); ok && v != "" {
-		return loom.ASCII
-	}
-	if term, _ := lookup("TERM"); term == "dumb" {
-		return loom.ASCII
+// depthFor: first match wins. Mono hosts (NO_COLOR/TERM=dumb) are
+// always Color16 (monoFor); otherwise COLORTERM truecolor/24bit ->
+// TrueColor, *256color* -> Color256, else Color16. loom.ASCII is never
+// returned: the host never draws ASCII frames.
+func depthFor(lookup func(string) (string, bool)) loom.Depth {
+	if monoFor(lookup) {
+		return loom.Color16
 	}
 	if ct, _ := lookup("COLORTERM"); strings.EqualFold(ct, "truecolor") || strings.EqualFold(ct, "24bit") {
 		return loom.TrueColor
@@ -195,6 +195,17 @@ func loomDepth(lookup func(string) (string, bool)) loom.Depth {
 	return loom.Color16
 }
 
+// monoFor reports the no-colour host: NO_COLOR set and non-empty, or
+// TERM=dumb. Mono drops colour only; loom keeps unicodeGlyphs because
+// the palette depth is never loom.ASCII.
+func monoFor(lookup func(string) (string, bool)) bool {
+	if v, ok := lookup("NO_COLOR"); ok && v != "" {
+		return true
+	}
+	term, _ := lookup("TERM")
+	return term == "dumb"
+}
+
 var (
 	loomThemeCache = map[string]swatch.Palette{}
 	loomThemeMu    sync.RWMutex
@@ -202,8 +213,17 @@ var (
 
 // loomPalette feeds roles from a static swatch termconfig palette at
 // $MULTICATUI_THEME when set; ErrNotFound/other errors -> DefaultPalette.
+// Mono (NO_COLOR/TERM=dumb) -> loomPaletteFor's nil-role palette.
 func loomPalette() *loom.Palette {
-	depth := loomDepth(os.LookupEnv)
+	return loomPaletteFor(depthFor(os.LookupEnv), monoFor(os.LookupEnv))
+}
+
+func loomPaletteFor(depth loom.Depth, mono bool) *loom.Palette {
+	if mono {
+		// All roles nil: no colour is emitted and grounded()==false,
+		// while Depth != ASCII keeps loom's Unicode frame glyphs.
+		return loom.NewPalette(loom.Color16, nil)
+	}
 	if path := os.Getenv("MULTICATUI_THEME"); path != "" {
 		loomThemeMu.RLock()
 		p, ok := loomThemeCache[path]

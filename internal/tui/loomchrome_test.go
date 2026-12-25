@@ -124,14 +124,13 @@ func TestLoomChromeMouseTab(t *testing.T) {
 	}
 }
 
-func TestLoomChromeDumbDepth(t *testing.T) {
+func TestLoomChromeDumbMono(t *testing.T) {
 	t.Setenv("TERM", "dumb")
 	m := loadedModel(t, sampleIssues(), nil)
-	m.dumb = true
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	_ = m.View()
-	if m.loomChromeSurf.ls.depth != loom.ASCII {
-		t.Errorf("dumb chrome depth=%v, want ASCII", m.loomChromeSurf.ls.depth)
+	if m.loomChromeSurf.ls.depth != loom.Color16 || !m.loomChromeSurf.ls.mono {
+		t.Errorf("dumb chrome depth=%v mono=%v, want Color16/mono (Unicode frame, no colour)", m.loomChromeSurf.ls.depth, m.loomChromeSurf.ls.mono)
 	}
 }
 
