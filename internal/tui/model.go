@@ -104,7 +104,7 @@ type Model struct {
 	loomConfig     *loomFormHolder                // persistent loom surface for config (PRIV-151)
 	loomPlan       *loomFormHolder                // persistent loom surface for plan (PRIV-151)
 	loomChromeSurf *loomChromeHolder              // persistent loom surface for chrome (PRIV-145)
-	loomHelp       *loomBlockHolder               // persistent loom surface for help overlay (PRIV-145)
+	loomHelp       *loomHelpHolder                // persistent loom surface for help overlay (PRIV-145)
 
 	width   int
 	height  int
@@ -286,7 +286,7 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		loomConfig:     &loomFormHolder{ls: newLoomFormSurface()},
 		loomPlan:       &loomFormHolder{ls: newLoomFormSurface()},
 		loomChromeSurf: &loomChromeHolder{ls: newLoomChromeSurface()},
-		loomHelp:       &loomBlockHolder{ls: newLoomBlockSurface()},
+		loomHelp:       &loomHelpHolder{ls: newLoomHelpSurface()},
 		spinner:        spinner.New(),
 		loading:        true,
 		currentScreen:  InitialScreen(),
@@ -525,10 +525,11 @@ func (m *Model) scrollHelp(key string) bool {
 }
 
 func (m Model) helpHeight() int {
-	h := m.height - 2
+	h := m.height - 2 // header + footer
 	if m.showTabBar() {
 		h--
 	}
+	h -= 2 // help <modal> border rows (loomHelpBody renders height-2 lines)
 	if h < 1 {
 		h = 1
 	}
@@ -977,6 +978,10 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	if m.showTabBar() && msg.Y == 1 {
+		if m.windows == nil || m.windows.width != m.width {
+			m.windows = newWindowRegistry()
+			m.windows.layout(m, m.width, m.height)
+		}
 		for _, r := range m.tabRects() {
 			if msg.X >= r.x0 && msg.X < r.x1 {
 				return m.gotoScreen(r.id)
@@ -1159,20 +1164,20 @@ type tabRect struct {
 }
 
 func (m Model) tabRects() []tabRect {
-	var rects []tabRect
-	x := 0
-	for i, s := range m.visibleTabs() {
-		seg := m.tabLabel(s)
-		if m.width >= 120 {
-			seg = " " + seg + " "
-		}
-		if i > 0 {
-			seg = "│" + seg
-		}
-		rects = append(rects, tabRect{id: s.ID, x0: x, x1: x + len([]rune(seg))})
-		x += len([]rune(seg))
+	// Registry first (computed by the last layout); fall back to a
+	// fresh compute when View has not run for this size yet. The nil
+	// case only happens before handleMouse/viewBody create the
+	// registry on the value copy; the computed tabs are stored back
+	// on that copy, which is fine for a one-off hit test.
+	if m.windows != nil && m.windows.width == m.width && m.windows.band != "" && m.windows.tabsScreen == m.currentScreen {
+		return m.windows.TabRects()
 	}
-	return rects
+	if m.windows == nil {
+		m.windows = newWindowRegistry()
+	}
+	m.windows.tabs = computeTabRects(m)
+	m.windows.tabsScreen = m.currentScreen
+	return append([]tabRect(nil), m.windows.tabs...)
 }
 
 // renderTabBar styles only the active segment, so ANSI codes never shift
@@ -1313,6 +1318,8 @@ func (m Model) viewBody() string {
 		m.windows.layout(m, width, height)
 	case m.view == viewDetail || (isWorkspaceScreen(m.currentScreen) && (m.wsMode == wsChatHistory || m.wsMode == wsChatConfirm || m.wsMode == wsChatDiscard)):
 		m.windows.layoutDetail(m, width, height)
+	default: // every other view (forms overwrite via layoutForm)
+		m.windows.layout(m, width, height)
 	}
 	header, tabbar, footer, ok := m.loomChrome(width)
 	if !ok {
