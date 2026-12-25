@@ -102,7 +102,7 @@ func (ls *loomFormSurface) flushMouse(msg tea.MouseMsg, bodyTop int) {
 func formLines(lines []string, selFrom, selTo int) []loomFormLine {
 	out := make([]loomFormLine, len(lines))
 	for i, l := range lines {
-		out[i] = loomFormLine{Text: l, Sel: i >= selFrom && i < selTo}
+		out[i] = loomFormLine{Text: stripANSI(sanitizeLine(l)), Sel: i >= selFrom && i < selTo}
 	}
 	return out
 }

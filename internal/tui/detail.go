@@ -1008,44 +1008,5 @@ func (m *Model) clampDetailCursor() {
 	}
 }
 
-// wrapText word-wraps s to width runes, preserving newlines and breaking
-// words longer than width.
-func wrapText(s string, width int) []string {
-	if width <= 0 {
-		width = 80
-	}
-	var out []string
-	for _, para := range strings.Split(s, "\n") {
-		if strings.TrimSpace(para) == "" {
-			out = append(out, "")
-			continue
-		}
-		line := ""
-		for _, word := range strings.Fields(para) {
-			for len([]rune(word)) > width {
-				if line != "" {
-					out = append(out, line)
-					line = ""
-				}
-				r := []rune(word)
-				out = append(out, string(r[:width]))
-				word = string(r[width:])
-			}
-			if line == "" {
-				line = word
-			} else if len([]rune(line))+1+len([]rune(word)) <= width {
-				line += " " + word
-			} else {
-				out = append(out, line)
-				line = word
-			}
-		}
-		if line != "" {
-			out = append(out, line)
-		}
-	}
-	if len(out) == 0 {
-		return []string{""}
-	}
-	return out
-}
+// wrapText word-wraps s to width cells (spec §0.2).
+func wrapText(s string, width int) []string { return wrapCells(s, width) }
