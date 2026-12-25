@@ -348,7 +348,7 @@ func (m Model) Init() tea.Cmd {
 	if m.dumb || reducedMotion(os.LookupEnv) {
 		return m.fetchCmd() // reduced motion: no spinner ticks
 	}
-	return tea.Batch(m.fetchCmd(), func() tea.Msg { return m.spinner.Tick() })
+	return tea.Batch(m.fetchCmd(), themeWatchCmd(), func() tea.Msg { return m.spinner.Tick() })
 }
 
 func (m Model) fetchCmd() tea.Cmd {
@@ -462,6 +462,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.KeyPressMsg:
 		return m.handleKeyMsg(keyMsg{s: msg.String(), text: msg.Key().Text})
+	case themeChangedMsg:
+		invalidateLoomTheme()
+		return m, themeWatchCmd()
 	case keyMsg:
 		return m.handleKeyMsg(msg)
 	case tea.MouseClickMsg:

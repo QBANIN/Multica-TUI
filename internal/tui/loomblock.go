@@ -36,6 +36,7 @@ type loomBlockSurface struct {
 	lastRailW int             // last patched rail width
 	depth     loom.Depth
 	mono      bool // NO_COLOR/TERM=dumb: Unicode, no colour
+	gen int64
 }
 
 func newLoomBlockSurface() *loomBlockSurface {
@@ -115,9 +116,9 @@ func (ls *loomBlockSurface) syncDetailRail(lines []loomBlockLine, rail []string,
 		}
 		ls.lastRailW = railW
 	}
-	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
-		ls.surf.SetPalette(loomPaletteFor(depth, mono)) // no error return in loom v0.2.2
-		ls.depth, ls.mono = depth, mono
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono || currentLoomThemeGen() != ls.gen {
+		ls.surf.SetPalette(loomPalette()) // no error return in loom v0.2.2
+		ls.depth, ls.mono, ls.gen = depth, mono, currentLoomThemeGen()
 	}
 	return ls.surf.Render(width, height).Render(), true
 }

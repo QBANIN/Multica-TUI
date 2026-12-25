@@ -32,6 +32,7 @@ type loomFormSurface struct {
 	last  []loomFormLine
 	depth loom.Depth
 	mono  bool // NO_COLOR/TERM=dumb: Unicode, no colour
+	gen int64
 }
 
 func newLoomFormSurface() *loomFormSurface {
@@ -83,9 +84,9 @@ func (ls *loomFormSurface) sync(lines []loomFormLine, width, height int) (string
 		}
 		ls.last = append([]loomFormLine(nil), lines...)
 	}
-	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
-		ls.surf.SetPalette(loomPaletteFor(depth, mono))
-		ls.depth, ls.mono = depth, mono
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono || currentLoomThemeGen() != ls.gen {
+		ls.surf.SetPalette(loomPalette())
+		ls.depth, ls.mono, ls.gen = depth, mono, currentLoomThemeGen()
 	}
 	return ls.surf.Render(width, height).Render(), true
 }
