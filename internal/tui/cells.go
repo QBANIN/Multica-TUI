@@ -21,7 +21,9 @@ func sanitizeLine(s string) string {
 		switch {
 		case r == '\t':
 			b.WriteString("  ")
-		case r < 0x20 || r == 0x7f:
+		case r == 0x7f:
+			b.WriteString("^?")
+		case r < 0x20:
 			b.WriteString("^" + string(rune('@'+r)))
 		default:
 			b.WriteRune(r)
@@ -96,8 +98,11 @@ func wrapCells(s string, width int) []string {
 					}
 					take += string(r)
 				}
-				if take == "" { // single wide rune wider than width
-					take = string([]rune(word)[0])
+				if take == "" { // single wide rune wider than width: never exceed it
+					_, sz := utf8.DecodeRuneInString(word)
+					out = append(out, "…")
+					word = word[sz:]
+					continue
 				}
 				out = append(out, take)
 				word = strings.TrimPrefix(word, take)

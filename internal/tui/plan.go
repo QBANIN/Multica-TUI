@@ -212,7 +212,7 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	// Editing.
 	switch {
-	case matches(Keys.Send, key):
+	case matches(Keys.PlanSubmit, key):
 		if !m.plan.validateTitle() {
 			m.plan.focus = planTitle
 			return m, nil
@@ -327,9 +327,9 @@ func planFooterText(width int, m Model) string {
 		return "Enter open detail · Esc back to list"
 	}
 	if width < 40 {
-		return Keys.Send[0] + " create · " + Keys.Close[0] + " cancel"
+		return "Ctrl+S/Ctrl+Enter create"
 	}
-	return "Tab next field · Ctrl+S / Ctrl+Enter create · " + Keys.Close[0] + " cancel · " + Keys.Help[0] + " help"
+	return "Tab next field · " + sendLabel() + " create · " + Keys.Close[0] + " cancel · " + Keys.Help[0] + " help"
 }
 
 func (m Model) planBodyLines(width, height int) []string {

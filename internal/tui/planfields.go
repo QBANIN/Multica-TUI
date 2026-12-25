@@ -7,6 +7,7 @@ func stripANSI(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); {
 		if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '[' {
+			i += 2
 			for i < len(s) && (s[i] < '@' || s[i] > '~') {
 				i++
 			}

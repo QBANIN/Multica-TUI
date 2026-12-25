@@ -40,7 +40,7 @@ func stripANSIForTest(s string) string {
 func TestPlanOpensAndEscEmptyReturns(t *testing.T) {
 	m := planModel(t, nil, 80, newStyles(false), false)
 	v := m.View()
-	for _, want := range []string{"New plan", "Title", "Description", "Status", "Priority", "Assignee", "Unassigned", "e.g. Fix login timeout", "Ctrl+S / Ctrl+Enter create"} {
+	for _, want := range []string{"New plan", "Title", "Description", "Status", "Priority", "Assignee", "Unassigned", "e.g. Fix login timeout", "Ctrl+S/Ctrl+Enter/Ctrl+J create"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("plan view missing %q\n%s", want, v)
 		}
@@ -188,8 +188,12 @@ func TestPlanColorPalette(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.ANSI256)
 	defer lipgloss.SetColorProfile(termenv.Ascii)
 	m := planModel(t, nil, 80, newStyles(true), false)
-	if !strings.Contains(m.View(), "38;5;75") {
-		t.Errorf("colored view missing accent 75:\n%q", m.View())
+	raw := m.planFieldLines(planTitle, 76)
+	if !strings.Contains(strings.Join(raw, "\n"), "38;5;75") {
+		t.Errorf("colored field lines missing accent 75:\n%q", raw)
+	}
+	if rest := stripANSIForTest(m.View()); strings.Contains(rest, "38;5") || strings.Contains(rest, "0m") {
+		t.Errorf("colored View leaks ANSI:\n%s", rest)
 	}
 }
 
@@ -205,7 +209,7 @@ func TestPlanNarrowWidthsNoOverflow(t *testing.T) {
 			t.Errorf("width %d clipped fields:\n%s", w, m.View())
 		}
 	}
-	if w := planModel(t, nil, 30, newStyles(false), false).View(); !strings.Contains(w, "ctrl+s create · esc cancel") {
+	if w := planModel(t, nil, 30, newStyles(false), false).View(); !strings.Contains(w, "Ctrl+S/Ctrl+Enter create") {
 		t.Errorf("narrow footer:\n%s", w)
 	}
 }
