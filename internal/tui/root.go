@@ -5,7 +5,6 @@ import (
 	"os"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
 	"tuios.dev/tml"
 )
@@ -46,6 +45,7 @@ type rootSurface struct {
 	key   string
 	depth loom.Depth
 	mono  bool
+	gen int64
 }
 
 func newRootSurface() *rootSurface {
@@ -72,7 +72,7 @@ func (h *rootHolder) get() *rootSurface {
 	return h.ls
 }
 
-func (h *rootHolder) flushMouse(msg tea.MouseMsg) {
+func (h *rootHolder) flushMouse(msg mouseMsg) {
 	if h == nil {
 		return
 	}
@@ -102,9 +102,9 @@ func (ls *rootSurface) sync(st rootState, width, height int) (string, bool) {
 		}
 		ls.key = string(raw)
 	}
-	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
-		ls.surf.SetPalette(loomPaletteFor(depth, mono))
-		ls.depth, ls.mono = depth, mono
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono || currentLoomThemeGen() != ls.gen {
+		ls.surf.SetPalette(loomPalette())
+		ls.depth, ls.mono, ls.gen = depth, mono, currentLoomThemeGen()
 	}
 	buf := ls.surf.Render(width, height)
 	if buf == nil {

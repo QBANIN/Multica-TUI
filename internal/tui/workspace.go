@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -639,7 +639,7 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 
 // ---- key handling ----
 
-func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleWorkspaceKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.wsSending {
 		return m, nil
@@ -659,7 +659,7 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m.wsBack()
 		default:
 			var cmd tea.Cmd
-			m.wsComposer, cmd = m.wsComposer.Update(msg)
+			m.wsComposer, cmd = m.wsComposer.Update(toTeaKey(msg))
 			return m, cmd
 		}
 	}

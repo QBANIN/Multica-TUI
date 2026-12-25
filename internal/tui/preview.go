@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -217,7 +217,7 @@ func (m Model) previewSelect(index int) (Model, tea.Cmd) {
 	return m, m.previewLoadCmd()
 }
 
-func (m Model) handlePreviewKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handlePreviewKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	switch key {
 	case "esc":
@@ -506,10 +506,10 @@ func (m Model) previewFooter(width int) string {
 	return "↑/↓ j/k select · Enter preview · o open · d download · r retry · Tab pane · Esc back"
 }
 
-func (m Model) handlePreviewMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
-	if msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown {
+func (m Model) handlePreviewMouse(msg mouseMsg) (Model, tea.Cmd) {
+	if msg.Button == tea.MouseWheelUp || msg.Button == tea.MouseWheelDown {
 		delta := 1
-		if msg.Button == tea.MouseButtonWheelUp {
+		if msg.Button == tea.MouseWheelUp {
 			delta = -1
 		}
 		if m.preview.focusPane && m.preview.img != nil {
@@ -520,7 +520,7 @@ func (m Model) handlePreviewMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	if msg.Button != tea.MouseButtonLeft {
+	if msg.Button != tea.MouseLeft {
 		return m, nil
 	}
 	_, lay := m.previewBodyLines(m.width, m.height)

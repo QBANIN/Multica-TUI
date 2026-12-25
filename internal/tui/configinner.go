@@ -1,6 +1,6 @@
 package tui
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // configInnerLines renders the editing form as plain inner lines for
 // the loom <modal> (PRIV-151); the frame, colours and focus highlight
@@ -121,9 +121,9 @@ func loginValueText(v string, cur int) string {
 // handleConfigMouse focuses the field under the cursor via the window
 // registry FieldRect (fallback: recompute configInnerLines). The loom
 // surface flush happens before the hit-test.
-func (m Model) handleConfigMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
+func (m Model) handleConfigMouse(msg mouseMsg) (Model, tea.Cmd) {
 	m.loomConfig.flushMouse(msg, m.bodyTop())
-	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft || msg.Y <= 0 {
+	if msg.Action != mousePress || msg.Button != tea.MouseLeft || msg.Y <= 0 {
 		return m, nil
 	}
 	if m.config.mode != configEditing || m.config.loginPhase != loginIdle {

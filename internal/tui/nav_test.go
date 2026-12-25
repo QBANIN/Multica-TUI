@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -15,8 +15,8 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 	if m.currentScreen != ScreenMyIssues {
 		t.Fatalf("key 3 screen = %q", m.currentScreen)
 	}
-	if !strings.Contains(m.View(), "Not yet available: My issues") {
-		t.Errorf("placeholder view missing:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Not yet available: My issues") {
+		t.Errorf("placeholder view missing:\n%s", m.renderString())
 	}
 	// Tab cycles window focus first; the tabbar Tab switches screens.
 	for range 3 {
@@ -111,7 +111,7 @@ func TestMouseTabClickAndDoubleClick(t *testing.T) {
 			agents = r
 		}
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: agents.x0 + 1, Y: 1})
+	m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: agents.x0 + 1, Y: 1})
 	if m.currentScreen != ScreenAgents {
 		t.Fatalf("tab click screen = %q", m.currentScreen)
 	}
@@ -119,11 +119,11 @@ func TestMouseTabClickAndDoubleClick(t *testing.T) {
 	if m.currentScreen != ScreenIssues {
 		t.Fatalf("back screen = %q", m.currentScreen)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 5})
+	m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 5})
 	if m.cursor != 1 || m.view != viewList {
 		t.Fatalf("single click cursor=%d view=%v", m.cursor, m.view)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 20, Y: 5})
+	m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 20, Y: 5})
 	if m.view != viewDetail || m.detailID != "2" {
 		t.Fatalf("double-click (different X, same row) view=%v detailID=%q", m.view, m.detailID)
 	}
@@ -131,11 +131,11 @@ func TestMouseTabClickAndDoubleClick(t *testing.T) {
 
 func TestMouseNonActionableNoOp(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	for _, msg := range []tea.MouseMsg{
-		{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 0},
-		{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 23},
-		{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 10},
-		{Button: tea.MouseButtonRight, Action: tea.MouseActionPress, X: 1, Y: 2},
+	for _, msg := range []mouseMsg{
+		{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 0},
+		{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 23},
+		{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 10},
+		{Button: tea.MouseRight, Action: mousePress, X: 1, Y: 2},
 	} {
 		m = apply(m, msg)
 		if m.overlay == overlaySearch {
@@ -146,7 +146,7 @@ func TestMouseNonActionableNoOp(t *testing.T) {
 		}
 	}
 	m, _ = send(t, m, "3")
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonWheelDown})
+	m = apply(m, mouseMsg{Button: tea.MouseWheelDown})
 	if m.cursor != 0 || m.currentScreen != ScreenMyIssues {
 		t.Fatalf("wheel on placeholder: cursor=%d screen=%q", m.cursor, m.currentScreen)
 	}
@@ -155,12 +155,12 @@ func TestMouseNonActionableNoOp(t *testing.T) {
 func TestTabBarAbsentAt39PresentAt40(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 39, Height: 24})
-	if v := m.View(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
+	if v := m.renderString(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
 		t.Errorf("39-col view should have no tab bar:\n%s", v)
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 41, Height: 24})
-	if !strings.Contains(stripANSIForTest(m.View()), "Issues│Detail") {
-		t.Errorf("41-col view should have a tab bar:\n%s", m.View())
+	if !strings.Contains(stripANSIForTest(m.renderString()), "Issues│Detail") {
+		t.Errorf("41-col view should have a tab bar:\n%s", m.renderString())
 	}
 }
 
@@ -179,7 +179,7 @@ func TestEveryScreenClickableAt80(t *testing.T) {
 		if rect == nil || rect.x1 > 80 {
 			t.Fatalf("screen %q not clickable at 80: rect=%+v", s.ID, rect)
 		}
-		m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: rect.x0, Y: 1})
+		m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: rect.x0, Y: 1})
 		if m.currentScreen != s.ID {
 			t.Fatalf("click %q -> %q", s.ID, m.currentScreen)
 		}
@@ -193,7 +193,7 @@ func TestTabWindowSlidesAtNarrowWidth(t *testing.T) {
 		found := false
 		for _, r := range m.tabRects() {
 			if r.id == want.ID {
-				m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: r.x0, Y: 1})
+				m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: r.x0, Y: 1})
 				found = true
 				break
 			}
@@ -210,7 +210,7 @@ func TestTabWindowSlidesAtNarrowWidth(t *testing.T) {
 func TestSwitchByNumberBeyondRegistryAndForwardCleared(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m, _ = m.switchByNumber(99)
-	if m.currentScreen != ScreenIssues || !strings.Contains(m.View(), "No screen 99") {
+	if m.currentScreen != ScreenIssues || !strings.Contains(m.renderString(), "No screen 99") {
 		t.Fatalf("switchByNumber(99): screen=%q", m.currentScreen)
 	}
 	m, _ = send(t, m, "2")
@@ -227,7 +227,7 @@ func TestNoColorEnvNoTabBarAt39(t *testing.T) {
 	m := NewModel(fakeFetch(sampleIssues(), nil), "")
 	m = apply(m, tea.WindowSizeMsg{Width: 39, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
-	v := m.View()
+	v := m.renderString()
 	if strings.Contains(v, "│Detail") || strings.Contains(v, "\x1b[") {
 		t.Errorf("NO_COLOR 39-col view should be plain, no tab bar:\n%q", v)
 	}

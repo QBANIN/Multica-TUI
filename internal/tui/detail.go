@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -301,7 +301,7 @@ func (m Model) applyCommentPosted(msg commentPostedMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleDetailKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
@@ -392,11 +392,11 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 				return m, nil
 			}
 			var cmd tea.Cmd
-			m.composer, cmd = m.composer.Update(msg)
+			m.composer, cmd = m.composer.Update(toTeaKey(msg))
 			return m, cmd
 		default:
 			var cmd tea.Cmd
-			m.composer, cmd = m.composer.Update(msg)
+			m.composer, cmd = m.composer.Update(toTeaKey(msg))
 			return m, cmd
 		}
 	}
@@ -537,7 +537,7 @@ func (m Model) selectedFeedItem() (feedItem, bool) {
 
 func (m Model) feedCount() int { return len(m.feedItems()) }
 
-func (m Model) handleDetailFeedClick(msg tea.MouseMsg) (Model, tea.Cmd) {
+func (m Model) handleDetailFeedClick(msg mouseMsg) (Model, tea.Cmd) {
 	// Hit-test through the window registry (feed rows, headerLen from
 	// layoutDetail) instead of manual bodyTop/header arithmetic.
 	// Rail clicks are read-only: WinRail is outside WinFeed.

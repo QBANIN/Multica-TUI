@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/config"
 )
@@ -31,7 +31,7 @@ func TestConfigFrameTrueCornersUniformWidth(t *testing.T) {
 	t.Setenv("COLORTERM", "truecolor")
 	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: config.DefaultServerURL, Token: "tok"}, nil, 80, 24, false)
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"╭", "╮", "╰", "╯"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("missing corner %q\n%s", want, v)
@@ -51,7 +51,7 @@ func TestConfigLongWarningNoANSILeak(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: config.DefaultServerURL}, nil, 80, 24, false)
 	m.config.warning = "parse config /home/qba/.multica/config.json: unexpected end of JSON input: " + strings.Repeat("x", 200)
-	v := m.View()
+	v := m.renderString()
 	if rest := stripANSIForTest(v); strings.Contains(rest, "38;5;") || strings.Contains(rest, "ESC") {
 		t.Errorf("raw ANSI leaked after stripping:\n%s", rest)
 	}
@@ -73,7 +73,7 @@ func TestConfigLoginModalLikeEditing(t *testing.T) {
 	t.Setenv("COLORTERM", "truecolor")
 	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 120, 35, false)
-	if got := frameLines(t, m.View())[0]; !strings.HasPrefix(got, "╭") {
+	if got := frameLines(t, m.renderString())[0]; !strings.HasPrefix(got, "╭") {
 		t.Errorf("editing frame should start at col 0 (full-width modal): %q", got)
 	}
 	for i := 0; i < 3; i++ {
@@ -83,7 +83,7 @@ func TestConfigLoginModalLikeEditing(t *testing.T) {
 	if m.config.loginPhase == loginIdle {
 		t.Fatalf("login not opened")
 	}
-	if got := frameLines(t, m.View())[0]; !strings.HasPrefix(got, "╭") {
+	if got := frameLines(t, m.renderString())[0]; !strings.HasPrefix(got, "╭") {
 		t.Errorf("login frame should start at col 0 like editing: %q", got)
 	}
 }
@@ -93,7 +93,7 @@ func TestConfigResizeFullRepaintBottomWins(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: config.DefaultServerURL, Token: "tok"}, nil, 120, 35, false)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	v := m.View()
+	v := m.renderString()
 	if !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
 		t.Errorf("resize View should clear first:\n%q", v[:min(20, len(v))])
 	}
@@ -106,7 +106,7 @@ func TestConfigResizeFullRepaintBottomWins(t *testing.T) {
 		t.Errorf("bottom border lost after resize:\n%s", v)
 	}
 	m, _ = send(t, m, "tab") // next Update clears the repaint flag
-	if strings.Contains(m.View(), "\x1b[2J") {
+	if strings.Contains(m.renderString(), "\x1b[2J") {
 		t.Errorf("clear should be emitted once")
 	}
 }
@@ -116,7 +116,7 @@ func TestConfigMonoFrameAndMask(t *testing.T) {
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok-1"}, nil, 80, 24, true)
 	m, _ = send(t, m, "tab")
 	m, _ = send(t, m, "tab") // unfocus token
-	v := m.View()
+	v := m.renderString()
 	if strings.Contains(v, "\x1b") {
 		t.Errorf("dumb view must have no ANSI:\n%s", v)
 	}
@@ -129,7 +129,7 @@ func TestConfigNarrowSingleLineFields(t *testing.T) {
 	t.Setenv("COLORTERM", "truecolor")
 	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 39, 18, false)
-	v := m.View()
+	v := m.renderString()
 	if !strings.Contains(v, "Server URL: ") {
 		t.Errorf("narrow should be single-line fields:\n%s", v)
 	}
@@ -145,7 +145,7 @@ func TestPlanFrameTrueCorners(t *testing.T) {
 	t.Setenv("COLORTERM", "truecolor")
 	t.Setenv("NO_COLOR", "")
 	m := planModel(t, nil, 80, newStyles(false), false)
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"╭", "╮", "╰", "╯"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("plan missing corner %q\n%s", want, v)
@@ -188,7 +188,7 @@ func TestConfigGolden(t *testing.T) {
 				}
 				m, _ = send(t, m, "enter")
 			}
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := filepath.Join("testdata", "golden", "config-"+tc.name+".txt")
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {

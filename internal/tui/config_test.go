@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/config"
 )
@@ -33,7 +33,7 @@ func TestConfigGateNoFetchAndView(t *testing.T) {
 	if m.Init() != nil {
 		t.Error("gate Init should not fetch")
 	}
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"Configuration", "Server URL", "Token", "Workspace ID", "Token is not set", "Ctrl+S save"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("config view missing %q\n%s", want, v)
@@ -55,8 +55,8 @@ func TestConfigSaveValidationAndMask(t *testing.T) {
 		}, true)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m, _ = send(t, m, "ctrl+s")
-	if m.config.mode != configEditing || m.config.focus != configServer || !strings.Contains(m.View(), "Server URL must be an absolute") {
-		t.Fatalf("bad URL save: mode=%v focus=%v\n%s", m.config.mode, m.config.focus, m.View())
+	if m.config.mode != configEditing || m.config.focus != configServer || !strings.Contains(m.renderString(), "Server URL must be an absolute") {
+		t.Fatalf("bad URL save: mode=%v focus=%v\n%s", m.config.mode, m.config.focus, m.renderString())
 	}
 	m, _ = send(t, m, "ctrl+u")
 	m, _ = send(t, m, "h")
@@ -84,15 +84,15 @@ func TestConfigSaveValidationAndMask(t *testing.T) {
 	m, _ = send(t, m, "2")
 	m, _ = send(t, m, "3")
 	m, _ = send(t, m, "tab") // token masked now
-	if !strings.Contains(m.View(), "••••••••") || strings.Contains(m.View(), "tok-123") {
-		t.Errorf("unfocused token should be masked:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "••••••••") || strings.Contains(m.renderString(), "tok-123") {
+		t.Errorf("unfocused token should be masked:\n%s", m.renderString())
 	}
 	m, _ = send(t, m, "ctrl+s")
 	if m.config.mode != configSaved || saved.ServerURL != "https://x.example" || saved.Token != "tok-123" {
-		t.Fatalf("saved mode=%v saved=%+v\n%s", m.config.mode, saved, m.View())
+		t.Fatalf("saved mode=%v saved=%+v\n%s", m.config.mode, saved, m.renderString())
 	}
-	if !strings.Contains(m.View(), "Config saved") {
-		t.Errorf("saved view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Config saved") {
+		t.Errorf("saved view:\n%s", m.renderString())
 	}
 	m, _ = send(t, m, "enter")
 	if m.view != viewList || m.currentScreen != ScreenIssues {
@@ -104,8 +104,8 @@ func TestConfigEmptyTokenBlocks(t *testing.T) {
 	m := configModel(t, config.Config{ServerURL: "https://x.example"}, []config.FieldOrigin{config.OriginFile, "", ""}, 80, 24, false)
 	m, _ = send(t, m, "tab")
 	m, _ = send(t, m, "ctrl+s")
-	if m.config.mode != configEditing || !strings.Contains(m.View(), "Token is required.") {
-		t.Fatalf("empty token: mode=%v\n%s", m.config.mode, m.View())
+	if m.config.mode != configEditing || !strings.Contains(m.renderString(), "Token is required.") {
+		t.Fatalf("empty token: mode=%v\n%s", m.config.mode, m.renderString())
 	}
 }
 
@@ -147,7 +147,7 @@ func TestConfigDirtyDiscard(t *testing.T) {
 
 func TestConfigNarrowAndDumb(t *testing.T) {
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "secret"}, nil, 30, 12, true)
-	v := m.View()
+	v := m.renderString()
 	for _, line := range strings.Split(v, "\n") {
 		if len([]rune(stripANSIForTest(line))) > 30 {
 			t.Errorf("narrow line %d runes: %q", len([]rune(line)), line)
@@ -167,8 +167,8 @@ func TestConfigSaveErrorShown(t *testing.T) {
 		func(config.Config) error { return errors.New("permission denied") }, nil, nil, true)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m, _ = send(t, m, "ctrl+s")
-	if m.config.mode != configEditing || !strings.Contains(m.View(), "Could not save to ro.json: permission denied") {
-		t.Fatalf("save error: mode=%v\n%s", m.config.mode, m.View())
+	if m.config.mode != configEditing || !strings.Contains(m.renderString(), "Could not save to ro.json: permission denied") {
+		t.Fatalf("save error: mode=%v\n%s", m.config.mode, m.renderString())
 	}
 }
 
@@ -181,8 +181,8 @@ func TestConfigShadowMessage(t *testing.T) {
 		}, nil, true)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m, _ = send(t, m, "ctrl+s")
-	if !strings.Contains(m.View(), "--server-url still takes precedence.") {
-		t.Errorf("shadow:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "--server-url still takes precedence.") {
+		t.Errorf("shadow:\n%s", m.renderString())
 	}
 }
 
@@ -226,18 +226,18 @@ func TestConfigEmailLoginFlow(t *testing.T) {
 		t.Fatal("send-code should return cmd")
 	}
 	m = apply(m, cmd())
-	if m.config.loginPhase != loginCode || !strings.Contains(m.View(), "Code sent to a@b.example") {
-		t.Fatalf("after send: phase=%v\n%s", m.config.loginPhase, m.View())
+	if m.config.loginPhase != loginCode || !strings.Contains(m.renderString(), "Code sent to a@b.example") {
+		t.Fatalf("after send: phase=%v\n%s", m.config.loginPhase, m.renderString())
 	}
 	_ = sentEmail
 	m = typeRunes(t, m, "000000")
 	m, cmd = send(t, m, "ctrl+s")
 	m = apply(m, cmd())
 	if m.config.mode != configSaved || saved.Token != "tok-9" || verifiedCode != "000000" {
-		t.Fatalf("saved mode=%v saved=%+v code=%q\n%s", m.config.mode, saved, verifiedCode, m.View())
+		t.Fatalf("saved mode=%v saved=%+v code=%q\n%s", m.config.mode, saved, verifiedCode, m.renderString())
 	}
-	if !strings.Contains(m.View(), "Config saved") || strings.Contains(m.View(), "tok-9") {
-		t.Errorf("saved view should mask token:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Config saved") || strings.Contains(m.renderString(), "tok-9") {
+		t.Errorf("saved view should mask token:\n%s", m.renderString())
 	}
 }
 
@@ -252,8 +252,8 @@ func TestConfigEmailLoginBadCodeAndEmail(t *testing.T) {
 	m, _ = send(t, m, "enter")
 	m = typeRunes(t, m, "nope")
 	m, cmd := send(t, m, "ctrl+s")
-	if cmd != nil || !strings.Contains(m.View(), "valid email") {
-		t.Fatalf("bad email: cmd=%v\n%s", cmd, m.View())
+	if cmd != nil || !strings.Contains(m.renderString(), "valid email") {
+		t.Fatalf("bad email: cmd=%v\n%s", cmd, m.renderString())
 	}
 	m, _ = send(t, m, "ctrl+u")
 	m.config.sendCode = func(context.Context, string, string) error { return nil }
@@ -269,7 +269,7 @@ func TestConfigEmailLoginBadCodeAndEmail(t *testing.T) {
 	m = typeRunes(t, m, "000000")
 	m, cmd = send(t, m, "ctrl+s")
 	m = apply(m, cmd())
-	if m.config.loginPhase != loginCode || !strings.Contains(m.View(), "invalid or expired code") {
-		t.Fatalf("bad code: phase=%v\n%s", m.config.loginPhase, m.View())
+	if m.config.loginPhase != loginCode || !strings.Contains(m.renderString(), "invalid or expired code") {
+		t.Fatalf("bad code: phase=%v\n%s", m.config.loginPhase, m.renderString())
 	}
 }

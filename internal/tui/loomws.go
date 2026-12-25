@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"tuios.dev/loom"
 
 	"github.com/QBANIN/multicatui/internal/api"
@@ -202,7 +202,7 @@ func (m Model) wsLoomSurf() *loomSurface {
 
 // loomWSHandleMouse: left press selects a workspace list row; double
 // click (<=500ms) opens it via wsEnter (spec §4 parity with Enter).
-func (m Model) loomWSHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
+func (m Model) loomWSHandleMouse(msg mouseMsg) (Model, tea.Cmd, bool) {
 	lm := convertMouse(msg)
 	if lm.Button != loom.MouseLeft || lm.Action != loom.Press {
 		return m, nil, false
