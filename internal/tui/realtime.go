@@ -1,8 +1,8 @@
 package tui
 
 import (
-	"context"
 	tea "charm.land/bubbletea/v2"
+	"context"
 	"github.com/QBANIN/multicatui/internal/api"
 )
 
