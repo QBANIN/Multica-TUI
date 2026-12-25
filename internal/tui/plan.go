@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -228,7 +228,7 @@ func planErrorField(err error, keep planField) planField {
 	return keep
 }
 
-func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handlePlanKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
@@ -282,7 +282,9 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.planMoveFocus(-1)
 	case m.plan.focus == planDesc:
 		var cmd tea.Cmd
-		m.plan.desc, cmd = updTA(m.plan.desc, msg)
+		u, c := m.plan.desc.Update(toTeaKey(msg))
+		cmd = c
+		m.plan.desc = &u
 		return m, cmd
 	case m.plan.focus == planTitle:
 		return m.planTitleKey(msg), nil
@@ -310,7 +312,7 @@ func (m *Model) planMoveFocus(delta int) {
 	}
 }
 
-func (m Model) planTitleKey(msg tea.KeyMsg) Model {
+func (m Model) planTitleKey(msg keyMsg) Model {
 	switch {
 	case matches(Keys.Enter, msg.String()):
 		m.planMoveFocus(1)
@@ -319,19 +321,19 @@ func (m Model) planTitleKey(msg tea.KeyMsg) Model {
 			m.plan.title = string(r[:len(r)-1])
 			delete(m.plan.fieldErr, planTitle)
 		}
-	case msg.Type == tea.KeySpace:
+	case msg.text == " " || msg.s == " ":
 		if len([]rune(m.plan.title)) < 120 {
 			m.plan.title += " "
 			delete(m.plan.fieldErr, planTitle)
 		}
-	case msg.Type == tea.KeyRunes:
+	case len(msg.text) > 0:
 		// Bubbletea batches fast typing/paste into one KeyMsg; append all runes.
-		for _, r := range msg.Runes {
+		for _, r := range []rune(msg.text) {
 			if r >= ' ' && len([]rune(m.plan.title)) < 120 {
 				m.plan.title += string(r)
 			}
 		}
-		if len(msg.Runes) > 0 {
+		if len(msg.text) > 0 {
 			delete(m.plan.fieldErr, planTitle)
 		}
 	}

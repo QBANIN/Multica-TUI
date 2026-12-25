@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -36,7 +36,7 @@ func TestUsageScreen(t *testing.T) {
 	if m2.currentScreen != ScreenUsage {
 		t.Fatalf("screen = %q, want usage", m2.currentScreen)
 	}
-	v := m2.View()
+	v := m2.renderString()
 	for _, want := range []string{"Usage", "last 30 days", "2026-12-25", "Totals: 15 input · 27 output tokens · 4 tasks"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("daily view missing %q:\n%s", want, v)
@@ -44,15 +44,15 @@ func TestUsageScreen(t *testing.T) {
 	}
 	// Tab switching with l/h.
 	m2, _ = send(t, m2, "l")
-	if m2.usageTab != usageTabAgents || !strings.Contains(m2.View(), "agent-12") {
-		t.Fatalf("agents tab=%d view:\n%s", m2.usageTab, m2.View())
+	if m2.usageTab != usageTabAgents || !strings.Contains(m2.renderString(), "agent-12") {
+		t.Fatalf("agents tab=%d view:\n%s", m2.usageTab, m2.renderString())
 	}
 	m2, _ = send(t, m2, "l")
-	if m2.usageTab != usageTabSquads || !strings.Contains(m2.View(), "squad-87") {
-		t.Fatalf("squads tab=%d view:\n%s", m2.usageTab, m2.View())
+	if m2.usageTab != usageTabSquads || !strings.Contains(m2.renderString(), "squad-87") {
+		t.Fatalf("squads tab=%d view:\n%s", m2.usageTab, m2.renderString())
 	}
 	m2, _ = send(t, m2, "l")
-	v = m2.View()
+	v = m2.renderString()
 	for _, want := range []string{"Storage", "2.0 KiB", "App calls", "used: 3 · limit: 10"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("storage view missing %q:\n%s", want, v)
@@ -79,16 +79,16 @@ func TestUsageScreen(t *testing.T) {
 	if cmd != nil {
 		mErr = apply(mErr, cmd())
 	}
-	if !strings.Contains(mErr.View(), "Press r to retry.") {
-		t.Errorf("error view:\n%s", mErr.View())
+	if !strings.Contains(mErr.renderString(), "Press r to retry.") {
+		t.Errorf("error view:\n%s", mErr.renderString())
 	}
 	// No func.
 	mNil, cmd := loadedModel(t, sampleIssues(), nil).gotoScreen(ScreenUsage)
 	if cmd != nil {
 		mNil = apply(mNil, cmd())
 	}
-	if !strings.Contains(mNil.View(), "no usage function") {
-		t.Errorf("nil-func view:\n%s", mNil.View())
+	if !strings.Contains(mNil.renderString(), "no usage function") {
+		t.Errorf("nil-func view:\n%s", mNil.renderString())
 	}
 }
 
@@ -127,7 +127,7 @@ func TestUsageGolden(t *testing.T) {
 			if cmd != nil {
 				m2 = apply(m2, cmd())
 			}
-			got := strings.TrimPrefix(stripANSIForTest(m2.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m2.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/usage-" + tc.name + ".txt"
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
@@ -177,11 +177,11 @@ func TestUsageReloadWrapEmptySortStale(t *testing.T) {
 	})
 	empty, cmd = empty.gotoScreen(ScreenUsage)
 	empty = apply(empty, cmd())
-	if !strings.Contains(empty.View(), "No usage in this period.") {
-		t.Errorf("empty view:\n%s", empty.View())
+	if !strings.Contains(empty.renderString(), "No usage in this period.") {
+		t.Errorf("empty view:\n%s", empty.renderString())
 	}
 	// Daily sorted newest first + cost ticks.
-	if v := m.View(); !strings.Contains(v, "$1.50") || strings.Index(v, "2026-12-25") > strings.Index(v, "2026-12-24") {
+	if v := m.renderString(); !strings.Contains(v, "$1.50") || strings.Index(v, "2026-12-25") > strings.Index(v, "2026-12-24") {
 		t.Errorf("sort/cost view:\n%s", v)
 	}
 	if got := cycleDays(0, 1); got != 90 {
@@ -200,7 +200,7 @@ func TestUsageGoldenDumb(t *testing.T) {
 	if cmd != nil {
 		m2 = apply(m2, cmd())
 	}
-	got := strings.TrimPrefix(stripANSIForTest(m2.View()), "\x1b[2J\x1b[H")
+	got := strings.TrimPrefix(stripANSIForTest(m2.renderString()), "\x1b[2J\x1b[H")
 	path := "testdata/golden/usage-80x24-dumb.txt"
 	if *updateGolden {
 		if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {

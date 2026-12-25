@@ -58,7 +58,7 @@ func TestAutopilotsListDetailRun(t *testing.T) {
 	if m.wsMode != wsAutoDetail || m.wsAuto.Title != "Nightly" || len(m.wsAutoTriggers) != 1 || len(m.wsAutoRuns) != 1 || len(m.wsWakeups) != 1 {
 		t.Fatalf("detail mode=%v auto=%+v trigs=%v runs=%v wakeups=%v", m.wsMode, m.wsAuto, m.wsAutoTriggers, m.wsAutoRuns, m.wsWakeups)
 	}
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"https://x/hook", "completed", "child_done"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("detail view missing %q:\n%s", want, v)
@@ -194,7 +194,7 @@ func TestAutopilotsTemplatesDeliveriesSubscribers(t *testing.T) {
 	if m.wsMode != wsAutoDeliveries || len(m.wsAutoDeliveries) != 1 || m.wsAutoDeliveries[0].ID != "d1" {
 		t.Fatalf("deliveries mode=%v d=%+v", m.wsMode, m.wsAutoDeliveries)
 	}
-	if v := m.View(); !strings.Contains(v, "d1") || !strings.Contains(v, "dispatched") {
+	if v := m.renderString(); !strings.Contains(v, "d1") || !strings.Contains(v, "dispatched") {
 		t.Errorf("deliveries view missing:\n%s", v)
 	}
 	m = wsGo(t, m, "esc")
@@ -233,7 +233,7 @@ func TestAutopilotsDeliveriesAndSubscribersErrors(t *testing.T) {
 	if m.wsMode != wsAutoDeliveries || len(m.wsAutoDeliveries) != 0 || m.autoDeliveriesErr == nil {
 		t.Fatalf("deliveries err mode=%v d=%+v err=%v", m.wsMode, m.wsAutoDeliveries, m.autoDeliveriesErr)
 	}
-	if v := m.View(); !strings.Contains(v, "error: boom") {
+	if v := m.renderString(); !strings.Contains(v, "error: boom") {
 		t.Errorf("deliveries view missing error:\n%s", v)
 	}
 	m = wsGo(t, m, "esc")
@@ -252,7 +252,7 @@ func TestAutopilotsDeliveriesAndSubscribersErrors(t *testing.T) {
 	if m.wsMode != wsAutoSubscribers || m.autoSubsErr == nil {
 		t.Fatalf("save err mode=%v autoSubsErr=%v", m.wsMode, m.autoSubsErr)
 	}
-	if v := m.View(); !strings.Contains(v, "boom") {
+	if v := m.renderString(); !strings.Contains(v, "boom") {
 		t.Errorf("subscribers view missing error:\n%s", v)
 	}
 	if updReq.Subscribers == nil || len(*updReq.Subscribers) != 1 || (*updReq.Subscribers)[0].UserType != "agent" {

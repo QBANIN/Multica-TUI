@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
@@ -399,7 +399,7 @@ func (m Model) handleNotifKey(key string) (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleConfigKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
@@ -507,8 +507,8 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.config.cursors[m.config.focus] = 0
 	case key == "end":
 		m.config.cursors[m.config.focus] = len([]rune(m.config.values[m.config.focus]))
-	case msg.Type == tea.KeySpace || msg.Type == tea.KeyRunes:
-		for _, r := range msg.Runes {
+	case len(msg.text) > 0:
+		for _, r := range []rune(msg.text) {
 			if r >= ' ' {
 				m.configInsert(r)
 			}
@@ -613,7 +613,7 @@ func (m Model) configOpenLogin() (Model, tea.Cmd) {
 	}
 }
 
-func (m Model) handleLoginKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleLoginKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	switch m.config.loginPhase {
 	case loginMethod:
@@ -662,8 +662,8 @@ func (m Model) handleLoginKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.config.loginCursor = 0
 	case key == "end":
 		m.config.loginCursor = len([]rune(m.configLoginValue()))
-	case msg.Type == tea.KeySpace || msg.Type == tea.KeyRunes:
-		for _, r := range msg.Runes {
+	case len(msg.text) > 0:
+		for _, r := range []rune(msg.text) {
 			if r >= ' ' {
 				m.configLoginInsert(r)
 			}
@@ -894,7 +894,7 @@ func (m Model) configStartPasskey(twoFactor bool) tea.Cmd {
 	}
 }
 
-func (m Model) handleLoginActionKey(msg tea.KeyMsg, key string) (Model, tea.Cmd) {
+func (m Model) handleLoginActionKey(msg keyMsg, key string) (Model, tea.Cmd) {
 	if m.config.loginBusy {
 		return m, nil
 	}

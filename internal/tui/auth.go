@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
@@ -103,7 +103,7 @@ func authFieldVal(fields []authField, label string) string {
 	return ""
 }
 
-func (m Model) handleAuthKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleAuthKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.auth.busy {
 		return m, nil
@@ -204,7 +204,7 @@ func (m Model) authEnter() (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) authFormKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) authFormKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	f := &m.auth.fields[m.auth.focus]
 	switch {

@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/QBANIN/multicatui/internal/api"
 )
 
@@ -68,7 +66,7 @@ func TestProjectsListDetailArchive(t *testing.T) {
 	if m.wsMode != wsProjectDetail || m.wsProject.Title != "Alpha" || len(m.wsProjectIssues) != 1 {
 		t.Fatalf("detail mode=%v project=%+v issues=%v", m.wsMode, m.wsProject, m.wsProjectIssues)
 	}
-	if v := m.View(); !strings.Contains(v, "First") {
+	if v := m.renderString(); !strings.Contains(v, "First") {
 		t.Errorf("detail view missing issue:\n%s", v)
 	}
 	// Archive via confirm.
@@ -104,7 +102,7 @@ func TestProjectsEmptyTitle(t *testing.T) {
 	if m.projFormErr == nil {
 		t.Fatal("empty title should error")
 	}
-	_ = tea.KeyMsg{}
+	_ = keyMsg{}
 }
 
 func TestProjectsConfirmCancelFromListStaysList(t *testing.T) {
@@ -154,8 +152,8 @@ func TestProjectsArchiveErrorVisible(t *testing.T) {
 	m = wsGo(t, m, "8")
 	m = wsGo(t, m, "a")
 	m = wsGo(t, m, "y")
-	if !strings.Contains(m.View(), "boom") {
-		t.Fatalf("archive error not visible:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "boom") {
+		t.Fatalf("archive error not visible:\n%s", m.renderString())
 	}
 }
 
@@ -184,7 +182,7 @@ func TestProjectsEditForm(t *testing.T) {
 func TestProjectsGolden(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	m := projModel(t)
-	got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+	got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 	path := "testdata/golden/projects-list.txt"
 	if *updateGolden {
 		if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
@@ -232,7 +230,7 @@ func TestProjectResourcesCreateEditDelete(t *testing.T) {
 	m := projModel(t)
 	m = wsGo(t, m, "enter")
 	m = wsGo(t, m, "r")
-	if v := m.View(); !strings.Contains(v, "github_repo https://github.com/x/y") {
+	if v := m.renderString(); !strings.Contains(v, "github_repo https://github.com/x/y") {
 		t.Fatalf("resources view:\n%s", v)
 	}
 	if m.wsMode != wsProjectResources || len(m.wsProjectResources) != 1 {

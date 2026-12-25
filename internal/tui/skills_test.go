@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -78,7 +78,7 @@ func TestSkillsListDetailVersions(t *testing.T) {
 	if m.wsMode != wsSkillDetail || m.wsSkill.Name != "Deploy" || len(m.wsSkillVersions) != 1 {
 		t.Fatalf("detail mode=%v skill=%+v versions=%v", m.wsMode, m.wsSkill, m.wsSkillVersions)
 	}
-	if v := m.View(); !strings.Contains(v, "# Deploy") {
+	if v := m.renderString(); !strings.Contains(v, "# Deploy") {
 		t.Errorf("detail view missing content:\n%s", v)
 	}
 	m = skillDrain(t, m, "v")
@@ -187,8 +187,8 @@ func TestSkillsDeleteErrorVisible(t *testing.T) {
 	m = drain(t, m, cmd)
 	m = skillDrain(t, m, "d")
 	m = skillDrain(t, m, "y")
-	if m.wsMode != wsSkillConfirm || m.wsDetailErr == nil || !strings.Contains(m.View(), "boom") {
-		t.Fatalf("delete error mode=%v err=%v view:\n%s", m.wsMode, m.wsDetailErr, m.View())
+	if m.wsMode != wsSkillConfirm || m.wsDetailErr == nil || !strings.Contains(m.renderString(), "boom") {
+		t.Fatalf("delete error mode=%v err=%v view:\n%s", m.wsMode, m.wsDetailErr, m.renderString())
 	}
 }
 
@@ -210,8 +210,8 @@ func TestSkillsEmptyList(t *testing.T) {
 	)
 	m, cmd := m.gotoScreen(ScreenSkills)
 	m = drain(t, m, cmd)
-	if !strings.Contains(m.View(), "No skills yet") {
-		t.Errorf("empty view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "No skills yet") {
+		t.Errorf("empty view:\n%s", m.renderString())
 	}
 }
 
@@ -231,7 +231,7 @@ func TestSkillsGolden(t *testing.T) {
 				m = skillDrain(t, m, k)
 			}
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/" + tc.name + ".txt"
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {

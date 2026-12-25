@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // PRIV-200 §5.1/§5.9/§5.10: Home cards, Ctrl+W switcher, y/n delete,

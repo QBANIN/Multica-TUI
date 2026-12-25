@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -96,8 +96,8 @@ func TestAgentsBuilderSession(t *testing.T) {
 	if m.wsMode != wsAgentBuilder || m.agBuilderSession.SessionID != "s1" {
 		t.Fatalf("mode=%v session=%+v", m.wsMode, m.agBuilderSession)
 	}
-	if !strings.Contains(m.View(), "s1") {
-		t.Errorf("builder view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "s1") {
+		t.Errorf("builder view:\n%s", m.renderString())
 	}
 }
 
@@ -124,7 +124,7 @@ func TestAgentsEditArchiveCancel(t *testing.T) {
 	if m.wsNotice != "2 tasks cancelled" {
 		t.Fatalf("notice=%q", m.wsNotice)
 	}
-	_ = tea.KeyMsg{}
+	_ = keyMsg{}
 }
 
 func TestAgentsEmptyName(t *testing.T) {
@@ -152,7 +152,7 @@ func TestAgentsGoldenNewAndForm(t *testing.T) {
 				m = wsGo(t, m, k)
 			}
 			m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/" + tc.name + "-80x24.txt"
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
@@ -186,7 +186,7 @@ func TestAgentsGoldenConfirmAndBuilder(t *testing.T) {
 				m = wsGo(t, m, k)
 			}
 			m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/" + tc.name + "-80x24.txt"
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {

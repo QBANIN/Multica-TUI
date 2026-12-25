@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -44,8 +44,8 @@ func chatExtrasModel(t *testing.T) Model {
 
 func TestChatQuickActionPick(t *testing.T) {
 	m := chatExtrasModel(t)
-	if !strings.Contains(m.View(), "1. Follow up") {
-		t.Errorf("quick actions not rendered:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "1. Follow up") {
+		t.Errorf("quick actions not rendered:\n%s", m.renderString())
 	}
 	m = wsGo(t, m, "2")
 	if m.wsMode != wsChatComposer || m.wsComposer.Value() != "explain that" {
@@ -124,8 +124,8 @@ func TestChatQuickActionRegenPollsUntilChanged(t *testing.T) {
 	if calls != 3 {
 		t.Fatalf("message fetches = %d, want 3 (initial + reload + poll)", calls)
 	}
-	if !strings.Contains(m.View(), "1. New") || m.wsQuickPoll != 0 {
-		t.Errorf("poll should stop on changed actions: poll=%d\n%s", m.wsQuickPoll, m.View())
+	if !strings.Contains(m.renderString(), "1. New") || m.wsQuickPoll != 0 {
+		t.Errorf("poll should stop on changed actions: poll=%d\n%s", m.wsQuickPoll, m.renderString())
 	}
 }
 
@@ -211,7 +211,7 @@ func chatModel(t *testing.T) (Model, *[]string) {
 }
 
 func key(m Model, s string) (Model, tea.Cmd) {
-	m2, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)})
+	m2, cmd := m.Update(keyMsg{s: s, text: s})
 	return m2.(Model), cmd
 }
 func update(m Model, msg tea.Msg) (Model, tea.Cmd) {
@@ -230,12 +230,12 @@ func TestChatCreatePickForm(t *testing.T) {
 			m2, _ = update(m2, msg)
 		}
 	}
-	m3, _ := update(m2, tea.KeyMsg{Type: tea.KeyEnter}) // pick agent -> form
+	m3, _ := update(m2, keyMsg{s: "enter"}) // pick agent -> form
 	if m3.wsMode != wsChatForm {
 		t.Fatalf("mode = %v", m3.wsMode)
 	}
 	m3.chatForm.SetValue("Hello")
-	_, cmd2 := update(m3, tea.KeyMsg{Type: tea.KeyCtrlS})
+	_, cmd2 := update(m3, keyMsg{s: "ctrl+s"})
 	msg := cmd2()
 	am, ok := msg.(chatActionMsg)
 	if !ok || am.session.ID != "s2" || am.err != nil {
@@ -254,7 +254,7 @@ func TestChatRenamePinArchiveDelete(t *testing.T) {
 		t.Fatalf("mode = %v edit=%v", m2.wsMode, m2.chatFormEdit)
 	}
 	m2.chatForm.SetValue("New")
-	_, cmd := update(m2, tea.KeyMsg{Type: tea.KeyCtrlS})
+	_, cmd := update(m2, keyMsg{s: "ctrl+s"})
 	if msg := cmd(); msg.(chatActionMsg).err != nil {
 		t.Fatalf("rename msg = %+v", msg)
 	}
@@ -304,9 +304,9 @@ func TestChatCreateError(t *testing.T) {
 	}
 	m2, cmd := key(m, "n")
 	m2, _ = update(m2, cmd())
-	m2, _ = update(m2, tea.KeyMsg{Type: tea.KeyEnter})
+	m2, _ = update(m2, keyMsg{s: "enter"})
 	m2.chatForm.SetValue("X")
-	_, cmd2 := update(m2, tea.KeyMsg{Type: tea.KeyCtrlS})
+	_, cmd2 := update(m2, keyMsg{s: "ctrl+s"})
 	m3, _ := update(m2, cmd2())
 	if m3.chatErr == nil || m3.wsMode != wsChatForm {
 		t.Fatalf("err=%v mode=%v", m3.chatErr, m3.wsMode)

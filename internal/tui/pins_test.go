@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -57,7 +57,7 @@ func pinsModel(t *testing.T) (Model, *pinCapture) {
 
 func TestPinsListDeleteReorder(t *testing.T) {
 	m, cap := pinsModel(t)
-	if v := m.View(); !strings.Contains(v, "issue") || !strings.Contains(v, "project") {
+	if v := m.renderString(); !strings.Contains(v, "issue") || !strings.Contains(v, "project") {
 		t.Fatalf("pins view missing rows:\n%s", v)
 	}
 	m = wsGo(t, m, "d")
@@ -131,7 +131,7 @@ func TestPinsWhatsNew(t *testing.T) {
 	if m.wsMode != wsWhatsNew {
 		t.Fatalf("mode = %v", m.wsMode)
 	}
-	if v := m.View(); !strings.Contains(v, "What's new") || !strings.Contains(v, "0.3.0") {
+	if v := m.renderString(); !strings.Contains(v, "What's new") || !strings.Contains(v, "0.3.0") {
 		t.Fatalf("whats-new view:\n%s", v)
 	}
 	m = wsGo(t, m, "s")
@@ -146,7 +146,7 @@ func TestPinsGolden(t *testing.T) {
 		t.Run(fmt.Sprint(tc.w), func(t *testing.T) {
 			m, _ := pinsModel(t)
 			m = apply(m, tea.WindowSizeMsg{Width: tc.w, Height: tc.h})
-			got := m.View()
+			got := m.renderString()
 			path := filepath.Join("testdata", "golden", "pins-"+fmt.Sprint(tc.w)+"x"+fmt.Sprint(tc.h)+".txt")
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got), 0o644); err != nil {

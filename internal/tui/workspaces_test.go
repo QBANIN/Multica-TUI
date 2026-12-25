@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -29,17 +29,17 @@ func TestCreateWorkspaceFormFlow(t *testing.T) {
 		},
 		func(m Model, id string) (Model, tea.Cmd) { return m, nil },
 	)
-	tm, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'w'}})
+	tm, _ := m.Update(keyMsg{s: string('w'), text: string('w')})
 	m2 := tm.(Model)
 	if !m2.wsFormOpen {
 		t.Fatal("w did not open form")
 	}
 	// Type name; slug left empty -> derived on submit.
 	for _, r := range "Acme Corp" {
-		tm, _ := m2.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		tm, _ := m2.Update(keyMsg{s: string(r), text: string(r)})
 		m2 = tm.(Model)
 	}
-	tm, cmd := m2.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	tm, cmd := m2.Update(keyMsg{s: "enter"})
 	m3 := tm.(Model)
 	if cmd == nil {
 		t.Fatal("enter returned no cmd")
@@ -110,7 +110,7 @@ func wsListModel(t *testing.T) Model {
 	if len(m.wsWorkspaces) != 2 {
 		t.Fatalf("workspaces = %v err=%v", m.wsWorkspaces, m.wsErr)
 	}
-	if v := m.View(); !strings.Contains(v, "Acme") || !strings.Contains(v, "current") {
+	if v := m.renderString(); !strings.Contains(v, "Acme") || !strings.Contains(v, "current") {
 		t.Errorf("view missing workspace/current:\n%s", v)
 	}
 	return m
@@ -229,7 +229,7 @@ func TestWorkspacesConfirmErrorStays(t *testing.T) {
 	if m.wsMode != wsWSConfirm {
 		t.Fatalf("mode = %v want wsWSConfirm", m.wsMode)
 	}
-	if v := m.View(); !strings.Contains(v, "403 forbidden") {
+	if v := m.renderString(); !strings.Contains(v, "403 forbidden") {
 		t.Errorf("confirm view missing error:\n%s", v)
 	}
 }
@@ -251,7 +251,7 @@ func TestWorkspacesGolden(t *testing.T) {
 			}
 			m, _ := wsSwitchModel(t, ws, "ws-1", nil)
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/workspaces-" + tc.name + ".txt"
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {

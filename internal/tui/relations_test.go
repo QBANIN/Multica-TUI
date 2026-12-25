@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -82,25 +82,25 @@ func pressCmd(t *testing.T, m Model, msg tea.Msg) Model {
 func TestRelationsTabRendersAndPick(t *testing.T) {
 	m := relationsModel(t)
 	// cycle comments -> activity -> relations
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	m = pressCmd(t, m, keyMsg{s: "a", text: "a"})
+	m = pressCmd(t, m, keyMsg{s: "a", text: "a"})
 	if m.detailTab != detailTabRelations {
 		t.Fatalf("tab=%d want relations", m.detailTab)
 	}
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"Sub-issue: PRIV-2", "blocker: PRIV-5", "blocking: PRIV-6", "Duplicates: PRIV-3"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("relations view missing %q\n%s", want, v)
 		}
 	}
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
+	m = pressCmd(t, m, keyMsg{s: "+", text: "+"})
 	if m.pickKind != "blocker" {
 		t.Fatalf("pickKind=%q", m.pickKind)
 	}
-	if !strings.Contains(m.View(), "Select blocker:") {
-		t.Errorf("pick view missing:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Select blocker:") {
+		t.Errorf("pick view missing:\n%s", m.renderString())
 	}
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = pressCmd(t, m, keyMsg{s: "esc"})
 	if m.pickKind != "" {
 		t.Fatalf("esc should cancel pick")
 	}
@@ -109,16 +109,16 @@ func TestRelationsTabRendersAndPick(t *testing.T) {
 func TestTasksTabRerunAndCancel(t *testing.T) {
 	m := relationsModel(t)
 	for range 3 {
-		m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+		m = pressCmd(t, m, keyMsg{s: "a", text: "a"})
 	}
-	if m.detailTab != detailTabTasks || !strings.Contains(m.View(), "Task t1 [running]") {
-		t.Fatalf("tasks tab wrong:\n%s", m.View())
+	if m.detailTab != detailTabTasks || !strings.Contains(m.renderString(), "Task t1 [running]") {
+		t.Fatalf("tasks tab wrong:\n%s", m.renderString())
 	}
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("R")})
+	m = pressCmd(t, m, keyMsg{s: "R", text: "R"})
 	if m.notice != "Task rerun" {
 		t.Fatalf("notice=%q", m.notice)
 	}
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+	m = pressCmd(t, m, keyMsg{s: "x", text: "x"})
 	if m.notice != "Task cancelled" {
 		t.Fatalf("notice=%q", m.notice)
 	}
@@ -127,21 +127,21 @@ func TestTasksTabRerunAndCancel(t *testing.T) {
 func TestWakeupsTabToggleTriggerAndSystem(t *testing.T) {
 	m := relationsModel(t)
 	for range 4 {
-		m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+		m = pressCmd(t, m, keyMsg{s: "a", text: "a"})
 	}
-	if m.detailTab != detailTabWakeups || !strings.Contains(m.View(), "Wakeup w1 [enabled]") || !strings.Contains(m.View(), "System child_done") {
-		t.Fatalf("wakeups tab wrong:\n%s", m.View())
+	if m.detailTab != detailTabWakeups || !strings.Contains(m.renderString(), "Wakeup w1 [enabled]") || !strings.Contains(m.renderString(), "System child_done") {
+		t.Fatalf("wakeups tab wrong:\n%s", m.renderString())
 	}
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+	m = pressCmd(t, m, keyMsg{s: "x", text: "x"})
 	if m.notice != "Wakeup disabled" {
 		t.Fatalf("notice=%q", m.notice)
 	}
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("T")})
+	m = pressCmd(t, m, keyMsg{s: "T", text: "T"})
 	if m.notice != "Wakeup triggered" {
 		t.Fatalf("notice=%q", m.notice)
 	}
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+	m = pressCmd(t, m, keyMsg{s: "j", text: "j"})
+	m = pressCmd(t, m, keyMsg{s: "x", text: "x"})
 	if m.notice != "System wakeup toggled" {
 		t.Fatalf("notice=%q", m.notice)
 	}
@@ -160,19 +160,19 @@ func TestWakeupFormOpensAndCyclesKind(t *testing.T) {
 	m := relationsModel(t)
 	m.assignees = []api.Assignee{{ID: "a1", Type: "agent", Label: "Agent One"}}
 	for range 4 {
-		m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+		m = pressCmd(t, m, keyMsg{s: "a", text: "a"})
 	}
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
+	m = pressCmd(t, m, keyMsg{s: "n", text: "n"})
 	if !m.wakeForm {
 		t.Fatalf("wakeForm not open")
 	}
 	// Tab to kind, j cycles to "at".
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyTab})
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyTab})
+	m = pressCmd(t, m, keyMsg{s: "tab"})
+	m = pressCmd(t, m, keyMsg{s: "tab"})
 	if m.wakeFormFocus != 2 {
 		t.Fatalf("focus=%d want 2", m.wakeFormFocus)
 	}
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	m = pressCmd(t, m, keyMsg{s: "j", text: "j"})
 	if wakeupKinds[m.wakeFormKind] != "at" {
 		t.Fatalf("kind=%s want at", wakeupKinds[m.wakeFormKind])
 	}

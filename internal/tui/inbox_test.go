@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -62,7 +62,7 @@ func inboxModel(t *testing.T, width int) (Model, *[]string, *time.Time) {
 
 func TestInboxListAndToggle(t *testing.T) {
 	m, calls, _ := inboxModel(t, 120)
-	if v := m.View(); !strings.Contains(v, "Fix thing") || !strings.Contains(v, "1 unread") {
+	if v := m.renderString(); !strings.Contains(v, "Fix thing") || !strings.Contains(v, "1 unread") {
 		t.Errorf("view missing inbox rows:\n%s", v)
 	}
 	m = wsGo(t, m, "x") // unread -> read
@@ -107,14 +107,14 @@ func TestInboxErrorAndEmpty(t *testing.T) {
 	m = m.WithInbox(func(context.Context) ([]api.InboxItem, error) { return nil, errors.New("boom") },
 		nil, nil, nil, nil, nil)
 	m = wsGo(t, m, "3")
-	if m.inboxErr == nil || !strings.Contains(m.View(), "retry") {
-		t.Fatalf("err view: err=%v\n%s", m.inboxErr, m.View())
+	if m.inboxErr == nil || !strings.Contains(m.renderString(), "retry") {
+		t.Fatalf("err view: err=%v\n%s", m.inboxErr, m.renderString())
 	}
 	m2 := wsModel(t, 40)
 	m2 = m2.WithInbox(func(context.Context) ([]api.InboxItem, error) { return []api.InboxItem{}, nil },
 		nil, nil, nil, nil, nil)
 	m2 = wsGo(t, m2, "3")
-	if v := m2.View(); !strings.Contains(v, "Inbox is empty") {
+	if v := m2.renderString(); !strings.Contains(v, "Inbox is empty") {
 		t.Errorf("narrow empty view:\n%s", v)
 	}
 	_, cmd := send(t, m2, "x") // no-op on empty list
@@ -125,7 +125,7 @@ func TestInboxErrorAndEmpty(t *testing.T) {
 
 func TestInboxNarrowView(t *testing.T) {
 	m, _, _ := inboxModel(t, 39)
-	v := m.View()
+	v := m.renderString()
 	if !strings.Contains(v, "Fix thing") || !strings.Contains(v, "? help") {
 		t.Errorf("narrow view:\n%s", v)
 	}
@@ -135,7 +135,7 @@ func TestInboxNarrowView(t *testing.T) {
 			t.Errorf("line wider than 40: %q", plain)
 		}
 	}
-	_ = tea.KeyMsg{}
+	_ = keyMsg{}
 }
 
 func TestInboxEnterRefetchesAfterError(t *testing.T) {

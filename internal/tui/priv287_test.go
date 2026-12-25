@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/QBANIN/multicatui/internal/api"
 )
 
@@ -119,8 +117,8 @@ func TestPriv287DeveloperAccessJumps(t *testing.T) {
 	if m.extras.tab != 7 || len(m.extrasRows()) != 4 {
 		t.Fatalf("developer tab=%d rows=%+v", m.extras.tab, m.extrasRows())
 	}
-	if !strings.Contains(m.View(), "Developer access") {
-		t.Fatalf("view missing developer header:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Developer access") {
+		t.Fatalf("view missing developer header:\n%s", m.renderString())
 	}
 	// Enter on "API keys" row (last) jumps to tab 6.
 	m = extrasKeyPress(m, "G")
@@ -179,8 +177,8 @@ func TestPriv287ProjectLeadPicker(t *testing.T) {
 	if got.LeadType == nil || *got.LeadType != "member" || got.LeadID == nil || *got.LeadID != "u1" {
 		t.Fatalf("lead req=%+v", got)
 	}
-	if !strings.Contains(m.View(), "Lead set to Ann") && m.wsNotice != "Lead set to Ann" {
-		t.Fatalf("notice=%q view:\n%s", m.wsNotice, m.View())
+	if !strings.Contains(m.renderString(), "Lead set to Ann") && m.wsNotice != "Lead set to Ann" {
+		t.Fatalf("notice=%q view:\n%s", m.wsNotice, m.renderString())
 	}
 	// Clear via first row.
 	m = wsGo(t, m, "L")
@@ -204,8 +202,8 @@ func TestPriv287ProjectCheckin(t *testing.T) {
 	if m.wsMode != wsProjectCheckin {
 		t.Fatalf("mode=%v", m.wsMode)
 	}
-	if !strings.Contains(m.View(), "idle") {
-		t.Fatalf("checkin view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "idle") {
+		t.Fatalf("checkin view:\n%s", m.renderString())
 	}
 	m = wsGo(t, m, " ") // toggle enabled
 	if got.CheckinEnabled == nil || !*got.CheckinEnabled {
@@ -226,7 +224,7 @@ func TestPriv287ProjectCheckin(t *testing.T) {
 	}
 }
 
-var _ = tea.KeyMsg{}
+var _ = keyMsg{}
 
 func TestPriv287DeveloperNewDoesNotPanic(t *testing.T) {
 	m := seExtrasModel(t, SettingsExtraFuncs{})

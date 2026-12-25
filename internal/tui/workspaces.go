@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -104,7 +104,7 @@ func (m Model) applyWSCreated(msg wsCreatedMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) handleWSCreateKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleWSCreateKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	if m.wsCreating {
 		return m, nil, true
 	}
@@ -350,7 +350,7 @@ func (m Model) wsWSCursor() (api.Workspace, bool) {
 	return api.Workspace{}, false
 }
 
-func (m Model) handleWorkspacesKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleWorkspacesKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	switch m.wsMode {
 	case wsWSForm:
