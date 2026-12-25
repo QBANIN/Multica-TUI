@@ -68,3 +68,77 @@ func (c *Client) UpdateAutopilot(ctx context.Context, id, title string) (Autopil
 func (c *Client) DeleteAutopilot(ctx context.Context, id string) error {
 	return c.DeleteJSON(ctx, "/api/autopilots/"+url.PathEscape(id), nil)
 }
+
+// Projects: GET/POST/PUT/DELETE /api/projects[/{id}] (upstream handler/project.go).
+func (c *Client) GetProject(ctx context.Context, id string) (Project, error) {
+	var p Project
+	if err := c.GetJSON(ctx, "/api/projects/"+url.PathEscape(id), &p); err != nil {
+		return Project{}, err
+	}
+	return p, nil
+}
+
+func (c *Client) CreateProject(ctx context.Context, title string) (Project, error) {
+	var p Project
+	if err := c.PostJSON(ctx, "/api/projects", map[string]any{"title": title}, &p); err != nil {
+		return Project{}, err
+	}
+	return p, nil
+}
+
+func (c *Client) UpdateProject(ctx context.Context, id, title string) (Project, error) {
+	var p Project
+	if err := c.PutJSON(ctx, "/api/projects/"+url.PathEscape(id), map[string]any{"title": title}, &p); err != nil {
+		return Project{}, err
+	}
+	return p, nil
+}
+
+func (c *Client) DeleteProject(ctx context.Context, id string) error {
+	return c.DeleteJSON(ctx, "/api/projects/"+url.PathEscape(id), nil)
+}
+
+// Runtimes: no GET /{id} upstream — PATCH custom_name, DELETE (handler/runtime.go).
+func (c *Client) UpdateRuntime(ctx context.Context, id, customName string) (Runtime, error) {
+	var r Runtime
+	if err := c.PatchJSON(ctx, "/api/runtimes/"+url.PathEscape(id), map[string]any{"custom_name": customName}, &r); err != nil {
+		return Runtime{}, err
+	}
+	return r, nil
+}
+
+func (c *Client) DeleteRuntime(ctx context.Context, id string) error {
+	return c.DeleteJSON(ctx, "/api/runtimes/"+url.PathEscape(id), nil)
+}
+
+// CreateAgentFull / UpdateAgentFull add description/model/instructions
+// (handler/agent.go CreateAgentRequest) on top of the name+runtime form.
+func (c *Client) CreateAgentFull(ctx context.Context, name, runtimeID, description, model string) (Agent, error) {
+	var a Agent
+	body := map[string]any{"name": name, "runtime_id": runtimeID}
+	if description != "" {
+		body["description"] = description
+	}
+	if model != "" {
+		body["model"] = model
+	}
+	if err := c.PostJSON(ctx, "/api/agents", body, &a); err != nil {
+		return Agent{}, err
+	}
+	return a, nil
+}
+
+func (c *Client) UpdateAgentFull(ctx context.Context, id, name, description, model string) (Agent, error) {
+	var a Agent
+	body := map[string]any{"name": name}
+	if description != "" {
+		body["description"] = description
+	}
+	if model != "" {
+		body["model"] = model
+	}
+	if err := c.PutJSON(ctx, "/api/agents/"+url.PathEscape(id), body, &a); err != nil {
+		return Agent{}, err
+	}
+	return a, nil
+}

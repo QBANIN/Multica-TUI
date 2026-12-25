@@ -13,7 +13,7 @@ type wsWriteMsg struct{ err error }
 
 func wsWritable(id ScreenID) bool {
 	switch id {
-	case ScreenAgents, ScreenSquads, ScreenAutopilots:
+	case ScreenAgents, ScreenSquads, ScreenAutopilots, ScreenProjects, ScreenRuntimes:
 		return true
 	}
 	return false
@@ -55,6 +55,14 @@ func (m Model) wsCursorName() (string, string, bool) {
 	case ScreenAutopilots:
 		if f := m.wsFilteredAutopilots(); m.wsCursor < len(f) {
 			return f[m.wsCursor].Title, f[m.wsCursor].ID, true
+		}
+	case ScreenProjects:
+		if f := m.wsFilteredProjects(); m.wsCursor < len(f) {
+			return f[m.wsCursor].Title, f[m.wsCursor].ID, true
+		}
+	case ScreenRuntimes:
+		if f := m.wsFilteredRuntimes(); m.wsCursor < len(f) {
+			return f[m.wsCursor].DisplayName(), f[m.wsCursor].ID, true
 		}
 	}
 	return "", "", false
@@ -130,6 +138,27 @@ func (m Model) wsSubmitWrite() (Model, tea.Cmd) {
 				return wsWriteMsg{err: err}
 			}
 		}
+	case ScreenProjects:
+		if edit {
+			cmd = func() tea.Msg {
+				_, err := m.wsUpdateProjectFn(context.Background(), id, name)
+				return wsWriteMsg{err: err}
+			}
+		} else {
+			cmd = func() tea.Msg {
+				_, err := m.wsCreateProjectFn(context.Background(), name)
+				return wsWriteMsg{err: err}
+			}
+		}
+	case ScreenRuntimes:
+		if edit {
+			cmd = func() tea.Msg {
+				_, err := m.wsUpdateRuntimeFn(context.Background(), id, name)
+				return wsWriteMsg{err: err}
+			}
+		} else {
+			cmd = nil
+		}
 	}
 	m.wsMode = wsList
 	m.wsComposer.Blur()
@@ -146,6 +175,10 @@ func (m Model) wsSubmitDelete() (Model, tea.Cmd) {
 		cmd = func() tea.Msg { return wsWriteMsg{err: m.wsDeleteSquadFn(context.Background(), id)} }
 	case ScreenAutopilots:
 		cmd = func() tea.Msg { return wsWriteMsg{err: m.wsDeleteAutoFn(context.Background(), id)} }
+	case ScreenProjects:
+		cmd = func() tea.Msg { return wsWriteMsg{err: m.wsDeleteProjectFn(context.Background(), id)} }
+	case ScreenRuntimes:
+		cmd = func() tea.Msg { return wsWriteMsg{err: m.wsDeleteRuntimeFn(context.Background(), id)} }
 	}
 	m.wsMode = wsList
 	return m, cmd

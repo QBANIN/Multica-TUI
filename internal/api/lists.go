@@ -12,15 +12,18 @@ import (
 // ListMembers uses /api/workspaces/{id}/members (ListMembersWithUser).
 
 type Project struct {
-	ID          string  `json:"id"`
-	WorkspaceID string  `json:"workspace_id"`
-	Title       string  `json:"title"`
-	Description *string `json:"description"`
-	Status      string  `json:"status"`
-	Priority    string  `json:"priority"`
-	DueDate     *string `json:"due_date"`
-	CreatedAt   string  `json:"created_at"`
-	UpdatedAt   string  `json:"updated_at"`
+	ID            string  `json:"id"`
+	WorkspaceID   string  `json:"workspace_id"`
+	Title         string  `json:"title"`
+	Description   *string `json:"description"`
+	Status        string  `json:"status"`
+	Priority      string  `json:"priority"`
+	DueDate       *string `json:"due_date"`
+	CreatedAt     string  `json:"created_at"`
+	UpdatedAt     string  `json:"updated_at"`
+	IssueCount    int     `json:"issue_count,omitempty"`
+	DoneCount     int     `json:"done_count,omitempty"`
+	ResourceCount int     `json:"resource_count,omitempty"`
 }
 
 func (c *Client) ListProjects(ctx context.Context) ([]Project, error) {
