@@ -112,6 +112,7 @@ type loomSurface struct {
 	header string
 	depth  loom.Depth
 	mono   bool // NO_COLOR/TERM=dumb: Unicode frame, no colour
+	gen    int64
 	framed bool // modal frame (never, embedded in root modal)
 	hdr    bool // header line above rows (Issues only)
 }
@@ -196,9 +197,9 @@ func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int, h
 		}
 		ls.key, ls.cursor, ls.header = string(key), cursor, header
 	}
-	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono || currentLoomThemeGen() != ls.gen {
 		ls.surf.SetPalette(loomPaletteFor(depth, mono))
-		ls.depth, ls.mono = depth, mono
+		ls.depth, ls.mono, ls.gen = depth, mono, currentLoomThemeGen()
 	}
 	return ls.surf.Render(width, height).Render(), true
 }
@@ -248,29 +249,21 @@ func loomPalette() *loom.Palette {
 }
 func loomPaletteFor(depth loom.Depth, mono bool) *loom.Palette {
 	if mono {
-		// All roles nil: no colour is emitted and grounded()==false,
-		// while Depth != ASCII keeps loom's Unicode frame glyphs.
 		return loom.NewPalette(loom.Color16, nil)
 	}
-	if path := os.Getenv("MULTICATUI_THEME"); path != "" {
-		loomThemeMu.RLock()
-		p, ok := loomThemeCache[path]
-		loomThemeMu.RUnlock()
-		if !ok {
-			if loaded, _, err := termconfig.Load(path); err == nil {
-				loomThemeMu.Lock()
-				loomThemeCache[path] = loaded
-				loomThemeMu.Unlock()
-				p, ok = loaded, true
-			}
-		}
-		if ok {
-			roles := loomRoles(p)
-			// busy/attention already set in loomRoles (spec §1).
-			return loom.NewPalette(depth, roles)
+	home, _ := os.UserHomeDir()
+	cwd, _ := os.Getwd()
+	if themePreview != "" {
+		if roles, warn := loadThemeByValue(themePreview, themeLookupFn, home, cwd); warn == "" {
+			return paletteFor(depth, roles)
 		}
 	}
-	return defaultPalette(depth)
+	return themePaletteFor(depth, mono, themeLookupFn, themeFlag, themeFileCfg, home, cwd)
+}
+
+func loadLegacy(path string) (swatch.Palette, string, error) {
+	p, _, err := termconfig.Load(path)
+	return p, "", err
 }
 
 // specRole is one palette entry: TrueColor hex, 256 index, 16 basic slot.
@@ -337,20 +330,6 @@ var specPalette = map[string]specRole{
 	"heat3":  {"#00E676", 46, 10, false},
 	"heat4":  {"#FF9E4F", 208, 11, false},
 	"heat5":  {"#FF5252", 203, 9, false},
-}
-
-// defaultPalette is the PRIV-175 expanded palette: every role distinct
-// per depth (busy≠info, attention≠warning). At Color16 grounds stay
-// nil so loom paints them in reverse video; shadow (canvas) is off.
-func defaultPalette(depth loom.Depth) *loom.Palette {
-	roles := make(map[string]color.Color, len(specPalette))
-	for name, sr := range specPalette {
-		if depth == loom.Color16 && sr.ground {
-			continue
-		}
-		roles[name] = depthColor(depth, sr)
-	}
-	return loom.NewPalette(depth, roles)
 }
 
 func depthColor(depth loom.Depth, sr specRole) color.Color {

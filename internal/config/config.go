@@ -32,6 +32,7 @@ type Config struct {
 	AppURL      string
 	WorkspaceID string
 	Token       string
+	Theme       string
 }
 
 // Flags carries the values explicitly set on the command line. Empty
@@ -40,6 +41,7 @@ type Flags struct {
 	ServerURL   string
 	Token       string
 	WorkspaceID string
+	Theme       string
 	// Color, when non-nil, forces colour (true) or mono (false),
 	// overriding NO_COLOR/TERM=dumb. nil means follow the environment.
 	Color *bool
@@ -54,6 +56,7 @@ type fileConfig struct {
 	AppURL      string `json:"app_url"`
 	WorkspaceID string `json:"workspace_id"`
 	Token       string `json:"token"`
+	Theme       string `json:"theme,omitempty"`
 }
 
 // FieldOrigin names which source supplied a resolved field, for the
@@ -81,7 +84,7 @@ func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath stri
 			if err := json.Unmarshal(data, &fc); err != nil {
 				return Config{}, origins, fmt.Errorf("parse config %s: %w", configPath, err)
 			}
-			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token}
+			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token, Theme: fc.Theme}
 			if fc.ServerURL != "" {
 				origins[0] = OriginFile
 			}
@@ -116,6 +119,9 @@ func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath stri
 	}
 	if flags.WorkspaceID != "" {
 		cfg.WorkspaceID, origins[2] = flags.WorkspaceID, OriginFlag
+	}
+	if flags.Theme != "" {
+		cfg.Theme = flags.Theme
 	}
 
 	if cfg.ServerURL == "" {
@@ -183,6 +189,11 @@ func Save(path string, cfg Config) error {
 		delete(raw, "workspace_id")
 	} else {
 		set("workspace_id", cfg.WorkspaceID)
+	}
+	if cfg.Theme == "" {
+		delete(raw, "theme")
+	} else {
+		set("theme", cfg.Theme)
 	}
 	data, err := json.MarshalIndent(raw, "", "  ")
 	if err != nil {
