@@ -371,7 +371,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height, m.resized = msg.Width, msg.Height, true
 		m.multiRelayout()
 		m.syncComposerSize()
-		m.wsComposer.SetWidth(max(10, m.width-2))
+		m.wsComposer.SetWidth(max(1, m.width-2))
 		if m.preview.open {
 			old := m.preview.proto
 			m.preview.proto = DetectImageProtocol(os.Getenv, msg.Width)
