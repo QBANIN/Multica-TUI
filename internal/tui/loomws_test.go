@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"tuios.dev/loom"
 
 	"github.com/QBANIN/multicatui/internal/api"
@@ -15,7 +15,7 @@ import (
 func wsViewAt(t *testing.T, m Model, width, height int) string {
 	t.Helper()
 	m = apply(m, tea.WindowSizeMsg{Width: width, Height: height})
-	return ansiRe.ReplaceAllString(m.View(), "")
+	return ansiRe.ReplaceAllString(m.renderString(), "")
 }
 
 func TestLoomWSBreakpoints(t *testing.T) {
@@ -51,12 +51,12 @@ func TestLoomWSMouse(t *testing.T) {
 		t.Fatalf("screen=%q", m.currentScreen)
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 35})
-	_ = m.View()
-	m2 := apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop() + 1})
+	_ = m.renderString()
+	m2 := apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: m.bodyTop() + 1})
 	if m2.wsCursor != 1 {
 		t.Fatalf("click row 1: wsCursor=%d, want 1", m2.wsCursor)
 	}
-	m3 := apply(m2, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop() + 1})
+	m3 := apply(m2, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: m.bodyTop() + 1})
 	if m3.wsMode != wsAgentDetail {
 		t.Fatalf("double click: wsMode=%v, want wsAgentDetail", m3.wsMode)
 	}
@@ -64,12 +64,12 @@ func TestLoomWSMouse(t *testing.T) {
 
 func TestConvertMouse(t *testing.T) {
 	cases := []struct {
-		msg  tea.MouseMsg
+		msg  mouseMsg
 		want loom.Mouse
 	}{
-		{tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 2}, loom.Mouse{X: 1, Y: 2, Button: loom.MouseLeft, Action: loom.Press}},
-		{tea.MouseMsg{Button: tea.MouseButtonWheelDown, Action: tea.MouseActionPress}, loom.Mouse{Button: loom.WheelDown, Action: loom.Press}},
-		{tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionMotion}, loom.Mouse{Button: loom.MouseLeft, Action: loom.Motion}},
+		{mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 2}, loom.Mouse{X: 1, Y: 2, Button: loom.MouseLeft, Action: loom.Press}},
+		{mouseMsg{Button: tea.MouseWheelDown, Action: mousePress}, loom.Mouse{Button: loom.WheelDown, Action: loom.Press}},
+		{mouseMsg{Button: tea.MouseLeft, Action: mouseMotion}, loom.Mouse{Button: loom.MouseLeft, Action: loom.Motion}},
 	}
 	for _, c := range cases {
 		if got := convertMouse(c.msg); got != c.want {
@@ -96,7 +96,7 @@ func TestReducedMotion(t *testing.T) {
 func TestLoomResizeFullRepaint(t *testing.T) {
 	_, m := loomView(t, 120, 35)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	v := m.View()
+	v := m.renderString()
 	if !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
 		t.Error("resize should emit full clear + home")
 	}
@@ -114,13 +114,13 @@ func TestWheelMovesThree(t *testing.T) {
 		{ID: "4", Identifier: "P-4", Title: "four", Status: "todo"},
 		{ID: "5", Identifier: "P-5", Title: "five", Status: "todo"},
 	}, nil)
-	m2 := apply(m, tea.MouseMsg{Button: tea.MouseButtonWheelDown})
+	m2 := apply(m, mouseMsg{Button: tea.MouseWheelDown})
 	if m2.cursor != 3 {
 		t.Fatalf("Issues wheel down cursor=%d, want 3", m2.cursor)
 	}
 	// Workspace wheel: 2 agents, cursor clamps at last row.
 	w := wsGo(t, wsModel(t, 120), "6")
-	w2 := apply(w, tea.MouseMsg{Button: tea.MouseButtonWheelDown})
+	w2 := apply(w, mouseMsg{Button: tea.MouseWheelDown})
 	if w2.wsCursor != 1 {
 		t.Fatalf("Agents wheel down wsCursor=%d, want 1 (clamped)", w2.wsCursor)
 	}
@@ -164,7 +164,7 @@ func TestDetailRailAt120(t *testing.T) {
 	m2, _ := send(t, m, "enter")
 	m2, _ = send(t, m2, "enter") // promote floating detail to primary view
 	m2 = apply(m2, detailLoadedMsg{detail: Detail{Issue: sampleIssues()[0]}})
-	v := ansiRe.ReplaceAllString(m2.View(), "")
+	v := ansiRe.ReplaceAllString(m2.renderString(), "")
 	if !strings.Contains(v, "Status:") || !strings.Contains(v, "Attachments:") {
 		t.Errorf("120 detail should show right rail:\n%s", v)
 	}
@@ -180,7 +180,7 @@ func TestChatTwoColumnsOnlyAt120(t *testing.T) {
 	}
 	// At 120 the left thread panel appears beside history.
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 35})
-	_ = m.View()
+	_ = m.renderString()
 	if v := m.wsChatLinesView(120, 10); len(v) == 0 {
 		t.Fatal("120 chat should render two columns")
 	}
@@ -191,20 +191,20 @@ func TestChatTwoColumnsOnlyAt120(t *testing.T) {
 func TestLoomWSPersistentSurface(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "6") // Agents
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 35})
-	v := m.View()
+	v := m.renderString()
 	ls := m.loomWS[ScreenAgents]
 	if ls == nil || ls.surf == nil {
 		t.Fatal("loomWS[ScreenAgents] not initialized")
 	}
 	ver := ls.surf.Version()
-	if got := m.View(); got != v {
+	if got := m.renderString(); got != v {
 		t.Error("second View with no change differs")
 	}
 	if ls.surf.Version() != ver {
 		t.Errorf("no-change View patched: version %d -> %d", ver, ls.surf.Version())
 	}
-	m2 := apply(m, tea.KeyMsg{Type: tea.KeyDown})
-	_ = m2.View()
+	m2 := apply(m, keyMsg{s: "down"})
+	_ = m2.renderString()
 	if ls.surf.Version() != ver+1 {
 		t.Errorf("cursor move: version %d -> %d, want +1 Patch", ver, ls.surf.Version())
 	}
@@ -215,17 +215,17 @@ func TestLoomWSPersistentSurface(t *testing.T) {
 func TestLoomWSPerScreenSurfaces(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "6") // Agents
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 35})
-	_ = m.View()
+	_ = m.renderString()
 	ag := m.loomWS[ScreenAgents]
 	m = wsGo(t, m, "7") // Squads
-	_ = m.View()
+	_ = m.renderString()
 	sq := m.loomWS[ScreenSquads]
 	if ag == nil || sq == nil || ag == sq {
 		t.Fatalf("surfaces not per-screen: agents=%p squads=%p", ag, sq)
 	}
 	ver := ag.surf.Version()
 	m = wsGo(t, m, "6")
-	_ = m.View()
+	_ = m.renderString()
 	if m.loomWS[ScreenAgents] != ag || ag.surf.Version() != ver {
 		t.Errorf("returning to Agents: surface=%p version %d, want %p/%d", m.loomWS[ScreenAgents], ag.surf.Version(), ag, ver)
 	}
@@ -235,8 +235,8 @@ func TestLoomWSNoColorView(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	m := wsGo(t, wsModel(t, 80), "6")
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View()
-	if rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") {
+	_ = m.renderString()
+	if rest := strings.TrimPrefix(m.renderString(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") {
 		t.Errorf("NO_COLOR Agents view leaks ESC beyond resize clear: %q", rest)
 	}
 }
@@ -252,7 +252,7 @@ func TestLoomWSGolden(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			m := wsGo(t, wsModel(t, tc.width), "6") // Agents
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/agents-list-" + tc.name + ".txt"
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
@@ -282,7 +282,7 @@ func TestLoomWSGoldenSquads(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			m := wsGo(t, wsModel(t, tc.width), "7") // Squads
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/squads-list-" + tc.name + ".txt"
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
@@ -305,13 +305,13 @@ func TestLoomWSResize80To40(t *testing.T) {
 	t.Setenv("MULTICATUI_ICONS", "unicode")
 	m := wsGo(t, wsModel(t, 120), "6") // Agents
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View()
-	v := m.View()
+	_ = m.renderString()
+	v := m.renderString()
 	if !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
 		t.Error("resize should emit full clear + home")
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
-	v = m.View()
+	v = m.renderString()
 	if !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
 		t.Error("80->40 resize should emit full clear + home")
 	}
@@ -319,8 +319,8 @@ func TestLoomWSResize80To40(t *testing.T) {
 	if !strings.Contains(plain, "Alpha") || strings.Contains(plain, "[online]") {
 		t.Errorf("40-col Agents should drop >=80 status bracket:\n%s", plain)
 	}
-	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")}) // clears resized
-	if strings.HasPrefix(m.View(), "\x1b[2J\x1b[H") {
+	m = apply(m, keyMsg{s: "j", text: "j"}) // clears resized
+	if strings.HasPrefix(m.renderString(), "\x1b[2J\x1b[H") {
 		t.Error("no resize pending: View should not re-clear")
 	}
 }
@@ -346,15 +346,15 @@ func drainB(b *testing.B, m Model, cmd tea.Cmd) Model {
 // rows through loom, not the empty-list fallback.
 func BenchmarkLoomWSBodyNoChange(b *testing.B) {
 	a, ar, sq, mem, rn, rm, cs, cm, send := wsFakes()
-	m := NewModelWithWorkspace(fakeFetch(sampleIssues(), nil), nil, nil, nil, nil, nil, a, ar, sq, mem, rn, rm, cs, cm, send, "https://api.multica.ai")
+	m := NewModelWithWorkspace(fakeFetch(sampleIssues(), nil), nil, nil, nil, nil, nil, a, ar, sq, mem, rn, rm, cs, cm, send, nil, nil, nil, "https://api.multica.ai")
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
-	m2, cmd := m.Update(keyMsg("6"))
+	m2, cmd := m.Update(makeKeyMsg("6"))
 	m = drainB(b, m2.(Model), cmd)
 	if m.currentScreen != ScreenAgents || m.wsListCount() == 0 {
 		b.Fatalf("bench setup: screen=%q count=%d", m.currentScreen, m.wsListCount())
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
-	_ = m.View() // warm the persistent surface
+	_ = m.renderString() // warm the persistent surface
 	b.ReportAllocs()
 	for range b.N {
 		_ = m.loomWSBody(120, 24)
@@ -388,7 +388,7 @@ func TestLoomWSBand72(t *testing.T) {
 func TestLoomWSWindowFocusHitAndOverlay(t *testing.T) {
 	m := wsGo(t, wsModel(t, 80), "6") // Agents
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View()
+	_ = m.renderString()
 	if m.windows == nil || m.windows.band != "medium" {
 		t.Fatalf("registry not laid out: %+v", m.windows)
 	}
@@ -398,28 +398,28 @@ func TestLoomWSWindowFocusHitAndOverlay(t *testing.T) {
 	if got := m.windows.Hit(1, m.bodyTop()+1); got != WinBody {
 		t.Errorf("hit row 1 = %q, want body", got)
 	}
-	m = apply(m, tea.KeyMsg{Type: tea.KeyTab})
+	m = apply(m, keyMsg{s: "tab"})
 	if m.winFocus != WinHeader {
 		t.Fatalf("Tab focus %q, want header", m.winFocus)
 	}
-	m2 := apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	m2 := apply(m, keyMsg{s: "j", text: "j"})
 	if m2.wsCursor != m.wsCursor {
 		t.Errorf("j on header focus moved wsCursor %d -> %d", m.wsCursor, m2.wsCursor)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 0})
+	m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 0})
 	if m.winFocus != WinHeader {
 		t.Fatalf("click header focus %q, want header", m.winFocus)
 	}
 	// Help overlay (stack) preserves cursor/offset; Esc restores body.
-	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	m = apply(m, keyMsg{s: "?", text: "?"})
 	if m.overlay != overlayHelp || len(m.winStack) != 1 {
 		t.Fatalf("help overlay=%v stack=%v", m.overlay, m.winStack)
 	}
-	_ = m.View()
+	_ = m.renderString()
 	if _, ok := m.windows.Rect(WinHelp); !ok {
 		t.Fatal("help rect missing after View")
 	}
-	m = apply(m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = apply(m, keyMsg{s: "esc"})
 	if m.overlay != overlayNone || m.winFocus != WinBody || len(m.winStack) != 0 {
 		t.Fatalf("Esc: overlay=%v focus=%q stack=%v", m.overlay, m.winFocus, m.winStack)
 	}
@@ -428,13 +428,13 @@ func TestLoomWSWindowFocusHitAndOverlay(t *testing.T) {
 func TestLoomWSResizeClamps(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "6") // 2 agents
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 35})
-	_ = m.View()
+	_ = m.renderString()
 	m.wsCursor, m.wsOffset = 5, 5
 	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 10})
 	if m.wsCursor != 1 || m.wsOffset != 1 {
 		t.Errorf("resize clamp: cursor=%d offset=%d, want 1/1", m.wsCursor, m.wsOffset)
 	}
-	if v := m.View(); !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
+	if v := m.renderString(); !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
 		t.Error("120x35->40x10 resize should emit full clear + home")
 	}
 }
@@ -453,7 +453,7 @@ func TestLoomWSGoldenRunsChat(t *testing.T) {
 			t.Run(tc.name+"/"+size.name, func(t *testing.T) {
 				m := wsGo(t, wsModel(t, size.width), tc.key)
 				m = apply(m, tea.WindowSizeMsg{Width: size.width, Height: size.height})
-				got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+				got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 				path := "testdata/golden/" + tc.name + "-" + size.name + ".txt"
 				if *updateGolden {
 					if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
@@ -478,8 +478,8 @@ func TestLoomWSDumbTermUnicode(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	m := wsGo(t, wsModel(t, 80), "6") // Agents
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View()
-	rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H")
+	_ = m.renderString()
+	rest := strings.TrimPrefix(m.renderString(), "\x1b[2J\x1b[H")
 	if strings.Contains(rest, "\x1b[") {
 		t.Errorf("TERM=dumb Agents view leaks ESC beyond resize clear: %q", rest)
 	}

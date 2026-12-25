@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"tuios.dev/loom"
 )
 
@@ -16,9 +16,9 @@ func TestLoomChromePersistentSurface(t *testing.T) {
 	if m.root == nil || m.root.ls == nil || m.root.ls.surf == nil {
 		t.Fatal("loomChrome not initialized")
 	}
-	_ = m.View()
+	_ = m.renderString()
 	ver := m.root.ls.surf.Version()
-	if got, want := m.View(), m.View(); strings.TrimPrefix(got, "\x1b[2J\x1b[H") != strings.TrimPrefix(want, "\x1b[2J\x1b[H") {
+	if got, want := m.renderString(), m.renderString(); strings.TrimPrefix(got, "\x1b[2J\x1b[H") != strings.TrimPrefix(want, "\x1b[2J\x1b[H") {
 		t.Error("second View with no change differs")
 	}
 	if m.root.ls.surf.Version() != ver {
@@ -26,7 +26,7 @@ func TestLoomChromePersistentSurface(t *testing.T) {
 	}
 	// Tab switch changes chrome state -> exactly one Patch.
 	m2, _ := send(t, m, "2")
-	_ = m2.View()
+	_ = m2.renderString()
 	if m2.root.ls.surf.Version() != ver+1 {
 		t.Errorf("tab switch: version %d -> %d, want +1 Patch", ver, m2.root.ls.surf.Version())
 	}
@@ -35,11 +35,11 @@ func TestLoomChromePersistentSurface(t *testing.T) {
 func TestLoomChromeTabRectsAlign(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View()
+	_ = m.renderString()
 	// Rendered tabbar (plain) must segment exactly at tabRects bounds.
-	lines := strings.Split(ansiRe.ReplaceAllString(m.View(), ""), "\n")
+	lines := strings.Split(ansiRe.ReplaceAllString(m.renderString(), ""), "\n")
 	if len(lines) < 2 {
-		t.Fatalf("chrome missing tabbar:\n%s", m.View())
+		t.Fatalf("chrome missing tabbar:\n%s", m.renderString())
 	}
 	bar := lines[1]
 	for i, r := range m.tabRects() {
@@ -75,16 +75,16 @@ func TestLoomHelpPersistentSurface(t *testing.T) {
 	if m2.overlay != overlayHelp {
 		t.Fatalf("overlay=%v, want help", m2.overlay)
 	}
-	_ = m2.View()
+	_ = m2.renderString()
 	if m2.loomHelp == nil || m2.loomHelp.ls == nil || m2.loomHelp.ls.surf == nil {
 		t.Fatal("loomHelp not initialized")
 	}
 	ver := m2.loomHelp.ls.surf.Version()
-	_ = m2.View()
+	_ = m2.renderString()
 	if m2.loomHelp.ls.surf.Version() != ver {
 		t.Errorf("no-change help View patched: version %d -> %d", ver, m2.loomHelp.ls.surf.Version())
 	}
-	if !strings.Contains(ansiRe.ReplaceAllString(m2.View(), ""), "Keys:") {
+	if !strings.Contains(ansiRe.ReplaceAllString(m2.renderString(), ""), "Keys:") {
 		t.Error("help body missing Keys:")
 	}
 }
@@ -93,11 +93,11 @@ func TestLoomChromeNoColorAndResize(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	if rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") {
+	if rest := strings.TrimPrefix(m.renderString(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") {
 		t.Errorf("NO_COLOR chrome leaks ESC beyond resize clear: %q", rest)
 	}
 	m39 := apply(m, tea.WindowSizeMsg{Width: 39, Height: 20})
-	v := m39.View()
+	v := m39.renderString()
 	if !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
 		t.Error("resize View should start with clear")
 	}
@@ -116,9 +116,9 @@ func TestLoomChromeNoColorAndResize(t *testing.T) {
 func TestLoomChromeMouseTab(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View()
+	_ = m.renderString()
 	r := m.tabRects()[1]
-	m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: r.x0, Y: 1})
+	m2, _ := m.Update(mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: r.x0, Y: 1})
 	if m2.(Model).currentScreen != r.id {
 		t.Errorf("click tab: screen=%v, want %v", m2.(Model).currentScreen, r.id)
 	}
@@ -128,7 +128,7 @@ func TestLoomChromeDumbMono(t *testing.T) {
 	t.Setenv("TERM", "dumb")
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View()
+	_ = m.renderString()
 	if m.loomChromeSurf.ls.depth != loom.Color16 || !m.loomChromeSurf.ls.mono {
 		t.Errorf("dumb chrome depth=%v mono=%v, want Color16/mono (Unicode frame, no colour)", m.loomChromeSurf.ls.depth, m.loomChromeSurf.ls.mono)
 	}
@@ -137,7 +137,7 @@ func TestLoomChromeDumbMono(t *testing.T) {
 func BenchmarkLoomChromeNoChange(b *testing.B) {
 	m := loadedModel(&testing.T{}, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View() // warm the persistent surface
+	_ = m.renderString() // warm the persistent surface
 	b.ReportAllocs()
 	for range b.N {
 		_, _, _, _ = m.loomChrome(80)
@@ -148,7 +148,7 @@ func BenchmarkLoomHelpNoChange(b *testing.B) {
 	m := loadedModel(&testing.T{}, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m2, _ := send(&testing.T{}, m, "?")
-	_ = m2.View()
+	_ = m2.renderString()
 	b.ReportAllocs()
 	for range b.N {
 		_ = m2.loomHelpBody(80, 21)
@@ -221,7 +221,7 @@ func TestLoomHelpGolden(t *testing.T) {
 			if m2.overlay != overlayHelp {
 				t.Fatalf("overlay=%v, want help", m2.overlay)
 			}
-			got := strings.TrimPrefix(stripANSIForTest(m2.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m2.renderString()), "\x1b[2J\x1b[H")
 			path := filepath.Join("testdata", "golden", "help-"+tc.name+".txt")
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
@@ -246,7 +246,7 @@ func TestHelpScrollReachesLastLine(t *testing.T) {
 		m = apply(m, tea.WindowSizeMsg{Width: tc.w, Height: tc.h})
 		m, _ = send(t, m, "?")
 		m, _ = send(t, m, "G") // Bottom
-		if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, "[cancelled]") {
+		if v := ansiRe.ReplaceAllString(m.renderString(), ""); !strings.Contains(v, "[cancelled]") {
 			t.Errorf("%dx%d: help at G missing last line [cancelled]\n%s", tc.w, tc.h, v)
 		}
 	}
@@ -274,7 +274,7 @@ func TestChromeRowTrimmedNoTrailingSpaces(t *testing.T) {
 func TestTabRectsWidePadding(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
-	_ = m.View()
+	_ = m.renderString()
 	rects := m.tabRects()
 	if len(rects) == 0 {
 		t.Fatal("no tab rects at 120")

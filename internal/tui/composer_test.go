@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -47,7 +47,7 @@ func composerModel(t *testing.T, upload UploadFunc, post PostCommentFunc) Model 
 }
 
 func paste(m Model, s string) Model {
-	m2, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s), Paste: true})
+	m2, _ := m.Update(keyMsg{s: s, text: s, paste: true})
 	return m2.(Model)
 }
 
@@ -69,13 +69,13 @@ func TestComposerPasteFilePathAttaches(t *testing.T) {
 	if len(m.attach.Chips) != 1 || m.attach.Chips[0].Name != "shot.png" || m.composer.Value() != "" {
 		t.Fatalf("paste path: chips=%+v value=%q", m.attach.Chips, m.composer.Value())
 	}
-	if !strings.Contains(m.View(), "[img] shot.png") {
-		t.Errorf("chip not rendered:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "[img] shot.png") {
+		t.Errorf("chip not rendered:\n%s", m.renderString())
 	}
 	// Duplicate paste is rejected, composer stays open.
 	m = paste(m, p)
-	if len(m.attach.Chips) != 1 || m.detailMode != detailComposer || !strings.Contains(m.View(), "duplicate") {
-		t.Fatalf("duplicate paste: %+v mode=%v\n%s", m.attach.Chips, m.detailMode, m.View())
+	if len(m.attach.Chips) != 1 || m.detailMode != detailComposer || !strings.Contains(m.renderString(), "duplicate") {
+		t.Fatalf("duplicate paste: %+v mode=%v\n%s", m.attach.Chips, m.detailMode, m.renderString())
 	}
 }
 
@@ -111,8 +111,8 @@ func TestComposerAttachRemoveOversizeInvalid(t *testing.T) {
 func TestComposerEmptySendBlockedAndCancelDiscards(t *testing.T) {
 	m := composerModel(t, nil, nil)
 	m, _ = send(t, m, "ctrl+s")
-	if m.detailMode != detailComposer || !strings.Contains(m.View(), "Nothing to send") {
-		t.Fatalf("empty send should stay: mode=%v\n%s", m.detailMode, m.View())
+	if m.detailMode != detailComposer || !strings.Contains(m.renderString(), "Nothing to send") {
+		t.Fatalf("empty send should stay: mode=%v\n%s", m.detailMode, m.renderString())
 	}
 	// Attachment-only send is allowed; Esc with only chips asks discard.
 	m = paste(m, writeFile(t, "only.txt", 3))
@@ -170,8 +170,8 @@ func TestComposerUploadFailureKeepsComposer(t *testing.T) {
 	m = paste(m, writeFile(t, "x.png", 4))
 	m, cmd := send(t, m, "ctrl+s")
 	m = apply(m, cmd())
-	if m.detailMode != detailComposer || len(m.attach.Chips) != 1 || m.attach.Chips[0].Status != chipFailed || !strings.Contains(m.View(), "Upload failed") {
-		t.Fatalf("failed upload: mode=%v chips=%+v\n%s", m.detailMode, m.attach.Chips, m.View())
+	if m.detailMode != detailComposer || len(m.attach.Chips) != 1 || m.attach.Chips[0].Status != chipFailed || !strings.Contains(m.renderString(), "Upload failed") {
+		t.Fatalf("failed upload: mode=%v chips=%+v\n%s", m.detailMode, m.attach.Chips, m.renderString())
 	}
 }
 
@@ -209,8 +209,8 @@ func TestComposerPickerAndClipboard(t *testing.T) {
 	}
 	m.clipboard = func() (string, error) { return "", errors.New("no helper") }
 	m, _ = send(t, m, "ctrl+v")
-	if !strings.Contains(m.View(), "no helper") || m.detailMode != detailComposer {
-		t.Fatalf("clipboard error should keep composer:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "no helper") || m.detailMode != detailComposer {
+		t.Fatalf("clipboard error should keep composer:\n%s", m.renderString())
 	}
 }
 
@@ -218,7 +218,7 @@ func TestComposerMouseChipAndFocus(t *testing.T) {
 	m := composerModel(t, nil, nil)
 	m = paste(m, writeFile(t, "m.png", 4))
 	// Chip row is height-5 (120x24); click selects it.
-	m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 5, Y: 19})
+	m2, _ := m.Update(mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 5, Y: 19})
 	m = m2.(Model)
 	if !m.chipFocus || m.attach.ChipCursor != 0 {
 		t.Fatalf("chip click: focus=%v cursor=%d", m.chipFocus, m.attach.ChipCursor)
@@ -227,7 +227,7 @@ func TestComposerMouseChipAndFocus(t *testing.T) {
 	m = composerModel(t, nil, nil)
 	// back to browse
 	m, _ = send(t, m, "esc")
-	m2, _ = m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 5, Y: 21})
+	m2, _ = m.Update(mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 5, Y: 21})
 	m = m2.(Model)
 	if m.detailMode != detailComposer {
 		t.Fatalf("composer click should focus, mode=%v", m.detailMode)

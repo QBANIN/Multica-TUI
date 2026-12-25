@@ -11,7 +11,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"tuios.dev/loom"
 	"tuios.dev/swatch"
 	"tuios.dev/swatch/termconfig"
@@ -112,6 +112,7 @@ type loomSurface struct {
 	header string
 	depth  loom.Depth
 	mono   bool // NO_COLOR/TERM=dumb: Unicode frame, no colour
+	gen    int64
 	framed bool // modal frame (never, embedded in root modal)
 	hdr    bool // header line above rows (Issues only)
 }
@@ -196,9 +197,9 @@ func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int, h
 		}
 		ls.key, ls.cursor, ls.header = string(key), cursor, header
 	}
-	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
-		ls.surf.SetPalette(loomPaletteFor(depth, mono))
-		ls.depth, ls.mono = depth, mono
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono || currentLoomThemeGen() != ls.gen {
+		ls.surf.SetPalette(loomPalette())
+		ls.depth, ls.mono, ls.gen = depth, mono, currentLoomThemeGen()
 	}
 	return ls.surf.Render(width, height).Render(), true
 }
@@ -238,7 +239,23 @@ func monoFor(lookup func(string) (string, bool)) bool {
 var (
 	loomThemeCache = map[string]swatch.Palette{}
 	loomThemeMu    sync.RWMutex
+	loomThemeGen   int64 // bumped by invalidateLoomTheme
 )
+
+// invalidateLoomTheme drops the cached file palette and bumps the
+// generation so every loom surface re-renders with the new theme.
+func invalidateLoomTheme() {
+	loomThemeMu.Lock()
+	loomThemeCache = map[string]swatch.Palette{}
+	loomThemeGen++
+	loomThemeMu.Unlock()
+}
+
+func currentLoomThemeGen() int64 {
+	loomThemeMu.RLock()
+	defer loomThemeMu.RUnlock()
+	return loomThemeGen
+}
 
 // loomPalette feeds roles from a static swatch termconfig palette at
 // $MULTICATUI_THEME when set; ErrNotFound/other errors -> DefaultPalette.
@@ -381,27 +398,27 @@ func loomRoles(p swatch.Palette) map[string]color.Color {
 	}
 }
 
-// convertMouse is the single tea.MouseMsg -> loom.Mouse mapping (spec §4).
-func convertMouse(msg tea.MouseMsg) loom.Mouse {
+// convertMouse is the single mouseMsg -> loom.Mouse mapping (spec §4).
+func convertMouse(msg mouseMsg) loom.Mouse {
 	m := loom.Mouse{X: msg.X, Y: msg.Y}
 	switch msg.Button {
-	case tea.MouseButtonLeft:
+	case tea.MouseLeft:
 		m.Button = loom.MouseLeft
-	case tea.MouseButtonRight:
+	case tea.MouseRight:
 		m.Button = loom.MouseRight
-	case tea.MouseButtonMiddle:
+	case tea.MouseMiddle:
 		m.Button = loom.MouseMiddle
-	case tea.MouseButtonWheelUp:
+	case tea.MouseWheelUp:
 		m.Button = loom.WheelUp
-	case tea.MouseButtonWheelDown:
+	case tea.MouseWheelDown:
 		m.Button = loom.WheelDown
 	}
 	switch msg.Action {
-	case tea.MouseActionPress:
+	case mousePress:
 		m.Action = loom.Press
-	case tea.MouseActionRelease:
+	case mouseRelease:
 		m.Action = loom.Release
-	case tea.MouseActionMotion:
+	case mouseMotion:
 		m.Action = loom.Motion
 	}
 	return m
