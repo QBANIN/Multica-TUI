@@ -40,7 +40,7 @@ type loomChromeSurface struct {
 	key   string
 	depth loom.Depth
 	mono  bool // NO_COLOR/TERM=dumb: Unicode, no colour
-	gen    int64
+	gen   int64
 }
 
 func newLoomChromeSurface() *loomChromeSurface {
@@ -218,7 +218,7 @@ type loomHelpSurface struct {
 	last  []string
 	depth loom.Depth
 	mono  bool // NO_COLOR/TERM=dumb: Unicode, no colour
-	gen    int64
+	gen   int64
 }
 
 func newLoomHelpSurface() *loomHelpSurface {
