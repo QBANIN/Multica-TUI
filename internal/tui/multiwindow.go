@@ -333,6 +333,8 @@ func (m *Model) multiRelayout() {
 		m.multi.split, m.multi.splitV = false, false
 	} else if m.multi.splitDegraded && len(m.multi.wins) >= 2 {
 		m.multi.split, m.multi.splitDegraded = true, false
+	} else if m.multi.splitDegraded {
+		m.multi.splitDegraded = false
 	}
 	if m.width < 40 {
 		// Single-window fallback: state kept, only primary renders.
@@ -353,8 +355,38 @@ func (m *Model) multiRelayout() {
 		if win.dx+win.fw > w {
 			win.dx = max(0, w-win.fw)
 		}
-		if win.dy+h > h {
+		if win.dy+win.fh > h {
 			win.dy = max(0, h-win.fh)
+		}
+		switch win.kind {
+		case winList:
+			if n := len(m.filtered()); n > 0 {
+				if win.cursor >= n {
+					win.cursor = n - 1
+				}
+				if win.cursor < win.offset {
+					win.offset = win.cursor
+				}
+				if win.offset > n-1 {
+					win.offset = n - 1
+				}
+			} else {
+				win.cursor, win.offset = 0, 0
+			}
+		case winDetail:
+			if n := m.feedCount(); n > 0 {
+				if win.cursor >= n {
+					win.cursor = n - 1
+				}
+				if win.cursor < 0 {
+					win.cursor = 0
+				}
+			} else {
+				win.cursor, win.offset = 0, 0
+			}
+			if win.offset < 0 {
+				win.offset = 0
+			}
 		}
 	}
 }

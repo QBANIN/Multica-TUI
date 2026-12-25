@@ -618,8 +618,8 @@ func (m Model) composerBlock(width int) string {
 
 func (m *Model) syncComposerSize() {
 	w := m.width - 2
-	if w < 10 {
-		w = 10
+	if w < 1 {
+		w = 1
 	}
 	m.composer.SetWidth(w)
 	m.composer.SetHeight(composerHeight())
@@ -816,7 +816,7 @@ func (m Model) detailHeaderLines(width int) []string {
 	case width < 80:
 		lines = append(lines, truncateRunes(ident+" "+iss.Title, width))
 		if seg := detailSecondaryLine(iss); seg != "" {
-			lines = append(lines, seg)
+			lines = append(lines, truncateRunes(seg, width))
 		}
 	default:
 		line := "[" + iss.Status + "] " + ident
@@ -886,14 +886,14 @@ func (m Model) feedBlocks(width int, loomPlain bool) []feedBlock {
 		switch item.kind {
 		case feedActivity:
 			a := m.activity[item.activity]
-			lines := []string{activityHead(a)}
+			lines := []string{truncateRunes(activityHead(a), width)}
 			if txt := a.Text(); txt != "" {
 				lines = append(lines, wrapText(txt, width)...)
 			}
 			add(m.markSelectedPlain(lines, width, idx == m.detailCursor, loomPlain))
 		case feedComment:
 			cm := m.comments[item.comment]
-			lines := []string{commentHead(cm)}
+			lines := []string{truncateRunes(commentHead(cm), width)}
 			if cm.Body != "" {
 				lines = append(lines, wrapText(cm.Body, width)...)
 			}
@@ -988,8 +988,12 @@ func (m *Model) clampDetailCursor() {
 	}
 	effW := m.detailEffWidth(m.width)
 	blocks := m.feedBlocks(effW, false)
-	if m.detailCursor >= len(blocks) {
+	if len(blocks) == 0 {
+		m.detailOffset = 0
 		return
+	}
+	if m.detailCursor >= len(blocks) {
+		m.detailCursor = len(blocks) - 1
 	}
 	avail := m.height - 2 - len(m.detailHeaderLines(effW))
 	if avail < 1 {
