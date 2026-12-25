@@ -44,6 +44,20 @@ func newLoomBlockSurface() *loomBlockSurface {
 	return &loomBlockSurface{surf: s, depth: loomDepth(os.LookupEnv)}
 }
 
+// loomBlockHolder is a pointer-shared holder for one block surface, so
+// a surface created lazily from a value-receiver View survives copies.
+type loomBlockHolder struct{ ls *loomBlockSurface }
+
+func (h *loomBlockHolder) get() *loomBlockSurface {
+	if h == nil {
+		return newLoomBlockSurface() // ephemeral, still correct
+	}
+	if h.ls == nil {
+		h.ls = newLoomBlockSurface()
+	}
+	return h.ls
+}
+
 // sync patches only when the visible lines changed, then renders.
 // With no change, no Patch is issued. ok=false on any error -> fallback.
 func (ls *loomBlockSurface) sync(lines []loomBlockLine, width, height int) (string, bool) {
@@ -58,7 +72,7 @@ func (ls *loomBlockSurface) sync(lines []loomBlockLine, width, height int) (stri
 		ls.key = string(raw)
 	}
 	if depth := loomDepth(os.LookupEnv); depth != ls.depth {
-		ls.surf.SetPalette(loomPalette())
+		ls.surf.SetPalette(loomPalette()) // no error return in loom v0.2.2
 		ls.depth = depth
 	}
 	return ls.surf.Render(width, height).Render(), true

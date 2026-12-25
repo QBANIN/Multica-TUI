@@ -94,8 +94,8 @@ type Model struct {
 	dumb         bool
 	loomSurf     *loomSurface                   // persistent Issues-list loom surface (PRIV-141)
 	loomWS       map[ScreenID]*loomSurface      // one persistent loom surface per workspace list (PRIV-142)
-	loomDetail   *loomBlockSurface              // persistent loom surface for issue detail (PRIV-143)
-	loomChat     *loomBlockSurface              // persistent loom surface for chat history (PRIV-143)
+	loomDetail   *loomBlockHolder               // persistent loom surface for issue detail (PRIV-143)
+	loomChat     *loomBlockHolder               // persistent loom surface for chat history (PRIV-143)
 	loomWSDetail map[ScreenID]*loomBlockSurface // one persistent loom surface per workspace detail (PRIV-143)
 
 	width   int
@@ -270,8 +270,8 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		dumb:          dumb,
 		loomSurf:      newLoomSurface(),
 		loomWS:        map[ScreenID]*loomSurface{},
-		loomDetail:    newLoomBlockSurface(),
-		loomChat:      newLoomBlockSurface(),
+		loomDetail:    &loomBlockHolder{ls: newLoomBlockSurface()},
+		loomChat:      &loomBlockHolder{ls: newLoomBlockSurface()},
 		loomWSDetail:  map[ScreenID]*loomBlockSurface{},
 		spinner:       spinner.New(),
 		loading:       true,
@@ -1419,6 +1419,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.planBodyLines(width, height)
 	case m.view == viewDetail && m.overlay == overlayHelp:
 		lines = m.helpWindow(height)
+	case m.view == viewDetail && (m.detailMode == detailComposer || m.detailMode == detailDiscard):
+		lines = m.detailBodyLines(width, height) // viewBody re-renders with composer height; skip loom Patch
 	case m.view == viewDetail:
 		return m.loomDetailBody(width, height)
 	case m.overlay == overlayHelp:

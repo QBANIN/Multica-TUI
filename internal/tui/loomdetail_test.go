@@ -58,20 +58,20 @@ func TestLoomDetailBreakpoints(t *testing.T) {
 
 func TestLoomDetailPersistentSurface(t *testing.T) {
 	_, m := detailViewAt(t, 80, 24)
-	if m.loomDetail == nil || m.loomDetail.surf == nil {
+	if m.loomDetail == nil || m.loomDetail.ls == nil || m.loomDetail.ls.surf == nil {
 		t.Fatal("loomDetail not initialized")
 	}
-	ver := m.loomDetail.surf.Version()
+	ver := m.loomDetail.ls.surf.Version()
 	if got := m.View(); strings.TrimPrefix(got, "\x1b[2J\x1b[H") != strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H") {
 		t.Error("second View with no change differs")
 	}
-	if m.loomDetail.surf.Version() != ver {
-		t.Errorf("no-change View patched: version %d -> %d", ver, m.loomDetail.surf.Version())
+	if m.loomDetail.ls.surf.Version() != ver {
+		t.Errorf("no-change View patched: version %d -> %d", ver, m.loomDetail.ls.surf.Version())
 	}
 	m2, _ := send(t, m, "j")
 	_ = m2.View()
-	if m.loomDetail.surf.Version() != ver+1 {
-		t.Errorf("cursor move: version %d -> %d, want +1 Patch", ver, m.loomDetail.surf.Version())
+	if m.loomDetail.ls.surf.Version() != ver+1 {
+		t.Errorf("cursor move: version %d -> %d, want +1 Patch", ver, m.loomDetail.ls.surf.Version())
 	}
 }
 
@@ -82,6 +82,30 @@ func TestLoomDetailMouse(t *testing.T) {
 	m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
 	if got := m2.(Model).detailCursor; got != 1 {
 		t.Fatalf("click second feed block: detailCursor=%d, want 1", got)
+	}
+}
+
+// Review major: at >=120 the header/feed wrap on effW (rail reserved),
+// so the click handler must use effW too. Description fits on one line
+// at 120 but wraps at effW=89, shifting every feed row by one.
+func TestLoomDetailMouseWrapsAtEffW(t *testing.T) {
+	d := sampleDetail()
+	d.Issue.Description = strings.Repeat("word ", 24) // 120 runes: wraps at effW, not at 120
+	if len(d.Issue.Description) > 120 {
+		d.Issue.Description = d.Issue.Description[:120]
+	}
+	m := detailModel(t, d, nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	effW := 120 - min(36, 120/4) - 1
+	if len(m.detailHeaderLines(120)) == len(m.detailHeaderLines(effW)) {
+		t.Fatal("test setup: header must wrap differently at 120 vs effW")
+	}
+	_ = m.View()
+	// Second feed block (c2) starts after header(effW) + first block (2 lines).
+	y := m.bodyTop() + len(m.detailHeaderLines(effW)) + 2
+	m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
+	if got := m2.(Model).detailCursor; got != 1 {
+		t.Fatalf("click second block with effW wrap: detailCursor=%d, want 1", got)
 	}
 }
 
@@ -115,13 +139,13 @@ func TestLoomDetailResize80To40(t *testing.T) {
 func TestLoomChatPersistentSurface(t *testing.T) {
 	m := chatModelAt(t, 80, 24)
 	_ = m.View()
-	if m.loomChat == nil || m.loomChat.surf == nil {
+	if m.loomChat == nil || m.loomChat.ls == nil || m.loomChat.ls.surf == nil {
 		t.Fatal("loomChat not initialized")
 	}
-	ver := m.loomChat.surf.Version()
+	ver := m.loomChat.ls.surf.Version()
 	_ = m.View()
-	if m.loomChat.surf.Version() != ver {
-		t.Errorf("no-change chat View patched: version %d -> %d", ver, m.loomChat.surf.Version())
+	if m.loomChat.ls.surf.Version() != ver {
+		t.Errorf("no-change chat View patched: version %d -> %d", ver, m.loomChat.ls.surf.Version())
 	}
 }
 

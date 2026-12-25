@@ -527,12 +527,18 @@ func (m Model) feedCount() int { return len(m.feedItems()) }
 
 func (m Model) handleDetailFeedClick(msg tea.MouseMsg) (Model, tea.Cmd) {
 	m.flushDetailLoomMouse(msg)
-	headerLen := len(m.detailHeaderLines(m.width))
+	// Same effective width as loomDetailBody: at >=120 the rail takes
+	// railW+1 columns, so header/feed wrap on effW, not m.width.
+	effW := m.width
+	if m.width >= 120 && m.detailFetched {
+		effW = m.width - min(36, m.width/4) - 1
+	}
+	headerLen := len(m.detailHeaderLines(effW))
 	y := msg.Y - m.bodyTop() - headerLen
 	if y < 0 {
 		return m, nil
 	}
-	blocks := m.feedBlocks(m.width, false)
+	blocks := m.feedBlocks(effW, false)
 	flat := m.detailOffset + y
 	for bi, b := range blocks {
 		if flat >= b.start && flat < b.start+len(b.lines) {

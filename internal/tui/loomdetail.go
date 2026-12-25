@@ -81,12 +81,9 @@ func (m Model) loomDetailBody(width, height int) string {
 }
 
 func (m Model) loomDetailSync(lines []loomBlockLine, width, height int, fallback func() string) string {
-	ls := m.loomDetail
+	ls := m.loomDetail.get()
 	if ls == nil {
-		ls = newLoomBlockSurface()
-		if ls == nil {
-			return fallback()
-		}
+		return fallback()
 	}
 	if v, ok := ls.sync(lines, width, height); ok {
 		return v
@@ -110,12 +107,9 @@ func (m Model) loomChatBody(width, height int) string {
 	for i, l := range lines {
 		bl[i] = loomBlockLine{Text: l}
 	}
-	ls := m.loomChat
+	ls := m.loomChat.get()
 	if ls == nil {
-		ls = newLoomBlockSurface()
-		if ls == nil {
-			return fallback()
-		}
+		return fallback()
 	}
 	if v, ok := ls.sync(bl, width, height); ok {
 		return v
@@ -177,5 +171,7 @@ func (m Model) wsDetailLoomSurface() *loomBlockSurface {
 
 // flushDetailLoomMouse forwards a detail feed click to the loom surface.
 func (m Model) flushDetailLoomMouse(msg tea.MouseMsg) {
-	m.loomDetail.flushMouse(msg, m.bodyTop())
+	if m.loomDetail != nil && m.loomDetail.ls != nil {
+		m.loomDetail.ls.flushMouse(msg, m.bodyTop())
+	}
 }
