@@ -431,7 +431,7 @@ func TestLoomWSResizeClamps(t *testing.T) {
 		t.Errorf("resize clamp: cursor=%d offset=%d, want 1/1", m.wsCursor, m.wsOffset)
 	}
 	if v := m.View(); !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
-		t.Error("80->40 resize should emit full clear + home")
+		t.Error("120x35->40x10 resize should emit full clear + home")
 	}
 }
 
@@ -466,5 +466,20 @@ func TestLoomWSGoldenRunsChat(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestLoomWSDumbTermASCII(t *testing.T) {
+	t.Setenv("TERM", "dumb")
+	t.Setenv("NO_COLOR", "")
+	m := wsGo(t, wsModel(t, 80), "6") // Agents
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View()
+	rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H")
+	if strings.Contains(rest, "\x1b[") {
+		t.Errorf("TERM=dumb Agents view leaks ESC beyond resize clear: %q", rest)
+	}
+	if !strings.Contains(rest, "+------------------------------------------------------------------------------+") {
+		t.Errorf("TERM=dumb should render ASCII frame:\n%s", rest)
 	}
 }
