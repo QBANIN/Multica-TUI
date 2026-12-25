@@ -526,12 +526,13 @@ func (m Model) selectedFeedItem() (feedItem, bool) {
 func (m Model) feedCount() int { return len(m.feedItems()) }
 
 func (m Model) handleDetailFeedClick(msg tea.MouseMsg) (Model, tea.Cmd) {
+	m.flushDetailLoomMouse(msg)
 	headerLen := len(m.detailHeaderLines(m.width))
 	y := msg.Y - m.bodyTop() - headerLen
 	if y < 0 {
 		return m, nil
 	}
-	blocks := m.feedBlocks(m.width)
+	blocks := m.feedBlocks(m.width, false)
 	flat := m.detailOffset + y
 	for bi, b := range blocks {
 		if flat >= b.start && flat < b.start+len(b.lines) {
@@ -695,7 +696,7 @@ func (m Model) detailBodyLines(width, height int) []string {
 	if m.detailTab == 1 && m.activityErr {
 		return append(lines, "Activity unavailable.")
 	}
-	blocks := m.feedBlocks(effW)
+	blocks := m.feedBlocks(effW, false)
 	if len(blocks) == 0 {
 		if m.detailTab == 1 {
 			lines = append(lines, "No activity yet.")
@@ -849,7 +850,7 @@ type feedBlock struct {
 	lines []string
 }
 
-func (m Model) feedBlocks(width int) []feedBlock {
+func (m Model) feedBlocks(width int, loomPlain bool) []feedBlock {
 	var blocks []feedBlock
 	start := 0
 	add := func(lines []string) {
@@ -867,18 +868,18 @@ func (m Model) feedBlocks(width int) []feedBlock {
 			if txt := a.Text(); txt != "" {
 				lines = append(lines, wrapText(txt, width)...)
 			}
-			add(m.markSelected(lines, width, idx == m.detailCursor))
+			add(m.markSelectedPlain(lines, width, idx == m.detailCursor, loomPlain))
 		case feedComment:
 			cm := m.comments[item.comment]
 			lines := []string{commentHead(cm)}
 			if cm.Body != "" {
 				lines = append(lines, wrapText(cm.Body, width)...)
 			}
-			add(m.markSelected(lines, width, idx == m.detailCursor))
+			add(m.markSelectedPlain(lines, width, idx == m.detailCursor, loomPlain))
 		case feedAttachment:
 			att := item.atts[item.attIndex]
 			plain := m.dumb || os.Getenv("NO_COLOR") != ""
-			add(m.markSelected([]string{AttachmentRow(att, width, plain)}, width, idx == m.detailCursor))
+			add(m.markSelectedPlain([]string{AttachmentRow(att, width, plain)}, width, idx == m.detailCursor, loomPlain))
 		}
 	}
 	return blocks
@@ -898,6 +899,21 @@ func (m Model) markSelected(lines []string, width int, selected bool) []string {
 	return out
 }
 
+// markSelectedPlain is markSelected for the loom detail body: no lipgloss
+// (loom styles via role), "> " only on the first line, every line truncated.
+func (m Model) markSelectedPlain(lines []string, width int, selected bool, loomPlain bool) []string {
+	if !loomPlain {
+		return m.markSelected(lines, width, selected)
+	}
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		if i == 0 && selected {
+			l = "> " + l
+		}
+		out[i] = truncateRunes(l, width)
+	}
+	return out
+}
 func commentHead(cm api.Comment) string {
 	date := cm.UpdatedAt
 	if date == "" {
@@ -948,7 +964,7 @@ func (m *Model) clampDetailCursor() {
 	if m.width <= 0 || m.height <= 2 {
 		return
 	}
-	blocks := m.feedBlocks(m.width)
+	blocks := m.feedBlocks(m.width, false)
 	if m.detailCursor >= len(blocks) {
 		return
 	}

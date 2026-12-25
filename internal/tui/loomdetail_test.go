@@ -1,0 +1,224 @@
+package tui
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+)
+
+func detailViewAt(t *testing.T, width, height int) (string, Model) {
+	t.Helper()
+	m := detailModel(t, sampleDetail(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: width, Height: height})
+	return m.View(), m
+}
+
+func chatModelAt(t *testing.T, width, height int) Model {
+	t.Helper()
+	m := wsGo(t, wsModel(t, width), "5")
+	m = wsGo(t, m, "enter")
+	if m.wsMode != wsChatHistory {
+		t.Fatalf("chat mode=%v, want wsChatHistory", m.wsMode)
+	}
+	return apply(m, tea.WindowSizeMsg{Width: width, Height: height})
+}
+
+func TestLoomDetailBreakpoints(t *testing.T) {
+	for _, tc := range []struct {
+		width, height int
+		want          []string
+		notWant       []string
+	}{
+		{39, 20, []string{"PRIV-1 First issue", "first comment"}, []string{"[in_progress] · high"}},
+		{80, 24, []string{"PRIV-1", "high", "user-1", "first comment", "second comment"}, nil},
+		{120, 35, []string{"PRIV-1", "Status: in_progress", "Attachments: 0", "first comment"}, nil},
+	} {
+		v, _ := detailViewAt(t, tc.width, tc.height)
+		plain := ansiRe.ReplaceAllString(v, "")
+		for _, w := range tc.want {
+			if !strings.Contains(plain, w) {
+				t.Errorf("%dx%d: missing %q\n%s", tc.width, tc.height, w, plain)
+			}
+		}
+		for _, w := range tc.notWant {
+			if strings.Contains(plain, w) {
+				t.Errorf("%dx%d: should drop %q\n%s", tc.width, tc.height, w, plain)
+			}
+		}
+		for _, line := range strings.Split(plain, "\n") {
+			if lipgloss.Width(line) > tc.width {
+				t.Errorf("%dx%d: line width %d > width: %q", tc.width, tc.height, lipgloss.Width(line), line)
+			}
+		}
+	}
+}
+
+func TestLoomDetailPersistentSurface(t *testing.T) {
+	_, m := detailViewAt(t, 80, 24)
+	if m.loomDetail == nil || m.loomDetail.surf == nil {
+		t.Fatal("loomDetail not initialized")
+	}
+	ver := m.loomDetail.surf.Version()
+	if got := m.View(); strings.TrimPrefix(got, "\x1b[2J\x1b[H") != strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H") {
+		t.Error("second View with no change differs")
+	}
+	if m.loomDetail.surf.Version() != ver {
+		t.Errorf("no-change View patched: version %d -> %d", ver, m.loomDetail.surf.Version())
+	}
+	m2, _ := send(t, m, "j")
+	_ = m2.View()
+	if m.loomDetail.surf.Version() != ver+1 {
+		t.Errorf("cursor move: version %d -> %d, want +1 Patch", ver, m.loomDetail.surf.Version())
+	}
+}
+
+func TestLoomDetailMouse(t *testing.T) {
+	_, m := detailViewAt(t, 120, 24)
+	headerLen := len(m.detailHeaderLines(120 - min(36, 120/4) - 1))
+	y := m.bodyTop() + headerLen + 2 // first feed block is 2 lines
+	m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
+	if got := m2.(Model).detailCursor; got != 1 {
+		t.Fatalf("click second feed block: detailCursor=%d, want 1", got)
+	}
+}
+
+func TestLoomDetailNoColor(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	_, m := detailViewAt(t, 80, 24)
+	if rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") {
+		t.Errorf("NO_COLOR detail view leaks ESC beyond resize clear: %q", rest)
+	}
+}
+
+func TestLoomDetailResize80To40(t *testing.T) {
+	m := detailModel(t, sampleDetail(), nil)
+	_ = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24}).View()
+	m40 := apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
+	v := m40.View()
+	if !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
+		t.Error("resize View should start with clear")
+	}
+	plain := ansiRe.ReplaceAllString(strings.TrimPrefix(v, "\x1b[2J\x1b[H"), "")
+	if !strings.Contains(plain, "PRIV-1") || !strings.Contains(plain, "first comment") {
+		t.Errorf("40-col detail missing content:\n%s", plain)
+	}
+	for _, line := range strings.Split(plain, "\n") {
+		if lipgloss.Width(line) > 40 {
+			t.Errorf("40-col line width %d > 40: %q", lipgloss.Width(line), line)
+		}
+	}
+}
+
+func TestLoomChatPersistentSurface(t *testing.T) {
+	m := chatModelAt(t, 80, 24)
+	_ = m.View()
+	if m.loomChat == nil || m.loomChat.surf == nil {
+		t.Fatal("loomChat not initialized")
+	}
+	ver := m.loomChat.surf.Version()
+	_ = m.View()
+	if m.loomChat.surf.Version() != ver {
+		t.Errorf("no-change chat View patched: version %d -> %d", ver, m.loomChat.surf.Version())
+	}
+}
+
+func TestLoomWSDetailPersistentSurface(t *testing.T) {
+	m := wsGo(t, wsModel(t, 120), "6")
+	m = wsGo(t, m, "enter")
+	if m.wsMode != wsAgentDetail {
+		t.Fatalf("mode=%v, want wsAgentDetail", m.wsMode)
+	}
+	_ = m.View()
+	ls := m.loomWSDetail[ScreenAgents]
+	if ls == nil || ls.surf == nil {
+		t.Fatal("loomWSDetail[Agents] not initialized")
+	}
+	ver := ls.surf.Version()
+	_ = m.View()
+	if ls.surf.Version() != ver {
+		t.Errorf("no-change agent detail View patched: version %d -> %d", ver, ls.surf.Version())
+	}
+	if !strings.Contains(m.View(), "Alpha") {
+		t.Errorf("agent detail missing content:\n%s", m.View())
+	}
+}
+
+func TestLoomDetailGolden(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		width, height int
+	}{
+		{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v, _ := detailViewAt(t, tc.width, tc.height)
+			got := strings.TrimPrefix(stripANSIForTest(v), "\x1b[2J\x1b[H")
+			path := "testdata/golden/detail-" + tc.name + ".txt"
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
+	}
+}
+
+func TestLoomChatGolden(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		width, height int
+	}{
+		{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := chatModelAt(t, tc.width, tc.height)
+			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			path := "testdata/golden/chat-" + tc.name + ".txt"
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
+	}
+}
+
+func BenchmarkLoomDetailBodyNoChange(b *testing.B) {
+	m := detailModel(&testing.T{}, sampleDetail(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View() // warm the persistent surface
+	b.ReportAllocs()
+	for range b.N {
+		_ = m.loomDetailBody(80, 21)
+	}
+}
+
+func BenchmarkLoomChatBodyNoChange(b *testing.B) {
+	m := wsGo(&testing.T{}, wsModel(&testing.T{}, 80), "5")
+	m = wsGo(&testing.T{}, m, "enter")
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View() // warm the persistent surface
+	b.ReportAllocs()
+	for range b.N {
+		_ = m.loomChatBody(80, 21)
+	}
+}

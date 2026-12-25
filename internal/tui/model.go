@@ -88,12 +88,15 @@ type issuesLoadedMsg struct {
 // focus target; number/Tab/click activate it and focus lands on the
 // target screen's pane. An open overlay captures focus until closed.
 type Model struct {
-	fetch    FetchFunc
-	host     string
-	st       styles
-	dumb     bool
-	loomSurf *loomSurface              // persistent Issues-list loom surface (PRIV-141)
-	loomWS   map[ScreenID]*loomSurface // one persistent loom surface per workspace list (PRIV-142)
+	fetch        FetchFunc
+	host         string
+	st           styles
+	dumb         bool
+	loomSurf     *loomSurface                   // persistent Issues-list loom surface (PRIV-141)
+	loomWS       map[ScreenID]*loomSurface      // one persistent loom surface per workspace list (PRIV-142)
+	loomDetail   *loomBlockSurface              // persistent loom surface for issue detail (PRIV-143)
+	loomChat     *loomBlockSurface              // persistent loom surface for chat history (PRIV-143)
+	loomWSDetail map[ScreenID]*loomBlockSurface // one persistent loom surface per workspace detail (PRIV-143)
 
 	width   int
 	height  int
@@ -267,6 +270,9 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		dumb:          dumb,
 		loomSurf:      newLoomSurface(),
 		loomWS:        map[ScreenID]*loomSurface{},
+		loomDetail:    newLoomBlockSurface(),
+		loomChat:      newLoomBlockSurface(),
+		loomWSDetail:  map[ScreenID]*loomBlockSurface{},
 		spinner:       spinner.New(),
 		loading:       true,
 		currentScreen: InitialScreen(),
@@ -1414,11 +1420,15 @@ func (m Model) renderBody(width, height int) string {
 	case m.view == viewDetail && m.overlay == overlayHelp:
 		lines = m.helpWindow(height)
 	case m.view == viewDetail:
-		lines = m.detailBodyLines(width, height)
+		return m.loomDetailBody(width, height)
 	case m.overlay == overlayHelp:
 		lines = m.helpWindow(height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone && m.wsMode == wsList:
 		return m.loomWSBody(width, height)
+	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone && (m.wsMode == wsAgentDetail || m.wsMode == wsSquadDetail || m.wsMode == wsRunDetail):
+		return m.loomWSDetailBody(width, height)
+	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone && (m.wsMode == wsChatHistory || m.wsMode == wsChatConfirm || m.wsMode == wsChatDiscard):
+		return m.loomChatBody(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone:
 		lines = m.workspaceBodyLines(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlaySearch:
