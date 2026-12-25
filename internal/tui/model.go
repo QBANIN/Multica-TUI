@@ -209,6 +209,17 @@ type Model struct {
 	wsProjects      []api.Project
 	wsRuntimes      []api.Runtime
 	wsAutopilots    []api.Autopilot
+	wsCreateAgentFn CreateAgentFunc
+	wsUpdateAgentFn UpdateAgentFunc
+	wsDeleteAgentFn DeleteAgentFunc
+	wsCreateSquadFn CreateSquadFunc
+	wsUpdateSquadFn UpdateSquadFunc
+	wsDeleteSquadFn DeleteSquadFunc
+	wsCreateAutoFn  CreateAutopilotFunc
+	wsUpdateAutoFn  UpdateAutopilotFunc
+	wsDeleteAutoFn  DeleteAutopilotFunc
+	wsWriteErr      error
+	wsWriteID       string
 	wsAgents        []api.Agent
 	wsAgent         api.Agent
 	wsSquads        []api.Squad
@@ -472,6 +483,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case rtEventMsg:
 		m2, cmd := m.applyRTEvent(msg)
 		return m2, tea.Batch(cmd, m2.rtEventCmd())
+	case wsWriteMsg:
+		return m.applyWSWrite(msg)
 	case themeChangedMsg:
 		invalidateLoomTheme()
 		return m, themeWatchCmd()

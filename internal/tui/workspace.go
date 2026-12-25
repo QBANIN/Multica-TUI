@@ -26,6 +26,15 @@ type RunsFunc func(ctx context.Context) ([]api.Run, error)
 type ProjectsFunc func(ctx context.Context) ([]api.Project, error)
 type RuntimesFunc func(ctx context.Context) ([]api.Runtime, error)
 type AutopilotsFunc func(ctx context.Context) ([]api.Autopilot, error)
+type CreateAgentFunc func(ctx context.Context, name, runtimeID string) (api.Agent, error)
+type UpdateAgentFunc func(ctx context.Context, id, name string) (api.Agent, error)
+type DeleteAgentFunc func(ctx context.Context, id string) error
+type CreateSquadFunc func(ctx context.Context, name, leaderID string) (api.Squad, error)
+type UpdateSquadFunc func(ctx context.Context, id, name string) (api.Squad, error)
+type DeleteSquadFunc func(ctx context.Context, id string) error
+type CreateAutopilotFunc func(ctx context.Context, title, assigneeID string) (api.Autopilot, error)
+type UpdateAutopilotFunc func(ctx context.Context, id, title string) (api.Autopilot, error)
+type DeleteAutopilotFunc func(ctx context.Context, id string) error
 type RunMessagesFunc func(ctx context.Context, runID string) ([]api.RunMessage, error)
 type ChatSessionsFunc func(ctx context.Context) ([]api.ChatSession, error)
 type ChatMessagesFunc func(ctx context.Context, sessionID string) ([]api.ChatMessage, error)
@@ -42,6 +51,9 @@ const (
 	wsChatComposer
 	wsChatConfirm
 	wsChatDiscard
+	wsCreate
+	wsEdit
+	wsDeleteConfirm
 )
 
 type wsLoadedMsg struct {
@@ -101,11 +113,14 @@ func wsScreenName(id ScreenID) string {
 }
 
 // NewModelWithWorkspace is NewModelWithWrite plus the M6 fetch funcs.
-func NewModelWithWorkspace(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, update UpdateIssueFunc, assignees AssigneesFunc, agents AgentsFunc, agentRuns AgentRunsFunc, squads SquadsFunc, members SquadMembersFunc, runs RunsFunc, runMsgs RunMessagesFunc, sessions ChatSessionsFunc, messages ChatMessagesFunc, send SendChatFunc, projects ProjectsFunc, runtimes RuntimesFunc, autopilots AutopilotsFunc, host string) Model {
+func NewModelWithWorkspace(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, update UpdateIssueFunc, assignees AssigneesFunc, agents AgentsFunc, agentRuns AgentRunsFunc, squads SquadsFunc, members SquadMembersFunc, runs RunsFunc, runMsgs RunMessagesFunc, sessions ChatSessionsFunc, messages ChatMessagesFunc, send SendChatFunc, projects ProjectsFunc, runtimes RuntimesFunc, autopilots AutopilotsFunc, createAgent CreateAgentFunc, updateAgent UpdateAgentFunc, deleteAgent DeleteAgentFunc, createSquad CreateSquadFunc, updateSquad UpdateSquadFunc, deleteSquad DeleteSquadFunc, createAuto CreateAutopilotFunc, updateAuto UpdateAutopilotFunc, deleteAuto DeleteAutopilotFunc, host string) Model {
 	st, dumb := defaultStyles()
 	m := newModelWithWrite(fetch, detail, post, create, update, assignees, host, st, dumb)
 	m.wsAgentsFn, m.wsAgentRunsFn, m.wsSquadsFn, m.wsMembersFn, m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = agents, agentRuns, squads, members, runs, runMsgs, sessions, messages, send
 	m.wsProjectsFn, m.wsRuntimesFn, m.wsAutopilotsFn = projects, runtimes, autopilots
+	m.wsCreateAgentFn, m.wsUpdateAgentFn, m.wsDeleteAgentFn = createAgent, updateAgent, deleteAgent
+	m.wsCreateSquadFn, m.wsUpdateSquadFn, m.wsDeleteSquadFn = createSquad, updateSquad, deleteSquad
+	m.wsCreateAutoFn, m.wsUpdateAutoFn, m.wsDeleteAutoFn = createAuto, updateAuto, deleteAuto
 	return m
 }
 
@@ -742,6 +757,9 @@ func (m Model) handleWorkspaceKey(msg keyMsg) (Model, tea.Cmd) {
 			return m, cmd
 		}
 	}
+	if m2, cmd, ok := m.handleWSWriteKey(msg); ok {
+		return m2, cmd
+	}
 	if m.wsMode == wsChatConfirm {
 		switch key {
 		case "y":
@@ -839,6 +857,12 @@ func (m Model) handleWorkspaceKey(msg keyMsg) (Model, tea.Cmd) {
 		m.wsSendErr = nil
 		m.wsComposer.Focus()
 		m.wsMode = wsChatComposer
+	case m.wsMode == wsList && wsWritable(m.currentScreen) && key == "n":
+		return m.wsStartCreate()
+	case m.wsMode == wsList && wsWritable(m.currentScreen) && key == "e":
+		return m.wsStartEdit()
+	case m.wsMode == wsList && wsWritable(m.currentScreen) && key == "d":
+		return m.wsStartDelete()
 	case matches(Keys.Enter, key):
 		return m.wsEnter()
 	case matches(Keys.Up, key):

@@ -97,6 +97,9 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	}, client.ListSquads, client.ListSquadMembers
 	m.wsProjectsFn, m.wsRuntimesFn, m.wsAutopilotsFn = client.ListProjects, client.ListRuntimes, client.ListAutopilots
 	m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage
+	m.wsCreateAgentFn, m.wsUpdateAgentFn, m.wsDeleteAgentFn = client.CreateAgent, client.UpdateAgent, client.DeleteAgent
+	m.wsCreateSquadFn, m.wsUpdateSquadFn, m.wsDeleteSquadFn = client.CreateSquad, client.UpdateSquad, client.DeleteSquad
+	m.wsCreateAutoFn, m.wsUpdateAutoFn, m.wsDeleteAutoFn = client.CreateAutopilot, client.UpdateAutopilot, client.DeleteAutopilot
 	m.rtClient = api.NewRealtime(cfg.ServerURL, cfg.Token)
 	m.host = cfg.ServerURL
 	m.view, m.currentScreen = viewList, InitialScreen()

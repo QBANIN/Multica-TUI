@@ -58,7 +58,7 @@ func wsFakes() (AgentsFunc, AgentRunsFunc, SquadsFunc, SquadMembersFunc, RunsFun
 func wsModel(t *testing.T, width int) Model {
 	t.Helper()
 	a, ar, sq, mem, rn, rm, cs, cm, send := wsFakes()
-	m := NewModelWithWorkspace(fakeFetch(sampleIssues(), nil), nil, nil, nil, nil, nil, a, ar, sq, mem, rn, rm, cs, cm, send, nil, nil, nil, "https://api.multica.ai")
+	m := NewModelWithWorkspace(fakeFetch(sampleIssues(), nil), nil, nil, nil, nil, nil, a, ar, sq, mem, rn, rm, cs, cm, send, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, "https://api.multica.ai")
 	m = apply(m, tea.WindowSizeMsg{Width: width, Height: 24})
 	return m
 }
