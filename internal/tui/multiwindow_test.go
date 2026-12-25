@@ -156,8 +156,10 @@ func TestMouseWheelScrollsWindowUnderCursor(t *testing.T) {
 func TestMouseTitleClickFocuses(t *testing.T) {
 	m := multiModel(t, 120, 24)
 	m, _ = mwSendKey(t, m, "enter")
-	// Click the list title row (first body row, absolute chrome+0).
-	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: 3, Y: 3})
+	// Move the float away so (3, chrome) is primary-only: ±1 from a
+	// border is a resize handle (PRIV-201), so the old point hit it.
+	m.multi.wins[1].dx, m.multi.wins[1].dy = 40, 1
+	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: 3, Y: m.multiChromeRows()})
 	m = mm.(Model)
 	if m.multi.focus != 0 {
 		t.Fatalf("clicking list title should focus list, focus=%d", m.multi.focus)
@@ -382,5 +384,228 @@ func TestMultiWindowGoldens(t *testing.T) {
 				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", tc.name, got, want)
 			}
 		})
+	}
+}
+
+// --- PRIV-201: corner/edge resize for floating windows ---
+
+func resizeFixture(t *testing.T) Model {
+	t.Helper()
+	m := multiModel(t, 120, 35)
+	m, _ = mwSendKey(t, m, "enter")
+	if !m.multiActive() || len(m.multi.wins) < 2 {
+		t.Fatalf("want floating detail: %+v", m.multi)
+	}
+	w := &m.multi.wins[1]
+	w.dx, w.dy, w.fw, w.fh = 10, 3, 50, 14
+	w.maximized, w.minimized = false, false
+	return m
+}
+
+func mouseAt(m Model, action tea.MouseAction, btn tea.MouseButton, x, y int) Model {
+	mm, _ := m.Update(tea.MouseMsg{Action: action, Button: btn, X: x, Y: y})
+	return mm.(Model)
+}
+
+// abs converts pane-relative (rx, ry) to absolute mouse coords.
+func (m Model) abs(rx, ry int) (int, int) {
+	w := m.multi.wins[1]
+	return 2 + w.dx + rx, m.multiChromeRows() + w.dy + ry
+}
+
+func resizePress(m Model, rx, ry int) Model {
+	x, y := m.abs(rx, ry)
+	return mouseAt(m, tea.MouseActionPress, tea.MouseButtonLeft, x, y)
+}
+
+func resizeMotion(m Model, rx, ry int) Model {
+	x, y := m.abs(rx, ry)
+	return mouseAt(m, tea.MouseActionMotion, tea.MouseButtonLeft, x, y)
+}
+
+func resizeDrag(t *testing.T, m Model, pressX, pressY, dx, dy int) Model {
+	t.Helper()
+	m = resizePress(m, pressX, pressY)
+	if m.multi.drag != "resize:detail" {
+		t.Fatalf("press (%d,%d): drag=%q, want resize:detail", pressX, pressY, m.multi.drag)
+	}
+	if w := m.multi.wins[1]; w.dx != 10 || w.dy != 3 || w.fw != 50 || w.fh != 14 {
+		t.Fatalf("press must not jump geometry: %+v", w)
+	}
+	return resizeMotion(m, pressX+dx, pressY+dy)
+}
+
+func wantGeom(t *testing.T, m Model, dx, dy, fw, fh int) {
+	t.Helper()
+	if w := m.multi.wins[1]; w.dx != dx || w.dy != dy || w.fw != fw || w.fh != fh {
+		t.Fatalf("geom dx=%d dy=%d fw=%d fh=%d, want %d/%d/%d/%d", w.dx, w.dy, w.fw, w.fh, dx, dy, fw, fh)
+	}
+}
+
+func TestResizeHandlesShrinkAndGrow(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		pressX, pressY int
+		dx, dy         int
+		wantDX, wantDY int
+		wantFw, wantFh int
+	}{
+		{"BR inward", 49, 13, -5, -4, 10, 3, 45, 10},
+		{"BR outward", 49, 13, 5, 4, 10, 3, 55, 18},
+		{"TL inward", 0, 0, 5, 4, 15, 7, 45, 10},
+		{"TL outward", 0, 0, -3, -2, 7, 1, 53, 16},
+		{"TR inward", 49, 0, -5, 4, 10, 7, 45, 10},
+		{"TR outward", 49, 0, 5, -2, 10, 1, 55, 16},
+		{"BL inward", 0, 13, 5, -4, 15, 3, 45, 10},
+		{"BL outward", 0, 13, -3, 4, 7, 3, 53, 18},
+		{"left inward", 0, 7, 5, 0, 15, 3, 45, 14},
+		{"left outward", 0, 7, -5, 0, 5, 3, 55, 14},
+		{"right inward", 49, 7, -5, 0, 10, 3, 45, 14},
+		{"right outward", 49, 7, 5, 0, 10, 3, 55, 14},
+		{"top inward", 25, 0, 0, 4, 10, 7, 50, 10},
+		{"top outward", 25, 0, 0, -2, 10, 1, 50, 16},
+		{"bottom inward", 25, 13, 0, -4, 10, 3, 50, 10},
+		{"bottom outward", 25, 13, 0, 4, 10, 3, 50, 18},
+		{"BR x only", 49, 13, 5, 0, 10, 3, 55, 14},
+		{"TL y only", 0, 0, 0, 4, 10, 7, 50, 10},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := resizeDrag(t, resizeFixture(t), tc.pressX, tc.pressY, tc.dx, tc.dy)
+			wantGeom(t, m, tc.wantDX, tc.wantDY, tc.wantFw, tc.wantFh)
+		})
+	}
+}
+
+func TestResizeMinClamp(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		pressX int
+		pressY int
+		dx, dy int
+		wantDX int
+		wantDY int
+		wantFw int
+		wantFh int
+	}{
+		{"BR past min", 49, 13, -100, -100, 10, 3, 32, 6}, // detail minWidth
+		{"left past min", 0, 7, 100, 0, 28, 3, 32, 14},    // right edge 60 fixed
+		{"top past min", 25, 0, 0, 100, 10, 11, 50, 6},    // bottom edge 17 fixed
+		{"TL past min", 0, 0, 100, 100, 28, 11, 32, 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := resizeDrag(t, resizeFixture(t), tc.pressX, tc.pressY, tc.dx, tc.dy)
+			wantGeom(t, m, tc.wantDX, tc.wantDY, tc.wantFw, tc.wantFh)
+		})
+	}
+}
+
+func TestResizeMaxClamp(t *testing.T) {
+	m := resizeFixture(t)
+	bodyW, bodyH := m.multiBodySize()
+	m = resizeDrag(t, m, 49, 13, 100, 100)
+	wantGeom(t, m, 10, 3, min(bodyW*9/10, bodyW-10), min(bodyH*9/10, bodyH-3))
+}
+
+func TestResizeTolerance(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		rx   int
+		ry   int
+	}{
+		{"corner 1 outside", -1, -1},
+		{"left 1 inside", 1, 7},
+		{"right 1 outside", 50, 7},
+		{"top 1 outside", 25, -1},
+		{"bottom 1 outside", 25, 14},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := resizePress(resizeFixture(t), tc.rx, tc.ry)
+			if m.multi.drag != "resize:detail" {
+				t.Fatalf("press (%d,%d): drag=%q, want resize:detail", tc.rx, tc.ry, m.multi.drag)
+			}
+		})
+	}
+	// 2 cells from a border is body, not a handle.
+	m := resizePress(resizeFixture(t), 2, 7)
+	if m.multi.drag == "resize:detail" {
+		t.Fatal("press 2 cells from border should not start resize")
+	}
+}
+
+func TestResizePrecedence(t *testing.T) {
+	// Title-bar corner resizes instead of moving.
+	m := resizePress(resizeFixture(t), 0, 0)
+	if m.multi.drag != "resize:detail" || m.multi.resizeHandle != "TL" {
+		t.Fatalf("TL press: drag=%q handle=%q", m.multi.drag, m.multi.resizeHandle)
+	}
+	// Title-bar interior is the top edge, not a move.
+	m = resizePress(resizeFixture(t), 25, 0)
+	if m.multi.drag != "resize:detail" || m.multi.resizeHandle != "top" {
+		t.Fatalf("top press: drag=%q handle=%q", m.multi.drag, m.multi.resizeHandle)
+	}
+	// Title-bar button beats the corner zone.
+	m = resizePress(resizeFixture(t), 43, 0) // min button (p.w-7)
+	if m.multi.drag != "" || !m.multi.wins[1].minimized {
+		t.Fatalf("min button: drag=%q minimized=%v", m.multi.drag, m.multi.wins[1].minimized)
+	}
+}
+
+func TestResizeReleaseEndsDrag(t *testing.T) {
+	m := resizeDrag(t, resizeFixture(t), 49, 13, 5, 4)
+	wantGeom(t, m, 10, 3, 55, 18)
+	x, y := m.abs(54, 17)
+	m = mouseAt(m, tea.MouseActionRelease, tea.MouseButtonLeft, x, y)
+	if m.multi.drag != "" {
+		t.Fatalf("release should end drag, got %q", m.multi.drag)
+	}
+	m = resizeMotion(m, 60, 20)
+	wantGeom(t, m, 10, 3, 55, 18) // motion after release is hover only
+}
+
+func TestResizeHover(t *testing.T) {
+	m := resizeMotion(resizeFixture(t), 49, 13)
+	if m.multi.hoverWin != 1 || m.multi.hoverHandle != "BR" {
+		t.Fatalf("hover BR: win=%d handle=%q", m.multi.hoverWin, m.multi.hoverHandle)
+	}
+	wantGeom(t, m, 10, 3, 50, 14)
+	if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, "✚") {
+		t.Fatalf("hover corner should render ✚:\n%s", v)
+	}
+	m = resizeMotion(resizeFixture(t), 0, 7)
+	if m.multi.hoverHandle != "left" {
+		t.Fatalf("hover left edge: handle=%q", m.multi.hoverHandle)
+	}
+	m = resizeMotion(resizeFixture(t), 25, 7)
+	if m.multi.hoverHandle != "" {
+		t.Fatalf("hover body: handle=%q, want empty", m.multi.hoverHandle)
+	}
+}
+
+func TestResizeIgnoresPrimaryMaximizedSplit(t *testing.T) {
+	// Primary corner.
+	m := resizeFixture(t)
+	x, y := 2, m.multiChromeRows()
+	m = mouseAt(m, tea.MouseActionPress, tea.MouseButtonLeft, x, y)
+	if m.multi.drag == "resize:detail" {
+		t.Fatal("primary corner should not resize")
+	}
+	// Maximized float.
+	m = resizeFixture(t)
+	m.multi.wins[1].maximized = true
+	m = resizePress(m, 49, 13)
+	if m.multi.drag == "resize:detail" {
+		t.Fatal("maximized window should not resize")
+	}
+	// Split: second pane's corner is not a handle.
+	m = resizeFixture(t)
+	m, _ = mwSendKey(t, m, "\\")
+	if !m.multi.split {
+		t.Fatalf("want split: %+v", m.multi)
+	}
+	panes, _, _ := m.multiLayout()
+	p := panes[1]
+	m = mouseAt(m, tea.MouseActionPress, tea.MouseButtonLeft, 2+p.x, m.multiChromeRows()+p.y)
+	if m.multi.drag == "resize:detail" {
+		t.Fatal("split pane corner should not resize")
 	}
 }

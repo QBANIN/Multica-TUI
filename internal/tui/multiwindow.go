@@ -93,6 +93,11 @@ type multiWin struct {
 	hoverY        int
 	resizeFw      int
 	resizeFh      int
+	resizeHandle  string // "TL","TR","BL","BR","left","right","top","bottom"
+	resizeOrigDx  int
+	resizeOrigDy  int
+	hoverHandle   string
+	hoverX        int // absolute X of last hover motion
 }
 
 func (m Model) primaryKind() winKind {
@@ -584,6 +589,11 @@ func (m Model) multiComposite() []rootLine {
 		if focused {
 			titleRole, bodyRole = "fg", "fg" // §1 <3% purple: title weight via ▸ marker, not hue
 		}
+		resizable := m.resizablePane(p)
+		cornerRole := edgeRole
+		if resizable {
+			cornerRole = "accent" // corners are resize affordances (PRIV-201)
+		}
 		title := win.kind.title(m)
 		if focused {
 			title = cursorIcon() + " " + title
@@ -591,10 +601,10 @@ func (m Model) multiComposite() []rootLine {
 		// Title bar: ╭─ <title> ─… <buttons> ╮ ; buttons are the
 		// last 3 cells, separated by a space.
 		if focused {
-			draw(p.x, p.y, '╦', topRole)
+			draw(p.x, p.y, '╦', cornerRole)
 			draw(p.x+1, p.y, '═', topRole)
 		} else {
-			draw(p.x, p.y, '╭', edgeRole)
+			draw(p.x, p.y, '╭', cornerRole)
 			draw(p.x+1, p.y, '─', edgeRole)
 		}
 		draw(p.x+2, p.y, ' ', edgeRole)
@@ -634,9 +644,9 @@ func (m Model) multiComposite() []rootLine {
 			}
 		}
 		if focused {
-			draw(p.x+p.w-1, p.y, '╦', topRole)
+			draw(p.x+p.w-1, p.y, '╦', cornerRole)
 		} else {
-			draw(p.x+p.w-1, p.y, '╮', edgeRole)
+			draw(p.x+p.w-1, p.y, '╮', cornerRole)
 		}
 		// Body.
 		innerW := p.w - 4
@@ -686,11 +696,51 @@ func (m Model) multiComposite() []rootLine {
 			}
 		}
 		// Bottom border.
-		draw(p.x, p.y+p.h-1, '╰', edgeRole)
+		draw(p.x, p.y+p.h-1, '╰', cornerRole)
 		for x := p.x + 1; x < p.x+p.w-1; x++ {
 			draw(x, p.y+p.h-1, '─', edgeRole)
 		}
-		draw(p.x+p.w-1, p.y+p.h-1, '╯', edgeRole)
+		draw(p.x+p.w-1, p.y+p.h-1, '╯', cornerRole)
+		// Hover affordance: corner ✚, edge cells in accent (no reverse
+		// channel in the grid; accent + ✚ is the visible signal).
+		if resizable && m.multi.hoverWin == p.winIdx && m.multi.hoverHandle != "" {
+			hx, hy := m.multi.hoverX-2-p.x, m.multi.hoverY-p.y
+			switch m.multi.hoverHandle {
+			case "TL", "TR", "BL", "BR":
+				cx, cy := p.x, p.y
+				if m.multi.hoverHandle == "TR" || m.multi.hoverHandle == "BR" {
+					cx = p.x + p.w - 1
+				}
+				if m.multi.hoverHandle == "BL" || m.multi.hoverHandle == "BR" {
+					cy = p.y + p.h - 1
+				}
+				draw(cx, cy, '✚', "accent")
+			case "left", "right":
+				x := p.x
+				if m.multi.hoverHandle == "right" {
+					x = p.x + p.w - 1
+				}
+				for d := -1; d <= 1; d++ {
+					if y := hy + d; y >= 1 && y <= p.h-2 {
+						draw(x, p.y+y, '│', "accent")
+					}
+				}
+			case "top", "bottom":
+				y := p.y
+				if m.multi.hoverHandle == "bottom" {
+					y = p.y + p.h - 1
+				}
+				for d := -1; d <= 1; d++ {
+					if x := hx + d; x >= 1 && x <= p.w-2 {
+						g := '─'
+						if y == p.y && focused {
+							g = '═'
+						}
+						draw(p.x+x, y, g, "accent")
+					}
+				}
+			}
+		}
 	}
 	if dividerY >= 0 && len(panes) >= 2 && m.multi.split {
 		drawPane(panes[0])
@@ -1083,6 +1133,92 @@ func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	return m, nil, false
 }
 
+// resizeHandleAt returns the resize handle under absolute (x,y) for a
+// floating pane, or "". Corners use a 3x3 zone, edges ±1 from the border;
+// corners take precedence over edges. Presses 2+ cells from a border are
+// not handles (body/title instead).
+func resizeHandleAt(p paneRect, x, y, chrome int) string {
+	rx, ry := x-2-p.x, y-chrome-p.y
+	near := func(v, c int) bool { return v >= c-1 && v <= c+1 }
+	switch {
+	case near(rx, 0) && near(ry, 0):
+		return "TL"
+	case near(rx, p.w-1) && near(ry, 0):
+		return "TR"
+	case near(rx, 0) && near(ry, p.h-1):
+		return "BL"
+	case near(rx, p.w-1) && near(ry, p.h-1):
+		return "BR"
+	case rx >= -1 && rx <= 1 && ry >= 2 && ry <= p.h-3:
+		return "left"
+	case rx >= p.w-2 && rx <= p.w && ry >= 2 && ry <= p.h-3:
+		return "right"
+	case ry >= -1 && ry <= 1 && rx >= 2 && rx <= p.w-3:
+		return "top"
+	case ry >= p.h-2 && ry <= p.h && rx >= 2 && rx <= p.w-3:
+		return "bottom"
+	}
+	return ""
+}
+func (m Model) resizablePane(p paneRect) bool {
+	return !m.multi.split && p.winIdx >= 0 && p.winIdx < len(m.multi.wins) &&
+		m.multi.wins[p.winIdx].kind != m.primaryKind() && !m.multi.wins[p.winIdx].maximized
+}
+
+// applyResizeMotion recomputes fw/fh/dx/dy absolutely from the press
+// point (no drift), keeping the opposite edge/corner fixed for
+// left/top handles. Clamps per axis: fw>=kind.minWidth(), fh>=6,
+// fw<=90% bodyW, fh<=90% bodyH; past a minimum the window never inverts.
+func (m *Model) applyResizeMotion(x, y int) {
+	id := strings.TrimPrefix(m.multi.drag, "resize:")
+	bodyW, bodyH := m.multiBodySize()
+	dx, dy := m.multi.dragX, m.multi.dragY
+	for i := range m.multi.wins {
+		if m.multi.wins[i].id != id {
+			continue
+		}
+		w := &m.multi.wins[i]
+		h := m.multi.resizeHandle
+		fw, fh := m.multi.resizeFw, m.multi.resizeFh
+		ndx, ndy := m.multi.resizeOrigDx, m.multi.resizeOrigDy
+		if h == "left" || h == "TL" || h == "BL" {
+			fw = m.multi.resizeFw - (x - dx)
+		} else if h == "right" || h == "TR" || h == "BR" {
+			fw = m.multi.resizeFw + (x - dx)
+		}
+		if h == "top" || h == "TL" || h == "TR" {
+			fh = m.multi.resizeFh - (y - dy)
+		} else if h == "bottom" || h == "BL" || h == "BR" {
+			fh = m.multi.resizeFh + (y - dy)
+		}
+		minFw := min(w.kind.minWidth(), bodyW)
+		maxFw := max(minFw, bodyW*9/10)
+		minFh := min(6, bodyH)
+		maxFh := max(minFh, bodyH*9/10)
+		fw = min(max(fw, minFw), maxFw)
+		fh = min(max(fh, minFh), maxFh)
+		if h == "left" || h == "TL" || h == "BL" {
+			ndx = m.multi.resizeOrigDx + m.multi.resizeFw - fw
+			if ndx < 0 { // keep right edge anchored, grow only to body edge
+				ndx, fw = 0, min(max(m.multi.resizeOrigDx+m.multi.resizeFw, minFw), bodyW)
+			}
+		}
+		if h == "top" || h == "TL" || h == "TR" {
+			ndy = m.multi.resizeOrigDy + m.multi.resizeFh - fh
+			if ndy < 0 {
+				ndy, fh = 0, min(max(m.multi.resizeOrigDy+m.multi.resizeFh, minFh), bodyH)
+			}
+		}
+		if h == "right" || h == "TR" || h == "BR" {
+			fw = min(fw, max(minFw, bodyW-ndx)) // stay inside body
+		}
+		if h == "bottom" || h == "BL" || h == "BR" {
+			fh = min(fh, max(minFh, bodyH-ndy))
+		}
+		w.fw, w.fh, w.dx, w.dy = fw, fh, ndx, ndy
+	}
+}
+
 func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	if !m.multiActive() || m.width < 40 || m.height < 8 {
 		return m, nil, false
@@ -1132,8 +1268,9 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 			id := strings.TrimPrefix(m.multi.drag, "resize:")
 			for i := range m.multi.wins {
 				if m.multi.wins[i].id == id {
-					m.multi.wins[i].fw = max(m.multi.wins[i].kind.minWidth(), m.multi.resizeFw+(msg.X-m.multi.dragX))
-					m.multi.wins[i].fh = max(6, m.multi.resizeFh+(msg.Y-m.multi.dragY))
+					m.applyResizeMotion(msg.X, msg.Y)
+					m.multi.hoverWin, m.multi.hoverHandle = i, m.multi.resizeHandle
+					m.multi.hoverX, m.multi.hoverY = msg.X, msg.Y-chrome
 				}
 			}
 			return m, nil, true
@@ -1152,23 +1289,35 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		// Hover state (host-owned; WithMouseAllMotion already on).
+		// Resize-handle hover (topmost resizable pane, incl. ±1 outside).
+		for i := len(panes) - 1; i >= 0; i-- {
+			if !m.resizablePane(panes[i]) {
+				continue
+			}
+			if h := resizeHandleAt(panes[i], msg.X, msg.Y, chrome); h != "" && btnAt(panes[i]) == "" {
+				m.multi.hoverWin, m.multi.hoverY, m.multi.hoverX = panes[i].winIdx, msg.Y-chrome, msg.X
+				m.multi.hoverBtn, m.multi.hoverHandle = "", h
+				return m, nil, true
+			}
+		}
 		if p, onTitle, ok := hitPane(); ok {
 			m.multi.hoverWin, m.multi.hoverY = p.winIdx, msg.Y-chrome
-			m.multi.hoverBtn = ""
+			m.multi.hoverBtn, m.multi.hoverHandle = "", ""
 			if onTitle {
 				m.multi.hoverBtn = btnAt(p)
 			}
 			return m, nil, true
 		}
-		m.multi.hoverWin, m.multi.hoverBtn = -1, ""
+		m.multi.hoverWin, m.multi.hoverBtn, m.multi.hoverHandle = -1, "", ""
 		return m, nil, false
 	}
 	if msg.Action == tea.MouseActionRelease {
 		if m.multi.drag != "" {
 			m.multi.drag = ""
+			m.multi.hoverHandle = ""
 			return m, nil, true
 		}
-		m.multi.hoverWin, m.multi.hoverBtn = -1, ""
+		m.multi.hoverWin, m.multi.hoverBtn, m.multi.hoverHandle = -1, "", ""
 		return m, nil, false
 	}
 	if msg.Action != tea.MouseActionPress {
@@ -1198,6 +1347,25 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 		m.multi.drag = "divider"
 		return m, nil, true
 	}
+	// Resize handles (topmost resizable pane first, incl. ±1 outside the
+	// border); title-bar buttons beat corners, corners beat title move.
+	if msg.Button == tea.MouseButtonLeft {
+		for i := len(panes) - 1; i >= 0; i-- {
+			if !m.resizablePane(panes[i]) {
+				continue
+			}
+			if h := resizeHandleAt(panes[i], msg.X, msg.Y, chrome); h != "" && btnAt(panes[i]) == "" {
+				p := panes[i]
+				m.multi.drag = "resize:" + m.multi.wins[p.winIdx].id
+				m.multi.resizeHandle = h
+				m.multi.dragX, m.multi.dragY = msg.X, msg.Y
+				m.multi.resizeFw, m.multi.resizeFh = p.w, p.h
+				m.multi.resizeOrigDx, m.multi.resizeOrigDy = p.x, p.y
+				m.focusWin(p.winIdx)
+				return m, nil, true
+			}
+		}
+	}
 	p, onTitle, ok := hitPane()
 	if !ok {
 		return m, nil, false
@@ -1211,15 +1379,6 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	}
 	if msg.Button != tea.MouseButtonLeft {
 		return m, nil, false
-	}
-	// Resize handle: right or bottom edge of a floating pane.
-	if !m.multi.split && win.kind != m.primaryKind() && !win.maximized &&
-		(msg.X == 2+p.x+p.w-1 || msg.Y == chrome+p.y+p.h-1) {
-		m.multi.drag = "resize:" + win.id
-		m.multi.dragX, m.multi.dragY = msg.X, msg.Y
-		m.multi.resizeFw, m.multi.resizeFh = p.w, p.h
-		m.focusWin(p.winIdx)
-		return m, nil, true
 	}
 	// Title-bar buttons first.
 	if onTitle {
