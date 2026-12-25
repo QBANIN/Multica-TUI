@@ -246,3 +246,66 @@ func BenchmarkLoomChatBodyNoChange(b *testing.B) {
 		_ = m.loomChatBody(80, 21)
 	}
 }
+
+func TestWindowDetailFeedRail(t *testing.T) {
+	_, m := detailViewAt(t, 120, 35)
+	if m.windows == nil {
+		t.Fatal("no window registry")
+	}
+	rail, ok := m.windows.Rect(WinRail)
+	if !ok || rail.Min.X != 120-min(36, 120/4) || rail.Max.X != 120 {
+		t.Fatalf("rail rect %+v ok=%v", rail, ok)
+	}
+	feed, ok := m.windows.Rect(WinFeed)
+	if !ok || feed.Max.X != 120-min(36, 120/4)-1 {
+		t.Fatalf("feed rect %+v ok=%v", feed, ok)
+	}
+	if r, ok := m.windows.RowRectAt(m.detailOffset, m.detailOffset, len(m.detailHeaderLines(m.detailEffWidth(120)))); !ok || r.Min.Y != feed.Min.Y+len(m.detailHeaderLines(m.detailEffWidth(120))) {
+		t.Fatalf("RowRectAt %+v ok=%v", r, ok)
+	}
+	_, m80 := detailViewAt(t, 80, 24)
+	if _, ok := m80.windows.Rect(WinRail); ok {
+		t.Error("rail rect should be absent at 80")
+	}
+	// Rail click is read-only: cursor unchanged.
+	y := m.bodyTop() + len(m.detailHeaderLines(m.detailEffWidth(120)))
+	m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 110, Y: y})
+	if got := m2.(Model).detailCursor; got != m.detailCursor {
+		t.Errorf("rail click changed cursor to %d", got)
+	}
+}
+
+func TestLoomDetailRailSeparatePatch(t *testing.T) {
+	m := detailModel(t, sampleDetail(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	_ = m.View()
+	if ver := m.loomDetail.ls.surf.Version(); ver != 2 {
+		t.Fatalf("first 120 View version %d, want 2 (lines + rail patches)", ver)
+	}
+	_ = m.View()
+	if ver := m.loomDetail.ls.surf.Version(); ver != 2 {
+		t.Fatalf("no-change View version %d, want 2", ver)
+	}
+}
+
+func TestLoomDetailResizeClampsOffset(t *testing.T) {
+	m := detailModel(t, sampleDetail(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View()
+	m.detailOffset = 100
+	m40 := apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
+	if m40.detailOffset > len(m40.feedBlocks(m40.detailEffWidth(40), false)) {
+		t.Errorf("detailOffset %d not clamped at 40", m40.detailOffset)
+	}
+	_ = m40.View()
+}
+
+func TestLoomChatResizeClampsScroll(t *testing.T) {
+	m := chatModelAt(t, 80, 24)
+	m.wsScroll = 100
+	m40 := apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
+	if max := m40.wsMaxScroll(); m40.wsScroll > max {
+		t.Errorf("wsScroll %d > max %d at 40", m40.wsScroll, max)
+	}
+	_ = m40.View()
+}

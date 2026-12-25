@@ -22,6 +22,8 @@ const (
 	WinFilter  WindowID = "filter"
 	WinSearch  WindowID = "search"
 	WinOverlay WindowID = "overlay"
+	WinFeed    WindowID = "feed"
+	WinRail    WindowID = "rail"
 )
 
 func overlayWindowID(k overlayKind) WindowID {
@@ -91,6 +93,42 @@ func (r *windowRegistry) layout(m Model, width, height int) {
 	r.rects[WinFooter] = image.Rect(0, height-1, width, height)
 }
 
+// layoutDetail recomputes windows for detail and chat-history
+// screens: header, feed (and rail >=120), footer. Body = feed+rail
+// area below header/tabbar/banner; rail is read-only.
+func (r *windowRegistry) layoutDetail(m Model, width, height int) {
+	r.rects = map[WindowID]loom.Rect{}
+	r.band, r.width, r.height = windowBand(width), width, height
+	if width <= 0 || height <= 0 {
+		return
+	}
+	r.rects[WinHeader] = image.Rect(0, 0, width, 1)
+	y := 1
+	if m.showTabBar() {
+		r.rects[WinTabbar] = image.Rect(0, y, width, y+1)
+		y++
+	}
+	if m.bannerLine(width) != "" {
+		y++
+	}
+	bodyH := height - y - 1 // footer
+	if bodyH < 0 {
+		bodyH = 0
+	}
+	r.rects[WinBody] = image.Rect(0, y, width, y+bodyH)
+	r.rects[WinFeed] = r.rects[WinBody]
+	if m.view == viewDetail && width >= 120 {
+		railW := min(36, width/4)
+		r.rects[WinRail] = image.Rect(width-railW, y, width, y+bodyH)
+		r.rects[WinFeed] = image.Rect(0, y, width-railW-1, y+bodyH)
+	}
+	r.lastOverlay = m.overlay
+	if m.overlay != overlayNone {
+		r.rects[overlayWindowID(m.overlay)] = r.rects[WinBody]
+	}
+	r.rects[WinFooter] = image.Rect(0, height-1, width, height)
+}
+
 func inRect(r loom.Rect, x, y int) bool {
 	return x >= r.Min.X && x < r.Max.X && y >= r.Min.Y && y < r.Max.Y
 }
@@ -118,6 +156,21 @@ func (r *windowRegistry) RowRect(offset, idx int) (loom.Rect, bool) {
 	return image.Rect(body.Min.X, y, body.Max.X, y+1), true
 }
 
+// RowRectAt returns the rect of feed line idx (offset into the flat
+// feed) headerLen rows below the feed window top. RowRect is the
+// list case (frame + header = 2 rows).
+func (r *windowRegistry) RowRectAt(offset, idx, headerLen int) (loom.Rect, bool) {
+	feed, ok := r.Rect(WinFeed)
+	if !ok || idx < offset {
+		return loom.Rect{}, false
+	}
+	y := feed.Min.Y + headerLen + (idx - offset)
+	if y >= feed.Max.Y {
+		return loom.Rect{}, false
+	}
+	return image.Rect(feed.Min.X, y, feed.Max.X, y+1), true
+}
+
 // Hit returns the topmost window at (x, y): overlay first, then
 // body, tabbar, header, footer.
 func (r *windowRegistry) Hit(x, y int) WindowID {
@@ -142,6 +195,16 @@ func (r *windowRegistry) overlayKind() overlayKind { return r.lastOverlay }
 // focusable lists windows taking Tab focus for the current state:
 // the top overlay replaces body focus, otherwise chrome + body.
 func (m Model) focusableWindows() []WindowID {
+	if m.view == viewDetail {
+		return []WindowID{WinFeed, WinHeader, WinFooter}
+	}
+	if isWorkspaceScreen(m.currentScreen) && m.wsMode == wsChatHistory {
+		ids := []WindowID{WinBody, WinHeader}
+		if m.showTabBar() {
+			ids = append(ids, WinTabbar)
+		}
+		return append(ids, WinFooter)
+	}
 	if m.overlay != overlayNone {
 		return []WindowID{WinBody, overlayWindowID(m.overlay)}
 	}

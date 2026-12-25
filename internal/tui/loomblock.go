@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+	"strconv"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
@@ -11,11 +12,12 @@ import (
 )
 
 // loomBlockDoc is the one static document for multi-line loom bodies
-// (issue detail feed, chat history, workspace details, PRIV-143).
-// Lines live in <state>; a state change is a Patch/Set, never a TML
-// rebuild + tml.Check + loom.New. Host owns cursor/offset/scroll and
-// composes the already-windowed plain lines.
-const loomBlockDoc = `<tml version="1"><state>{"lines": []}</state><col gap="0"><row each="state.lines" as="l" gap="0"><text if="l.sel" role="accent" w="fill">{l.text}</text><text if="!l.sel" w="fill">{l.text}</text></row></col></tml>`
+// (issue detail feed, chat history, workspace details, PRIV-143/150).
+// Lines and the >=120 rail live in <state>; a state change is a
+// Patch/Set, never a TML rebuild + tml.Check + loom.New. The feed col
+// takes the remaining width; the rail col (w=36, the rail cap) is
+// dropped by loom when state.railW is 0 (rail only >=120).
+const loomBlockDoc = `<tml version="1"><state>{"lines": [], "rail": [], "railW": 0}</state><row gap="0"><col gap="0"><row each="state.lines" as="l" gap="0"><text if="l.sel" role="accent" w="fill">{l.text}</text><text if="!l.sel" w="fill">{l.text}</text></row></col><col w="{state.railW}" gap="0"><row each="state.rail" as="r" gap="0"><text role="dim" w="fill">{r}</text></row></col></row></tml>`
 
 // loomBlockLine is one rendered body line; sel marks lines of the
 // selected feed block (accent role, host already prefixed "> ").
@@ -31,6 +33,7 @@ type loomBlockSurface struct {
 	surf        *loom.Surface
 	key         string          // JSON of the last patched lines
 	last        []loomBlockLine // last patched lines, compared without marshaling
+	lastRail    []string        // last patched rail lines (detail, >=120)
 	depth       loom.Depth
 	depthLocked bool // dumb host: keep ASCII regardless of env (PRIV-144)
 }
@@ -85,6 +88,12 @@ func lockDumbDepth(ls *loomBlockSurface, dumb bool) {
 // sync patches only when the visible lines changed, then renders.
 // With no change, no Patch is issued. ok=false on any error -> fallback.
 func (ls *loomBlockSurface) sync(lines []loomBlockLine, width, height int) (string, bool) {
+	return ls.syncDetailRail(lines, nil, 0, width, height)
+}
+
+// syncDetail patches /lines and /rail separately, only when each
+// changed, then renders. With no change, no Patch is issued.
+func (ls *loomBlockSurface) syncDetailRail(lines []loomBlockLine, rail []string, railW, width, height int) (string, bool) {
 	if ls == nil || ls.surf == nil || width <= 0 || height <= 0 {
 		return "", false
 	}
@@ -94,6 +103,26 @@ func (ls *loomBlockSurface) sync(lines []loomBlockLine, width, height int) (stri
 			return "", false
 		}
 		ls.key, ls.last = string(raw), append([]loomBlockLine(nil), lines...)
+	}
+	if !slices.Equal(ls.lastRail, rail) {
+		spaced := rail
+		if len(rail) > 0 {
+			spaced = make([]string, len(rail))
+			for i, r := range rail {
+				spaced[i] = " " + r
+			}
+		}
+		if len(rail) == 0 {
+			railW = 0
+		}
+		raw, _ := json.Marshal(spaced)
+		if err := ls.surf.Patch([]tml.Op{
+			{Op: "replace", Path: "/rail", Value: raw},
+			{Op: "replace", Path: "/railW", Value: json.RawMessage(strconv.Itoa(railW))},
+		}); err != nil {
+			return "", false
+		}
+		ls.lastRail = append([]string(nil), rail...)
 	}
 	if !ls.depthLocked {
 		if depth := loomDepth(os.LookupEnv); depth != ls.depth {

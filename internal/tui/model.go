@@ -1308,8 +1308,11 @@ func (m Model) viewBody() string {
 	if m.windows == nil {
 		m.windows = newWindowRegistry()
 	}
-	if m.isWindowedList() {
+	switch {
+	case m.isWindowedList():
 		m.windows.layout(m, width, height)
+	case m.view == viewDetail || (isWorkspaceScreen(m.currentScreen) && (m.wsMode == wsChatHistory || m.wsMode == wsChatConfirm || m.wsMode == wsChatDiscard)):
+		m.windows.layoutDetail(m, width, height)
 	}
 	header, tabbar, footer, ok := m.loomChrome(width)
 	if !ok {
