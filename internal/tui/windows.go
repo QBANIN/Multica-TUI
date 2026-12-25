@@ -1,0 +1,194 @@
+package tui
+
+import (
+	"image"
+
+	"tuios.dev/loom"
+)
+
+// Window IDs for the Issues screen. loom v0.2.2 has no public
+// Surface.Rect(id) (only unexported box rects), so windowRegistry is
+// the equivalent Rect(id) registry: layout() recomputes every window
+// rect from w/h + band on each View, and mouse/focus use it instead
+// of ad-hoc bodyTop() arithmetic.
+type WindowID string
+
+const (
+	WinHeader  WindowID = "header"
+	WinTabbar  WindowID = "tabbar"
+	WinBody    WindowID = "body"
+	WinFooter  WindowID = "footer"
+	WinHelp    WindowID = "help"
+	WinFilter  WindowID = "filter"
+	WinSearch  WindowID = "search"
+	WinOverlay WindowID = "overlay"
+)
+
+func overlayWindowID(k overlayKind) WindowID {
+	switch k {
+	case overlayHelp:
+		return WinHelp
+	case overlayFilter:
+		return WinFilter
+	case overlaySearch:
+		return WinSearch
+	default:
+		return WinBody
+	}
+}
+
+type windowRegistry struct {
+	rects       map[WindowID]loom.Rect
+	band        string
+	width       int
+	height      int
+	lastOverlay overlayKind
+}
+
+func newWindowRegistry() *windowRegistry {
+	return &windowRegistry{rects: map[WindowID]loom.Rect{}}
+}
+
+func windowBand(width int) string {
+	switch {
+	case width < 72:
+		return "narrow"
+	case width < 120:
+		return "medium"
+	default:
+		return "wide"
+	}
+}
+
+// layout recomputes all window rects for the Issues screen. Chrome
+// rules stay host-owned (tabbar >40, banner row when present); the
+// body rect is the loom surface rect, so row rects derive from it.
+func (r *windowRegistry) layout(m Model, width, height int) {
+	r.rects = map[WindowID]loom.Rect{}
+	r.band, r.width, r.height = windowBand(width), width, height
+	if width <= 0 || height <= 0 {
+		return
+	}
+	r.rects[WinHeader] = image.Rect(0, 0, width, 1)
+	y := 1
+	if m.showTabBar() {
+		r.rects[WinTabbar] = image.Rect(0, y, width, y+1)
+		y++
+	}
+	if m.bannerLine(width) != "" {
+		y++
+	}
+	bodyH := height - y - 1 // footer
+	if bodyH < 0 {
+		bodyH = 0
+	}
+	r.rects[WinBody] = image.Rect(0, y, width, y+bodyH)
+	r.lastOverlay = m.overlay
+	if m.overlay != overlayNone {
+		// Overlays cover the body; the body state underneath is kept.
+		r.rects[overlayWindowID(m.overlay)] = r.rects[WinBody]
+	}
+	r.rects[WinFooter] = image.Rect(0, height-1, width, height)
+}
+
+func inRect(r loom.Rect, x, y int) bool {
+	return x >= r.Min.X && x < r.Max.X && y >= r.Min.Y && y < r.Max.Y
+}
+
+// Rect is the Surface.Rect(id) equivalent.
+func (r *windowRegistry) Rect(id WindowID) (loom.Rect, bool) {
+	if r == nil {
+		return loom.Rect{}, false
+	}
+	rect, ok := r.rects[id]
+	return rect, ok
+}
+
+// RowRect returns the rect of filtered row idx inside the body
+// window (frame + header line are 2 rows below the body top).
+func (r *windowRegistry) RowRect(offset, idx int) (loom.Rect, bool) {
+	body, ok := r.Rect(WinBody)
+	if !ok || idx < offset {
+		return loom.Rect{}, false
+	}
+	y := body.Min.Y + 2 + (idx - offset)
+	if y >= body.Max.Y {
+		return loom.Rect{}, false
+	}
+	return image.Rect(body.Min.X, y, body.Max.X, y+1), true
+}
+
+// Hit returns the topmost window at (x, y): overlay first, then
+// body, tabbar, header, footer.
+func (r *windowRegistry) Hit(x, y int) WindowID {
+	if r == nil {
+		return WinBody
+	}
+	if r.lastOverlay != overlayNone {
+		if rect, ok := r.Rect(overlayWindowID(r.lastOverlay)); ok && inRect(rect, x, y) {
+			return overlayWindowID(r.lastOverlay)
+		}
+	}
+	for _, id := range []WindowID{WinBody, WinTabbar, WinHeader, WinFooter} {
+		if rect, ok := r.Rect(id); ok && inRect(rect, x, y) {
+			return id
+		}
+	}
+	return WinBody
+}
+
+func (r *windowRegistry) overlayKind() overlayKind { return r.lastOverlay }
+
+// focusable lists windows taking Tab focus for the current state:
+// the top overlay replaces body focus, otherwise chrome + body.
+func (m Model) focusableWindows() []WindowID {
+	if m.overlay != overlayNone {
+		return []WindowID{WinBody, overlayWindowID(m.overlay)}
+	}
+	ids := []WindowID{WinBody, WinHeader}
+	if m.showTabBar() {
+		ids = append(ids, WinTabbar)
+	}
+	return append(ids, WinFooter)
+}
+
+func (m Model) cycleFocus(dir int) Model {
+	ids := m.focusableWindows()
+	if len(ids) == 0 {
+		return m
+	}
+	idx := 0
+	for i, id := range ids {
+		if id == m.winFocus {
+			idx = i
+			break
+		}
+	}
+	m.winFocus = ids[(idx+dir+len(ids))%len(ids)]
+	return m
+}
+
+// clampOffset clamps the Issues viewport after a resize: offset never
+// exceeds len-page, cursor stays visible, offset never negative.
+func (m *Model) clampOffset() {
+	n := len(m.filtered())
+	page := m.pageSize()
+	if page <= 0 {
+		return
+	}
+	if max := n - page; m.offset > max {
+		m.offset = max
+	}
+	if m.offset < 0 {
+		m.offset = 0
+	}
+	if m.cursor < m.offset {
+		m.offset = m.cursor
+	}
+	if m.cursor >= m.offset+page {
+		m.offset = m.cursor - page + 1
+	}
+	if m.offset < 0 {
+		m.offset = 0
+	}
+}

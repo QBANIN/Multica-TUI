@@ -44,7 +44,7 @@ func (m Model) loomWSBody(width, height int) string {
 	}
 	fallback := func() string { return joinLines(m.workspaceBodyLines(width, height)) }
 	if ls := m.wsLoomSurface(); ls != nil {
-		if v, ok := ls.sync(rows, m.wsCursor, m.wsOffset, width, height); ok {
+		if v, ok := ls.sync(rows, m.wsCursor, m.wsOffset, width, height, ""); ok {
 			return v
 		}
 	}

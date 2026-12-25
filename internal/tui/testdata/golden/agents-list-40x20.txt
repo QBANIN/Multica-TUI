@@ -1,20 +1,20 @@
 multicatui — Agents · host: https://api…
->  Alpha                                
-  Beta                                  
-                                        
-                                        
-                                        
-                                        
-                                        
-                                        
-                                        
-                                        
-                                        
-                                        
-                                        
-                                        
-                                        
-                                        
-                                        
-                                        
+>  Alpha
+  Beta
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ↑/↓ j/k move · Enter open · f filter · …

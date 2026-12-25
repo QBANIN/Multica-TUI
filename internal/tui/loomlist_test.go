@@ -85,11 +85,11 @@ func TestLoomMouseIntegration(t *testing.T) {
 		m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
 		return m2.(Model)
 	}
-	if m2 := click(m, m.bodyTop()+1); m2.cursor != 1 {
+	if m2 := click(m, m.bodyTop()+3); m2.cursor != 1 {
 		t.Fatalf("click on row 1: cursor=%d, want 1", m2.cursor)
 	}
 	// Second click on the same row within 500ms opens the detail view.
-	m2 := click(click(m, m.bodyTop()+1), m.bodyTop()+1)
+	m2 := click(click(m, m.bodyTop()+3), m.bodyTop()+1)
 	if m2.view != viewDetail {
 		t.Fatalf("double click: view=%v, want viewDetail", m2.view)
 	}
@@ -125,11 +125,11 @@ func TestLoomMouseWithBanner(t *testing.T) {
 		m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
 		return m2.(Model)
 	}
-	// First visible row is at bodyTop() (header + tab bar + banner).
-	if m2 := click(m, m.bodyTop()); m2.cursor != 0 {
+	// First visible row is 2 below bodyTop() (frame + header line).
+	if m2 := click(m, m.bodyTop()+2); m2.cursor != 0 {
 		t.Fatalf("click on first row with banner: cursor=%d, want 0", m2.cursor)
 	}
-	m2 := click(click(m, m.bodyTop()), m.bodyTop())
+	m2 := click(click(m, m.bodyTop()+2), m.bodyTop()+2)
 	if m2.view != viewDetail || m2.detailID != "1" {
 		t.Fatalf("double click with banner: view=%v detailID=%q, want viewDetail/1", m2.view, m2.detailID)
 	}
@@ -167,6 +167,7 @@ func TestLoomListNoColorView(t *testing.T) {
 }
 
 func TestLoomListGolden(t *testing.T) {
+	t.Setenv("NO_COLOR", "1") // ASCII frame is the golden; colour frame is TestLoomListFramedAndColored
 	for _, tc := range []struct {
 		name          string
 		width, height int
@@ -202,5 +203,24 @@ func BenchmarkLoomListBodyNoChange(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
 		_ = m.loomListBody(80, 21)
+	}
+}
+
+// Redesign: framed body, colour in colour mode, ASCII frame under NO_COLOR.
+func TestLoomListFramedAndColored(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("TERM", "xterm-256color")
+	v, _ := loomView(t, 80, 24)
+	if !strings.Contains(v, "╭") || !strings.Contains(v, "ISSUES · 3") {
+		t.Errorf("framed list missing frame/header:\n%s", ansiRe.ReplaceAllString(v, ""))
+	}
+	if !strings.Contains(v, "38;2;") {
+		t.Errorf("colour-mode list should carry truecolor codes:\n%q", v)
+	}
+	t.Setenv("NO_COLOR", "1")
+	_, m := loomView(t, 80, 24)
+	if rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") || !strings.Contains(rest, "+-") {
+		t.Errorf("NO_COLOR framed list should be ASCII-only:\n%q", rest)
 	}
 }

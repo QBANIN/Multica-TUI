@@ -18,11 +18,16 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 	if !strings.Contains(m.View(), "Not yet available: My issues") {
 		t.Errorf("placeholder view missing:\n%s", m.View())
 	}
-	m, _ = send(t, m, "tab")
+	// Tab cycles window focus first; the tabbar Tab switches screens.
+	for range 3 {
+		m, _ = send(t, m, "tab")
+	}
 	if m.currentScreen != ScreenInbox {
 		t.Fatalf("Tab screen = %q", m.currentScreen)
 	}
-	m, _ = send(t, m, "shift+tab")
+	for range 3 {
+		m, _ = send(t, m, "shift+tab")
+	}
 	if m.currentScreen != ScreenMyIssues {
 		t.Fatalf("Shift+Tab screen = %q", m.currentScreen)
 	}
@@ -30,11 +35,15 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 	if m.currentScreen != ScreenProjects {
 		t.Fatalf("key 9 screen = %q", m.currentScreen)
 	}
-	m, _ = send(t, m, "tab") // 10th screen is Tab-only
+	for range 3 { // focus cycle, then tabbar Tab switches
+		m, _ = send(t, m, "tab")
+	}
 	if m.currentScreen != ScreenRuntimes {
 		t.Fatalf("Tab to 10th screen = %q", m.currentScreen)
 	}
-	m, _ = send(t, m, "tab")
+	for range 3 {
+		m, _ = send(t, m, "tab")
+	}
 	if m.currentScreen != ScreenAutopilots {
 		t.Fatalf("Tab to 11th screen = %q", m.currentScreen)
 	}
@@ -146,11 +155,11 @@ func TestMouseNonActionableNoOp(t *testing.T) {
 func TestTabBarAbsentAt40PresentAbove(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 24})
-	if v := m.View(); strings.Contains(v, "│") {
+	if v := m.View(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
 		t.Errorf("40-col view should have no tab bar:\n%s", v)
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 41, Height: 24})
-	if !strings.Contains(m.View(), "│") {
+	if !strings.Contains(stripANSIForTest(m.View()), "Issues│Detail") {
 		t.Errorf("41-col view should have a tab bar:\n%s", m.View())
 	}
 }

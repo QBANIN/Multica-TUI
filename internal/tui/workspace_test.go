@@ -287,7 +287,14 @@ func TestWorkspaceHelpSections(t *testing.T) {
 
 func TestWorkspaceTabCyclesToRuns(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "1")
-	for _, want := range []ScreenID{ScreenIssueDetail, ScreenMyIssues, ScreenInbox, ScreenChat, ScreenAgents, ScreenSquads, ScreenRuns} {
+	// From Issues, Tab cycles window focus (body->header->tabbar)
+	// and the tabbar Tab switches screens (3 Tabs); workspace screens
+	// switch on a single Tab via handleWorkspaceKey.
+	for i, want := range []ScreenID{ScreenIssueDetail, ScreenMyIssues, ScreenInbox, ScreenChat, ScreenAgents, ScreenSquads, ScreenRuns} {
+		if i < 4 { // Issues / placeholder screens cycle window focus first
+			m = wsGo(t, m, "tab")
+			m = wsGo(t, m, "tab")
+		}
 		m = wsGo(t, m, "tab")
 		if m.currentScreen != want {
 			t.Fatalf("tab -> %q, want %q", m.currentScreen, want)
