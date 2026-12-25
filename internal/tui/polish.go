@@ -212,11 +212,11 @@ func winButtonIcon(action string) string {
 	}
 	switch action {
 	case "min":
-		return "▭"
+		return "▁" // low line: shrink to taskbar
 	case "max":
-		return "▢"
+		return "⛶" // corner brackets: fill the screen
 	case "restore":
-		return "❐"
+		return "◫" // overlapping windows: back to previous size
 	case "close":
 		return "✕"
 	}

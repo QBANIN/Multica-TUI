@@ -728,7 +728,7 @@ func (m Model) multiFooter() string {
 	for _, id := range m.multi.minStack {
 		mins += " [min] " + id
 	}
-	return title + mins + " · w next · \\ split · x close · z max · m min · Ctrl+←/→ resize · ▭ ▢ ✕ title bar"
+	return title + mins + " · w next · \\ split · x close · z max · m min · Ctrl+←/→ resize · ▁ ⛶ ✕ title bar"
 }
 
 // ---- actions -------------------------------------------------------
