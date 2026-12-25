@@ -53,7 +53,7 @@ func (m Model) planInnerLines(width, bodyHeight int) (lines []string, starts, en
 // planFrameInner builds the inner lines of the form (no frame).
 func (m Model) planFrameInner(width, bodyHeight int) (lines []string, starts, ends []int) {
 	inner := max(0, width-4)
-	if bodyHeight < 20 {
+	if bodyHeight < 18 {
 		return m.planCompactInner(inner)
 	}
 	lines = append(lines, "✦ New plan", "")
@@ -106,7 +106,7 @@ func (m Model) handlePlanMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	}
 	if hit < 0 {
 		_, starts, ends := m.planInnerLines(m.width, max(1, m.height-3))
-		top := m.bodyTop() + 1 // first inner line is below the modal border
+		top := m.bodyTop() // first inner line is at the root modal interior top
 		for f := range starts {
 			if f >= 4 {
 				break

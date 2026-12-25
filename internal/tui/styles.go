@@ -1,10 +1,6 @@
 package tui
 
-import (
-	"os"
-
-	"github.com/charmbracelet/lipgloss"
-)
+import "os"
 
 // colorOverride, when non-nil, forces colour (true) or mono (false)
 // regardless of NO_COLOR/TERM. Set once by Run before the program starts
@@ -15,8 +11,7 @@ func setColorOverride(force bool) { colorOverride = &force }
 
 // colorEnabled reports whether colored output is available. NO_COLOR
 // (any value, per the NO_COLOR convention) or TERM=dumb disables it;
-// a --color/--no-color override wins over both. Selection still uses
-// reverse video in mono mode.
+// a --color/--no-color override wins over both.
 func colorEnabled(getenv func(string) string) bool {
 	if colorOverride != nil {
 		return *colorOverride
@@ -32,63 +27,50 @@ func dumbTerm(getenv func(string) string) bool {
 	return getenv("TERM") == "dumb"
 }
 
-// styles holds the lipgloss styles for the shell. With color disabled the
-// header/footer are plain text; the selected row always uses reverse
-// video (plus bold when color is available), never color alone.
+// plainStyle is the post-lipgloss shell style: colour now comes only
+// from loom palette roles in root.go; Render is identity.
+type plainStyle struct{}
+
+func (plainStyle) Render(s string) string { return s }
+
+// styles holds the shell style slots. Kept as a struct so call sites
+// stay readable; every field is identity (loom owns colour).
 type styles struct {
-	header   lipgloss.Style
-	footer   lipgloss.Style
-	selected lipgloss.Style
-	// Plan-setup palette (ANSI 256, spec PRIV-126 §4). Plain when color
-	// is disabled; meaning never rides on color alone.
-	accent   lipgloss.Style // 75 header / focus frame / focus label
-	title    lipgloss.Style // 255 + bold
-	label    lipgloss.Style // 250
-	muted    lipgloss.Style // 244 + faint
-	err      lipgloss.Style // 203 + ✗
-	ok       lipgloss.Style // 42 + ✓
-	warn     lipgloss.Style // 214
-	chips    map[string]lipgloss.Style
-	chipPrio map[string]lipgloss.Style
+	header   plainStyle
+	footer   plainStyle
+	selected plainStyle
+	accent   plainStyle
+	title    plainStyle
+	label    plainStyle
+	muted    plainStyle
+	err      plainStyle
+	ok       plainStyle
+	warn     plainStyle
+	chips    map[string]plainStyle
+	chipPrio map[string]plainStyle
 }
 
-func newStyles(color bool) styles {
-	s := styles{selected: lipgloss.NewStyle().Reverse(true), chips: map[string]lipgloss.Style{}, chipPrio: map[string]lipgloss.Style{}}
-	if !color {
-		return s
+func newStyles(_ bool) styles {
+	s := styles{chips: map[string]plainStyle{}, chipPrio: map[string]plainStyle{}}
+	for _, k := range []string{"backlog", "todo", "in_progress", "in_review", "blocked", "done", "cancelled"} {
+		s.chips[k] = plainStyle{}
 	}
-	s.header = lipgloss.NewStyle().Bold(true)
-	s.footer = lipgloss.NewStyle().Faint(true)
-	s.selected = s.selected.Bold(true)
-	s.accent = lipgloss.NewStyle().Foreground(lipgloss.Color("75")).Bold(true)
-	s.title = lipgloss.NewStyle().Foreground(lipgloss.Color("255")).Bold(true)
-	s.label = lipgloss.NewStyle().Foreground(lipgloss.Color("250"))
-	s.muted = lipgloss.NewStyle().Foreground(lipgloss.Color("244")).Faint(true)
-	s.err = lipgloss.NewStyle().Foreground(lipgloss.Color("203"))
-	s.ok = lipgloss.NewStyle().Foreground(lipgloss.Color("42"))
-	s.warn = lipgloss.NewStyle().Foreground(lipgloss.Color("214"))
-	for k, c := range map[string]string{"backlog": "244", "todo": "75", "in_progress": "214", "in_review": "141", "blocked": "203", "done": "42", "cancelled": "240"} {
-		s.chips[k] = lipgloss.NewStyle().Foreground(lipgloss.Color(c))
-	}
-	for k, c := range map[string]string{"urgent": "203", "high": "214", "medium": "75", "low": "244", "none": "240"} {
-		s.chipPrio[k] = lipgloss.NewStyle().Foreground(lipgloss.Color(c))
+	for _, k := range []string{"urgent", "high", "medium", "low", "none"} {
+		s.chipPrio[k] = plainStyle{}
 	}
 	return s
 }
 
-// chip renders a [value] chip in its palette color, always with text.
-func (s styles) chip(m map[string]lipgloss.Style, v string) string {
+// chip renders a [value] chip; colour is the caller's loom role, text
+// alone carries meaning.
+func (s styles) chip(m map[string]plainStyle, v string) string {
 	if st, ok := m[v]; ok {
 		return st.Render("[" + v + "]")
 	}
 	return "[" + v + "]"
 }
 
-// Form glyphs are always Unicode: markers come from loom, and
-// NO_COLOR/TERM=dumb drops colour only (see monoFor in loom.go).
-
-// defaultStyles builds styles from the process environment.
 func defaultStyles() (styles, bool) {
 	color := colorEnabled(os.Getenv)
-	return newStyles(color), dumbTerm(os.Getenv)
+	return newStyles(color), !color
 }

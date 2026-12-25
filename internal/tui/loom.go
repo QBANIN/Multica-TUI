@@ -82,7 +82,9 @@ const loomListDoc = `<tml version="1"><state>{"rows": [], "cursor": -1}</state><
 // loomIssuesDoc is the redesigned Issues-list document: a loom <modal>
 // frame (Unicode at every depth; mono drops colour only) with a dim
 // header line, then the same state.rows/cursor patch model as loomListDoc.
-const loomIssuesDoc = `<tml version="1"><state>{"rows": [], "cursor": -1, "header": ""}</state><modal open="true"><col gap="0"><text role="dim">{state.header}</text><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="accent">&gt;</text><text if="r.idx != state.cursor"> </text><text each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></modal></tml>`
+// loomIssuesDoc is the unframed Issues body (PRIV-168 round 2): header line
+// + rows, no <modal> — the root Surface owns the only window frame.
+const loomIssuesDoc = `<tml version="1"><state>{"rows": [], "cursor": -1, "header": ""}</state><col gap="0"><text role="dim">{state.header}</text><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="accent">&gt;</text><text if="r.idx != state.cursor"> </text><text each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></tml>`
 
 // loomStateCell / loomStateRow are the JSON shape of state.rows.
 // Structs (not maps) keep the sync key deterministic.
@@ -107,14 +109,15 @@ type loomSurface struct {
 	header string
 	depth  loom.Depth
 	mono   bool // NO_COLOR/TERM=dumb: Unicode frame, no colour
-	framed bool // modal frame + header line (Issues only)
+	framed bool // modal frame (never, embedded in root modal)
+	hdr    bool // header line above rows (Issues only)
 }
 
-func newLoomSurface() *loomSurface { return newLoomSurfaceDoc(loomListDoc, false) }
+func newLoomSurface() *loomSurface { return newLoomSurfaceDoc(loomListDoc, false, false) }
 
-func newLoomIssuesSurface() *loomSurface { return newLoomSurfaceDoc(loomIssuesDoc, true) }
+func newLoomIssuesSurface() *loomSurface { return newLoomSurfaceDoc(loomIssuesDoc, false, true) }
 
-func newLoomSurfaceDoc(src string, framed bool) *loomSurface {
+func newLoomSurfaceDoc(src string, framed, hdr bool) *loomSurface {
 	doc, problems, err := tml.Check([]byte(src), nil)
 	if err != nil || len(problems) > 0 {
 		return nil
@@ -123,7 +126,7 @@ func newLoomSurfaceDoc(src string, framed bool) *loomSurface {
 	if err != nil {
 		return nil
 	}
-	return &loomSurface{surf: s, cursor: -1, depth: depthFor(os.LookupEnv), mono: monoFor(os.LookupEnv), framed: framed}
+	return &loomSurface{surf: s, cursor: -1, depth: depthFor(os.LookupEnv), mono: monoFor(os.LookupEnv), framed: framed, hdr: hdr}
 }
 
 // sync patches only what changed (visible window / cursor / palette
@@ -148,9 +151,23 @@ func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int, h
 	}
 	end := min(offset+rowHeight, len(rows))
 	state := make([]loomStateRow, 0, end-offset)
+	innerW := width
+	if ls.framed {
+		innerW = width - 4 // modal border + inset
+	}
 	for i := offset; i < end; i++ {
 		sr := loomStateRow{Idx: i, Cells: make([]loomStateCell, len(rows[i].cells))}
+		// One line per row (spec): truncate the fill cell, never wrap.
+		reserved := 2 * len(rows[i].cells) // gaps after cursor and between cells
+		for _, c := range rows[i].cells {
+			if !c.fill {
+				reserved += cellWidth(c.text)
+			}
+		}
 		for j, c := range rows[i].cells {
+			if c.fill && innerW-reserved-1 > 4 {
+				c.text = truncateCells(c.text, innerW-reserved-1)
+			}
 			sr.Cells[j] = loomStateCell{Text: c.text, Role: c.role}
 			if c.fill {
 				sr.Cells[j].W = "fill"
@@ -165,7 +182,7 @@ func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int, h
 			{Op: "replace", Path: "/rows", Value: raw},
 			{Op: "replace", Path: "/cursor", Value: json.RawMessage(strconv.Itoa(cursor))},
 		}
-		if ls.framed {
+		if ls.hdr {
 			ops = append(ops, tml.Op{Op: "replace", Path: "/header", Value: json.RawMessage(mustJSON(header))})
 		}
 		if err := ls.surf.Patch(ops); err != nil {
@@ -335,8 +352,6 @@ func statusGlyph(status string) string {
 // reducedMotion: forced when MULTICA_TUI_ANIMATIONS=0, NO_COLOR set, or
 // TERM=dumb (spec §5). animations_enabled config defaults true and is
 // not yet a config field, so the env gate is the switch.
-// reducedMotion: forced when MULTICA_TUI_ANIMATIONS=0, NO_COLOR set, or
-// TERM=dumb (spec §5). lookup is os.LookupEnv-shaped so tests inject env.
 func reducedMotion(lookup func(string) (string, bool)) bool {
 	if v, _ := lookup("MULTICA_TUI_ANIMATIONS"); v == "0" {
 		return true

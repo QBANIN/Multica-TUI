@@ -15,7 +15,9 @@ import (
 // colour only) whose inner lines live in <state>.fields, so a state change is
 // a Patch, never a TML rebuild + tml.Check + loom.New. sel comes from
 // the host focus, not from matching a bar glyph in the text.
-const loomFormDoc = `<tml version="1"><state>{"fields": []}</state><modal open="true"><col gap="0"><row each="state.fields" as="f" gap="0"><text if="f.sel" role="accent" w="fill">{f.text}</text><text if="!f.sel" w="fill">{f.text}</text></row></col></modal></tml>`
+// loomFormDoc is the unframed form body (PRIV-168 round 2): the root
+// Surface owns the only window frame.
+const loomFormDoc = `<tml version="1"><state>{"fields": []}</state><col gap="0"><row each="state.fields" as="f" gap="0"><text if="f.sel" role="accent" w="fill">{f.text}</text><text if="!f.sel" w="fill">{f.text}</text></row></col></tml>`
 
 // loomFormLine is one inner form line; sel marks the focused field.
 type loomFormLine struct {

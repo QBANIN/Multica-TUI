@@ -1,35 +1,35 @@
-▸ multicatui — Chat · host: https://api.multica.ai · status: loading
+multicatui — Chat · host: https://api.multica.ai · status: loading
  My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots │ New plan │ Config
-> Run chat · 2026-12-23 user · 2026-12-23
-  Plain chat · 2026-12-23 hi there
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ user · 2026-12-23                                                                                                    │
+│ hi there                                                                                                             │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ scroll · c write · r refresh · Esc/b back · ? help · q quit

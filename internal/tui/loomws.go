@@ -72,14 +72,14 @@ func agentLoomRow(m Model, a api.Agent, width int) loomRow {
 		name = a.ID
 	}
 	cells := []loomCell{{text: name, role: "fg", fill: true}}
-	if width < 72 { // narrow: name + status glyph only
+	if width < 68 { // narrow: name + status glyph only
 		return loomRow{cells: append(cells, loomCell{text: statusGlyph(a.StatusText()), role: wsStatusRole(a.StatusText())})}
 	}
 	if a.Description != "" {
 		cells = append(cells, loomCell{text: a.Description, role: "dim"})
 	}
 	cells = append(cells, loomCell{text: "[" + a.StatusText() + "]", role: wsStatusRole(a.StatusText())})
-	if width >= 120 { // wide: + last activity
+	if width >= 116 { // wide: + last activity
 		if act := m.wsLastActivity(a.ID); act != "" {
 			cells = append(cells, loomCell{text: act, role: "mute"})
 		}
@@ -93,7 +93,7 @@ func squadLoomRow(m Model, s api.Squad, width int) loomRow {
 		name = s.ID
 	}
 	cells := []loomCell{{text: name, role: "fg", fill: true}}
-	if width < 72 { // narrow: name + active-run glyph only
+	if width < 68 { // narrow: name + active-run glyph only
 		glyph, role := "○", "mute"
 		if m.wsActiveRunsForSquad(s.ID) > 0 {
 			glyph, role = "●", "success"
@@ -112,7 +112,7 @@ func squadLoomRow(m Model, s api.Squad, width int) loomRow {
 
 func runLoomRow(r api.Run, width int) loomRow {
 	cells := []loomCell{{text: r.ID, role: "accent"}}
-	if width < 72 { // narrow: id + status only
+	if width < 68 { // narrow: id + status only
 		return loomRow{cells: append(cells, loomCell{text: "[" + r.Status + "]", role: wsStatusRole(r.Status)})}
 	}
 	if r.AgentID != "" {
@@ -124,7 +124,7 @@ func runLoomRow(r api.Run, width int) loomRow {
 	if d := runDuration(r); d != "" {
 		cells = append(cells, loomCell{text: d, role: "mute"})
 	}
-	if width < 120 {
+	if width < 116 {
 		return loomRow{cells: cells}
 	}
 	issue := r.IssueIdentifier
@@ -146,13 +146,13 @@ func sessionLoomRow(s api.ChatSession, width int) loomRow {
 		title = s.ID
 	}
 	cells := []loomCell{{text: title, role: "fg", fill: true}}
-	if width < 72 { // narrow: title only
+	if width < 68 { // narrow: title only
 		return loomRow{cells: cells}
 	}
 	if s.Status != "" {
 		cells = append(cells, loomCell{text: s.Status, role: wsStatusRole(s.Status)})
 	}
-	if width >= 120 { // wide: + unread / updated
+	if width >= 116 { // wide: + unread / updated
 		if s.HasUnread {
 			cells = append(cells, loomCell{text: fmt.Sprintf("%d unread", s.UnreadCount), role: "warning"})
 		}
@@ -201,17 +201,17 @@ func (m Model) loomWSHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	idx, ok := 0, false
 	if m.windows != nil {
 		for i := 0; i < m.wsListCount(); i++ {
-			if rect, hit := m.windows.RowRect(m.wsOffset, i); hit && inRect(rect, msg.X, msg.Y) {
+			if rect, hit := m.windows.RowRectAt(m.wsOffset, i, 1); hit && inRect(rect, msg.X, msg.Y) {
 				idx, ok = i, true
 				break
 			}
 		}
 	}
 	if !ok {
-		idx, ok = loomRowAt(m.wsOffset, msg.Y-m.bodyTop()-2, m.wsListCount())
+		idx, ok = loomRowAt(m.wsOffset, msg.Y-m.bodyTop(), m.wsListCount())
 	}
 	if ls := m.wsLoomSurf(); ls != nil && ls.surf != nil {
-		_, _ = ls.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - m.bodyTop() - 2, Button: lm.Button, Action: lm.Action})
+		_, _ = ls.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - m.bodyTop(), Button: lm.Button, Action: lm.Action})
 	}
 	if !ok {
 		return m, nil, false

@@ -1,20 +1,20 @@
-▸ multicatui — Chat · host: https://api.m…
-user · 2026-12-23
-hi there
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+multicatui — Chat · host: https://api.m…
+Inbox│Chat│Agents│Squads│Runs│Projects
+╭──────────────────────────────────────╮
+│ user · 2026-12-23                    │
+│ hi there                             │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
 ↑/↓ scroll · c write · r refresh · Esc/…

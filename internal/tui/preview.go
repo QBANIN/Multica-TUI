@@ -12,7 +12,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -490,7 +489,7 @@ func joinPreviewCols(left, right string, leftW, rightW int) string {
 	// Pad by visible width only: escape sequences (half-block colours,
 	// Kitty APC, Sixel) occupy no cells, so rune-counting would truncate
 	// the graphic line mid-escape.
-	pad := leftW - lipgloss.Width(left)
+	pad := leftW - cellWidth(left)
 	if pad < 0 {
 		pad = 0
 	}

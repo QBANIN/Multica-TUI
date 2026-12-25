@@ -8,12 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
 	"tuios.dev/swatch"
-	"tuios.dev/tml"
 )
 
 var errTestBanner = errors.New("offline")
@@ -53,8 +50,8 @@ func TestLoomListWidthsDropColumns(t *testing.T) {
 				}
 			}
 			for _, line := range strings.Split(plain, "\n") {
-				if lipgloss.Width(line) > tc.width {
-					t.Errorf("%dx%d: line display width %d > width: %q", tc.width, tc.height, lipgloss.Width(line), line)
+				if cellWidth(line) > tc.width {
+					t.Errorf("%dx%d: line display width %d > width: %q", tc.width, tc.height, cellWidth(line), line)
 				}
 			}
 		})
@@ -99,19 +96,11 @@ func TestDepthForAndMono(t *testing.T) {
 }
 
 func TestMonoPaletteUnicodeNoANSI(t *testing.T) {
-	// NO_COLOR must keep the Unicode frame and drop only colour.
-	doc, _, err := tml.Check([]byte(loomIssuesDoc), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// NO_COLOR must keep the Unicode frame (root modal) and drop only colour.
 	t.Setenv("NO_COLOR", "1")
-	s, err := loom.New(doc, &loom.Options{Palette: loomPalette()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	v := s.Render(40, 6).Render()
-	if strings.Contains(v, "\x1b[") || !strings.Contains(v, "╭─") || strings.Contains(v, "+-") {
-		t.Errorf("mono palette should be Unicode without ANSI:\n%q", v)
+	v, _ := loomView(t, 40, 6)
+	if rest := strings.TrimPrefix(v, "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") || !strings.Contains(rest, "╭─") || strings.Contains(rest, "+-") {
+		t.Errorf("mono palette should be Unicode without ANSI:\n%q", rest)
 	}
 }
 
@@ -121,11 +110,11 @@ func TestLoomMouseIntegration(t *testing.T) {
 		m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
 		return m2.(Model)
 	}
-	if m2 := click(m, m.bodyTop()+3); m2.cursor != 1 {
+	if m2 := click(m, m.bodyTop()+2); m2.cursor != 1 {
 		t.Fatalf("click on row 1: cursor=%d, want 1", m2.cursor)
 	}
 	// Second click on the same row within 500ms opens the detail view.
-	m2 := click(click(m, m.bodyTop()+3), m.bodyTop()+1)
+	m2 := click(click(m, m.bodyTop()+2), m.bodyTop()+2)
 	if m2.view != viewDetail {
 		t.Fatalf("double click: view=%v, want viewDetail", m2.view)
 	}
@@ -161,11 +150,11 @@ func TestLoomMouseWithBanner(t *testing.T) {
 		m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
 		return m2.(Model)
 	}
-	// First visible row is 2 below bodyTop() (frame + header line).
-	if m2 := click(m, m.bodyTop()+2); m2.cursor != 0 {
+	// First visible row is 1 below bodyTop() (header line).
+	if m2 := click(m, m.bodyTop()+1); m2.cursor != 0 {
 		t.Fatalf("click on first row with banner: cursor=%d, want 0", m2.cursor)
 	}
-	m2 := click(click(m, m.bodyTop()+2), m.bodyTop()+2)
+	m2 := click(click(m, m.bodyTop()+1), m.bodyTop()+1)
 	if m2.view != viewDetail || m2.detailID != "1" {
 		t.Fatalf("double click with banner: view=%v detailID=%q, want viewDetail/1", m2.view, m2.detailID)
 	}

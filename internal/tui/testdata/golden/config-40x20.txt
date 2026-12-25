@@ -1,8 +1,8 @@
 multicatui — Config
 ╭──────────────────────────────────────╮
-│ ┃ Server URL: ▸https://api.multica.… │
+│ ┃ Server URL: ▸https://api.mult…     │
 │ · Token: ••••••••                    │
-│ · Workspace ID (optional): Optional… │
+│ · Workspace ID (optional): Opti…     │
 │ · Sign in by email: Enter            │
 │                                      │
 │                                      │

@@ -352,7 +352,7 @@ func TestNarrowWidths(t *testing.T) {
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 30, Height: 24})
 	v = m.View()
-	if strings.Contains(v, "todo") || !strings.Contains(v, "PRIV-1") || !strings.Contains(v, "First issue") {
+	if strings.Contains(v, "todo") || !strings.Contains(v, "PRIV-1") || !strings.Contains(v, "First") {
 		t.Errorf("30-col view should drop status:\n%s", v)
 	}
 	if !strings.Contains(v, "? help · q quit") {
@@ -400,7 +400,7 @@ func TestMouseWheelAndClick(t *testing.T) {
 	if m.cursor != 2 {
 		t.Fatalf("wheel down cursor = %d, want 2 (clamped, wheel is +-3)", m.cursor)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 2})
+	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 4})
 	if m.cursor != 0 {
 		t.Fatalf("click row 0 cursor = %d, want 0", m.cursor)
 	}

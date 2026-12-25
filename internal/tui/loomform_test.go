@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 
 	"github.com/QBANIN/multicatui/internal/config"
 )
@@ -54,7 +53,7 @@ func TestLoomConfigMouse(t *testing.T) {
 	m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok-123"}, []config.FieldOrigin{config.OriginFile, config.OriginFile, ""}, 80, 24, false)
 	_ = m.View()
 	_, starts, _ := m.configInnerLines(m.width, max(1, m.height-2))
-	y := m.bodyTop() + 1 + starts[1] // Token label row
+	y := m.bodyTop() + starts[1] // Token label row
 	m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
 	if got := m2.(Model).config.focus; got != configToken {
 		t.Fatalf("click Token row: focus=%v, want configToken", got)
@@ -88,8 +87,8 @@ func TestLoomConfigResize80To40(t *testing.T) {
 		t.Errorf("40-col config missing content:\n%s", plain)
 	}
 	for _, line := range strings.Split(plain, "\n") {
-		if lipgloss.Width(line) > 40 {
-			t.Errorf("40-col line width %d > 40: %q", lipgloss.Width(line), line)
+		if cellWidth(line) > 40 {
+			t.Errorf("40-col line width %d > 40: %q", cellWidth(line), line)
 		}
 	}
 }
@@ -156,8 +155,8 @@ func TestLoomFormFieldRectAndPlanMouse(t *testing.T) {
 	_ = m.View()
 	_, starts, _ := m.configInnerLines(m.width, max(1, m.height-2))
 	rect, ok := m.windows.FieldRect(1)
-	if !ok || rect.Min.Y != m.bodyTop()+1+starts[1] {
-		t.Fatalf("config FieldRect(1)=%+v ok=%v, want y=%d", rect, ok, m.bodyTop()+1+starts[1])
+	if !ok || rect.Min.Y != m.bodyTop()+starts[1] {
+		t.Fatalf("config FieldRect(1)=%+v ok=%v, want y=%d", rect, ok, m.bodyTop()+starts[1])
 	}
 	if got := m.windows.Hit(5, rect.Min.Y); got != WinForm {
 		t.Errorf("Hit field = %q, want form", got)
@@ -166,7 +165,7 @@ func TestLoomFormFieldRectAndPlanMouse(t *testing.T) {
 	_ = p.View()
 	_, pStarts, _ := p.planInnerLines(p.width, max(1, p.height-3))
 	// Click the Status field (index 2) body row.
-	y := p.bodyTop() + 1 + pStarts[2] + 1
+	y := p.bodyTop() + pStarts[2] + 1
 	m2, _ := p.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 5, Y: y})
 	if got := m2.(Model).plan.focus; got != planStatus {
 		t.Fatalf("click Status: focus=%v, want planStatus", got)
@@ -186,7 +185,7 @@ func TestLoomPlanResize80To40(t *testing.T) {
 	}
 	plain := ansiRe.ReplaceAllString(strings.TrimPrefix(v, "\x1b[2J\x1b[H"), "")
 	for _, line := range strings.Split(plain, "\n") {
-		if lipgloss.Width(line) > 40 {
+		if cellWidth(line) > 40 {
 			t.Errorf("40-col line width > 40: %q", line)
 		}
 	}

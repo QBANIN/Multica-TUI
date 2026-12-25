@@ -40,10 +40,10 @@ func TestWindowRectHitTest(t *testing.T) {
 		if m.windows.band != windowBand(tc.width) {
 			t.Errorf("%d: band %q, want %q", tc.width, m.windows.band, windowBand(tc.width))
 		}
-		if rect, ok := m.windows.Rect(WinBody); !ok || rect.Min.Y != m.bodyTop() || rect.Max.X != tc.width {
+		if rect, ok := m.windows.Rect(WinBody); !ok || rect.Min.Y != m.bodyTop()-1 || rect.Max.X != tc.width {
 			t.Errorf("%dx%d: body rect %+v ok=%v, want y=%d width=%d", tc.width, tc.height, rect, ok, m.bodyTop(), tc.width)
 		}
-		if tc.width <= 40 {
+		if tc.width < 40 {
 			if _, ok := m.windows.Rect(WinTabbar); ok {
 				t.Errorf("%d: tabbar rect should be absent", tc.width)
 			}
@@ -53,11 +53,11 @@ func TestWindowRectHitTest(t *testing.T) {
 		} else if got := m.windows.Hit(1, 1); got != WinTabbar {
 			t.Errorf("%d: hit(1,1)=%q, want tabbar", tc.width, got)
 		}
-		// Row 0 is 2 lines below the body top (frame + header).
-		if rect, ok := m.windows.RowRect(m.offset, 0); !ok || rect.Min.Y != m.bodyTop()+2 {
-			t.Fatalf("%dx%d: row 0 rect %+v ok=%v, want y=%d", tc.width, tc.height, rect, ok, m.bodyTop()+2)
+		// Row 0 is 1 line below the body top (header line).
+		if rect, ok := m.windows.RowRect(m.offset, 0); !ok || rect.Min.Y != m.bodyTop()+1 {
+			t.Fatalf("%dx%d: row 0 rect %+v ok=%v, want y=%d", tc.width, tc.height, rect, ok, m.bodyTop()+1)
 		}
-		if got := m.windows.Hit(1, m.bodyTop()+2); got != WinBody {
+		if got := m.windows.Hit(1, m.bodyTop()+1); got != WinBody {
 			t.Errorf("%dx%d: hit row 0 = %q, want body", tc.width, tc.height, got)
 		}
 		if got := m.windows.Hit(1, tc.height-1); got != WinFooter {

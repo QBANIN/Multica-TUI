@@ -13,7 +13,7 @@ func (m Model) loomDetailBody(width, height int) string {
 		return fallback()
 	}
 	railW := 0
-	if width >= 120 {
+	if width >= 116 {
 		railW = min(36, width/4)
 	}
 	effW := m.detailEffWidth(width)
@@ -75,7 +75,7 @@ func (m Model) loomDetailBody(width, height int) string {
 // detailEffWidth is the feed/header width with the >=120 rail reserved
 // (railW + separator). Shared by rendering, click hit-test and clamp.
 func (m Model) detailEffWidth(width int) int {
-	if width < 120 || !m.detailFetched {
+	if width < 116 || !m.detailFetched {
 		return width
 	}
 	return width - min(36, width/4) - 1

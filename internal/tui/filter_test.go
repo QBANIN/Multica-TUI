@@ -180,7 +180,7 @@ func TestFilterOverlayMouse(t *testing.T) {
 	}
 	// Click outside the overlay discards the draft.
 	m, _ = send(t, m, "f")
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop() + 1})
+	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop()})
 	if m.overlay != overlayNone || !m.filters.Status["todo"] {
 		t.Fatalf("outside click: overlay=%v filters=%v", m.overlay, m.filters)
 	}

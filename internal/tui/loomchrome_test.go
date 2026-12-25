@@ -13,22 +13,22 @@ import (
 func TestLoomChromePersistentSurface(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	if m.loomChromeSurf == nil || m.loomChromeSurf.ls == nil || m.loomChromeSurf.ls.surf == nil {
+	if m.root == nil || m.root.ls == nil || m.root.ls.surf == nil {
 		t.Fatal("loomChrome not initialized")
 	}
 	_ = m.View()
-	ver := m.loomChromeSurf.ls.surf.Version()
+	ver := m.root.ls.surf.Version()
 	if got, want := m.View(), m.View(); strings.TrimPrefix(got, "\x1b[2J\x1b[H") != strings.TrimPrefix(want, "\x1b[2J\x1b[H") {
 		t.Error("second View with no change differs")
 	}
-	if m.loomChromeSurf.ls.surf.Version() != ver {
-		t.Errorf("no-change View patched: version %d -> %d", ver, m.loomChromeSurf.ls.surf.Version())
+	if m.root.ls.surf.Version() != ver {
+		t.Errorf("no-change View patched: version %d -> %d", ver, m.root.ls.surf.Version())
 	}
 	// Tab switch changes chrome state -> exactly one Patch.
 	m2, _ := send(t, m, "2")
 	_ = m2.View()
-	if m2.loomChromeSurf.ls.surf.Version() != ver+1 {
-		t.Errorf("tab switch: version %d -> %d, want +1 Patch", ver, m2.loomChromeSurf.ls.surf.Version())
+	if m2.root.ls.surf.Version() != ver+1 {
+		t.Errorf("tab switch: version %d -> %d, want +1 Patch", ver, m2.root.ls.surf.Version())
 	}
 }
 
@@ -96,17 +96,17 @@ func TestLoomChromeNoColorAndResize(t *testing.T) {
 	if rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") {
 		t.Errorf("NO_COLOR chrome leaks ESC beyond resize clear: %q", rest)
 	}
-	m40 := apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
-	v := m40.View()
+	m39 := apply(m, tea.WindowSizeMsg{Width: 39, Height: 20})
+	v := m39.View()
 	if !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
 		t.Error("resize View should start with clear")
 	}
 	plain := ansiRe.ReplaceAllString(strings.TrimPrefix(v, "\x1b[2J\x1b[H"), "")
-	if _, tabbar, _, ok := m40.loomChrome(40); !ok || tabbar != "" {
-		t.Errorf("40-col chrome: tabbar=%q ok=%v, want empty (tabbar hidden)", tabbar, ok)
+	if _, tabbar, _, ok := m39.loomChrome(39); !ok || tabbar != "" {
+		t.Errorf("39-col chrome: tabbar=%q ok=%v, want empty (tabbar hidden)", tabbar, ok)
 	}
-	if lines := strings.Split(plain, "\n"); len(lines) < 2 || strings.Contains(lines[1], "│") {
-		t.Errorf("40-col second line should be body, not tabbar:\n%s", plain)
+	if lines := strings.Split(plain, "\n"); len(lines) < 2 || !strings.Contains(lines[1], "╭") {
+		t.Errorf("39-col second line should be window frame, not tabbar:\n%s", plain)
 	}
 	if !strings.Contains(plain, "multicatui") {
 		t.Errorf("40-col chrome missing header:\n%s", plain)

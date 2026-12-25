@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 func detailViewAt(t *testing.T, width, height int) (string, Model) {
@@ -49,8 +48,8 @@ func TestLoomDetailBreakpoints(t *testing.T) {
 			}
 		}
 		for _, line := range strings.Split(plain, "\n") {
-			if lipgloss.Width(line) > tc.width {
-				t.Errorf("%dx%d: line width %d > width: %q", tc.width, tc.height, lipgloss.Width(line), line)
+			if cellWidth(line) > tc.width {
+				t.Errorf("%dx%d: line width %d > width: %q", tc.width, tc.height, cellWidth(line), line)
 			}
 		}
 	}
@@ -130,8 +129,8 @@ func TestLoomDetailResize80To40(t *testing.T) {
 		t.Errorf("40-col detail missing content:\n%s", plain)
 	}
 	for _, line := range strings.Split(plain, "\n") {
-		if lipgloss.Width(line) > 40 {
-			t.Errorf("40-col line width %d > 40: %q", lipgloss.Width(line), line)
+		if cellWidth(line) > 40 {
+			t.Errorf("40-col line width %d > 40: %q", cellWidth(line), line)
 		}
 	}
 }
@@ -364,8 +363,8 @@ func TestLoomDetailRailWidthResize120To144(t *testing.T) {
 		t.Errorf("resize 120->144 did not patch railW (version %d -> %d)", ver, m144.loomDetail.ls.surf.Version())
 	}
 	// railW at 144 is 36: "Status:" starts at column 144-36=108 (0-based).
-	line := strings.Split(v, "\n")[2]
-	if idx := strings.Index(line, "Status:"); idx != 109 { // feed 108 + separator space
+	line := strings.Split(v, "\n")[3]
+	if idx := strings.Index(line, "Status:"); idx != 110 { // root modal inset 2 + feed 108
 		t.Errorf("Status: at column %d, want 109 (line %q)", idx, line)
 	}
 }
