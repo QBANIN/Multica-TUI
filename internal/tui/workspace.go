@@ -165,8 +165,9 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 	first := !m.wsFetched
 	if msg.err != nil {
 		m.wsErr = msg.err
-		return m, nil
+		return m, m.apiErrorCmd(wsScreenName(msg.screen), msg.err)
 	}
+	oldRuns := m.wsRuns
 	m.wsFetched = true
 	switch msg.screen {
 	case ScreenAgents:
@@ -182,7 +183,7 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 	if first {
 		m.wsCursor, m.wsOffset = 0, 0
 	}
-	return m, nil
+	return m, m.runFinishedCmd(oldRuns, m.wsRuns)
 }
 
 func (m Model) wsRefresh() (Model, tea.Cmd) {
@@ -333,7 +334,11 @@ func (m Model) applyWSDetail(msg wsDetailLoadedMsg) (Model, tea.Cmd) {
 		if msg.messages == nil {
 			msg.messages = []api.ChatMessage{}
 		}
+		chatCmd := m.chatCmd(m.wsMessages, msg.messages)
 		m.wsMessages = msg.messages
+		if chatCmd != nil {
+			return m, chatCmd
+		}
 		if m.wsWasAtBottom {
 			m.wsScroll = max(0, len(m.wsChatLines(m.width))-m.wsChatAvail())
 		}

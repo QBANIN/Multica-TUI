@@ -23,9 +23,10 @@ func Run(flags config.Flags) error {
 	if loadErr != nil {
 		cfg = config.Config{ServerURL: config.DefaultServerURL}
 	}
+	setThemeSources(flags.Theme, cfg.Theme)
 	st, dumb := defaultStyles()
 	m := newModelWithWrite(nil, nil, nil, nil, nil, nil, cfg.ServerURL, st, dumb)
-	m = m.WithConfig(cfg, origins, path, loadErr,
+	m = m.WithTheme(cfg, func(c config.Config) error { return config.Save(path, c) }).WithConfig(cfg, origins, path, loadErr,
 		func(c config.Config) error { return config.Save(path, c) },
 		func() (config.Config, []config.FieldOrigin, error) {
 			return config.ResolveWithOrigins(flags, os.Getenv, path)
@@ -105,6 +106,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	}, client.ListSquads, client.ListSquadMembers
 	m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage
 	m.host = cfg.ServerURL
+	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()
 	m.config.gate, m.config.errMsg = false, ""
 	m.loading, m.fetched, m.err = true, false, nil

@@ -76,7 +76,7 @@ func TestConfigLoginModalLikeEditing(t *testing.T) {
 	if got := frameLines(t, m.View())[0]; !strings.HasPrefix(got, "╭") {
 		t.Errorf("editing frame should start at col 0 (full-width modal): %q", got)
 	}
-	for i := 0; i < 3; i++ {
+	for i := 0; i < 9; i++ {
 		m, _ = send(t, m, "tab")
 	}
 	m, _ = send(t, m, "enter")
@@ -175,6 +175,7 @@ func TestConfigGolden(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Hermetic: modal glyphs follow loom depth, not the shell env.
+			t.Setenv("DBUS_SESSION_BUS_ADDRESS", "")
 			if tc.dumb {
 				t.Setenv("NO_COLOR", "1")
 			} else {
@@ -183,7 +184,7 @@ func TestConfigGolden(t *testing.T) {
 			}
 			m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok-123"}, []config.FieldOrigin{config.OriginFile, config.OriginFile, ""}, tc.width, tc.height, tc.dumb)
 			if tc.login {
-				for i := 0; i < 3; i++ {
+				for i := 0; i < 9; i++ {
 					m, _ = send(t, m, "tab")
 				}
 				m, _ = send(t, m, "enter")

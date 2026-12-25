@@ -46,6 +46,7 @@ type rootSurface struct {
 	key   string
 	depth loom.Depth
 	mono  bool
+	gen   int64
 }
 
 func newRootSurface() *rootSurface {
@@ -102,9 +103,9 @@ func (ls *rootSurface) sync(st rootState, width, height int) (string, bool) {
 		}
 		ls.key = string(raw)
 	}
-	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono || currentLoomThemeGen() != ls.gen {
 		ls.surf.SetPalette(loomPaletteFor(depth, mono))
-		ls.depth, ls.mono = depth, mono
+		ls.depth, ls.mono, ls.gen = depth, mono, currentLoomThemeGen()
 	}
 	buf := ls.surf.Render(width, height)
 	if buf == nil {
@@ -243,7 +244,9 @@ func (m Model) rootView() string {
 	}
 	bodyH := innerH // help body is unframed too: root modal is the only frame
 	lines := []rootLine{}
-	if m.multiActive() && m.overlay == overlayNone && !m.preview.open &&
+	if m.overlay == overlayTheme {
+		lines = m.themePickerLines()
+	} else if m.multiActive() && m.overlay == overlayNone && !m.preview.open &&
 		(m.view == viewList || m.view == viewDetail) {
 		lines = m.multiComposite()
 	} else if body := m.renderBody(max(1, width-4), bodyH); body != "" {

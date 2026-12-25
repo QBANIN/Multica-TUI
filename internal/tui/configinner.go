@@ -8,6 +8,56 @@ import tea "github.com/charmbracelet/bubbletea"
 // button, index 3) its inner-line range, for FieldRect hit-testing.
 // Lines are truncated to the modal body width (width-4) and to
 // bodyHeight-2, so the modal always keeps its bottom border.
+// notifRow renders one notifications section row (focusable fields 3..8).
+func (m Model) notifRow(f configField) string {
+	box := func(on bool) string {
+		if iconMode() != "unicode" {
+			if on {
+				return "[x]"
+			}
+			return "[ ]"
+		}
+		if on {
+			return "☑"
+		}
+		return "☐"
+	}
+	n := m.config.notif
+	switch f {
+	case configNotifMaster:
+		if n.Enabled {
+			return box(true) + " Notifications (on)"
+		}
+		return box(false) + " Notifications (off)"
+	case configNotifPriority:
+		if !n.Enabled {
+			return "Priority: " + urgencyLabel(n.Urgency)
+		}
+		return "Priority: " + urgencyLabel(n.Urgency) + "  (←/→)"
+	case configNotifTest:
+		if !n.Enabled {
+			return "Test notification — Enter"
+		}
+		return "Test notification — Enter"
+	}
+	labels := map[configField]string{configNotifRun: "Run finished", configNotifChat: "New chat message", configNotifAPI: "API error"}
+	on := map[configField]bool{configNotifRun: n.RunFinished, configNotifChat: n.ChatMessage, configNotifAPI: n.APIError}[f]
+	if !n.Enabled {
+		return labels[f]
+	}
+	return box(on) + " " + labels[f]
+}
+
+func urgencyLabel(u string) string {
+	switch u {
+	case "low":
+		return "Low"
+	case "critical":
+		return "Critical"
+	}
+	return "Normal"
+}
+
 func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, ends []int) {
 	innerW := max(0, width-4)
 	add := func(s string) {
@@ -26,6 +76,13 @@ func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, 
 			}
 			ends = append(ends, len(lines))
 		}
+		add("Notifications")
+		for f := configNotifMaster; f <= configNotifTest; f++ {
+			starts = append(starts, len(lines))
+			add(m.configPrefix(f) + m.notifRow(f))
+			ends = append(ends, len(lines))
+		}
+		add(m.config.notifStatus)
 		starts = append(starts, len(lines))
 		add(m.configPrefix(configLogin) + "Sign in by email: Enter")
 		ends = append(ends, len(lines))
@@ -37,7 +94,6 @@ func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, 
 		if m.config.warning != "" {
 			add("! " + m.config.warning)
 		}
-		add("")
 		for f := configField(0); f < 3; f++ {
 			starts = append(starts, len(lines))
 			label := m.configPrefix(f) + configLabels[f]
@@ -50,8 +106,14 @@ func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, 
 				add(m.configErrRow(m.configPrefix(f), errMsg))
 			}
 			ends = append(ends, len(lines))
-			add("")
 		}
+		add("Notifications")
+		for f := configNotifMaster; f <= configNotifTest; f++ {
+			starts = append(starts, len(lines))
+			add(m.configPrefix(f) + m.notifRow(f))
+			ends = append(ends, len(lines))
+		}
+		add(m.config.notifStatus)
 		starts = append(starts, len(lines))
 		add(m.configPrefix(configLogin) + "Sign in by email — Enter")
 		ends = append(ends, len(lines))
@@ -131,7 +193,7 @@ func (m Model) handleConfigMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	}
 	hit := -1
 	if m.windows != nil {
-		for f := range configField(4) {
+		for f := range configField(10) {
 			if rect, ok := m.windows.FieldRect(int(f)); ok && inRect(rect, msg.X, msg.Y) {
 				hit = int(f)
 				break

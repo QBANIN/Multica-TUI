@@ -83,8 +83,8 @@ func (m Model) resetPlan() {
 func (m *Model) syncPlanSize() {
 	if m.width > 0 {
 		w := m.width - 4 // modal body inset (2 per side)
-		if w < 10 {
-			w = 10
+		if w < 1 {
+			w = 1
 		}
 		m.plan.desc.SetWidth(w)
 	}

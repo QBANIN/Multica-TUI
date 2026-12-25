@@ -2,12 +2,14 @@ package tui
 
 import (
 	"context"
+	"os"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
+	"github.com/QBANIN/multicatui/internal/notify"
 )
 
 type configField int
@@ -16,7 +18,13 @@ const (
 	configServer configField = iota
 	configToken
 	configWorkspace
-	configLogin // 4th Tab stop: email sign-in button
+	configNotifMaster
+	configNotifRun
+	configNotifChat
+	configNotifAPI
+	configNotifPriority
+	configNotifTest
+	configLogin
 )
 
 type loginPhase int
@@ -70,14 +78,19 @@ type configState struct {
 	appURL       string // preserved from the loaded config on save
 	effective    config.Config
 	// Email login (api.SendCode/VerifyCode, same config.Save on success).
-	loginPhase  loginPhase
-	loginEmail  string
-	loginCode   string
-	loginCursor int
-	loginErr    string
-	loginBusy   bool
-	sendCode    SendCodeFunc
-	verifyCode  VerifyCodeFunc
+	loginPhase   loginPhase
+	loginEmail   string
+	loginCode    string
+	loginCursor  int
+	loginErr     string
+	loginBusy    bool
+	notif        config.Notifications
+	notifSnap    config.Notifications
+	notifStatus  string
+	notifBackend notify.Backend
+	notifDesktop string
+	sendCode     SendCodeFunc
+	verifyCode   VerifyCodeFunc
 }
 
 var configLabels = [3]string{"Server URL", "Token", "Workspace ID (optional)"}
@@ -95,6 +108,7 @@ func (m Model) WithConfig(cfg config.Config, origins []config.FieldOrigin, saveP
 		gate:       gate,
 		appURL:     cfg.AppURL,
 		effective:  cfg,
+		notif:      cfg.Notifications,
 		sendCode:   api.SendCode,
 		verifyCode: api.VerifyCode,
 	}
@@ -110,11 +124,21 @@ func (m Model) WithConfig(cfg config.Config, origins []config.FieldOrigin, saveP
 			c.warning = "Server URL is not an absolute http(s) URL."
 		}
 	}
+	if c.notif.Urgency == "" {
+		c.notif = config.DefaultNotifications()
+	}
+	c.notifSnap = c.notif
+	c.notifDesktop = notify.DesktopName(os.Getenv)
+	if c.notifBackend == nil {
+		c.notifBackend = notify.NewDBusBackend()
+	}
+	c.notifStatus = notify.StatusText(c.notifBackend.HasOwner(), c.notifDesktop, os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "")
 	c.snapshot = c.values
 	for i := 0; i < 3 && i < len(origins); i++ {
 		c.origins[i] = origins[i]
 	}
 	m.config = c
+	m.notifCfg = c.notif
 	m.view, m.currentScreen = viewConfig, ScreenConfig
 	m.overlay, m.notice, m.loading, m.fetched, m.err = overlayNone, "", false, false, nil
 	return m
@@ -132,6 +156,9 @@ func (m Model) openConfig() (Model, tea.Cmd) {
 	if c.reload != nil {
 		if cfg, origins, err := c.reload(); err == nil {
 			c.values = [3]string{cfg.ServerURL, cfg.Token, cfg.WorkspaceID}
+			if cfg.Notifications.Urgency != "" {
+				c.notif = cfg.Notifications
+			}
 			c.effective, c.appURL = cfg, cfg.AppURL
 			for i := 0; i < 3 && i < len(origins); i++ {
 				c.origins[i] = origins[i]
@@ -140,6 +167,11 @@ func (m Model) openConfig() (Model, tea.Cmd) {
 			c.warning = err.Error()
 		}
 	}
+	c.notifSnap = c.notif
+	if c.notifBackend == nil {
+		c.notifBackend = notify.NewDBusBackend()
+	}
+	c.notifStatus = notify.StatusText(c.notifBackend.HasOwner(), c.notifDesktop, os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "")
 	c.snapshot = c.values
 	c.cursors = [3]int{}
 	m.config = c
@@ -160,7 +192,7 @@ func (m Model) configBack() (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (c configState) dirty() bool { return c.values != c.snapshot }
+func (c configState) dirty() bool { return c.values != c.snapshot || c.notif != c.notifSnap }
 
 func (c *configState) validateField(f configField) bool {
 	switch f {
@@ -186,10 +218,114 @@ func (c *configState) validateField(f configField) bool {
 }
 
 func (m *Model) configMoveFocus(delta int) {
-	if m.config.focus < configLogin {
+	if m.config.focus < configWorkspace {
 		m.config.validateField(m.config.focus)
 	}
-	m.config.focus = configField((int(m.config.focus) + delta + 4) % 4)
+	m.config.focus = configField((int(m.config.focus) + delta + 10) % 10)
+}
+
+func (m *Model) refreshNotifStatus() {
+	if m.config.notifBackend == nil {
+		m.config.notifBackend = notify.NewDBusBackend()
+	}
+	if m.config.notifDesktop == "" {
+		m.config.notifDesktop = notify.DesktopName(os.Getenv)
+	}
+	m.config.notifStatus = notify.StatusText(m.config.notifBackend.HasOwner(), m.config.notifDesktop, os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "")
+}
+
+func (m Model) notifToggle() Model {
+	switch m.config.focus {
+	case configNotifMaster:
+		m.config.notif.Enabled = !m.config.notif.Enabled
+	case configNotifRun:
+		if m.config.notif.Enabled {
+			m.config.notif.RunFinished = !m.config.notif.RunFinished
+		}
+	case configNotifChat:
+		if m.config.notif.Enabled {
+			m.config.notif.ChatMessage = !m.config.notif.ChatMessage
+		}
+	case configNotifAPI:
+		if m.config.notif.Enabled {
+			m.config.notif.APIError = !m.config.notif.APIError
+		}
+	}
+	return m
+}
+
+func (m Model) notifCycle(delta int) Model {
+	if !m.config.notif.Enabled {
+		return m
+	}
+	order := []string{"low", "normal", "critical"}
+	i := 0
+	for j, v := range order {
+		if v == m.config.notif.Urgency {
+			i = j
+		}
+	}
+	m.config.notif.Urgency = order[(i+delta+3)%3]
+	return m
+}
+
+func (m Model) notifTest() (Model, tea.Cmd) {
+	if m.config.notifBackend == nil {
+		m.config.notifBackend = notify.NewDBusBackend()
+	}
+	be, urgency := m.config.notifBackend, notify.UrgencyByte(m.config.notif.Urgency)
+	return m, func() tea.Msg {
+		return notifyDoneMsg{test: true, err: be.Notify("Multica TUI", "Test notification — daemon OK", urgency)}
+	}
+}
+
+type notifyDoneMsg struct {
+	test bool
+	err  error
+}
+
+func (m Model) handleNotifKey(key string) (Model, tea.Cmd) {
+	switch {
+	case matches(Keys.Send, key):
+		return m.configSave(), nil
+	case matches(Keys.Close, key) || matches(Keys.Quit, key):
+		if m.config.dirty() {
+			m.config.mode = configDiscard
+			return m, nil
+		}
+		return m.configBack()
+	case matches(Keys.Help, key):
+		m.overlay = overlayHelp
+	case matches(Keys.Next, key):
+		m.configMoveFocus(1)
+	case matches(Keys.Prev, key):
+		m.configMoveFocus(-1)
+	}
+	switch {
+	case (key == "left" || key == "h") && m.config.focus == configNotifPriority:
+		return m.notifCycle(-1), nil
+	case (key == "right" || key == "l") && m.config.focus == configNotifPriority:
+		return m.notifCycle(1), nil
+	case matches(Keys.Enter, key):
+		switch m.config.focus {
+		case configNotifTest:
+			return m.notifTest()
+		case configNotifPriority:
+			return m.notifCycle(1), nil
+		default:
+			return m.notifToggle(), nil
+		}
+	case key == " ":
+		switch m.config.focus {
+		case configNotifTest:
+			return m.notifTest()
+		case configNotifPriority:
+			return m.notifCycle(1), nil
+		default:
+			return m.notifToggle(), nil
+		}
+	}
+	return m, nil
 }
 
 func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
@@ -242,6 +378,9 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.configMoveFocus(-1)
 		}
 		return m, nil
+	}
+	if m.config.focus >= configNotifMaster && m.config.focus <= configNotifTest {
+		return m.handleNotifKey(key)
 	}
 	switch {
 	case matches(Keys.Send, key):
@@ -338,7 +477,7 @@ func (m Model) configSave() Model {
 		c.errMsg = "no save function"
 		return m
 	}
-	if err := c.save(config.Config{ServerURL: c.values[0], Token: c.values[1], WorkspaceID: c.values[2], AppURL: c.appURL}); err != nil {
+	if err := c.save(config.Config{ServerURL: c.values[0], Token: c.values[1], WorkspaceID: c.values[2], AppURL: c.appURL, Theme: c.effective.Theme, Notifications: c.notif}); err != nil {
 		c.errMsg = "Could not save to " + c.savePath + ": " + err.Error()
 		return m
 	}
@@ -351,7 +490,8 @@ func (m Model) configSave() Model {
 			c.shadow = configShadow(c.origins)
 		}
 	}
-	c.snapshot, c.mode = c.values, configSaved
+	c.snapshot, c.notifSnap, c.mode = c.values, c.notif, configSaved
+	m.refreshNotifStatus()
 	return m
 }
 
@@ -588,6 +728,11 @@ func (m Model) configBodyLines(width, height int) []string {
 		lines = append(lines, "Token: ••••••••")
 		if m.config.values[2] != "" {
 			lines = append(lines, "Workspace ID: "+truncateRunes(m.config.values[2], max(0, width-16)))
+		}
+		if m.config.notif.Enabled {
+			lines = append(lines, "Notifications: on · urgency: "+m.config.notif.Urgency)
+		} else {
+			lines = append(lines, "Notifications: off")
 		}
 		if m.config.shadow != "" {
 			lines = append(lines, "", m.config.shadow)
