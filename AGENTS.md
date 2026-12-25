@@ -25,9 +25,10 @@ only Model/Update/keys.
 
 ## tuios / Bubble Tea v2 decision (PRIV-134)
 
-Stay on Bubble Tea v1.3.11; `tuios.dev/shot` test-only for render
-checks. Do not migrate to `charm.land/bubbletea/v2`, `vt` or
-`pkg/tuios` without a separate issue with its own justification.
+On Bubble Tea **v2** (`charm.land/bubbletea/v2` v2.4.1, migrated in
+phase 1); `tuios.dev/shot` test-only for render checks. Do not migrate
+to `vt` or `pkg/tuios` without a separate issue with its own justification.
+`loom` is vendored via `replace => ./third_party/loom` in `go.mod`.
 Loom/tml/swatch/shot are pinned exactly (loom v0.2.2, tml v0.1.1,
 swatch v0.1.1, shot v0.2.1 test-only); bump = separate PR with golden
 diff. List screens go through `loomRowsBody`; host owns cursor/keys/mouse.
