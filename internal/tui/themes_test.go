@@ -177,3 +177,80 @@ func TestConfigThemeRoundTrip(t *testing.T) {
 		t.Errorf("round-trip = %+v", cfg)
 	}
 }
+
+func TestThemePaletteFlagBeatsLegacyEnv(t *testing.T) {
+	dir := t.TempDir()
+	legacy := filepath.Join(dir, "theme.conf")
+	_ = os.WriteFile(legacy, []byte("foreground #ebdbb2\nbackground #282828\ncolor1 #cc241d\n"), 0o644)
+	p := themePaletteFor(loom.TrueColor, false, lookupOf(map[string]string{"MULTICATUI_THEME": legacy}), "light", "", "", "")
+	r, _, _, _ := p.Color("fg").RGBA()
+	if r>>8 != 0x21 { // light fg, not legacy #ebdbb2
+		t.Errorf("flag vs legacy env: fg red = %d, want 0x21 (light)", r>>8)
+	}
+}
+
+func TestThemePaletteMissingFileFallsBack(t *testing.T) {
+	p := themePaletteFor(loom.TrueColor, false, lookupOf(nil), "/no/such/theme.json", "", "", "")
+	if got := p.Color("canvas"); got == nil {
+		t.Fatal("canvas nil")
+	}
+	// dark canvas #171512
+	r, g, b, _ := p.Color("canvas").RGBA()
+	if r>>8 != 0x17 || g>>8 != 0x15 || b>>8 != 0x12 {
+		t.Errorf("missing file canvas = %02x%02x%02x, want 171512", r>>8, g>>8, b>>8)
+	}
+}
+
+func TestParseHexRequiresHash(t *testing.T) {
+	if _, _, _, err := parseHex("7A3E9D"); err == nil {
+		t.Error("hex without # should error")
+	}
+}
+
+func TestThemePickerEscRestores(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	setThemeSources("", "")
+	defer setThemeSources("", "")
+	m = m.WithTheme(config.Config{Theme: "dark"}, func(c config.Config) error { return nil })
+	m = apply(m, keyMsg("t"))
+	m = apply(m, keyMsg("down"))
+	if themePreview != "light" {
+		t.Fatalf("preview = %q, want light", themePreview)
+	}
+	m = apply(m, keyMsg("esc"))
+	if m.overlay != overlayNone || themePreview != "" {
+		t.Errorf("esc: overlay=%v preview=%q", m.overlay, themePreview)
+	}
+}
+
+func TestThemePickerEnterReloadsFreshConfig(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	setThemeSources("", "")
+	defer setThemeSources("", "")
+	var saved config.Config
+	fresh := config.Config{ServerURL: "https://fresh.example", Token: "fresh-tok", WorkspaceID: "ws1"}
+	m = m.WithTheme(config.Config{ServerURL: "https://stale.example", Token: "stale"}, func(c config.Config) error { saved = c; return nil })
+	m.config.reload = func() (config.Config, []config.FieldOrigin, error) { return fresh, nil, nil }
+	m = apply(m, keyMsg("t"))
+	m = apply(m, keyMsg("down"))
+	m = apply(m, keyMsg("enter"))
+	if saved != (config.Config{ServerURL: "https://fresh.example", Token: "fresh-tok", WorkspaceID: "ws1", Theme: "light"}) {
+		t.Errorf("picker saved = %+v, want fresh fields + light", saved)
+	}
+}
+
+func TestConfigSavePreservesTheme(t *testing.T) {
+	var saved config.Config
+	m := newModel(fakeFetch(nil, nil), "", newStyles(false), false)
+	m = m.WithConfig(config.Config{ServerURL: "https://x.example", Token: "tok", Theme: "amoled"}, nil, "p.json", nil,
+		func(c config.Config) error { saved = c; return nil },
+		func() (config.Config, []config.FieldOrigin, error) {
+			return config.Config{ServerURL: "https://x.example", Token: "tok", Theme: "amoled"}, nil, nil
+		},
+		func(m Model, c config.Config) (Model, tea.Cmd) { return m, nil }, true)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ = send(t, m, "ctrl+s")
+	if saved.Theme != "amoled" {
+		t.Errorf("configSave saved = %+v, want Theme amoled", saved)
+	}
+}

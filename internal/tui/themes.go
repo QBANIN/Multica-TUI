@@ -259,9 +259,12 @@ func loadThemeFile(path string, lookup func(string) (string, bool), home, cwd st
 }
 
 func parseHex(s string) (int, int, int, error) {
+	if !strings.HasPrefix(s, "#") || len(s) != 7 {
+		return 0, 0, 0, fmt.Errorf("bad hex %q", s)
+	}
 	s = strings.TrimPrefix(s, "#")
 	v, err := strconv.ParseUint(s, 16, 32)
-	if err != nil || len(s) != 6 {
+	if err != nil {
 		return 0, 0, 0, fmt.Errorf("bad hex %q", "#"+s)
 	}
 	return int(v >> 16), int(v>>8) & 0xff, int(v) & 0xff, nil
@@ -309,10 +312,12 @@ func themePaletteFor(depth loom.Depth, mono bool, lookup func(string) (string, b
 	if mono {
 		return loom.NewPalette(loom.Color16, nil)
 	}
-	if v, ok := lookup("MULTICATUI_THEME"); ok && v != "" && !strings.HasSuffix(v, ".json") {
-		if _, err := os.Stat(v); err == nil {
-			if loaded, _, err := loadLegacy(v); err == nil {
-				return loom.NewPalette(depth, loomRoles(loaded))
+	if flag == "" {
+		if v, ok := lookup("MULTICATUI_THEME"); ok && v != "" && !strings.HasSuffix(v, ".json") {
+			if _, err := os.Stat(v); err == nil {
+				if loaded, _, err := loadLegacy(v); err == nil {
+					return loom.NewPalette(depth, loomRoles(loaded))
+				}
 			}
 		}
 	}

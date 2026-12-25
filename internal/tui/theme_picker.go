@@ -56,6 +56,11 @@ func (m Model) handleThemeKey(key string) (Model, tea.Cmd) {
 		themePreview = ""
 		if m.themeSave != nil {
 			cfg := m.themeCfg
+			if m.config.reload != nil {
+				if fresh, _, err := m.config.reload(); err == nil {
+					cfg = fresh // don't clobber fields edited in config screen since WithTheme
+				}
+			}
 			cfg.Theme = name
 			if err := m.themeSave(cfg); err != nil {
 				m.notice = "theme save failed: " + err.Error()
@@ -80,13 +85,14 @@ func (m Model) handleThemeKey(key string) (Model, tea.Cmd) {
 
 func (m Model) themePickerLines() []rootLine {
 	lines := []rootLine{singleLine("Motywy (podgląd na żywo)", "accent")}
-	eff, _ := themeValue(themeLookupFn, themeFlag, themeFileCfg)
+	eff, origin := themeValue(themeLookupFn, themeFlag, themeFileCfg)
 	if eff == "" {
 		eff = "dark"
 	}
+	lines = append(lines, singleLine("źródło: "+origin, "dim"))
 	for i, it := range m.themePicker.items {
 		mark := "  "
-		if it.name == eff || it.name == m.themePicker.prev {
+		if it.name == m.themePicker.prev {
 			mark = "● "
 		}
 		cur := "  "
