@@ -92,7 +92,8 @@ type Model struct {
 	host     string
 	st       styles
 	dumb     bool
-	loomSurf *loomSurface // persistent Issues-list loom surface (PRIV-141)
+	loomSurf *loomSurface              // persistent Issues-list loom surface (PRIV-141)
+	loomWS   map[ScreenID]*loomSurface // one persistent loom surface per workspace list (PRIV-142)
 
 	width   int
 	height  int
@@ -265,6 +266,7 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		st:            st,
 		dumb:          dumb,
 		loomSurf:      newLoomSurface(),
+		loomWS:        map[ScreenID]*loomSurface{},
 		spinner:       spinner.New(),
 		loading:       true,
 		currentScreen: InitialScreen(),

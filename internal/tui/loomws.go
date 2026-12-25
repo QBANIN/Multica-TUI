@@ -42,8 +42,13 @@ func (m Model) loomWSBody(width, height int) string {
 	if len(rows) == 0 {
 		return joinLines(m.workspaceBodyLines(width, height))
 	}
-	return loomRowsBody(rows, m.wsCursor, m.wsOffset, width, height,
-		func() string { return joinLines(m.workspaceBodyLines(width, height)) })
+	fallback := func() string { return joinLines(m.workspaceBodyLines(width, height)) }
+	if ls := m.wsLoomSurface(); ls != nil {
+		if v, ok := ls.sync(rows, m.wsCursor, m.wsOffset, width, height); ok {
+			return v
+		}
+	}
+	return fallback()
 }
 
 func agentLoomRow(m Model, a api.Agent, width int) loomRow {
@@ -149,12 +154,42 @@ func sessionLoomRow(s api.ChatSession, width int) loomRow {
 	return loomRow{cells: cells}
 }
 
+// wsLoomSurface returns the persistent surface for the current workspace
+// list, creating it on first use. A nil map (Model literal) yields an
+// ephemeral surface, still correct.
+func (m Model) wsLoomSurface() *loomSurface {
+	if m.loomWS == nil {
+		return newLoomSurface()
+	}
+	if ls := m.loomWS[m.currentScreen]; ls != nil {
+		return ls
+	}
+	ls := newLoomSurface()
+	if ls != nil {
+		m.loomWS[m.currentScreen] = ls
+	}
+	return ls
+}
+
+// wsLoomSurf is wsLoomSurface without creating: for mouse flush only.
+func (m Model) wsLoomSurf() *loomSurface {
+	if m.loomWS == nil {
+		return nil
+	}
+	return m.loomWS[m.currentScreen]
+}
+
 // loomWSHandleMouse: left press selects a workspace list row; double
 // click (<=500ms) opens it via wsEnter (spec §4 parity with Enter).
 func (m Model) loomWSHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	lm := convertMouse(msg)
 	if lm.Button != loom.MouseLeft || lm.Action != loom.Press {
 		return m, nil, false
+	}
+	if ls := m.wsLoomSurf(); ls != nil && ls.surf != nil {
+		// Rows have no actions; flush pending state only. Hit-testing
+		// stays loomRowAt: loom v0.2.2 has no public Surface.Rect(id).
+		_, _ = ls.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - m.bodyTop(), Button: lm.Button, Action: lm.Action})
 	}
 	idx, ok := loomRowAt(m.wsOffset, msg.Y-m.bodyTop(), m.wsListCount())
 	if !ok {
