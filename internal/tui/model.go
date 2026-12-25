@@ -1685,20 +1685,8 @@ func formatUpdated(raw string) string {
 	return raw
 }
 
-// truncateRunes cuts s to at most width runes, adding … when cut.
-func truncateRunes(s string, width int) string {
-	if width <= 0 {
-		return ""
-	}
-	r := []rune(s)
-	if len(r) <= width {
-		return s
-	}
-	if width == 1 {
-		return "…"
-	}
-	return string(r[:width-1]) + "…"
-}
+// truncateRunes cuts s to at most width cells (spec §0.2).
+func truncateRunes(s string, width int) string { return truncateCells(s, width) }
 
 func joinLines(lines []string) string {
 	out := ""

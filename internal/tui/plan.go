@@ -329,7 +329,7 @@ func planFooterText(width int, m Model) string {
 	if width < 40 {
 		return Keys.Send[0] + " create · " + Keys.Close[0] + " cancel"
 	}
-	return "Tab next field · " + Keys.Send[0] + " create · " + Keys.Close[0] + " cancel · " + Keys.Help[0] + " help"
+	return "Tab next field · Ctrl+S / Ctrl+Enter create · " + Keys.Close[0] + " cancel · " + Keys.Help[0] + " help"
 }
 
 func (m Model) planBodyLines(width, height int) []string {
@@ -346,13 +346,13 @@ func (m Model) planCompactLine(f planField, inner int) string {
 	case planTitle:
 		v := m.plan.title
 		if v == "" {
-			v = m.st.muted.Render(truncateRunes("e.g. Fix login timeout…", inner-9))
+			v = truncateRunes("e.g. Fix login timeout…", inner-9)
 		}
 		return prefix + "Title: " + v
 	case planDesc:
 		v := strings.Split(m.plan.desc.Value(), "\n")[0]
 		if strings.TrimSpace(v) == "" {
-			v = m.st.muted.Render("Add details…")
+			v = "Add details…"
 		}
 		return prefix + "Description: " + truncateRunes(v, inner-14)
 	case planStatus:

@@ -57,12 +57,12 @@ var Keys = KeyMap{
 	Prev:       []string{"shift+tab"},
 	Comment:    []string{"c"},
 	ToggleFeed: []string{"a"},
-	Send:       []string{"ctrl+s"},
+	Send:       []string{"ctrl+s", "ctrl+enter"},
 	EditIssue:  []string{"e"},
 	FormNext:   []string{"tab"},
 	FormPrev:   []string{"shift+tab"},
 	NewPlan:    []string{"n"},
-	PlanSubmit: []string{"ctrl+s"},
+	PlanSubmit: []string{"ctrl+s", "ctrl+enter"},
 	PlanCancel: []string{"esc"},
 	Preview:    []string{"v"},
 	Open:       []string{"o"},
@@ -173,7 +173,7 @@ func (m Model) helpLines() []string {
 		lines = append(lines,
 			"New plan:",
 			"  Tab / Shift+Tab           next / previous field",
-			"  Ctrl+S                     create plan",
+			"  Ctrl+S / Ctrl+Enter         create plan",
 			"  Esc                        cancel (asks if dirty)",
 			"  ↑/↓ j/k                   choose status / priority",
 			"",
@@ -201,7 +201,7 @@ func (m Model) helpLines() []string {
 		case ScreenRuns:
 			lines = append(lines, "Runs:", "  f filter by status · / search by id, issue or agent")
 		case ScreenChat:
-			lines = append(lines, "Chat:", "  c write · Ctrl+S send · Esc cancel", "  Ctrl+S asks \"Send and start a run?\" y/n — every send enqueues a run")
+			lines = append(lines, "Chat:", "  c write · Ctrl+S / Ctrl+Enter send · Esc cancel", "  Ctrl+S asks \"Send and start a run?\" y/n — every send enqueues a run")
 		}
 	}
 	if m.view == viewDetail {
@@ -209,7 +209,7 @@ func (m Model) helpLines() []string {
 			"Issue detail:",
 			"  c                              write a comment",
 			"  a                              toggle comments / activity",
-			"  Ctrl+S                         send comment",
+			"  Ctrl+S / Ctrl+Enter            send comment",
 			"  e                              edit status / priority / assignee",
 			"  Ctrl+S / Ctrl+Enter           send comment",
 			"  Ctrl+A / Ctrl+I/V             attach file / clipboard image; Up = chip row (x/Del)",

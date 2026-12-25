@@ -40,7 +40,7 @@ func stripANSIForTest(s string) string {
 func TestPlanOpensAndEscEmptyReturns(t *testing.T) {
 	m := planModel(t, nil, 80, newStyles(false), false)
 	v := m.View()
-	for _, want := range []string{"New plan", "Title", "Description", "Status", "Priority", "Assignee", "Unassigned", "e.g. Fix login timeout", "ctrl+s create"} {
+	for _, want := range []string{"New plan", "Title", "Description", "Status", "Priority", "Assignee", "Unassigned", "e.g. Fix login timeout", "Ctrl+S / Ctrl+Enter create"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("plan view missing %q\n%s", want, v)
 		}

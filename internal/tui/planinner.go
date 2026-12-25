@@ -75,7 +75,7 @@ func (m Model) planFrameInner(width, bodyHeight int) (lines []string, starts, en
 func (m Model) planCompactInner(inner int) (lines []string, starts, ends []int) {
 	for _, f := range []planField{planTitle, planDesc, planStatus, planPriority} {
 		starts = append(starts, len(lines))
-		lines = append(lines, truncateRunes(m.planCompactLine(f, inner), inner))
+		lines = append(lines, truncateRunes(stripANSI(m.planCompactLine(f, inner)), inner))
 		ends = append(ends, len(lines))
 	}
 	starts = append(starts, len(lines))

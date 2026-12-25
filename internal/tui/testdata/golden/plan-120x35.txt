@@ -32,4 +32,4 @@ multicatui — New plan · status: online
 │                                                                                                                      │
 │                                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-Tab next field · ctrl+s create · esc cancel · ? help
+Tab next field · Ctrl+S / Ctrl+Enter create · esc cancel · ? help
