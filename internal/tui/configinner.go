@@ -1,0 +1,157 @@
+package tui
+
+import tea "github.com/charmbracelet/bubbletea"
+
+// configInnerLines renders the editing form as plain inner lines for
+// the loom <modal> (PRIV-151); the frame, colours and focus highlight
+// come from loom state. starts/ends give each field (incl. the login
+// button, index 3) its inner-line range, for FieldRect hit-testing.
+// Lines are truncated to the modal body width (width-4) and to
+// bodyHeight-2, so the modal always keeps its bottom border.
+func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, ends []int) {
+	innerW := max(0, width-4)
+	add := func(s string) {
+		lines = append(lines, truncateRunes(s, innerW))
+	}
+	compact := width < 40 || bodyHeight < 20
+	if compact {
+		if m.config.warning != "" {
+			add("! " + m.config.warning)
+		}
+		for f := configField(0); f < 3; f++ {
+			starts = append(starts, len(lines))
+			add(m.configPrefix(f) + configLabels[f] + ": " + m.configValueSegs(f))
+			if errMsg, ok := m.config.fieldErr[f]; ok {
+				lines[len(lines)-1] += "  ! " + errMsg
+			}
+			ends = append(ends, len(lines))
+		}
+		starts = append(starts, len(lines))
+		add(m.configPrefix(configLogin) + "Sign in by email: Enter")
+		ends = append(ends, len(lines))
+		if m.config.errMsg != "" {
+			add(m.configErrRow("", m.config.errMsg))
+		}
+	} else {
+		add(planStar(m.dumb) + " Configuration")
+		if m.config.warning != "" {
+			add("! " + m.config.warning)
+		}
+		add("")
+		for f := configField(0); f < 3; f++ {
+			starts = append(starts, len(lines))
+			label := m.configPrefix(f) + configLabels[f]
+			if badge := m.configBadge(f); badge != "" {
+				label += badge
+			}
+			add(label)
+			add("  " + m.configValueSegs(f))
+			if errMsg, ok := m.config.fieldErr[f]; ok {
+				add(m.configErrRow(m.configPrefix(f), errMsg))
+			}
+			ends = append(ends, len(lines))
+			add("")
+		}
+		starts = append(starts, len(lines))
+		add(m.configPrefix(configLogin) + "Sign in by email — Enter")
+		ends = append(ends, len(lines))
+		if m.config.errMsg != "" {
+			add(m.configErrRow("", m.config.errMsg))
+		}
+	}
+	if maxLines := bodyHeight - 2; maxLines < 0 {
+		maxLines = 0
+	} else if len(lines) > maxLines {
+		lines = lines[:maxLines]
+		for i := range ends {
+			if ends[i] > maxLines {
+				ends[i] = maxLines
+			}
+		}
+		for i := range starts {
+			if starts[i] > maxLines {
+				starts[i] = maxLines
+			}
+		}
+	}
+	return lines, starts, ends
+}
+
+// configLoginInnerLines renders the email/code form as plain inner
+// lines for the loom <modal>, like configInnerLines.
+func (m Model) configLoginInnerLines(width, bodyHeight int) []string {
+	innerW := max(0, width-4)
+	var lines []string
+	add := func(s string) { lines = append(lines, truncateRunes(s, innerW)) }
+	add(planStar(m.dumb) + " Sign in by email")
+	if m.config.loginPhase == loginCode {
+		add("Code sent to " + m.config.loginEmail + " — check your inbox (expires in 10 minutes).")
+	}
+	if m.config.loginErr != "" {
+		add("! " + m.config.loginErr)
+	}
+	if m.config.loginBusy {
+		add("Working…")
+	}
+	add("")
+	add(planBar(m.dumb) + " Email")
+	add("  " + loginValueText(m.config.loginEmail, m.config.loginCursor))
+	if m.config.loginPhase == loginCode {
+		add("")
+		add(planBar(m.dumb) + " Code")
+		add("  " + loginValueText(m.config.loginCode, m.config.loginCursor))
+	}
+	if maxLines := bodyHeight - 2; maxLines >= 0 && len(lines) > maxLines {
+		lines = lines[:maxLines]
+	}
+	return lines
+}
+
+func loginValueText(v string, cur int) string {
+	if v == "" {
+		return "▸"
+	}
+	runes := []rune(v)
+	if cur > len(runes) {
+		cur = len(runes)
+	}
+	return string(runes[:cur]) + "▸" + string(runes[cur:])
+}
+
+// handleConfigMouse focuses the field under the cursor via the window
+// registry FieldRect (fallback: recompute configInnerLines). The loom
+// surface flush happens before the hit-test.
+func (m Model) handleConfigMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
+	m.loomConfig.flushMouse(msg, m.bodyTop())
+	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft || msg.Y <= 0 {
+		return m, nil
+	}
+	if m.config.mode != configEditing || m.config.loginPhase != loginIdle {
+		return m, nil
+	}
+	hit := -1
+	if m.windows != nil {
+		for f := range configField(4) {
+			if rect, ok := m.windows.FieldRect(int(f)); ok && inRect(rect, msg.X, msg.Y) {
+				hit = int(f)
+				break
+			}
+		}
+	}
+	if hit < 0 {
+		_, starts, ends := m.configInnerLines(m.width, max(1, m.height-2))
+		top := m.bodyTop() + 1 // first inner line is below the modal border
+		for f := range starts {
+			if msg.Y >= top+starts[f] && msg.Y < top+ends[f] {
+				hit = int(f)
+				break
+			}
+		}
+	}
+	if hit < 0 {
+		return m, nil
+	}
+	m.config.validateField(m.config.focus)
+	m.config.focus = configField(hit)
+	return m, nil
+}

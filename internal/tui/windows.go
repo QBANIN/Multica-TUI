@@ -24,6 +24,7 @@ const (
 	WinOverlay WindowID = "overlay"
 	WinFeed    WindowID = "feed"
 	WinRail    WindowID = "rail"
+	WinForm    WindowID = "form"
 )
 
 func overlayWindowID(k overlayKind) WindowID {
@@ -45,6 +46,8 @@ type windowRegistry struct {
 	width       int
 	height      int
 	lastOverlay overlayKind
+	formStarts  []int // first inner-line index of each form field
+	formEnds    []int // exclusive end inner-line index of each form field
 }
 
 func newWindowRegistry() *windowRegistry {
@@ -67,6 +70,7 @@ func windowBand(width int) string {
 // body rect is the loom surface rect, so row rects derive from it.
 func (r *windowRegistry) layout(m Model, width, height int) {
 	r.rects = map[WindowID]loom.Rect{}
+	r.formStarts, r.formEnds = nil, nil
 	r.band, r.width, r.height = windowBand(width), width, height
 	if width <= 0 || height <= 0 {
 		return
@@ -98,6 +102,7 @@ func (r *windowRegistry) layout(m Model, width, height int) {
 // area below header/tabbar/banner; rail is read-only.
 func (r *windowRegistry) layoutDetail(m Model, width, height int) {
 	r.rects = map[WindowID]loom.Rect{}
+	r.formStarts, r.formEnds = nil, nil
 	r.band, r.width, r.height = windowBand(width), width, height
 	if width <= 0 || height <= 0 {
 		return
@@ -127,6 +132,60 @@ func (r *windowRegistry) layoutDetail(m Model, width, height int) {
 		r.rects[overlayWindowID(m.overlay)] = r.rects[WinBody]
 	}
 	r.rects[WinFooter] = image.Rect(0, height-1, width, height)
+}
+
+// layoutForm recomputes windows for config/plan forms: header,
+// tabbar (plan only), the modal form window and footer. starts/ends
+// are inner-line indices (first line sits one row below the modal
+// top border, inset 2 columns); FieldRect derives from them.
+func (r *windowRegistry) layoutForm(m Model, width, height int, starts, ends []int) {
+	r.rects = map[WindowID]loom.Rect{}
+	r.band, r.width, r.height = windowBand(width), width, height
+	r.formStarts, r.formEnds = append([]int(nil), starts...), append([]int(nil), ends...)
+	if width <= 0 || height <= 0 {
+		return
+	}
+	r.rects[WinHeader] = image.Rect(0, 0, width, 1)
+	y := 1
+	if m.showTabBar() {
+		r.rects[WinTabbar] = image.Rect(0, y, width, y+1)
+		y++
+	}
+	if m.bannerLine(width) != "" {
+		y++
+	}
+	bodyH := height - y - 1 // footer
+	if bodyH < 0 {
+		bodyH = 0
+	}
+	r.rects[WinForm] = image.Rect(0, y, width, y+bodyH)
+	r.rects[WinBody] = r.rects[WinForm]
+	r.lastOverlay = m.overlay
+	if m.overlay != overlayNone {
+		r.rects[overlayWindowID(m.overlay)] = r.rects[WinBody]
+	}
+	r.rects[WinFooter] = image.Rect(0, height-1, width, height)
+}
+
+// FieldRect returns the rect of form field f inside the modal
+// window (border row + 2-column inset), from layoutForm.
+func (r *windowRegistry) FieldRect(field int) (loom.Rect, bool) {
+	form, ok := r.Rect(WinForm)
+	if !ok || field < 0 || field >= len(r.formStarts) || field >= len(r.formEnds) {
+		return loom.Rect{}, false
+	}
+	y := form.Min.Y + 1 + r.formStarts[field]
+	if y >= form.Max.Y {
+		return loom.Rect{}, false
+	}
+	h := r.formEnds[field] - r.formStarts[field]
+	if h < 1 {
+		h = 1
+	}
+	if y+h > form.Max.Y {
+		h = form.Max.Y - y
+	}
+	return image.Rect(form.Min.X+2, y, form.Max.X-2, y+h), true
 }
 
 func inRect(r loom.Rect, x, y int) bool {
@@ -182,7 +241,7 @@ func (r *windowRegistry) Hit(x, y int) WindowID {
 			return overlayWindowID(r.lastOverlay)
 		}
 	}
-	for _, id := range []WindowID{WinBody, WinTabbar, WinHeader, WinFooter} {
+	for _, id := range []WindowID{WinForm, WinBody, WinTabbar, WinHeader, WinFooter} {
 		if rect, ok := r.Rect(id); ok && inRect(rect, x, y) {
 			return id
 		}
@@ -195,6 +254,15 @@ func (r *windowRegistry) overlayKind() overlayKind { return r.lastOverlay }
 // focusable lists windows taking Tab focus for the current state:
 // the top overlay replaces body focus, otherwise chrome + body.
 func (m Model) focusableWindows() []WindowID {
+	if m.view == viewConfig || m.view == viewPlan {
+		// Tab moves fields on forms (not windows); this list is only
+		// for Hit/focus reporting.
+		ids := []WindowID{WinForm, WinHeader}
+		if m.showTabBar() {
+			ids = append(ids, WinTabbar)
+		}
+		return append(ids, WinFooter)
+	}
 	if m.view == viewDetail {
 		ids := []WindowID{WinFeed, WinHeader}
 		if m.showTabBar() {
