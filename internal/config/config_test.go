@@ -206,3 +206,17 @@ func TestNotificationsDefaultsAndRoundTrip(t *testing.T) {
 		t.Fatalf("bad urgency: %+v", got.Notifications)
 	}
 }
+
+func TestNotificationsPartialMergeKeepsDefaults(t *testing.T) {
+	path := t.TempDir() + "/config.json"
+	if err := os.WriteFile(path, []byte(`{"notifications":{"enabled":false}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Resolve(Flags{}, func(string) string { return "" }, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Notifications.Enabled || !got.Notifications.RunFinished || !got.Notifications.APIError || got.Notifications.Urgency != "normal" {
+		t.Fatalf("partial merge: %+v", got.Notifications)
+	}
+}

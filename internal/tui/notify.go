@@ -14,7 +14,7 @@ func isTerminalRunStatus(s string) bool {
 	return s == "completed" || s == "failed" || s == "cancelled"
 }
 
-func (m *Model) notifyBackend() notify.Backend {
+func (m *Model) notifyBackend() notify.Backend { // pointer receiver: assignment persists
 	if m.notifBackend == nil {
 		m.notifBackend = notify.NewDBusBackend()
 	}
@@ -42,26 +42,29 @@ func (m Model) runFinishedCmd(old, next []api.Run) tea.Cmd {
 	for _, r := range old {
 		prev[r.ID] = r.Status
 	}
+	var cmds []tea.Cmd
 	for _, r := range next {
 		if !isTerminalRunStatus(r.Status) || prev[r.ID] == r.Status || prev[r.ID] == "" {
 			continue
 		}
+		// Name lookup only when wsAgents is loaded (Agents screen);
+		// elsewhere fall back to the agent ID.
 		agent := r.AgentID
 		for _, a := range m.wsAgents {
 			if a.ID == r.AgentID {
 				agent = a.Name
 			}
 		}
-		return m.notifyCmd("Run finished: "+agent,
-			notify.FirstLine(r.IssueIdentifier+" — "+r.IssueTitle+" · "+r.Status), m.notifUrgency(), true, true)
+		cmds = append(cmds, m.notifyCmd("Run finished: "+agent,
+			notify.FirstLine(r.IssueIdentifier+" — "+r.IssueTitle+" · "+r.Status), m.notifUrgency(), true, true))
 	}
-	return nil
+	return tea.Batch(cmds...)
 }
 
 // chatCmd fires for new messages when the chat screen is not current.
 func (m Model) chatCmd(prev, next []api.ChatMessage) tea.Cmd {
-	if !m.notifCfg.Enabled || !m.notifCfg.ChatMessage || m.currentScreen == ScreenChat {
-		return nil
+	if !m.notifCfg.Enabled || !m.notifCfg.ChatMessage || m.currentScreen == ScreenChat || len(prev) == 0 {
+		return nil // first load: existing messages are not "new"
 	}
 	seen := map[string]bool{}
 	for _, msg := range prev {

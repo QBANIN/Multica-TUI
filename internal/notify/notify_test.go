@@ -17,7 +17,7 @@ func TestUrgencyAndDesktop(t *testing.T) {
 		DesktopName(func(string) string { return "" }) != "desktop unknown" {
 		t.Error("desktop")
 	}
-	if StatusText(true, "GNOME") != "✓ daemon ok (GNOME)" || StatusText(false, "GNOME") != "✗ no daemon (no D-Bus session)" {
+	if StatusText(true, "GNOME", true) != "✓ daemon ok (GNOME)" || StatusText(false, "GNOME", false) != "✗ no daemon (no D-Bus session)" {
 		t.Error("status")
 	}
 	if FirstLine("a\nb") != "a" {

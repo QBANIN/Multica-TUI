@@ -14,7 +14,7 @@ multicatui — Config
 │ · ☑ API error                                                                                                        │
 │ · Priority: Normal  (←/→)                                                                                            │
 │ · Test notification — Enter                                                                                          │
-│ ✗ no daemon (no D-Bus session)                                                                                       │
+│ ✗ no daemon (daemon not running)                                                                                     │
 │ · Sign in by email — Enter                                                                                           │
 │                                                                                                                      │
 │                                                                                                                      │

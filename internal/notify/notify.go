@@ -46,8 +46,8 @@ func (DBusBackend) Notify(summary, body string, urgency byte) error {
 	}
 	defer c.Close()
 	hints := map[string]dbus.Variant{
-		"urgency":    dbus.MakeVariant(urgency),
-		"transient":  dbus.MakeVariant(false),
+		"urgency":   dbus.MakeVariant(urgency),
+		"transient": dbus.MakeVariant(false),
 	}
 	return c.Object("org.freedesktop.Notifications", "/org/freedesktop/Notifications").
 		Call("org.freedesktop.Notifications.Notify", 0,
@@ -99,10 +99,14 @@ func DesktopName(getenv func(string) string) string {
 	return "desktop unknown"
 }
 
-// StatusText renders the daemon status row.
-func StatusText(hasOwner bool, desktop string) string {
+// StatusText renders the daemon status row. hasAddr distinguishes a
+// missing D-Bus session from a set address with no daemon owner.
+func StatusText(hasOwner bool, desktop string, hasAddr bool) string {
 	if hasOwner {
 		return "✓ daemon ok (" + desktop + ")"
+	}
+	if hasAddr {
+		return "✗ no daemon (daemon not running)"
 	}
 	return "✗ no daemon (no D-Bus session)"
 }

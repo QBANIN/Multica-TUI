@@ -132,7 +132,7 @@ func (m Model) WithConfig(cfg config.Config, origins []config.FieldOrigin, saveP
 	if c.notifBackend == nil {
 		c.notifBackend = notify.NewDBusBackend()
 	}
-	c.notifStatus = notify.StatusText(c.notifBackend.HasOwner(), c.notifDesktop)
+	c.notifStatus = notify.StatusText(c.notifBackend.HasOwner(), c.notifDesktop, os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "")
 	c.snapshot = c.values
 	for i := 0; i < 3 && i < len(origins); i++ {
 		c.origins[i] = origins[i]
@@ -168,8 +168,10 @@ func (m Model) openConfig() (Model, tea.Cmd) {
 		}
 	}
 	c.notifSnap = c.notif
-	if c.notifBackend == nil { c.notifBackend = notify.NewDBusBackend() }
-	c.notifStatus = notify.StatusText(c.notifBackend.HasOwner(), c.notifDesktop)
+	if c.notifBackend == nil {
+		c.notifBackend = notify.NewDBusBackend()
+	}
+	c.notifStatus = notify.StatusText(c.notifBackend.HasOwner(), c.notifDesktop, os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "")
 	c.snapshot = c.values
 	c.cursors = [3]int{}
 	m.config = c
@@ -229,7 +231,7 @@ func (m *Model) refreshNotifStatus() {
 	if m.config.notifDesktop == "" {
 		m.config.notifDesktop = notify.DesktopName(os.Getenv)
 	}
-	m.config.notifStatus = notify.StatusText(m.config.notifBackend.HasOwner(), m.config.notifDesktop)
+	m.config.notifStatus = notify.StatusText(m.config.notifBackend.HasOwner(), m.config.notifDesktop, os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "")
 }
 
 func (m Model) notifToggle() Model {

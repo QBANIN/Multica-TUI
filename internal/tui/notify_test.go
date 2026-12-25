@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
 	"github.com/QBANIN/multicatui/internal/notify"
@@ -72,6 +71,7 @@ func TestNotifTestAndDisabledZeroCalls(t *testing.T) {
 		t.Error("disabled should be nil")
 	}
 }
+
 var fixedNow = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 func TestAPITriggerThrottle(t *testing.T) {
@@ -85,5 +85,20 @@ func TestAPITriggerThrottle(t *testing.T) {
 	}
 	if cmd := m.apiErrorCmd("issues", errors.New("boom")); cmd != nil {
 		t.Error("duplicate within 10s should be nil")
+	}
+}
+
+func TestChatCmdFirstLoadNoNotify(t *testing.T) {
+	m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok"}, nil, 80, 24, false)
+	m.notifBackend = &notify.FakeBackend{}
+	m.notifCfg = config.DefaultNotifications()
+	m.notifCfg.ChatMessage = true
+	m.currentScreen = ScreenIssues
+	msgs := []api.ChatMessage{{ID: "1", Role: "agent", Content: "hi"}}
+	if m.chatCmd(nil, msgs) != nil {
+		t.Error("first load (prev empty) must be nil")
+	}
+	if m.chatCmd(msgs, append(msgs, api.ChatMessage{ID: "2", Role: "agent", Content: "new"})) == nil {
+		t.Error("new message must fire")
 	}
 }

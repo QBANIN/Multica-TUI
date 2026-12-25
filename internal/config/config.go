@@ -74,9 +74,9 @@ type Flags struct {
 
 // fileConfig mirrors the on-disk .multica/config.json shape.
 type fileConfig struct {
-	ServerURL   string `json:"server_url"`
-	AppURL      string `json:"app_url"`
-	WorkspaceID string `json:"workspace_id"`
+	ServerURL     string         `json:"server_url"`
+	AppURL        string         `json:"app_url"`
+	WorkspaceID   string         `json:"workspace_id"`
 	Token         string         `json:"token"`
 	Notifications *Notifications `json:"notifications"`
 }
@@ -108,8 +108,32 @@ func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath stri
 			}
 			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token, Notifications: DefaultNotifications()}
 			if fc.Notifications != nil {
-				n := *fc.Notifications
-				n.Urgency = NormalizeUrgency(n.Urgency)
+				// Merge onto defaults by raw key presence, so a
+				// partial block (e.g. only "enabled") keeps defaults.
+				n := DefaultNotifications()
+				var raw map[string]json.RawMessage
+				if err := json.Unmarshal(data, &raw); err == nil {
+					if b, ok := raw["notifications"]; ok {
+						var nm map[string]json.RawMessage
+						if err := json.Unmarshal(b, &nm); err == nil {
+							if _, ok := nm["enabled"]; ok {
+								n.Enabled = fc.Notifications.Enabled
+							}
+							if _, ok := nm["run_finished"]; ok {
+								n.RunFinished = fc.Notifications.RunFinished
+							}
+							if _, ok := nm["chat_message"]; ok {
+								n.ChatMessage = fc.Notifications.ChatMessage
+							}
+							if _, ok := nm["api_error"]; ok {
+								n.APIError = fc.Notifications.APIError
+							}
+							if _, ok := nm["urgency"]; ok {
+								n.Urgency = NormalizeUrgency(fc.Notifications.Urgency)
+							}
+						}
+					}
+				}
 				cfg.Notifications = n
 			}
 			if fc.ServerURL != "" {
