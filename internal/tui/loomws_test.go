@@ -268,10 +268,88 @@ func TestLoomWSGolden(t *testing.T) {
 	}
 }
 
+func TestLoomWSGoldenSquads(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		width, height int
+	}{
+		{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := wsGo(t, wsModel(t, tc.width), "7") // Squads
+			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
+			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			path := "testdata/golden/squads-list-" + tc.name + ".txt"
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
+	}
+}
+
+func TestLoomWSResize80To40(t *testing.T) {
+	m := wsGo(t, wsModel(t, 120), "6") // Agents
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View()
+	v := m.View()
+	if !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
+		t.Error("resize should emit full clear + home")
+	}
+	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
+	v = m.View()
+	if !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
+		t.Error("80->40 resize should emit full clear + home")
+	}
+	plain := ansiRe.ReplaceAllString(v, "")
+	if !strings.Contains(plain, "Alpha") || strings.Contains(plain, "[online]") {
+		t.Errorf("40-col Agents should drop >=80 status bracket:\n%s", plain)
+	}
+	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")}) // clears resized
+	if strings.HasPrefix(m.View(), "\x1b[2J\x1b[H") {
+		t.Error("no resize pending: View should not re-clear")
+	}
+}
+
+func drainB(b *testing.B, m Model, cmd tea.Cmd) Model {
+	b.Helper()
+	if cmd == nil {
+		return m
+	}
+	msg := cmd()
+	if msg == nil {
+		return m
+	}
+	m2, cmd2 := m.Update(msg)
+	if cmd2 != nil {
+		return drainB(b, m2.(Model), cmd2)
+	}
+	return m2.(Model)
+}
+
+// BenchmarkLoomWSBodyNoChange measures the persistent-surface path only:
+// navigate to Agents (key "6") and drain the fetch, so loomWSBody renders
+// rows through loom, not the empty-list fallback.
 func BenchmarkLoomWSBodyNoChange(b *testing.B) {
 	a, ar, sq, mem, rn, rm, cs, cm, send := wsFakes()
 	m := NewModelWithWorkspace(fakeFetch(sampleIssues(), nil), nil, nil, nil, nil, nil, a, ar, sq, mem, rn, rm, cs, cm, send, "https://api.multica.ai")
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	m2, cmd := m.Update(keyMsg("6"))
+	m = drainB(b, m2.(Model), cmd)
+	if m.currentScreen != ScreenAgents || m.wsListCount() == 0 {
+		b.Fatalf("bench setup: screen=%q count=%d", m.currentScreen, m.wsListCount())
+	}
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	_ = m.View() // warm the persistent surface
 	b.ReportAllocs()
 	for range b.N {
 		_ = m.loomWSBody(120, 24)
