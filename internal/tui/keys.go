@@ -152,6 +152,12 @@ func configFooterText(width int, m Model) string {
 	case configSaved:
 		return "Enter open main screen · Esc edit · q quit"
 	}
+	if m.config.focus >= configNotifMaster && m.config.focus <= configNotifTest {
+		if width < 40 {
+			return "Space toggle · Tab next · Ctrl+S save · Esc · ? help · q quit"
+		}
+		return "Space / Enter toggle · ←/→ priority · Tab next · Ctrl+S save · Esc back · ? help · q quit"
+	}
 	if width < 40 {
 		return "Tab next · Ctrl+S save · Esc back · ? help · q quit"
 	}

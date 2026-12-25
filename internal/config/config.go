@@ -26,12 +26,36 @@ const (
 	EnvHTTPTimeout = "MULTICA_HTTP_TIMEOUT"
 )
 
+// Notifications holds system-notification settings (PRIV-194).
+type Notifications struct {
+	Enabled     bool   `json:"enabled"`
+	RunFinished bool   `json:"run_finished"`
+	ChatMessage bool   `json:"chat_message"`
+	APIError    bool   `json:"api_error"`
+	Urgency     string `json:"urgency"` // low | normal | critical
+}
+
+// DefaultNotifications is used when no notifications key is present.
+func DefaultNotifications() Notifications {
+	return Notifications{Enabled: true, RunFinished: true, ChatMessage: false, APIError: true, Urgency: "normal"}
+}
+
+// NormalizeUrgency returns u if valid, else "normal".
+func NormalizeUrgency(u string) string {
+	switch u {
+	case "low", "normal", "critical":
+		return u
+	}
+	return "normal"
+}
+
 // Config is a resolved client configuration.
 type Config struct {
-	ServerURL   string
-	AppURL      string
-	WorkspaceID string
-	Token       string
+	ServerURL     string
+	AppURL        string
+	WorkspaceID   string
+	Token         string
+	Notifications Notifications
 }
 
 // Flags carries the values explicitly set on the command line. Empty
@@ -53,7 +77,8 @@ type fileConfig struct {
 	ServerURL   string `json:"server_url"`
 	AppURL      string `json:"app_url"`
 	WorkspaceID string `json:"workspace_id"`
-	Token       string `json:"token"`
+	Token         string         `json:"token"`
+	Notifications *Notifications `json:"notifications"`
 }
 
 // FieldOrigin names which source supplied a resolved field, for the
@@ -81,7 +106,12 @@ func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath stri
 			if err := json.Unmarshal(data, &fc); err != nil {
 				return Config{}, origins, fmt.Errorf("parse config %s: %w", configPath, err)
 			}
-			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token}
+			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token, Notifications: DefaultNotifications()}
+			if fc.Notifications != nil {
+				n := *fc.Notifications
+				n.Urgency = NormalizeUrgency(n.Urgency)
+				cfg.Notifications = n
+			}
 			if fc.ServerURL != "" {
 				origins[0] = OriginFile
 			}
@@ -118,6 +148,9 @@ func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath stri
 		cfg.WorkspaceID, origins[2] = flags.WorkspaceID, OriginFlag
 	}
 
+	if cfg.Notifications.Urgency == "" {
+		cfg.Notifications = DefaultNotifications()
+	}
 	if cfg.ServerURL == "" {
 		cfg.ServerURL, origins[0] = DefaultServerURL, OriginDefault
 	}
@@ -183,6 +216,14 @@ func Save(path string, cfg Config) error {
 		delete(raw, "workspace_id")
 	} else {
 		set("workspace_id", cfg.WorkspaceID)
+	}
+	n := cfg.Notifications
+	if n.Urgency == "" {
+		n = DefaultNotifications()
+	}
+	n.Urgency = NormalizeUrgency(n.Urgency)
+	if b, err := json.Marshal(n); err == nil {
+		raw["notifications"] = b
 	}
 	data, err := json.MarshalIndent(raw, "", "  ")
 	if err != nil {

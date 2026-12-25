@@ -76,7 +76,7 @@ func TestConfigLoginModalLikeEditing(t *testing.T) {
 	if got := frameLines(t, m.View())[0]; !strings.HasPrefix(got, "╭") {
 		t.Errorf("editing frame should start at col 0 (full-width modal): %q", got)
 	}
-	for i := 0; i < 3; i++ {
+	for i := 0; i < 9; i++ {
 		m, _ = send(t, m, "tab")
 	}
 	m, _ = send(t, m, "enter")
@@ -183,7 +183,7 @@ func TestConfigGolden(t *testing.T) {
 			}
 			m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok-123"}, []config.FieldOrigin{config.OriginFile, config.OriginFile, ""}, tc.width, tc.height, tc.dumb)
 			if tc.login {
-				for i := 0; i < 3; i++ {
+				for i := 0; i < 9; i++ {
 					m, _ = send(t, m, "tab")
 				}
 				m, _ = send(t, m, "enter")

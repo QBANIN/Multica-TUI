@@ -1,21 +1,21 @@
 multicatui — Config
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ ✦ Configuration                                                              │
-│                                                                              │
 │ ┃ Server URL [file]                                                          │
 │   ▸https://api.multica.ai                                                    │
-│                                                                              │
 │ · Token [file]                                                               │
 │   ••••••••                                                                   │
-│                                                                              │
 │ · Workspace ID (optional)                                                    │
 │   Optional — leave empty…                                                    │
-│                                                                              │
+│ Notifications                                                                │
+│ · ☑ Notifications (on)                                                       │
+│ · ☑ Run finished                                                             │
+│ · ☐ New chat message                                                         │
+│ · ☑ API error                                                                │
+│ · Priority: Normal  (←/→)                                                    │
+│ · Test notification — Enter                                                  │
+│ ✗ no daemon (no D-Bus session)                                               │
 │ · Sign in by email — Enter                                                   │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │
