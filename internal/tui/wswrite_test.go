@@ -28,7 +28,7 @@ func TestAgentCreateEditDeleteConfirm(t *testing.T) {
 			deleted = append(deleted, id)
 			return nil
 		},
-		nil, nil, nil, nil, nil, nil, "https://api.multica.ai")
+		nil, nil, nil, nil, nil, nil, nil, nil, "https://api.multica.ai")
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m.wsRuntimes = []api.Runtime{{ID: "rt-1"}}
 	m = wsGo(t, m, "6") // Agents

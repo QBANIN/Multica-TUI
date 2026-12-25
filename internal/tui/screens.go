@@ -33,8 +33,8 @@ type screen struct {
 var registry = []screen{
 	{ID: ScreenIssues, Title: "Issues", Short: "Issues"},
 	{ID: ScreenIssueDetail, Title: "Issue detail", Short: "Detail"},
-	{ID: ScreenMyIssues, Title: "My issues", Short: "My issues", Milestone: "PRIV-113 (M6)"},
-	{ID: ScreenInbox, Title: "Inbox", Short: "Inbox", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenMyIssues, Title: "My issues", Short: "My issues"},
+	{ID: ScreenInbox, Title: "Inbox", Short: "Inbox"},
 	{ID: ScreenChat, Title: "Chat", Short: "Chat"},
 	{ID: ScreenAgents, Title: "Agents", Short: "Agents"},
 	{ID: ScreenSquads, Title: "Squads", Short: "Squads"},

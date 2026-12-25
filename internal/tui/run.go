@@ -100,6 +100,8 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m.wsCreateAgentFn, m.wsUpdateAgentFn, m.wsDeleteAgentFn = client.CreateAgent, client.UpdateAgent, client.DeleteAgent
 	m.wsCreateSquadFn, m.wsUpdateSquadFn, m.wsDeleteSquadFn = client.CreateSquad, client.UpdateSquad, client.DeleteSquad
 	m.wsCreateAutoFn, m.wsUpdateAutoFn, m.wsDeleteAutoFn = client.CreateAutopilot, client.UpdateAutopilot, client.DeleteAutopilot
+	m.wsMyIssuesFn = func(ctx context.Context) ([]api.Issue, error) { return client.ListMyIssues(ctx, api.DefaultIssueLimit) }
+	m.wsInboxFn = client.ListInbox
 	m.rtClient = api.NewRealtime(cfg.ServerURL, cfg.Token)
 	m.host = cfg.ServerURL
 	m.view, m.currentScreen = viewList, InitialScreen()

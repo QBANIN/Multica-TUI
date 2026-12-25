@@ -35,6 +35,60 @@ func (m Model) wsAutopilotRow(ap api.Autopilot, width int) string {
 	return line
 }
 
+func wsMyIssueRow(iss api.Issue, width int) string {
+	line := iss.Identifier
+	if line == "" {
+		line = iss.ID
+	}
+	if iss.Title != "" {
+		line += " · " + iss.Title
+	}
+	if iss.Status != "" {
+		line += " · [" + iss.Status + "]"
+	}
+	return truncateRunes(line, width-2)
+}
+
+func wsInboxRow(it api.InboxItem, width int) string {
+	prefix := "○ "
+	if it.Read {
+		prefix = "● "
+	}
+	line := prefix + it.Title
+	if line == prefix {
+		line = prefix + it.Type
+	}
+	if it.CreatedAt != "" {
+		line += " · " + formatUpdated(it.CreatedAt)
+	}
+	return truncateRunes(line, width-2)
+}
+
+func inboxLoomRow(it api.InboxItem, width int) loomRow {
+	title := it.Title
+	if title == "" {
+		title = it.Type
+	}
+	cells := []loomCell{{text: title, role: "fg", fill: true}}
+	if width < 68 {
+		return loomRow{cells: append(cells, loomCell{text: statusGlyph(ifRead(it.Read)), role: "dim", badge: true})}
+	}
+	if it.Type != "" {
+		cells = append(cells, loomCell{text: it.Type, role: "dim"})
+	}
+	if it.CreatedAt != "" {
+		cells = append(cells, loomCell{text: formatUpdated(it.CreatedAt), role: "mute"})
+	}
+	return loomRow{cells: cells}
+}
+
+func ifRead(read bool) string {
+	if read {
+		return "read"
+	}
+	return "unread"
+}
+
 func projectLoomRow(pr api.Project, width int) loomRow {
 	cells := []loomCell{{text: typeIcon("project") + " " + pr.Title, role: typeRole("project")}}
 	if width < 68 {

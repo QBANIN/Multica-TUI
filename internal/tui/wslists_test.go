@@ -18,7 +18,7 @@ func TestProjectsRuntimesAutopilotsLists(t *testing.T) {
 		},
 		func(ctx context.Context) ([]api.Autopilot, error) {
 			return []api.Autopilot{{ID: "a1", Title: "Daily", Status: "active", AssigneeType: "agent"}}, nil
-		}, nil, nil, nil, nil, nil, nil, nil, nil, nil, "https://api.multica.ai")
+		}, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, "https://api.multica.ai")
 	m.width, m.height = 120, 24
 	checks := []struct {
 		screen ScreenID

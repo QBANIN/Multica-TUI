@@ -33,10 +33,17 @@ type Issue struct {
 // DefaultIssueLimit. The response is decoded tolerantly: a bare JSON array
 // or an envelope with an "issues" field ({"issues": [...], "total": N}).
 func (c *Client) ListIssues(ctx context.Context, limit int) ([]Issue, error) {
+	return c.listIssues(ctx, limit, "")
+}
+
+func (c *Client) listIssues(ctx context.Context, limit int, extra string) ([]Issue, error) {
 	if limit <= 0 {
 		limit = DefaultIssueLimit
 	}
 	path := "/api/issues?limit=" + strconv.Itoa(limit)
+	if extra != "" {
+		path += "&" + extra
+	}
 	if c.WorkspaceID != "" {
 		path += "&workspace_id=" + url.QueryEscape(c.WorkspaceID)
 	}

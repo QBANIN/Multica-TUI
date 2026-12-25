@@ -346,7 +346,7 @@ func drainB(b *testing.B, m Model, cmd tea.Cmd) Model {
 // rows through loom, not the empty-list fallback.
 func BenchmarkLoomWSBodyNoChange(b *testing.B) {
 	a, ar, sq, mem, rn, rm, cs, cm, send := wsFakes()
-	m := NewModelWithWorkspace(fakeFetch(sampleIssues(), nil), nil, nil, nil, nil, nil, a, ar, sq, mem, rn, rm, cs, cm, send, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, "https://api.multica.ai")
+	m := NewModelWithWorkspace(fakeFetch(sampleIssues(), nil), nil, nil, nil, nil, nil, a, ar, sq, mem, rn, rm, cs, cm, send, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, "https://api.multica.ai")
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m2, cmd := m.Update(makeKeyMsg("6"))
 	m = drainB(b, m2.(Model), cmd)

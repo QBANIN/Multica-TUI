@@ -206,9 +206,13 @@ type Model struct {
 	wsProjectsFn    ProjectsFunc
 	wsRuntimesFn    RuntimesFunc
 	wsAutopilotsFn  AutopilotsFunc
+	wsMyIssuesFn    MyIssuesFunc
+	wsInboxFn       InboxFunc
 	wsProjects      []api.Project
 	wsRuntimes      []api.Runtime
 	wsAutopilots    []api.Autopilot
+	wsMyIssues      []api.Issue
+	wsInbox         []api.InboxItem
 	wsCreateAgentFn CreateAgentFunc
 	wsUpdateAgentFn UpdateAgentFunc
 	wsDeleteAgentFn DeleteAgentFunc

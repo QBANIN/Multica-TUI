@@ -26,6 +26,8 @@ type RunsFunc func(ctx context.Context) ([]api.Run, error)
 type ProjectsFunc func(ctx context.Context) ([]api.Project, error)
 type RuntimesFunc func(ctx context.Context) ([]api.Runtime, error)
 type AutopilotsFunc func(ctx context.Context) ([]api.Autopilot, error)
+type MyIssuesFunc func(ctx context.Context) ([]api.Issue, error)
+type InboxFunc func(ctx context.Context) ([]api.InboxItem, error)
 type CreateAgentFunc func(ctx context.Context, name, runtimeID string) (api.Agent, error)
 type UpdateAgentFunc func(ctx context.Context, id, name string) (api.Agent, error)
 type DeleteAgentFunc func(ctx context.Context, id string) error
@@ -65,6 +67,8 @@ type wsLoadedMsg struct {
 	projects   []api.Project
 	runtimes   []api.Runtime
 	autopilots []api.Autopilot
+	myIssues   []api.Issue
+	inbox      []api.InboxItem
 	err        error
 }
 
@@ -86,7 +90,7 @@ type wsChatSentMsg struct{ err error }
 
 func isWorkspaceScreen(id ScreenID) bool {
 	switch id {
-	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenRuntimes, ScreenAutopilots:
+	case ScreenMyIssues, ScreenInbox, ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenRuntimes, ScreenAutopilots:
 		return true
 	}
 	return false
@@ -94,6 +98,10 @@ func isWorkspaceScreen(id ScreenID) bool {
 
 func wsScreenName(id ScreenID) string {
 	switch id {
+	case ScreenMyIssues:
+		return "my issues"
+	case ScreenInbox:
+		return "inbox"
 	case ScreenAgents:
 		return "agents"
 	case ScreenSquads:
@@ -113,7 +121,7 @@ func wsScreenName(id ScreenID) string {
 }
 
 // NewModelWithWorkspace is NewModelWithWrite plus the M6 fetch funcs.
-func NewModelWithWorkspace(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, update UpdateIssueFunc, assignees AssigneesFunc, agents AgentsFunc, agentRuns AgentRunsFunc, squads SquadsFunc, members SquadMembersFunc, runs RunsFunc, runMsgs RunMessagesFunc, sessions ChatSessionsFunc, messages ChatMessagesFunc, send SendChatFunc, projects ProjectsFunc, runtimes RuntimesFunc, autopilots AutopilotsFunc, createAgent CreateAgentFunc, updateAgent UpdateAgentFunc, deleteAgent DeleteAgentFunc, createSquad CreateSquadFunc, updateSquad UpdateSquadFunc, deleteSquad DeleteSquadFunc, createAuto CreateAutopilotFunc, updateAuto UpdateAutopilotFunc, deleteAuto DeleteAutopilotFunc, host string) Model {
+func NewModelWithWorkspace(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, update UpdateIssueFunc, assignees AssigneesFunc, agents AgentsFunc, agentRuns AgentRunsFunc, squads SquadsFunc, members SquadMembersFunc, runs RunsFunc, runMsgs RunMessagesFunc, sessions ChatSessionsFunc, messages ChatMessagesFunc, send SendChatFunc, projects ProjectsFunc, runtimes RuntimesFunc, autopilots AutopilotsFunc, createAgent CreateAgentFunc, updateAgent UpdateAgentFunc, deleteAgent DeleteAgentFunc, createSquad CreateSquadFunc, updateSquad UpdateSquadFunc, deleteSquad DeleteSquadFunc, createAuto CreateAutopilotFunc, updateAuto UpdateAutopilotFunc, deleteAuto DeleteAutopilotFunc, myIssues MyIssuesFunc, inbox InboxFunc, host string) Model {
 	st, dumb := defaultStyles()
 	m := newModelWithWrite(fetch, detail, post, create, update, assignees, host, st, dumb)
 	m.wsAgentsFn, m.wsAgentRunsFn, m.wsSquadsFn, m.wsMembersFn, m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = agents, agentRuns, squads, members, runs, runMsgs, sessions, messages, send
@@ -121,6 +129,7 @@ func NewModelWithWorkspace(fetch FetchFunc, detail DetailFetchFunc, post PostCom
 	m.wsCreateAgentFn, m.wsUpdateAgentFn, m.wsDeleteAgentFn = createAgent, updateAgent, deleteAgent
 	m.wsCreateSquadFn, m.wsUpdateSquadFn, m.wsDeleteSquadFn = createSquad, updateSquad, deleteSquad
 	m.wsCreateAutoFn, m.wsUpdateAutoFn, m.wsDeleteAutoFn = createAuto, updateAuto, deleteAuto
+	m.wsMyIssuesFn, m.wsInboxFn = myIssues, inbox
 	return m
 }
 
@@ -153,6 +162,10 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 			msg.runtimes, msg.err = callRuntimes(m.wsRuntimesFn)
 		case ScreenAutopilots:
 			msg.autopilots, msg.err = callAutopilots(m.wsAutopilotsFn)
+		case ScreenMyIssues:
+			msg.myIssues, msg.err = callMyIssues(m.wsMyIssuesFn)
+		case ScreenInbox:
+			msg.inbox, msg.err = callInbox(m.wsInboxFn)
 		}
 		return msg
 	}
@@ -191,6 +204,18 @@ func callRuntimes(f RuntimesFunc) ([]api.Runtime, error) {
 func callAutopilots(f AutopilotsFunc) ([]api.Autopilot, error) {
 	if f == nil {
 		return nil, fmt.Errorf("no autopilots function")
+	}
+	return f(context.Background())
+}
+func callMyIssues(f MyIssuesFunc) ([]api.Issue, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no my-issues function")
+	}
+	return f(context.Background())
+}
+func callInbox(f InboxFunc) ([]api.InboxItem, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no inbox function")
 	}
 	return f(context.Background())
 }
@@ -235,6 +260,10 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		m.wsRuntimes = msg.runtimes
 	case ScreenAutopilots:
 		m.wsAutopilots = msg.autopilots
+	case ScreenMyIssues:
+		m.wsMyIssues = msg.myIssues
+	case ScreenInbox:
+		m.wsInbox = msg.inbox
 	}
 	m.wsErr = nil
 	if first {
@@ -515,6 +544,38 @@ func (m Model) wsFilteredAutopilots() []api.Autopilot {
 	}
 	return out
 }
+func (m Model) wsFilteredMyIssues() []api.Issue {
+	var out []api.Issue
+	for _, iss := range m.wsMyIssues {
+		if m.wsSearch != "" {
+			q := strings.ToLower(m.wsSearch)
+			if !strings.Contains(strings.ToLower(iss.Title), q) && !strings.Contains(strings.ToLower(iss.Identifier), q) && !strings.Contains(strings.ToLower(iss.Status), q) {
+				continue
+			}
+		}
+		out = append(out, iss)
+	}
+	return out
+}
+
+func (m Model) wsFilteredInbox() []api.InboxItem {
+	var out []api.InboxItem
+	for _, it := range m.wsInbox {
+		if m.wsSearch != "" {
+			q := strings.ToLower(m.wsSearch)
+			body := ""
+			if it.Body != nil {
+				body = *it.Body
+			}
+			if !strings.Contains(strings.ToLower(it.Title), q) && !strings.Contains(strings.ToLower(body), q) && !strings.Contains(strings.ToLower(it.Type), q) {
+				continue
+			}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
 func (m Model) wsListCount() int {
 	switch m.currentScreen {
 	case ScreenAgents:
@@ -531,6 +592,10 @@ func (m Model) wsListCount() int {
 		return len(m.wsFilteredAutopilots())
 	case ScreenChat:
 		return len(m.wsFilteredSessions())
+	case ScreenMyIssues:
+		return len(m.wsFilteredMyIssues())
+	case ScreenInbox:
+		return len(m.wsFilteredInbox())
 	}
 	return 0
 }
@@ -929,6 +994,14 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 			if f := m.wsFilteredRuns(); len(f) > 0 && m.wsCursor < len(f) {
 				return m.wsOpenRun(f[m.wsCursor].ID)
 			}
+		case ScreenMyIssues:
+			if f := m.wsFilteredMyIssues(); len(f) > 0 && m.wsCursor < len(f) {
+				return m.openDetail(f[m.wsCursor])
+			}
+		case ScreenInbox:
+			if f := m.wsFilteredInbox(); len(f) > 0 && m.wsCursor < len(f) && f[m.wsCursor].IssueID != nil {
+				return m.openDetail(api.Issue{ID: *f[m.wsCursor].IssueID})
+			}
 		case ScreenChat:
 			if f := m.wsFilteredSessions(); len(f) > 0 && m.wsCursor < len(f) {
 				m.wsWasAtBottom = true
@@ -985,6 +1058,10 @@ func wsLoadingText(id ScreenID) string {
 		return "Loading runtimes…"
 	case ScreenAutopilots:
 		return "Loading autopilots…"
+	case ScreenMyIssues:
+		return "Loading my issues…"
+	case ScreenInbox:
+		return "Loading inbox…"
 	}
 	return "Loading…"
 }
@@ -1005,6 +1082,10 @@ func wsEmptyText(id ScreenID) string {
 		return "No runtimes yet."
 	case ScreenAutopilots:
 		return "No autopilots yet."
+	case ScreenMyIssues:
+		return "No issues assigned to you."
+	case ScreenInbox:
+		return "Inbox is empty."
 	}
 	return "Nothing here yet."
 }
@@ -1097,6 +1178,20 @@ func (m Model) wsListLines(width, height int) []string {
 		}
 		if len(rows) == 0 {
 			return []string{"No autopilots match.", "Press c to clear."}
+		}
+	case ScreenMyIssues:
+		for _, iss := range m.wsFilteredMyIssues() {
+			rows = append(rows, wsMyIssueRow(iss, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No issues assigned to you.", "Press c to clear."}
+		}
+	case ScreenInbox:
+		for _, it := range m.wsFilteredInbox() {
+			rows = append(rows, wsInboxRow(it, width))
+		}
+		if len(rows) == 0 {
+			return []string{"Inbox is empty.", "Press c to clear."}
 		}
 	case ScreenChat:
 		if len(m.wsSessions) == 0 {
@@ -1608,7 +1703,7 @@ func (m Model) wsListFooter(width int) string {
 		return "↑/↓ j/k move · Enter open · / search · r refresh · ? help · q"
 	case ScreenRuns:
 		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q"
-	case ScreenChat:
+	case ScreenChat, ScreenMyIssues, ScreenInbox:
 		return "↑/↓ j/k move · Enter open · / search · r refresh · ? help · q"
 	}
 	return placeholderFooterText()
