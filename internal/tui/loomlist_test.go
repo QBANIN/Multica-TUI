@@ -33,8 +33,8 @@ func TestLoomListWidthsDropColumns(t *testing.T) {
 	}{
 		{39, 18, []string{"PRIV-1", "First issue"}, []string{"todo", "high", "user-1"}},
 		{40, 20, []string{"PRIV-1", "First issue"}, []string{"todo", "high", "user-1"}},
-		{80, 24, []string{"PRIV-1", "todo", "high"}, []string{"user-1"}},
-		{120, 35, []string{"PRIV-1", "todo", "high", "user-1", "2026-12-23"}, nil},
+		{80, 24, []string{"PRIV-1", "todo"}, []string{"high", "user-1"}},                // rail takes 4 cols
+		{120, 35, []string{"PRIV-1", "todo", "high"}, []string{"user-1", "2026-12-23"}}, // rail takes 15 cols
 		{200, 50, []string{"PRIV-1", "todo", "high", "user-1", "2026-12-23"}, nil},
 	} {
 		t.Run(strconv.Itoa(tc.width)+"x"+strconv.Itoa(tc.height), func(t *testing.T) {

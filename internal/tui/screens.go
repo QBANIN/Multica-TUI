@@ -5,6 +5,7 @@ package tui
 type ScreenID string
 
 const (
+	ScreenHome        ScreenID = "home"
 	ScreenIssues      ScreenID = "issues"
 	ScreenIssueDetail ScreenID = "issue-detail"
 	ScreenMyIssues    ScreenID = "my-issues"
@@ -31,6 +32,7 @@ type screen struct {
 // M7.1 registers the remaining GUI views as slots; until their milestone
 // lands, a slot renders an explicit "not yet available" state.
 var registry = []screen{
+	{ID: ScreenHome, Title: "Home", Short: "Work"},
 	{ID: ScreenIssues, Title: "Issues", Short: "Issues"},
 	{ID: ScreenIssueDetail, Title: "Issue detail", Short: "Detail"},
 	{ID: ScreenMyIssues, Title: "My issues", Short: "My issues", Milestone: "PRIV-113 (M6)"},
@@ -39,11 +41,43 @@ var registry = []screen{
 	{ID: ScreenAgents, Title: "Agents", Short: "Agents"},
 	{ID: ScreenSquads, Title: "Squads", Short: "Squads"},
 	{ID: ScreenRuns, Title: "Runs", Short: "Runs"},
-	{ID: ScreenProjects, Title: "Projects", Short: "Projects", Milestone: "PRIV-113 (M6)"},
-	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes", Milestone: "PRIV-113 (M6)"},
-	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenProjects, Title: "Projects", Short: "Projects"},
+	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes"},
+	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots"},
 	{ID: ScreenPlan, Title: "New plan", Short: "New plan"},
 	{ID: ScreenConfig, Title: "Config", Short: "Config"},
+}
+
+// railScreens is the spec §2 rail order: digits 1-9 and the rail.
+var railScreens = []ScreenID{
+	ScreenHome, ScreenIssues, ScreenInbox, ScreenChat,
+	ScreenAgents, ScreenSquads, ScreenRuns, ScreenProjects, ScreenConfig,
+}
+
+// railCode is the 2-letter rail icon at 80-119 cols (spec §3).
+func railCode(id ScreenID) string {
+	switch id {
+	case ScreenHome:
+		return "Ho"
+	case ScreenIssues:
+		return "Is"
+	case ScreenInbox:
+		return "In"
+	case ScreenChat:
+		return "Ch"
+	case ScreenAgents:
+		return "Ag"
+	case ScreenSquads:
+		return "Sq"
+	case ScreenRuns:
+		return "Ru"
+	case ScreenProjects:
+		return "Pr"
+	case ScreenConfig:
+		return "Cf"
+	default:
+		return "??"
+	}
 }
 
 // RegisteredScreens returns the registered screens in registration order.

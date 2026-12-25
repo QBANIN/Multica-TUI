@@ -74,6 +74,7 @@ func colorIssuesModel(t *testing.T, width int, term string) Model {
 	m := newModel(fakeFetch(issues, nil), "https://api.multica.ai", newStyles(true), false)
 	m = apply(m, tea.WindowSizeMsg{Width: width, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: issues})
+	m, _ = send(t, m, "2")
 	return m
 }
 
@@ -94,6 +95,7 @@ func sgrBefore(v, sub string) string {
 }
 
 func TestIssuesViewDistinctColors(t *testing.T) {
+	t.Setenv("MULTICATUI_ICONS", "text")
 	v := colorIssuesModel(t, 80, "xterm-256color").View()
 	codes := map[string]bool{}
 	for _, st := range []string{"todo", "in_progress", "in_review", "done", "blocked", "backlog", "cancelled"} {
@@ -126,8 +128,8 @@ func TestIssuesViewDistinctColors(t *testing.T) {
 	if header == "" || footer == "" || header == footer {
 		t.Errorf("header/footer SGR not distinct: header=%q footer=%q", header, footer)
 	}
-	if tab := sgrBefore(lines[1], "Issues"); tab == "" || tab == header || tab == footer {
-		t.Errorf("active tab SGR not distinct: tab=%q header=%q footer=%q", tab, header, footer)
+	if rail := sgrBefore(lines[3], "▸"); rail == "" || rail == header || rail == footer {
+		t.Errorf("active rail SGR not distinct: rail=%q header=%q footer=%q", rail, header, footer)
 	}
 	if !strings.Contains(v, "╭") || !strings.Contains(v, "╮") {
 		t.Errorf("colored view lost Unicode frame: %q", v)

@@ -39,6 +39,7 @@ func composerModel(t *testing.T, upload UploadFunc, post PostCommentFunc) Model 
 	m.upload = upload
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	m, _ = send(t, m, "2")
 	m, _ = send(t, m, "enter")
 	m, _ = send(t, m, "enter") // promote floating detail
 	m = apply(m, detailLoadedMsg{detail: sampleDetail()})

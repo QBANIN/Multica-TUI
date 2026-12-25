@@ -29,6 +29,7 @@ func detailModel(t *testing.T, d Detail, err error) Model {
 	m := newModelWithDetail(fakeFetch(sampleIssues(), nil), func(context.Context, string) (Detail, error) { return d, err }, nil, "https://api.multica.ai", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	m, _ = send(t, m, "2")
 	m, _ = send(t, m, "enter")
 	m, _ = send(t, m, "enter") // promote floating detail to primary view
 	m = apply(m, detailLoadedMsg{detail: d, err: err})
@@ -169,6 +170,7 @@ func TestPostCommentAppendsWithoutRefetch(t *testing.T) {
 	}, "", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	m, _ = send(t, m, "2")
 	m, cmd := send(t, m, "enter")
 	m = apply(m, cmd())
 	m, _ = send(t, m, "enter") // promote
@@ -199,6 +201,7 @@ func TestPostCommentErrorKeepsDraft(t *testing.T) {
 	}, "", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	m, _ = send(t, m, "2")
 	m, cmd := send(t, m, "enter")
 	m = apply(m, cmd())
 	m, _ = send(t, m, "enter") // promote
@@ -231,6 +234,7 @@ func TestDetailBackPreservesListCursor(t *testing.T) {
 	}
 	// Open second issue: cursor preserved on return.
 	m, _ = send(t, m, "j")
+	m, _ = send(t, m, "2")
 	m, cmd := send(t, m, "enter")
 	if cmd == nil || m.detailID != "2" {
 		t.Fatalf("second open wrong id=%q", m.detailID)
@@ -272,6 +276,7 @@ func TestDetailLoading(t *testing.T) {
 	m := newModelWithDetail(fakeFetch(sampleIssues(), nil), nil, nil, "", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	m, _ = send(t, m, "2")
 	m, _ = send(t, m, "enter")
 	if !strings.Contains(m.View(), "Loading issue") {
 		t.Errorf("loading detail view wrong:\n%s", m.View())

@@ -197,3 +197,17 @@ func TestListAssigneesPartialFailure(t *testing.T) {
 		t.Errorf("ListAssignees() = %+v, err %v, want partial + error", got, err)
 	}
 }
+
+func TestDeleteIssue(t *testing.T) {
+	var gotMethod, gotPath string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.EscapedPath()
+		w.WriteHeader(http.StatusNoContent)
+	}, config.Config{Token: "tok"})
+	if err := c.DeleteIssue(context.Background(), "i 1"); err != nil {
+		t.Fatalf("DeleteIssue: %v", err)
+	}
+	if gotMethod != http.MethodDelete || gotPath != "/api/issues/i%201" {
+		t.Errorf("delete = %s %s", gotMethod, gotPath)
+	}
+}

@@ -1,0 +1,24 @@
+multicatui — Home · host: https://api.multica.ai · status: online
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ ▸Ho│ > Home · https://api.multica.ai                                         │
+│  Is│ My issues: 3 · Agents online: 0/0 · Active runs: 0                      │
+│  In│                                                                         │
+│  Ch│ > My issues                                                             │
+│  Ag│ ▌ PRIV-1 First issue [todo]                                             │
+│  Sq│   PRIV-2 Second issue [in_progress]                                     │
+│  Ru│   PRIV-3 Third issue [done]                                             │
+│  Pr│                                                                         │
+│  Cf│ > Agents                                                                │
+│     │                                                                        │
+│     │ Agents: loading…                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit
+
+
+
+
+
+
+
+
+

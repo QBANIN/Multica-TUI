@@ -1,24 +1,24 @@
 multicatui — Chat · host: https://api.multica.ai · status: loading
-Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots│New plan│Config
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ user · 2026-12-23                                                            │
-│ hi there                                                                     │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│  Ho│ user · 2026-12-23                                                       │
+│  Is│ hi there                                                                │
+│  In│                                                                         │
+│ ▸Ch│                                                                         │
+│  Ag│                                                                         │
+│  Sq│                                                                         │
+│  Ru│                                                                         │
+│  Pr│                                                                         │
+│  Cf│                                                                         │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ scroll · c write · r refresh · Esc/b back · ? help · q quit

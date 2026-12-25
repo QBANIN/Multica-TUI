@@ -48,11 +48,9 @@ func TestRootBreakpoints(t *testing.T) {
 			if strings.Contains(plain, "PRIV-1") == false {
 				t.Errorf("%dx%d: first row missing", tc.w, tc.h)
 			}
-			if tc.w < 40 && strings.Contains(lines[1], "│") {
-				t.Errorf("%dx%d: tabbar should be hidden", tc.w, tc.h)
-			}
-			if tc.w >= 40 && !strings.Contains(lines[1], "│") {
-				t.Errorf("%dx%d: tabbar missing", tc.w, tc.h)
+			// PRIV-200: >=80 the rail replaces the tab bar; <40 no rail.
+			if tc.w >= 80 && !strings.Contains(lines[2], "│") {
+				t.Errorf("%dx%d: rail missing", tc.w, tc.h)
 			}
 			// One line per list row: no wrapped title continuation.
 			if strings.Contains(plain, "First i…") || strings.Contains(plain, "issue") && tc.w == 39 {

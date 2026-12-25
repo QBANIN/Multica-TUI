@@ -35,6 +35,7 @@ func loadedModel(t *testing.T, issues []api.Issue, err error) Model {
 	m := newModel(fakeFetch(issues, err), "https://api.multica.ai", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: issues, err: err})
+	m, _ = send(t, m, "2") // Home is initial; helpers work on Issues
 	return m
 }
 
@@ -99,6 +100,7 @@ func send(t *testing.T, m Model, s string) (Model, tea.Cmd) {
 func TestLoadingView(t *testing.T) {
 	m := newModel(fakeFetch(nil, nil), "https://api.multica.ai", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	m, _ = send(t, m, "2")
 	if v := m.View(); !strings.Contains(v, "Loading issues…") {
 		t.Errorf("loading view = %q", v)
 	}
@@ -107,6 +109,7 @@ func TestLoadingView(t *testing.T) {
 func TestDumbLoadingView(t *testing.T) {
 	m := newModel(fakeFetch(nil, nil), "", newStyles(false), true)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	m, _ = send(t, m, "2")
 	if v := m.View(); v != "multicatui — Issues\nLoading…\n? help · q quit" && !strings.Contains(v, "Loading…") {
 		t.Errorf("dumb loading view = %q", v)
 	}
@@ -117,7 +120,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 	v := m.View()
 	for _, want := range []string{
 		"multicatui — Issues · host: https://api.multica.ai · status: online",
-		"PRIV-1", "First issue", "user-1", "high", "todo",
+		"PRIV-1", "First issue", "high", "todo", // rail narrows body: assignee column drops
 		"PRIV-2", "in_progress", "PRIV-3", "done",
 		"↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q",
 		"▌",
@@ -219,7 +222,7 @@ func TestHelpOverlay(t *testing.T) {
 	}
 	lines := m.helpLines()
 	joined := strings.Join(lines, "\n")
-	for _, want := range []string{"CLI commands", "multicatui version", "multicatui help [command]", "multicatui completion <shell>", "Screens", "1 Issues", "10 Runtimes (Tab only)", "12 New plan (Tab only)", "clear filters and search"} {
+	for _, want := range []string{"CLI commands", "multicatui version", "multicatui help [command]", "multicatui completion <shell>", "Screens", "1 Home", "2 Issues", "Runtimes (Tab only)", "New plan (Tab only)", "clear filters and search"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("help overlay missing %q:\n%s", want, joined)
 		}
@@ -328,6 +331,7 @@ func TestRefreshKeepsOldList(t *testing.T) {
 	m := newModel(fetch, "", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	m, _ = send(t, m, "2")
 	m, cmd := send(t, m, "r")
 	if cmd == nil {
 		t.Fatalf("r should trigger fetch cmd")
@@ -412,15 +416,15 @@ func TestMouseWheelAndClick(t *testing.T) {
 }
 
 func TestScreensRegistry(t *testing.T) {
-	if InitialScreen() != ScreenIssues {
+	if InitialScreen() != ScreenHome {
 		t.Fatalf("initial screen = %q", InitialScreen())
 	}
 	got := RegisteredScreens()
-	if len(got) != 13 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail || got[7].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig {
+	if len(got) != 14 || got[0].ID != ScreenHome || got[1].ID != ScreenIssues || got[2].ID != ScreenIssueDetail || got[8].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig {
 		t.Fatalf("registry = %v", got)
 	}
-	for _, s := range got[2 : len(got)-2] { // exclude implemented Plan and Config
-		if s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns {
+	for _, s := range got[3 : len(got)-2] { // exclude implemented Home/Issues/Detail, Plan and Config
+		if s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns || s.ID == ScreenProjects || s.ID == ScreenRuntimes || s.ID == ScreenAutopilots {
 			if s.Milestone != "" {
 				t.Errorf("M6 screen %q should have no milestone", s.ID)
 			}

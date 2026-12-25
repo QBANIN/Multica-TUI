@@ -89,6 +89,11 @@ func (c *Client) GetIssue(ctx context.Context, id string) (Issue, error) {
 	return iss, nil
 }
 
+// DeleteIssue deletes one issue (DELETE /api/issues/{id}).
+func (c *Client) DeleteIssue(ctx context.Context, id string) error {
+	return c.DeleteJSON(ctx, "/api/issues/"+url.PathEscape(id), nil)
+}
+
 // Comment is one comment as returned by the issues comments endpoints.
 type Comment struct {
 	ID          string       `json:"id"`

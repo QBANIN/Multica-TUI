@@ -17,6 +17,7 @@ func planModel(t *testing.T, create CreateIssueFunc, width int, st styles, dumb 
 	m := newModelWithPlan(fakeFetch(sampleIssues(), nil), nil, nil, create, "", st, dumb)
 	m = apply(m, tea.WindowSizeMsg{Width: width, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	m, _ = send(t, m, "2")
 	m, _ = send(t, m, "n")
 	if m.view != viewPlan {
 		t.Fatalf("n did not open plan: view=%v screen=%q", m.view, m.currentScreen)
@@ -228,6 +229,7 @@ func TestPlanHeights15_18_20KeepAllFields(t *testing.T) {
 		m := newModelWithPlan(fakeFetch(sampleIssues(), nil), nil, nil, nil, "", newStyles(false), false)
 		m = apply(m, tea.WindowSizeMsg{Width: 80, Height: h})
 		m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+		m, _ = send(t, m, "2")
 		m, _ = send(t, m, "n")
 		v := m.View()
 		for _, want := range []string{"Title", "Description", "Status", "Priority", "Assignee"} {

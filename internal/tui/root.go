@@ -176,6 +176,13 @@ func bannerRole(banner string) string {
 // rootView renders the whole screen through the one persistent root
 // Surface. Composer/preview paths keep viewBody (textarea is host UI,
 // not a loom window).
+func rootBodyWidth(width, rw int) int {
+	if rw > 0 {
+		return width - 4 - rw - 1
+	}
+	return width - 4
+}
+
 func (m Model) rootView() string {
 	width := m.width
 	if width <= 0 {
@@ -200,9 +207,14 @@ func (m Model) rootView() string {
 		m.view == viewDetail && (m.detailMode == detailComposer || m.detailMode == detailDiscard) && height > 5 {
 		return m.viewBody()
 	}
+	// PRIV-200: left rail replaces the tab bar at >=80 cols.
+	rw := 0
+	if m.view == viewList && m.currentScreen != ScreenIssueDetail && m.overlay != overlayHelp {
+		rw = railWidth(width)
+	}
 	header := stripANSI(m.renderHeader(width))
 	footer := stripANSI(m.renderFooter(width))
-	show := m.showTabBar()
+	show := m.showTabBar() && rw == 0
 	tabs := []loomChromeTab{}
 	if show {
 		for i, s := range m.visibleTabs() {
@@ -249,9 +261,17 @@ func (m Model) rootView() string {
 	} else if m.multiActive() && m.overlay == overlayNone && !m.preview.open &&
 		(m.view == viewList || m.view == viewDetail) {
 		lines = m.multiComposite()
-	} else if body := m.renderBody(max(1, width-4), bodyH); body != "" {
-		for _, l := range strings.Split(body, "\n") {
-			l = truncateCells(stripANSI(l), width-4)
+	} else if body := m.renderBody(max(1, rootBodyWidth(width, rw)), bodyH); body != "" {
+		for ri, l := range strings.Split(body, "\n") {
+			l = truncateCells(stripANSI(l), max(1, rootBodyWidth(width, rw)))
+			if rw > 0 {
+				rail := railLines(m, width)
+				r := " " + strings.Repeat(" ", rw-1) + "│"
+				if ri < len(rail) {
+					r = rail[ri]
+				}
+				l = r + " " + l
+			}
 			if l == "" {
 				// Keep empty separator lines: dropping them shifts
 				// later rows up while RowRectAt counts original offsets.
@@ -260,6 +280,10 @@ func (m Model) rootView() string {
 			}
 			lines = append(lines, singleLine(sanitizeLine(l), lineRole(l)))
 		}
+	}
+	// PRIV-200 §4: do not pad content with trailing empty rows.
+	for len(lines) > 0 && len(lines[len(lines)-1].Segs) == 1 && lines[len(lines)-1].Segs[0].Text == "" {
+		lines = lines[:len(lines)-1]
 	}
 	if extra := m.multiFooter(); extra != "" {
 		footer += extra

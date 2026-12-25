@@ -1,5 +1,5 @@
 multicatui — Issues · host: https://api…
-Issues│Detail│My issues│Inbox│Chat
+Work│Issues│Detail│My issues│Inbox│Chat
 ╭──────────────────────────────────────╮
 │ Help                                 │
 │                                      │

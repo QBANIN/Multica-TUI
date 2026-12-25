@@ -1,24 +1,24 @@
 multicatui — Chat · host: https://api.multica.ai · status: loading
-Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots│New plan│Config
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ > CHAT · 2                                                                   │
-│ ▌  Run chat                                                                  │
-│   Plain chat                                                                 │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│  Ho│ > CHAT · 2                                                              │
+│  Is│ ▌  Run chat                                                             │
+│  In│   Plain chat                                                            │
+│ ▸Ch│                                                                         │
+│  Ag│                                                                         │
+│  Sq│                                                                         │
+│  Ru│                                                                         │
+│  Pr│                                                                         │
+│  Cf│                                                                         │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ j/k move · Enter open · / search · r refresh · ? help · q

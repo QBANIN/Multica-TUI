@@ -30,7 +30,7 @@ func TestLoomWSBreakpoints(t *testing.T) {
 		{80, []string{"Alpha", "online"}, []string{"claude"}},
 		{120, []string{"Alpha", "online"}, []string{"claude"}},
 	} {
-		v := wsViewAt(t, wsGo(t, wsModel(t, tc.width), "6"), tc.width, 24)
+		v := wsViewAt(t, wsGo(t, wsModel(t, tc.width), "5"), tc.width, 24)
 		for _, w := range tc.want {
 			if !strings.Contains(v, w) {
 				t.Errorf("%d: missing %q\n%s", tc.width, w, v)
@@ -46,7 +46,7 @@ func TestLoomWSBreakpoints(t *testing.T) {
 
 func TestLoomWSMouse(t *testing.T) {
 	m := wsModel(t, 120)
-	m = wsGo(t, m, "6") // Agents
+	m = wsGo(t, m, "5") // Agents
 	if m.currentScreen != ScreenAgents {
 		t.Fatalf("screen=%q", m.currentScreen)
 	}
@@ -119,7 +119,7 @@ func TestWheelMovesThree(t *testing.T) {
 		t.Fatalf("Issues wheel down cursor=%d, want 3", m2.cursor)
 	}
 	// Workspace wheel: 2 agents, cursor clamps at last row.
-	w := wsGo(t, wsModel(t, 120), "6")
+	w := wsGo(t, wsModel(t, 120), "5")
 	w2 := apply(w, tea.MouseMsg{Button: tea.MouseButtonWheelDown})
 	if w2.wsCursor != 1 {
 		t.Fatalf("Agents wheel down wsCursor=%d, want 1 (clamped)", w2.wsCursor)
@@ -160,6 +160,7 @@ func TestDetailRailAt120(t *testing.T) {
 	}, nil, "https://api.multica.ai", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 35})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	m, _ = send(t, m, "2")
 	// Open detail via Enter on first row.
 	m2, _ := send(t, m, "enter")
 	m2, _ = send(t, m2, "enter") // promote floating detail to primary view
@@ -171,7 +172,7 @@ func TestDetailRailAt120(t *testing.T) {
 }
 
 func TestChatTwoColumnsOnlyAt120(t *testing.T) {
-	m := wsGo(t, wsModel(t, 119), "5") // Chat
+	m := wsGo(t, wsModel(t, 119), "4") // Chat
 	if m.currentScreen != ScreenChat {
 		t.Fatalf("screen=%q", m.currentScreen)
 	}
@@ -189,7 +190,7 @@ func TestChatTwoColumnsOnlyAt120(t *testing.T) {
 // PRIV-142: one persistent surface per workspace list; a no-change View
 // issues no Patch, a wsCursor move patches once.
 func TestLoomWSPersistentSurface(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "6") // Agents
+	m := wsGo(t, wsModel(t, 120), "5") // Agents
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 35})
 	v := m.View()
 	ls := m.loomWS[ScreenAgents]
@@ -213,18 +214,18 @@ func TestLoomWSPersistentSurface(t *testing.T) {
 // PRIV-142: distinct screens get distinct surfaces; switching back reuses
 // the first one without re-patching an unchanged window.
 func TestLoomWSPerScreenSurfaces(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "6") // Agents
+	m := wsGo(t, wsModel(t, 120), "5") // Agents
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 35})
 	_ = m.View()
 	ag := m.loomWS[ScreenAgents]
-	m = wsGo(t, m, "7") // Squads
+	m = wsGo(t, m, "6") // Squads
 	_ = m.View()
 	sq := m.loomWS[ScreenSquads]
 	if ag == nil || sq == nil || ag == sq {
 		t.Fatalf("surfaces not per-screen: agents=%p squads=%p", ag, sq)
 	}
 	ver := ag.surf.Version()
-	m = wsGo(t, m, "6")
+	m = wsGo(t, m, "5")
 	_ = m.View()
 	if m.loomWS[ScreenAgents] != ag || ag.surf.Version() != ver {
 		t.Errorf("returning to Agents: surface=%p version %d, want %p/%d", m.loomWS[ScreenAgents], ag.surf.Version(), ag, ver)
@@ -233,7 +234,7 @@ func TestLoomWSPerScreenSurfaces(t *testing.T) {
 
 func TestLoomWSNoColorView(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
-	m := wsGo(t, wsModel(t, 80), "6")
+	m := wsGo(t, wsModel(t, 80), "5")
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	_ = m.View()
 	if rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") {
@@ -250,7 +251,7 @@ func TestLoomWSGolden(t *testing.T) {
 		{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m := wsGo(t, wsModel(t, tc.width), "6") // Agents
+			m := wsGo(t, wsModel(t, tc.width), "5") // Agents
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
 			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/agents-list-" + tc.name + ".txt"
@@ -280,7 +281,7 @@ func TestLoomWSGoldenSquads(t *testing.T) {
 		{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m := wsGo(t, wsModel(t, tc.width), "7") // Squads
+			m := wsGo(t, wsModel(t, tc.width), "6") // Squads
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
 			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/squads-list-" + tc.name + ".txt"
@@ -303,7 +304,7 @@ func TestLoomWSGoldenSquads(t *testing.T) {
 
 func TestLoomWSResize80To40(t *testing.T) {
 	t.Setenv("MULTICATUI_ICONS", "unicode")
-	m := wsGo(t, wsModel(t, 120), "6") // Agents
+	m := wsGo(t, wsModel(t, 120), "5") // Agents
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	_ = m.View()
 	v := m.View()
@@ -371,7 +372,7 @@ func TestLoomWSBand72(t *testing.T) {
 		{71, []string{"Alpha", "…"}, []string{"[online]"}},
 		{72, []string{"Alpha", "online"}, []string{"…"}},
 	} {
-		v := wsViewAt(t, wsGo(t, wsModel(t, tc.width), "6"), tc.width, 24)
+		v := wsViewAt(t, wsGo(t, wsModel(t, tc.width), "5"), tc.width, 24)
 		for _, w := range tc.want {
 			if !strings.Contains(v, w) {
 				t.Errorf("%d: missing %q\n%s", tc.width, w, v)
@@ -386,7 +387,7 @@ func TestLoomWSBand72(t *testing.T) {
 }
 
 func TestLoomWSWindowFocusHitAndOverlay(t *testing.T) {
-	m := wsGo(t, wsModel(t, 80), "6") // Agents
+	m := wsGo(t, wsModel(t, 80), "5") // Agents
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	_ = m.View()
 	if m.windows == nil || m.windows.band != "medium" {
@@ -426,7 +427,7 @@ func TestLoomWSWindowFocusHitAndOverlay(t *testing.T) {
 }
 
 func TestLoomWSResizeClamps(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "6") // 2 agents
+	m := wsGo(t, wsModel(t, 120), "5") // 2 agents
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 35})
 	_ = m.View()
 	m.wsCursor, m.wsOffset = 5, 5
@@ -442,15 +443,18 @@ func TestLoomWSResizeClamps(t *testing.T) {
 func TestLoomWSGoldenRunsChat(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	for _, tc := range []struct{ name, key string }{
-		{"runs-list", "8"}, {"chat-list", "5"},
+		{"runs-list", "7"}, {"chat-list", "4"},
 	} {
 		for _, size := range []struct {
 			name          string
 			width, height int
 		}{
-			{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35},
+			{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35}, {"80x24-dumb", 80, 24},
 		} {
 			t.Run(tc.name+"/"+size.name, func(t *testing.T) {
+				if strings.HasSuffix(size.name, "-dumb") {
+					t.Setenv("TERM", "dumb")
+				}
 				m := wsGo(t, wsModel(t, size.width), tc.key)
 				m = apply(m, tea.WindowSizeMsg{Width: size.width, Height: size.height})
 				got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
@@ -476,7 +480,7 @@ func TestLoomWSGoldenRunsChat(t *testing.T) {
 func TestLoomWSDumbTermUnicode(t *testing.T) {
 	t.Setenv("TERM", "dumb")
 	t.Setenv("NO_COLOR", "")
-	m := wsGo(t, wsModel(t, 80), "6") // Agents
+	m := wsGo(t, wsModel(t, 80), "5") // Agents
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	_ = m.View()
 	rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H")

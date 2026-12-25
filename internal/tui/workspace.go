@@ -157,6 +157,9 @@ func (m Model) wsEnterScreen() (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.wsLoading, m.wsRefreshing, m.wsListScreen = true, false, m.currentScreen
+	if m.currentScreen == ScreenRuns {
+		return m, tea.Batch(m.wsListCmd(m.currentScreen), tea.Tick(5*time.Second, func(time.Time) tea.Msg { return runsTickMsg{} }))
+	}
 	return m, m.wsListCmd(m.currentScreen)
 }
 
@@ -620,6 +623,9 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 		m.wsMode, m.wsTab, m.wsScroll = wsList, 0, 0
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
 		m.wsDetailErr = nil
+		if m.currentScreen == ScreenRuns {
+			return m, tea.Tick(5*time.Second, func(time.Time) tea.Msg { return runsTickMsg{} })
+		}
 		return m, nil
 	case wsChatHistory:
 		m.wsMode = wsList
@@ -1000,7 +1006,11 @@ func (m Model) wsListLines(width, height int) []string {
 }
 
 func (m Model) wsAgentRow(a api.Agent, width int) string {
-	line := a.Name
+	glyph := "○"
+	if a.RuntimeAvailability == "online" {
+		glyph = "●"
+	}
+	line := glyph + " " + a.Name
 	if line == "" {
 		line = a.ID
 	}
@@ -1019,6 +1029,9 @@ func (m Model) wsAgentRow(a api.Agent, width int) string {
 	}
 	if act := m.wsLastActivity(a.ID); act != "" {
 		line += " · " + act
+	}
+	if n := m.wsActiveRunsForAgent(a.ID); n > 0 {
+		line += fmt.Sprintf(" · %d active runs", n)
 	}
 	return truncateRunes(line, width-2)
 }
@@ -1068,7 +1081,16 @@ func (m Model) wsRunRow(r api.Run, width int) string {
 	if issue == "" {
 		issue = r.IssueID
 	}
-	line := r.ID
+	glyph := "●"
+	switch r.Status {
+	case "running", "queued":
+		glyph = "▶"
+	case "failed":
+		glyph = "✗"
+	case "completed", "done":
+		glyph = "✓"
+	}
+	line := glyph + " " + r.ID
 	if issue != "" {
 		line += " · " + issue
 	}

@@ -1,35 +1,35 @@
 multicatui — Chat · host: https://api.multica.ai · status: loading
- My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots │ New plan │ Config
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ > CHAT · 2                                                                                                           │
-│ ▌  Run chat                                                                                               2026-12-23 │
-│   Plain chat                                                                                              2026-12-23 │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
+│   Home│ > CHAT · 2                                                                                                   │
+│   Issues│ ▌  Run chat                                                                                                │
+│   Inbox│   Plain chat                                                                                                │
+│ ▸ Chat│                                                                                                              │
+│   Agents│                                                                                                            │
+│   Squads│                                                                                                            │
+│   Runs│                                                                                                              │
+│   Projects│                                                                                                          │
+│   Config│                                                                                                            │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ j/k move · Enter open · / search · r refresh · ? help · q
