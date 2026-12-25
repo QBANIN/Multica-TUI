@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/charmbracelet/x/ansi"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
 	"tuios.dev/swatch"
@@ -221,7 +223,6 @@ var (
 func loomPalette() *loom.Palette {
 	return loomPaletteFor(depthFor(os.LookupEnv), monoFor(os.LookupEnv))
 }
-
 func loomPaletteFor(depth loom.Depth, mono bool) *loom.Palette {
 	if mono {
 		// All roles nil: no colour is emitted and grounded()==false,
@@ -241,10 +242,39 @@ func loomPaletteFor(depth loom.Depth, mono bool) *loom.Palette {
 			}
 		}
 		if ok {
-			return loom.NewPalette(depth, loomRoles(p))
+			roles := loomRoles(p)
+			// Status roles distinct from info/warning on a theme too.
+			roles["busy"] = p.Accent
+			roles["attention"] = p.Warning
+			return loom.NewPalette(depth, roles)
 		}
 	}
-	return loom.DefaultPalette(depth)
+	return defaultPalette(depth)
+}
+
+// defaultPalette is loom.DefaultPalette with busy/attention pulled apart
+// from info/warning, so in_progress (busy) and in_review (attention)
+// read differently from todo (info) and backlog/high (warning).
+func defaultPalette(depth loom.Depth) *loom.Palette {
+	base := loom.DefaultPalette(depth)
+	roles := make(map[string]color.Color, len(tml.Roles())+2)
+	for _, name := range tml.Roles() {
+		roles[name] = base.Color(name)
+	}
+	roles["busy"] = depthColor(depth, color.RGBA{0x00, 0xC8, 0xC8, 255}, 37, 6)
+	roles["attention"] = depthColor(depth, color.RGBA{0xFF, 0xD7, 0x00, 255}, 11, 3)
+	return loom.NewPalette(depth, roles)
+}
+
+func depthColor(depth loom.Depth, rgb color.RGBA, indexed uint8, basic int) color.Color {
+	switch depth {
+	case loom.TrueColor:
+		return rgb
+	case loom.Color256:
+		return ansi.IndexedColor(indexed)
+	default: // Color16 (mono wins)
+		return ansi.BasicColor(basic)
+	}
 }
 
 func loomRoles(p swatch.Palette) map[string]color.Color {

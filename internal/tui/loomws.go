@@ -71,17 +71,17 @@ func agentLoomRow(m Model, a api.Agent, width int) loomRow {
 	if name == "" {
 		name = a.ID
 	}
-	cells := []loomCell{{text: name, fill: true}}
+	cells := []loomCell{{text: name, role: "fg", fill: true}}
 	if width < 72 { // narrow: name + status glyph only
-		return loomRow{cells: append(cells, loomCell{text: statusGlyph(a.StatusText()), role: "info"})}
+		return loomRow{cells: append(cells, loomCell{text: statusGlyph(a.StatusText()), role: wsStatusRole(a.StatusText())})}
 	}
 	if a.Description != "" {
-		cells = append(cells, loomCell{text: a.Description})
+		cells = append(cells, loomCell{text: a.Description, role: "dim"})
 	}
-	cells = append(cells, loomCell{text: "[" + a.StatusText() + "]", role: "info"})
+	cells = append(cells, loomCell{text: "[" + a.StatusText() + "]", role: wsStatusRole(a.StatusText())})
 	if width >= 120 { // wide: + last activity
 		if act := m.wsLastActivity(a.ID); act != "" {
-			cells = append(cells, loomCell{text: act, role: "dim"})
+			cells = append(cells, loomCell{text: act, role: "mute"})
 		}
 	}
 	return loomRow{cells: cells}
@@ -92,20 +92,20 @@ func squadLoomRow(m Model, s api.Squad, width int) loomRow {
 	if name == "" {
 		name = s.ID
 	}
-	cells := []loomCell{{text: name, fill: true}}
+	cells := []loomCell{{text: name, role: "fg", fill: true}}
 	if width < 72 { // narrow: name + active-run glyph only
-		glyph := "○"
+		glyph, role := "○", "mute"
 		if m.wsActiveRunsForSquad(s.ID) > 0 {
-			glyph = "●"
+			glyph, role = "●", "success"
 		}
-		return loomRow{cells: append(cells, loomCell{text: glyph, role: "info"})}
+		return loomRow{cells: append(cells, loomCell{text: glyph, role: role})}
 	}
 	if s.Description != "" {
-		cells = append(cells, loomCell{text: s.Description})
+		cells = append(cells, loomCell{text: s.Description, role: "dim"})
 	}
 	cells = append(cells, loomCell{text: fmt.Sprintf("%d members", s.MemberCount), role: "info"})
 	if width >= 120 && s.UpdatedAt != "" { // wide: + updated
-		cells = append(cells, loomCell{text: formatUpdated(s.UpdatedAt), role: "dim"})
+		cells = append(cells, loomCell{text: formatUpdated(s.UpdatedAt), role: "mute"})
 	}
 	return loomRow{cells: cells}
 }
@@ -113,16 +113,16 @@ func squadLoomRow(m Model, s api.Squad, width int) loomRow {
 func runLoomRow(r api.Run, width int) loomRow {
 	cells := []loomCell{{text: r.ID, role: "accent"}}
 	if width < 72 { // narrow: id + status only
-		return loomRow{cells: append(cells, loomCell{text: "[" + r.Status + "]", role: "info"})}
+		return loomRow{cells: append(cells, loomCell{text: "[" + r.Status + "]", role: wsStatusRole(r.Status)})}
 	}
 	if r.AgentID != "" {
-		cells = append(cells, loomCell{text: r.AgentID, fill: true})
+		cells = append(cells, loomCell{text: r.AgentID, role: "fg", fill: true})
 	} else {
 		cells = append(cells, loomCell{fill: true})
 	}
-	cells = append(cells, loomCell{text: "[" + r.Status + "]", role: "info"})
+	cells = append(cells, loomCell{text: "[" + r.Status + "]", role: wsStatusRole(r.Status)})
 	if d := runDuration(r); d != "" {
-		cells = append(cells, loomCell{text: d, role: "dim"})
+		cells = append(cells, loomCell{text: d, role: "mute"})
 	}
 	if width < 120 {
 		return loomRow{cells: cells}
@@ -145,19 +145,19 @@ func sessionLoomRow(s api.ChatSession, width int) loomRow {
 	if title == "" {
 		title = s.ID
 	}
-	cells := []loomCell{{text: title, fill: true}}
+	cells := []loomCell{{text: title, role: "fg", fill: true}}
 	if width < 72 { // narrow: title only
 		return loomRow{cells: cells}
 	}
 	if s.Status != "" {
-		cells = append(cells, loomCell{text: s.Status, role: "info"})
+		cells = append(cells, loomCell{text: s.Status, role: wsStatusRole(s.Status)})
 	}
 	if width >= 120 { // wide: + unread / updated
 		if s.HasUnread {
 			cells = append(cells, loomCell{text: fmt.Sprintf("%d unread", s.UnreadCount), role: "warning"})
 		}
 		if s.UpdatedAt != "" {
-			cells = append(cells, loomCell{text: formatUpdated(s.UpdatedAt), role: "dim"})
+			cells = append(cells, loomCell{text: formatUpdated(s.UpdatedAt), role: "mute"})
 		}
 	}
 	return loomRow{cells: cells}
