@@ -248,6 +248,31 @@ type Model struct {
 	wsComposer      textarea.Model
 	wsSending       bool
 	wsSendErr       error
+	// Projects (PRIV-214, projects.go).
+	projListFn      ProjectsFunc
+	projGetFn       ProjectFunc
+	projCreateFn    CreateProjectFunc
+	projUpdateFn    UpdateProjectFunc
+	projDeleteFn    DeleteProjectFunc
+	projArchiveFn   ArchiveProjectFunc
+	projRestoreFn   RestoreProjectFunc
+	projIssuesFn    ProjectIssuesFunc
+	projSetIssueFn  SetIssueProjectFunc
+	wsProjects      []api.Project
+	wsProject       api.Project
+	wsProjectIssues []api.Issue
+	projFormEdit    bool
+	projFormID      string
+	projTitle       textarea.Model
+	projDesc        textarea.Model
+	projFormFocus   int // 0 title, 1 description
+	projStatus      string
+	projPriority    string
+	projFormErr     error
+	projSaving      bool
+	projConfirm     string // delete, archive, restore
+	projAddIssues   []api.Issue
+	projAddLoading  bool
 	wsNotice        string
 	wsAtBottom      bool
 	wsWasAtBottom   bool
@@ -445,6 +470,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginVerified(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
+	case projLoadedMsg:
+		return m.applyProjLoaded(msg)
+	case projDetailMsg:
+		return m.applyProjDetailMsg(msg)
+	case projActionMsg:
+		return m.applyProjAction(msg)
+	case projIssuesMsg:
+		m.projAddLoading = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.projAddIssues = msg.issues
+		}
+		return m, nil
 	case wsDetailLoadedMsg:
 		return m.applyWSDetail(msg)
 	case wsChatSentMsg:

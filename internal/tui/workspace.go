@@ -47,6 +47,7 @@ type wsLoadedMsg struct {
 	squads   []api.Squad
 	runs     []api.Run
 	sessions []api.ChatSession
+	projects []api.Project
 	err      error
 }
 
@@ -68,7 +69,7 @@ type wsChatSentMsg struct{ err error }
 
 func isWorkspaceScreen(id ScreenID) bool {
 	switch id {
-	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat:
+	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects:
 		return true
 	}
 	return false
@@ -84,6 +85,8 @@ func wsScreenName(id ScreenID) string {
 		return "runs"
 	case ScreenChat:
 		return "chat"
+	case ScreenProjects:
+		return "projects"
 	}
 	return string(id)
 }
@@ -119,6 +122,8 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 			msg.runs, msg.err = callRuns(runs)
 		case ScreenChat:
 			msg.sessions, msg.err = callSessions(sessions)
+		case ScreenProjects:
+			msg.projects, msg.err = callProjects(m.projListFn)
 		}
 		return msg
 	}
@@ -142,6 +147,13 @@ func callRuns(f RunsFunc) ([]api.Run, error) {
 	}
 	return f(context.Background())
 }
+func callProjects(f ProjectsFunc) ([]api.Project, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no projects function")
+	}
+	return f(context.Background())
+}
+
 func callSessions(f ChatSessionsFunc) ([]api.ChatSession, error) {
 	if f == nil {
 		return nil, fmt.Errorf("no chat sessions function")
@@ -181,6 +193,8 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		m.wsRuns = msg.runs
 	case ScreenChat:
 		m.wsSessions = msg.sessions
+	case ScreenProjects:
+		m.wsProjects = msg.projects
 	}
 	m.wsErr = nil
 	if first {
@@ -194,6 +208,9 @@ func (m Model) wsRefresh() (Model, tea.Cmd) {
 		return m, nil
 	}
 	switch m.wsMode {
+	case wsProjectDetail:
+		m.wsDetailLoading, m.wsNotice = true, ""
+		return m.projOpen(m.wsDetailID)
 	case wsAgentDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
 		tab := m.wsTab
@@ -445,6 +462,8 @@ func (m Model) wsListCount() int {
 		return len(m.wsFilteredRuns())
 	case ScreenChat:
 		return len(m.wsFilteredSessions())
+	case ScreenProjects:
+		return len(m.wsFilteredProjects())
 	}
 	return 0
 }
@@ -613,12 +632,18 @@ func (m Model) wsFilterValues() []string {
 		return append([]string{""}, vals...)
 	case ScreenRuns:
 		return append([]string{""}, api.RunStatuses...)
+	case ScreenProjects:
+		return append([]string{""}, api.ProjectStatuses...)
 	}
 	return []string{""}
 }
 
 func (m Model) wsBack() (Model, tea.Cmd) {
 	switch m.wsMode {
+	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue:
+		m.wsMode, m.wsDetailErr = wsList, nil
+		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
+		return m, nil
 	case wsAgentDetail, wsSquadDetail, wsRunDetail:
 		m.wsMode, m.wsTab, m.wsScroll = wsList, 0, 0
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
@@ -699,6 +724,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.wsComposer.Focus()
 		}
 		return m, nil
+	}
+	if m.currentScreen == ScreenProjects {
+		if m2, cmd, ok := m.handleProjectKey(msg); ok {
+			return m2, cmd
+		}
 	}
 	if m.wsMode == wsChatHistory && (key == "tab" || key == "shift+tab") {
 		dir := 1
@@ -842,6 +872,10 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 				m.wsWasAtBottom = true
 				return m.wsOpenChat(f[m.wsCursor].ID)
 			}
+		case ScreenProjects:
+			if f := m.wsFilteredProjects(); len(f) > 0 && m.wsCursor < len(f) {
+				return m.projOpen(f[m.wsCursor].ID)
+			}
 		}
 	case wsAgentDetail:
 		if m.wsCursor < len(m.wsAgentRuns) {
@@ -887,6 +921,8 @@ func wsLoadingText(id ScreenID) string {
 		return "Loading runs…"
 	case ScreenChat:
 		return "Loading chat…"
+	case ScreenProjects:
+		return "Loading projects…"
 	}
 	return "Loading…"
 }
@@ -901,6 +937,8 @@ func wsEmptyText(id ScreenID) string {
 		return "No runs yet."
 	case ScreenChat:
 		return "No chats yet."
+	case ScreenProjects:
+		return "No projects yet."
 	}
 	return "Nothing here yet."
 }
@@ -925,6 +963,14 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return []string{"Unavailable — press r to retry."}
 	}
 	switch m.wsMode {
+	case wsProjectDetail:
+		return m.wsProjectLines(width, height)
+	case wsProjectForm:
+		return m.wsProjectFormLines()
+	case wsProjectConfirm:
+		return m.wsProjectConfirmLines()
+	case wsProjectAddIssue:
+		return m.wsProjectAddLines()
 	case wsAgentDetail:
 		return m.wsAgentDetailLines(width, height)
 	case wsSquadDetail:
@@ -982,6 +1028,16 @@ func (m Model) wsListLines(width, height int) []string {
 		}
 		if len(rows) == 0 {
 			return []string{"No chats match.", "Press c to clear."}
+		}
+	case ScreenProjects:
+		if len(m.wsProjects) == 0 {
+			return []string{"No projects yet. Press n to create one."}
+		}
+		for _, p := range m.wsFilteredProjects() {
+			rows = append(rows, m.wsProjectRow(p, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No projects match.", "Press c to clear."}
 		}
 	}
 	if height <= 0 {
@@ -1522,4 +1578,20 @@ func (m Model) wsFilterOverlayLines(width int) []string {
 		lines = append(lines, truncateRunes(label, width))
 	}
 	return lines
+}
+
+func (m Model) wsProjectRow(p api.Project, width int) string {
+	line := p.Title
+	if line == "" {
+		line = p.ID
+	}
+	line += fmt.Sprintf(" · [%s]", p.Status)
+	if p.Archived() {
+		line += " · ARCHIVED"
+	}
+	line += fmt.Sprintf(" · %d issues", p.IssueCount)
+	if width >= 100 && p.UpdatedAt != "" {
+		line += " · " + formatUpdated(p.UpdatedAt)
+	}
+	return line
 }

@@ -27,6 +27,7 @@ type Issue struct {
 	AssigneeType string       `json:"assignee_type"`
 	UpdatedAt    string       `json:"updated_at"`
 	Attachments  []Attachment `json:"attachments"`
+	ProjectID    *string      `json:"project_id"`
 }
 
 // ListIssues fetches the first page of workspace issues. limit <= 0 uses
@@ -244,6 +245,7 @@ type CreateIssueRequest struct {
 	Priority     string  `json:"priority"`
 	AssigneeID   *string `json:"assignee_id,omitempty"`
 	AssigneeType *string `json:"assignee_type,omitempty"`
+	ProjectID    *string `json:"project_id"`
 }
 
 // CreateIssue creates an issue. Tolerates a bare Issue or an "issue" envelope.

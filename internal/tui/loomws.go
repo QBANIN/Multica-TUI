@@ -33,6 +33,10 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, r := range m.wsFilteredRuns() {
 			rows = append(rows, runLoomRow(r, width))
 		}
+	case ScreenProjects:
+		for _, p := range m.wsFilteredProjects() {
+			rows = append(rows, projectLoomRow(p, width))
+		}
 	case ScreenChat:
 		for _, s := range m.wsFilteredSessions() {
 			rows = append(rows, sessionLoomRow(s, width))
@@ -249,4 +253,26 @@ func (m Model) loomWSHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 		return m2, cmd, true
 	}
 	return m, nil, true
+}
+
+func projectLoomRow(p api.Project, width int) loomRow {
+	name := p.Title
+	if name == "" {
+		name = p.ID
+	}
+	cells := []loomCell{{text: typeIcon("project") + " " + name, role: typeRole("project")}}
+	if width < 68 {
+		return loomRow{cells: append(cells, loomCell{text: statusLabel(p.Status, width), role: wsStatusRole(p.Status), badge: true})}
+	}
+	if p.Description != nil && *p.Description != "" {
+		cells = append(cells, loomCell{text: *p.Description, role: "dim"})
+	}
+	cells = append(cells, loomCell{text: fmt.Sprintf("%d issues", p.IssueCount), role: "info"})
+	if p.Archived() {
+		cells = append(cells, loomCell{text: "ARCHIVED", role: "warning", badge: true})
+	}
+	if width >= 116 && p.UpdatedAt != "" {
+		cells = append(cells, loomCell{text: formatUpdated(p.UpdatedAt), role: "mute"})
+	}
+	return loomRow{cells: cells}
 }

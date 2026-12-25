@@ -1,0 +1,75 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/QBANIN/multicatui/internal/config"
+)
+
+func TestProjectsEndpoints(t *testing.T) {
+	var got []string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.Path+"?"+r.URL.RawQuery)
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/projects":
+			_, _ = w.Write([]byte(`{"projects":[{"id":"p1","title":"Alpha","status":"planned","priority":"high","issue_count":2,"done_count":1}]}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/projects/p1":
+			_, _ = w.Write([]byte(`{"id":"p1","title":"Alpha","status":"planned","priority":"high"}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/projects":
+			_, _ = w.Write([]byte(`{"id":"p2","title":"New","status":"planned"}`))
+		case r.Method == http.MethodPut && r.URL.Path == "/api/projects/p1":
+			_, _ = w.Write([]byte(`{"id":"p1","title":"Renamed","status":"in_progress"}`))
+		case r.Method == http.MethodDelete && r.URL.Path == "/api/projects/p1":
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/archive"):
+			_, _ = w.Write([]byte(`{"id":"p1","title":"Alpha","archived_at":"2026-12-25T00:00:00Z"}`))
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/restore"):
+			_, _ = w.Write([]byte(`{"id":"p1","title":"Alpha"}`))
+		case r.URL.Path == "/api/issues/p1" || strings.Contains(r.URL.Path, "/api/issues/"):
+			_, _ = w.Write([]byte(`{"id":"i1","identifier":"PRIV-1","title":"T","project_id":"p1"}`))
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
+	ctx := context.Background()
+
+	ps, err := c.ListProjects(ctx, true)
+	if err != nil || len(ps) != 1 || ps[0].Title != "Alpha" || ps[0].IssueCount != 2 {
+		t.Fatalf("ListProjects = %+v err=%v", ps, err)
+	}
+	p, err := c.GetProject(ctx, "p1")
+	if err != nil || p.Title != "Alpha" {
+		t.Fatalf("GetProject = %+v err=%v", p, err)
+	}
+	p, err = c.CreateProject(ctx, CreateProjectRequest{Title: "New", Status: "planned"})
+	if err != nil || p.ID != "p2" {
+		t.Fatalf("CreateProject = %+v err=%v", p, err)
+	}
+	p, err = c.UpdateProject(ctx, "p1", UpdateProjectRequest{Title: StrPtr("Renamed"), Status: StrPtr("in_progress")})
+	if err != nil || p.Status != "in_progress" {
+		t.Fatalf("UpdateProject = %+v err=%v", p, err)
+	}
+	if err := c.DeleteProject(ctx, "p1"); err != nil {
+		t.Fatalf("DeleteProject err=%v", err)
+	}
+	p, err = c.ArchiveProject(ctx, "p1")
+	if err != nil || !p.Archived() {
+		t.Fatalf("ArchiveProject = %+v err=%v", p, err)
+	}
+	p, err = c.RestoreProject(ctx, "p1")
+	if err != nil || p.Archived() {
+		t.Fatalf("RestoreProject = %+v err=%v", p, err)
+	}
+	iss, err := c.SetIssueProject(ctx, "i1", "p1")
+	if err != nil || iss.ProjectID == nil || *iss.ProjectID != "p1" {
+		t.Fatalf("SetIssueProject = %+v err=%v", iss, err)
+	}
+	if !strings.Contains(got[0], "include_archived=true") {
+		t.Errorf("ListProjects query missing include_archived: %v", got)
+	}
+}
