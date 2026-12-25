@@ -42,8 +42,8 @@ func TestPolishPaletteDistinct(t *testing.T) {
 				t.Error("shadow missing at TrueColor")
 			}
 		}
-		if d == loom.Color16 && rgbOf(p, "shadow") != ([3]uint32{}) {
-			t.Error("shadow should be off at Color16")
+		if d == loom.Color16 && rgbOf(p, "shadow") == [3]uint32{0, 0, 0} {
+			t.Error("shadow ground should fall back at Color16, not own black")
 		}
 	}
 	mono := loomPaletteFor(loom.TrueColor, true)
@@ -233,5 +233,45 @@ func TestPolishBreakpointsAndNoColor(t *testing.T) {
 	}
 	if !strings.Contains(v, "[done]") && !strings.Contains(v, "▭") && !strings.Contains(v, "x") {
 		t.Errorf("dumb view should use text icons: %q", v)
+	}
+}
+
+func TestReviewFixes(t *testing.T) {
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("MULTICATUI_ICONS", "unicode")
+	// hover row: body-relative hoverY highlights a body row
+	m := multiModel(t, 80, 24)
+	m, _ = mwSendKey(t, m, "enter")
+	chrome := m.multiChromeRows()
+	panes, _, _ := m.multiLayout()
+	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionMotion, Button: tea.MouseButtonLeft, X: 10, Y: chrome + panes[1].y + 2})
+	m = mm.(Model)
+	if m.multi.hoverY != panes[1].y+2 {
+		t.Fatalf("hoverY=%d want %d", m.multi.hoverY, panes[1].y+2)
+	}
+	// buttons separated by spaces, shadow not over border
+	v := m.View()
+	if strings.Contains(v, "▭─") || strings.Contains(v, "▢─") {
+		t.Errorf("buttons glued to fill:\n%s", v)
+	}
+	if strings.Contains(v, "─░░░░") || strings.Contains(v, "╰─░░") {
+		t.Errorf("shadow overwrites border:\n%s", v)
+	}
+	// buttons at 40 and in split
+	m40 := multiModel(t, 40, 20)
+	m40, _ = mwSendKey(t, m40, "enter")
+	if !strings.Contains(m40.View(), "▭") {
+		t.Errorf("40-col floating pane should show buttons\n%s", m40.View())
+	}
+	ms := multiModel(t, 120, 35)
+	ms, _ = mwSendKey(t, ms, "\\")
+	if !strings.Contains(ms.View(), "▭") {
+		t.Errorf("split panes should show buttons\n%s", ms.View())
+	}
+	// shadow distinct from canvas
+	p := loomPaletteFor(loom.TrueColor, false)
+	if rgbOf(p, "shadow") == rgbOf(p, "canvas") {
+		t.Error("shadow should differ from canvas")
 	}
 }

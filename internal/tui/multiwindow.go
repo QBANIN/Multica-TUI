@@ -503,17 +503,12 @@ func (m *Model) cycleWin(dir int) {
 // winBtnX returns absolute-in-pane button xs for min/max/close, or
 // -1 when the pane shows no buttons (primary, split, <40 wide).
 func winBtnXs(p paneRect, m Model) [3]int {
-	if m.multi == nil || m.multi.split || p.w < 40 || m.width < 40 {
+	if m.multi == nil || m.width < 40 || p.w < 12 {
 		return [3]int{-1, -1, -1}
 	}
-	win := &m.multi.wins[p.winIdx]
-	if win.kind == m.primaryKind() || win.maximized {
-		// Maximized panes still show buttons (restore instead of max).
-		if win.maximized && win.kind != m.primaryKind() {
-			// fall through: buttons shown
-		} else if !win.maximized {
-			return [3]int{-1, -1, -1}
-		}
+	// Non-split primary shows no buttons; every other pane (incl. split) does.
+	if !m.multi.split && m.multi.wins[p.winIdx].kind == m.primaryKind() && !m.multi.wins[p.winIdx].maximized {
+		return [3]int{-1, -1, -1}
 	}
 	return [3]int{p.x + p.w - 7, p.x + p.w - 5, p.x + p.w - 3}
 }
@@ -555,9 +550,6 @@ func (m Model) multiComposite() []rootLine {
 		if focused {
 			titleRole, edgeRole, bodyRole = "accent-bright", "accent", "fg"
 		}
-		if m.multi.hoverWin == p.winIdx && m.multi.hoverBtn != "" && focused {
-			// hover tint: fg role change (loom text has no bg role).
-		}
 		title := win.kind.title(m)
 		if focused {
 			title = "▸ " + title
@@ -567,17 +559,21 @@ func (m Model) multiComposite() []rootLine {
 		draw(p.x, p.y, '╭', edgeRole)
 		draw(p.x+1, p.y, '─', edgeRole)
 		draw(p.x+2, p.y, ' ', edgeRole)
+		btns := winBtnXs(p, m)
+		limit := p.x + p.w - 1
+		if btns[0] >= 0 {
+			limit = btns[0] - 1 // space before first button
+		}
 		tx := p.x + 3
 		for _, r := range []rune(title) {
-			if tx < p.x+p.w-1 {
+			if tx < limit {
 				draw(tx, p.y, r, titleRole)
 				tx++
 			}
 		}
-		for ; tx < p.x+p.w-1; tx++ {
+		for ; tx < limit; tx++ {
 			draw(tx, p.y, '─', edgeRole)
 		}
-		btns := winBtnXs(p, m)
 		if btns[0] >= 0 && p.w >= 10 {
 			acts := []string{"min", "max", "close"}
 			if win.maximized {
@@ -586,9 +582,9 @@ func (m Model) multiComposite() []rootLine {
 			for i, bx := range btns {
 				role := titleRole
 				if m.multi.hoverWin == p.winIdx && m.multi.hoverBtn == acts[i] {
-					role = "error"
-					if acts[i] != "close" {
-						role = "accent-bright"
+					role = "warning"
+					if acts[i] == "close" {
+						role = "error"
 					}
 				}
 				draw(bx, p.y, []rune(winButtonIcon(acts[i]))[0], role)
@@ -677,10 +673,14 @@ func (m Model) multiComposite() []rootLine {
 				continue
 			}
 			for y := p.y; y < p.y+p.h && y < h; y++ {
-				draw(p.x+p.w, y, '░', "canvas")
+				if x := p.x + p.w; x < w && grid[y][x].ch == ' ' {
+					draw(x, y, '░', "heat1")
+				}
 			}
 			for x := p.x; x < p.x+p.w && x < w; x++ {
-				draw(x, p.y+p.h, '░', "canvas")
+				if y := p.y + p.h; y < h && grid[y][x].ch == ' ' {
+					draw(x, y, '░', "heat1")
+				}
 			}
 		}
 	}
@@ -945,7 +945,8 @@ func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 				if key == "ctrl+shift+left" {
 					d = -2
 				}
-				w.fw = max(w.kind.minWidth(), w.fw+d)
+				bodyW, _ := m.multiBodySize()
+				w.fw = min(max(w.kind.minWidth(), w.fw+d), bodyW)
 			}
 		}
 		return m, nil, true
@@ -1102,7 +1103,7 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 		}
 		// Hover state (host-owned; WithMouseAllMotion already on).
 		if p, onTitle, ok := hitPane(); ok {
-			m.multi.hoverWin, m.multi.hoverY = p.winIdx, msg.Y
+			m.multi.hoverWin, m.multi.hoverY = p.winIdx, msg.Y-chrome
 			m.multi.hoverBtn = ""
 			if onTitle {
 				m.multi.hoverBtn = btnAt(p)

@@ -306,7 +306,7 @@ var specPalette = map[string]specRole{
 	"track":  {"#2E2A3D", 237, 8, true},
 	"cursor": {"#322A5C", 60, 5, true},
 	"pill":   {"#FFFAF1", 255, 15, false},
-	"heat1":  {"#322A5C", 60, 5, false},
+	"heat1":  {"#0A0910", 232, 0, true}, // shadow (spec #1)
 	"heat2":  {"#00A4FF", 39, 12, false},
 	"heat3":  {"#00FFB2", 48, 10, false},
 	"heat4":  {"#FF985A", 215, 11, false},
@@ -348,6 +348,8 @@ func loomRoles(p swatch.Palette) map[string]color.Color {
 		// swatch has no separate busy/attention fields (spec §1).
 		"busy": p.Info, "attention": p.Warning,
 		"track": p.Surface, "cursor": p.Surface,
+		"series1": p.Accent, "series2": p.Info, "series3": p.Success,
+		"series4": p.Warning, "series5": p.Error, "series6": p.Muted,
 		"accent-tint": p.Accent, "success-tint": p.Success,
 		"warning-tint": p.Warning, "error-tint": p.Error,
 	}

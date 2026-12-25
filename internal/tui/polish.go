@@ -34,7 +34,7 @@ func polishRole(name string) string {
 	case "composer":
 		return "info"
 	case "shadow":
-		return "canvas"
+		return "heat1"
 	case "warning-tint", "error-tint", "accent-tint", "success-tint",
 		"series1", "series2", "series3", "series4", "series5", "series6",
 		"fg", "dim", "mute", "edge", "accent", "success", "warning",

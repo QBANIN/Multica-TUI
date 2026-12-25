@@ -56,7 +56,19 @@ func (m Model) loomWSBody(width, height int) string {
 // the row ">" selection) + upper-case screen name + count, "filtered"
 // when a search or status filter is active.
 func (m Model) wsLoomHeader(n int) string {
+	kind := ""
+	switch m.currentScreen {
+	case ScreenProjects:
+		kind = "project"
+	case ScreenRuntimes:
+		kind = "runtime"
+	case ScreenAutopilots:
+		kind = "autopilot"
+	}
 	header := strings.ToUpper(wsScreenName(m.currentScreen)) + " · " + fmt.Sprint(n)
+	if kind != "" {
+		header = typeIcon(kind) + " " + header
+	}
 	if m.winFocus == WinBody {
 		header = "▸ " + header
 	}
