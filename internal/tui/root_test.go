@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"tuios.dev/shot"
 
 	"github.com/QBANIN/multicatui/internal/config"
@@ -25,7 +25,7 @@ func TestRootBreakpoints(t *testing.T) {
 		t.Run("root", func(t *testing.T) {
 			t.Setenv("NO_COLOR", "1")
 			m := rootModel(t, tc.w, tc.h)
-			v := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H")
+			v := strings.TrimPrefix(m.renderString(), "\x1b[2J\x1b[H")
 			plain := stripANSIForTest(v)
 			lines := strings.Split(plain, "\n")
 			if len(lines) != tc.h {
@@ -77,7 +77,7 @@ func TestRootBreakpoints(t *testing.T) {
 		t.Run("config", func(t *testing.T) {
 			t.Setenv("NO_COLOR", "1")
 			m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok-123"}, []config.FieldOrigin{config.OriginFile, config.OriginFile, ""}, tc.w, tc.h, true)
-			plain := stripANSIForTest(strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"))
+			plain := stripANSIForTest(strings.TrimPrefix(m.renderString(), "\x1b[2J\x1b[H"))
 			if len(strings.Split(plain, "\n")) != tc.h {
 				t.Errorf("%dx%d config: %d lines, want %d", tc.w, tc.h, len(strings.Split(plain, "\n")), tc.h)
 			}
@@ -95,7 +95,7 @@ func TestRootColorDistinctAndMono(t *testing.T) {
 	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("NO_COLOR", "")
 	m := rootModel(t, 80, 24)
-	v := m.View()
+	v := m.renderString()
 	codes := map[string]bool{}
 	for _, c := range regexp.MustCompile(`\x1b\[[0-9;]*m`).FindAllString(v, -1) {
 		codes[c] = true
@@ -112,7 +112,7 @@ func TestRootPNGRealColours(t *testing.T) {
 	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("NO_COLOR", "")
 	m := rootModel(t, 80, 24)
-	_ = m.View() // sync root surface
+	_ = m.renderString() // sync root surface
 	buf := m.root.ls.surf.Render(80, 24)
 	g := shot.NewGrid(80, 24, shot.RGB(0xe5, 0xe5, 0xe5), shot.RGB(0, 0, 0))
 	for y := 0; y < 24; y++ {

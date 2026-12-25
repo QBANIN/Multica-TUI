@@ -5,14 +5,14 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 func detailViewAt(t *testing.T, width, height int) (string, Model) {
 	t.Helper()
 	m := detailModel(t, sampleDetail(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: width, Height: height})
-	return m.View(), m
+	return m.renderString(), m
 }
 
 func chatModelAt(t *testing.T, width, height int) Model {
@@ -61,14 +61,14 @@ func TestLoomDetailPersistentSurface(t *testing.T) {
 		t.Fatal("loomDetail not initialized")
 	}
 	ver := m.loomDetail.ls.surf.Version()
-	if got := m.View(); strings.TrimPrefix(got, "\x1b[2J\x1b[H") != strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H") {
+	if got := m.renderString(); strings.TrimPrefix(got, "\x1b[2J\x1b[H") != strings.TrimPrefix(m.renderString(), "\x1b[2J\x1b[H") {
 		t.Error("second View with no change differs")
 	}
 	if m.loomDetail.ls.surf.Version() != ver {
 		t.Errorf("no-change View patched: version %d -> %d", ver, m.loomDetail.ls.surf.Version())
 	}
 	m2, _ := send(t, m, "j")
-	_ = m2.View()
+	_ = m2.renderString()
 	if m.loomDetail.ls.surf.Version() != ver+1 {
 		t.Errorf("cursor move: version %d -> %d, want +1 Patch", ver, m.loomDetail.ls.surf.Version())
 	}
@@ -78,7 +78,7 @@ func TestLoomDetailMouse(t *testing.T) {
 	_, m := detailViewAt(t, 120, 24)
 	headerLen := len(m.detailHeaderLines(120 - min(36, 120/4) - 1))
 	y := m.bodyTop() + headerLen + 2 // first feed block is 2 lines
-	m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
+	m2, _ := m.Update(mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: y})
 	if got := m2.(Model).detailCursor; got != 1 {
 		t.Fatalf("click second feed block: detailCursor=%d, want 1", got)
 	}
@@ -99,10 +99,10 @@ func TestLoomDetailMouseWrapsAtEffW(t *testing.T) {
 	if len(m.detailHeaderLines(120)) == len(m.detailHeaderLines(effW)) {
 		t.Fatal("test setup: header must wrap differently at 120 vs effW")
 	}
-	_ = m.View()
+	_ = m.renderString()
 	// Second feed block (c2) starts after header(effW) + first block (2 lines).
 	y := m.bodyTop() + len(m.detailHeaderLines(effW)) + 2
-	m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
+	m2, _ := m.Update(mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: y})
 	if got := m2.(Model).detailCursor; got != 1 {
 		t.Fatalf("click second block with effW wrap: detailCursor=%d, want 1", got)
 	}
@@ -111,16 +111,16 @@ func TestLoomDetailMouseWrapsAtEffW(t *testing.T) {
 func TestLoomDetailNoColor(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	_, m := detailViewAt(t, 80, 24)
-	if rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") {
+	if rest := strings.TrimPrefix(m.renderString(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") {
 		t.Errorf("NO_COLOR detail view leaks ESC beyond resize clear: %q", rest)
 	}
 }
 
 func TestLoomDetailResize80To40(t *testing.T) {
 	m := detailModel(t, sampleDetail(), nil)
-	_ = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24}).View()
+	_ = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24}).renderString()
 	m40 := apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
-	v := m40.View()
+	v := m40.renderString()
 	if !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
 		t.Error("resize View should start with clear")
 	}
@@ -137,12 +137,12 @@ func TestLoomDetailResize80To40(t *testing.T) {
 
 func TestLoomChatPersistentSurface(t *testing.T) {
 	m := chatModelAt(t, 80, 24)
-	_ = m.View()
+	_ = m.renderString()
 	if m.loomChat == nil || m.loomChat.ls == nil || m.loomChat.ls.surf == nil {
 		t.Fatal("loomChat not initialized")
 	}
 	ver := m.loomChat.ls.surf.Version()
-	_ = m.View()
+	_ = m.renderString()
 	if m.loomChat.ls.surf.Version() != ver {
 		t.Errorf("no-change chat View patched: version %d -> %d", ver, m.loomChat.ls.surf.Version())
 	}
@@ -154,18 +154,18 @@ func TestLoomWSDetailPersistentSurface(t *testing.T) {
 	if m.wsMode != wsAgentDetail {
 		t.Fatalf("mode=%v, want wsAgentDetail", m.wsMode)
 	}
-	_ = m.View()
+	_ = m.renderString()
 	ls := m.loomWSDetail[ScreenAgents]
 	if ls == nil || ls.surf == nil {
 		t.Fatal("loomWSDetail[Agents] not initialized")
 	}
 	ver := ls.surf.Version()
-	_ = m.View()
+	_ = m.renderString()
 	if ls.surf.Version() != ver {
 		t.Errorf("no-change agent detail View patched: version %d -> %d", ver, ls.surf.Version())
 	}
-	if !strings.Contains(m.View(), "Alpha") {
-		t.Errorf("agent detail missing content:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Alpha") {
+		t.Errorf("agent detail missing content:\n%s", m.renderString())
 	}
 }
 
@@ -206,7 +206,7 @@ func TestLoomChatGolden(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := chatModelAt(t, tc.width, tc.height)
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/chat-" + tc.name + ".txt"
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
@@ -228,7 +228,7 @@ func TestLoomChatGolden(t *testing.T) {
 func BenchmarkLoomDetailBodyNoChange(b *testing.B) {
 	m := detailModel(&testing.T{}, sampleDetail(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View() // warm the persistent surface
+	_ = m.renderString() // warm the persistent surface
 	b.ReportAllocs()
 	for range b.N {
 		_ = m.loomDetailBody(80, 21)
@@ -239,7 +239,7 @@ func BenchmarkLoomChatBodyNoChange(b *testing.B) {
 	m := wsGo(&testing.T{}, wsModel(&testing.T{}, 80), "5")
 	m = wsGo(&testing.T{}, m, "enter")
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View() // warm the persistent surface
+	_ = m.renderString() // warm the persistent surface
 	b.ReportAllocs()
 	for range b.N {
 		_ = m.loomChatBody(80, 21)
@@ -268,7 +268,7 @@ func TestWindowDetailFeedRail(t *testing.T) {
 	}
 	// Rail click is read-only: cursor unchanged.
 	y := m.bodyTop() + len(m.detailHeaderLines(m.detailEffWidth(120)))
-	m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 110, Y: y})
+	m2, _ := m.Update(mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 110, Y: y})
 	if got := m2.(Model).detailCursor; got != m.detailCursor {
 		t.Errorf("rail click changed cursor to %d", got)
 	}
@@ -277,11 +277,11 @@ func TestWindowDetailFeedRail(t *testing.T) {
 func TestLoomDetailRailSeparatePatch(t *testing.T) {
 	m := detailModel(t, sampleDetail(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
-	_ = m.View()
+	_ = m.renderString()
 	if ver := m.loomDetail.ls.surf.Version(); ver != 3 {
 		t.Fatalf("first 120 View version %d, want 3 (lines + rail + railW patches)", ver)
 	}
-	_ = m.View()
+	_ = m.renderString()
 	if ver := m.loomDetail.ls.surf.Version(); ver != 3 {
 		t.Fatalf("no-change View version %d, want 3", ver)
 	}
@@ -290,13 +290,13 @@ func TestLoomDetailRailSeparatePatch(t *testing.T) {
 func TestLoomDetailResizeClampsOffset(t *testing.T) {
 	m := detailModel(t, sampleDetail(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View()
+	_ = m.renderString()
 	m.detailOffset = 100
 	m40 := apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
 	if m40.detailOffset > len(m40.feedBlocks(m40.detailEffWidth(40), false)) {
 		t.Errorf("detailOffset %d not clamped at 40", m40.detailOffset)
 	}
-	_ = m40.View()
+	_ = m40.renderString()
 }
 
 func TestLoomChatResizeClampsScroll(t *testing.T) {
@@ -306,7 +306,7 @@ func TestLoomChatResizeClampsScroll(t *testing.T) {
 	if max := m40.wsMaxScroll(); m40.wsScroll > max {
 		t.Errorf("wsScroll %d > max %d at 40", m40.wsScroll, max)
 	}
-	_ = m40.View()
+	_ = m40.renderString()
 }
 
 func TestLoomDetailTabCyclesFocus(t *testing.T) {
@@ -327,7 +327,7 @@ func TestLoomDetailTabCyclesFocus(t *testing.T) {
 	if m2.currentScreen == before {
 		t.Fatalf("Shift+Tab on tabbar did not switch screen")
 	}
-	if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, "▸ ") {
+	if v := ansiRe.ReplaceAllString(m.renderString(), ""); !strings.Contains(v, "▸ ") {
 		t.Errorf("focused detail view missing ▸ marker:\n%s", v)
 	}
 }
@@ -355,10 +355,10 @@ func TestLoomChatTabCyclesFocus(t *testing.T) {
 func TestLoomDetailRailWidthResize120To144(t *testing.T) {
 	m := detailModel(t, sampleDetail(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
-	_ = m.View()
+	_ = m.renderString()
 	ver := m.loomDetail.ls.surf.Version()
 	m144 := apply(m, tea.WindowSizeMsg{Width: 144, Height: 24})
-	v := ansiRe.ReplaceAllString(m144.View(), "")
+	v := ansiRe.ReplaceAllString(m144.renderString(), "")
 	if m144.loomDetail.ls.surf.Version() <= ver {
 		t.Errorf("resize 120->144 did not patch railW (version %d -> %d)", ver, m144.loomDetail.ls.surf.Version())
 	}

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"tuios.dev/loom"
 
 	"github.com/QBANIN/multicatui/internal/api"
@@ -155,7 +155,7 @@ func issueLoomRow(iss api.Issue, width int) loomRow {
 
 // loomHandleMouse routes a left press on the loom Issues list to a row:
 // single click selects, double click (<=500ms) opens the detail (spec §4).
-func (m Model) loomHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
+func (m Model) loomHandleMouse(msg mouseMsg) (Model, tea.Cmd, bool) {
 	lm := convertMouse(msg)
 	if lm.Button != loom.MouseLeft || lm.Action != loom.Press {
 		return m, nil, false

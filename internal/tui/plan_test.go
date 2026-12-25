@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -37,7 +37,7 @@ func stripANSIForTest(s string) string {
 
 func TestPlanOpensAndEscEmptyReturns(t *testing.T) {
 	m := planModel(t, nil, 80, newStyles(false), false)
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"New plan", "Title", "Description", "Status", "Priority", "Assignee", "Unassigned", "e.g. Fix login timeout", "Ctrl+S/Ctrl+Enter/Ctrl+J create"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("plan view missing %q\n%s", want, v)
@@ -83,8 +83,8 @@ func TestPlanSubmitEmptyTitleBlocks(t *testing.T) {
 	if cmd != nil || called || m.plan.mode != planEditing || m.plan.focus != planTitle {
 		t.Fatalf("empty submit: cmd=%v called=%v mode=%v focus=%v", cmd, called, m.plan.mode, m.plan.focus)
 	}
-	if !strings.Contains(m.View(), "Title is required.") {
-		t.Errorf("view missing validation:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Title is required.") {
+		t.Errorf("view missing validation:\n%s", m.renderString())
 	}
 }
 
@@ -106,8 +106,8 @@ func TestPlanSubmitSuccessAndEnterOpensDetail(t *testing.T) {
 	if got.Title != "Hi" || got.Status != "todo" || got.Priority != "none" {
 		t.Errorf("request = %+v", got)
 	}
-	if !strings.Contains(m.View(), "Created PRIV-9") || !strings.Contains(m.View(), "✓") {
-		t.Errorf("success view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Created PRIV-9") || !strings.Contains(m.renderString(), "✓") {
+		t.Errorf("success view:\n%s", m.renderString())
 	}
 	m, _ = send(t, m, "enter")
 	if m.view != viewDetail {
@@ -125,8 +125,8 @@ func TestPlanAPIErrorKeepsDataAnd401Text(t *testing.T) {
 	if m.plan.mode != planEditing || m.plan.title != "X" {
 		t.Errorf("error state mode=%v title=%q", m.plan.mode, m.plan.title)
 	}
-	if !strings.Contains(m.View(), "Cannot reach server (401)") || !strings.Contains(m.View(), "✗") {
-		t.Errorf("error view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Cannot reach server (401)") || !strings.Contains(m.renderString(), "✗") {
+		t.Errorf("error view:\n%s", m.renderString())
 	}
 }
 
@@ -152,15 +152,15 @@ func TestPlanTitleTooLong(t *testing.T) {
 	m := planModel(t, nil, 80, newStyles(false), false)
 	m.plan.title = strings.Repeat("x", 121)
 	m, _ = send(t, m, "ctrl+s")
-	if !strings.Contains(m.View(), "Title is too long (max 120).") {
-		t.Errorf("too-long view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Title is too long (max 120).") {
+		t.Errorf("too-long view:\n%s", m.renderString())
 	}
 }
 
 func TestPlanNoColorAndDumb(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	m := planModel(t, nil, 80, newStyles(false), false)
-	v := m.View()
+	v := m.renderString()
 	if strings.Contains(v, "38;5;") || strings.Contains(v, "48;5;") {
 		t.Errorf("NO_COLOR view has color codes:\n%q", v)
 	}
@@ -170,7 +170,7 @@ func TestPlanNoColorAndDumb(t *testing.T) {
 	// Glyphs stay Unicode even on a dumb host: dumb drops the spinner
 	// only, never the markers (frames come from loom).
 	d := planModel(t, nil, 80, newStyles(false), true)
-	dv := d.View()
+	dv := d.renderString()
 	for _, want := range []string{"✦ New plan", "▶ todo", "┃ Title"} {
 		if !strings.Contains(dv, want) {
 			t.Errorf("dumb view missing %q:\n%s", want, dv)
@@ -188,7 +188,7 @@ func TestPlanColorPalette(t *testing.T) {
 	if !strings.Contains(strings.Join(raw, "\n"), "Title") {
 		t.Errorf("field lines missing label:\n%q", raw)
 	}
-	if rest := stripANSIForTest(m.View()); strings.Contains(rest, "38;5") || strings.Contains(rest, "0m") {
+	if rest := stripANSIForTest(m.renderString()); strings.Contains(rest, "38;5") || strings.Contains(rest, "0m") {
 		t.Errorf("colored View leaks ANSI:\n%s", rest)
 	}
 }
@@ -196,16 +196,16 @@ func TestPlanColorPalette(t *testing.T) {
 func TestPlanNarrowWidthsNoOverflow(t *testing.T) {
 	for _, w := range []int{30, 50, 80} {
 		m := planModel(t, nil, w, newStyles(false), false)
-		for _, line := range strings.Split(m.View(), "\n") {
+		for _, line := range strings.Split(m.renderString(), "\n") {
 			if n := len([]rune(stripANSIForTest(line))); n > w {
 				t.Errorf("width %d: line %d runes > %d: %q", w, n, w, line)
 			}
 		}
-		if !strings.Contains(m.View(), "Title") || !strings.Contains(m.View(), "Assignee") {
-			t.Errorf("width %d clipped fields:\n%s", w, m.View())
+		if !strings.Contains(m.renderString(), "Title") || !strings.Contains(m.renderString(), "Assignee") {
+			t.Errorf("width %d clipped fields:\n%s", w, m.renderString())
 		}
 	}
-	if w := planModel(t, nil, 30, newStyles(false), false).View(); !strings.Contains(w, "Ctrl+S/Ctrl+Enter create") {
+	if w := planModel(t, nil, 30, newStyles(false), false).renderString(); !strings.Contains(w, "Ctrl+S/Ctrl+Enter create") {
 		t.Errorf("narrow footer:\n%s", w)
 	}
 }
@@ -214,8 +214,8 @@ func TestPlanHelpSection(t *testing.T) {
 	m := planModel(t, nil, 80, newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 40}) // help grew with Config
 	m, _ = send(t, m, "?")
-	if !strings.Contains(m.View(), "New plan:") || !strings.Contains(m.View(), "create plan") {
-		t.Errorf("help missing plan section:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "New plan:") || !strings.Contains(m.renderString(), "create plan") {
+		t.Errorf("help missing plan section:\n%s", m.renderString())
 	}
 }
 
@@ -227,7 +227,7 @@ func TestPlanHeights15_18_20KeepAllFields(t *testing.T) {
 		m = apply(m, tea.WindowSizeMsg{Width: 80, Height: h})
 		m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
 		m, _ = send(t, m, "n")
-		v := m.View()
+		v := m.renderString()
 		for _, want := range []string{"Title", "Description", "Status", "Priority", "Assignee"} {
 			if !strings.Contains(v, want) {
 				t.Errorf("height %d missing %q:\n%s", h, want, v)
@@ -243,11 +243,11 @@ func TestPlanHeights15_18_20KeepAllFields(t *testing.T) {
 
 func TestPlanTitleBatchedRunes(t *testing.T) {
 	m := planModel(t, nil, 80, newStyles(false), false)
-	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("Hello world")})
+	m = apply(m, keyMsg{s: "Hello world", text: "Hello world"})
 	if m.plan.title != "Hello world" {
 		t.Fatalf("batched title = %q", m.plan.title)
 	}
-	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("!")})
+	m = apply(m, keyMsg{s: "!", text: "!"})
 	if m.plan.title != "Hello world!" {
 		t.Fatalf("second batch title = %q", m.plan.title)
 	}
@@ -255,9 +255,9 @@ func TestPlanTitleBatchedRunes(t *testing.T) {
 
 func TestPlanTitleKeySpaceBetweenBatches(t *testing.T) {
 	m := planModel(t, nil, 80, newStyles(false), false)
-	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("Fix")})
-	m = apply(m, tea.KeyMsg{Type: tea.KeySpace})
-	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("login")})
+	m = apply(m, keyMsg{s: "Fix", text: "Fix"})
+	m = apply(m, keyMsg{s: " "})
+	m = apply(m, keyMsg{s: "login", text: "login"})
 	if m.plan.title != "Fix login" {
 		t.Fatalf("title = %q", m.plan.title)
 	}

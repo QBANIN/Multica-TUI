@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -91,8 +91,8 @@ func TestAgentsListAndDetail(t *testing.T) {
 	if m.currentScreen != ScreenAgents || len(m.wsAgents) != 2 {
 		t.Fatalf("agents: screen=%q n=%d err=%v", m.currentScreen, len(m.wsAgents), m.wsErr)
 	}
-	v := m.View()
-	for _, want := range []string{"Alpha", "[online]", "[offline]", "Loading agents…"} {
+	v := m.renderString()
+	for _, want := range []string{"Alpha", "○ online", "○ offline", "Loading agents…"} {
 		if want == "Loading agents…" {
 			continue
 		}
@@ -104,12 +104,12 @@ func TestAgentsListAndDetail(t *testing.T) {
 	if m.wsMode != wsAgentDetail || m.wsAgent.Name != "Alpha" {
 		t.Fatalf("agent detail: mode=%v agent=%+v", m.wsMode, m.wsAgent)
 	}
-	if !strings.Contains(m.View(), "Runs") || !strings.Contains(m.View(), "r1") {
-		t.Errorf("agent detail view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Runs") || !strings.Contains(m.renderString(), "r1") {
+		t.Errorf("agent detail view:\n%s", m.renderString())
 	}
 	m, _ = send(t, m, "a")
-	if m.wsTab != 1 || !strings.Contains(m.View(), "Activity") {
-		t.Errorf("agent activity tab: tab=%d view:\n%s", m.wsTab, m.View())
+	if m.wsTab != 1 || !strings.Contains(m.renderString(), "Activity") {
+		t.Errorf("agent activity tab: tab=%d view:\n%s", m.wsTab, m.renderString())
 	}
 	m, _ = send(t, m, "j") // move detail cursor
 	m, _ = send(t, m, "esc")
@@ -146,12 +146,12 @@ func TestSquadsDetailLeaderAndRuns(t *testing.T) {
 	if m.wsMode != wsSquadDetail || m.wsSquad.Name != "Squad One" {
 		t.Fatalf("squad detail: mode=%v %+v", m.wsMode, m.wsSquad)
 	}
-	if !strings.Contains(m.View(), "[leader]") {
-		t.Errorf("leader marker missing:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "[leader]") {
+		t.Errorf("leader marker missing:\n%s", m.renderString())
 	}
 	m, _ = send(t, m, "a")
-	if len(m.wsSquadRuns()) != 2 || !strings.Contains(m.View(), "Runs") {
-		t.Errorf("squad runs: %+v view:\n%s", m.wsSquadRuns(), m.View())
+	if len(m.wsSquadRuns()) != 2 || !strings.Contains(m.renderString(), "Runs") {
+		t.Errorf("squad runs: %+v view:\n%s", m.wsSquadRuns(), m.renderString())
 	}
 	m = wsGo(t, m, "enter")
 	if m.wsMode != wsRunDetail || m.wsRun.ID != "r1" {
@@ -173,8 +173,8 @@ func TestRunsListFilterAndDetail(t *testing.T) {
 		t.Fatalf("run filter = %+v", m.wsFilteredRuns())
 	}
 	m = wsGo(t, m, "enter")
-	if m.wsMode != wsRunDetail || !strings.Contains(m.View(), "hello run") {
-		t.Fatalf("run detail: mode=%v view:\n%s", m.wsMode, m.View())
+	if m.wsMode != wsRunDetail || !strings.Contains(m.renderString(), "hello run") {
+		t.Fatalf("run detail: mode=%v view:\n%s", m.wsMode, m.renderString())
 	}
 	// failed run shows error block only on r2
 	m, _ = send(t, m, "esc")
@@ -183,8 +183,8 @@ func TestRunsListFilterAndDetail(t *testing.T) {
 	m, _ = send(t, m, "enter")
 	m, _ = send(t, m, "G")
 	m = wsGo(t, m, "enter")
-	if !strings.Contains(m.View(), "boom") {
-		t.Errorf("failed run error missing:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "boom") {
+		t.Errorf("failed run error missing:\n%s", m.renderString())
 	}
 }
 
@@ -227,12 +227,12 @@ func TestChatHistoryComposerConfirm(t *testing.T) {
 
 func TestChatEmptyAndNarrow(t *testing.T) {
 	m := wsGo(t, wsModel(t, 40), "5")
-	if !strings.Contains(m.View(), "Run chat") {
-		t.Errorf("40-col chat list:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Run chat") {
+		t.Errorf("40-col chat list:\n%s", m.renderString())
 	}
 	m = wsGo(t, m, "enter")
-	if !strings.Contains(m.View(), "hi there") {
-		t.Errorf("40-col history:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "hi there") {
+		t.Errorf("40-col history:\n%s", m.renderString())
 	}
 	// Empty sends show a message and do not send.
 	m, _ = send(t, m, "c")
@@ -261,15 +261,15 @@ func TestWorkspaceErrorAndEmpty(t *testing.T) {
 	m := wsModel(t, 120)
 	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) { return nil, errors.New("boom") }
 	m = wsGo(t, m, "6")
-	if !strings.Contains(m.View(), "agents unavailable — press r to retry.") {
-		t.Errorf("error view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "agents unavailable — press r to retry.") {
+		t.Errorf("error view:\n%s", m.renderString())
 	}
 	m = wsModel(t, 120)
 	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) { return []api.Agent{}, nil }
 	m.wsRunsFn = func(context.Context) ([]api.Run, error) { return []api.Run{}, nil }
 	m = wsGo(t, m, "6")
-	if !strings.Contains(m.View(), "No agents yet.") {
-		t.Errorf("empty view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "No agents yet.") {
+		t.Errorf("empty view:\n%s", m.renderString())
 	}
 }
 
@@ -277,7 +277,7 @@ func TestWorkspaceHelpSections(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "8")
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 60})
 	m, _ = send(t, m, "?")
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"Workspace:", "Runs:"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("help missing %q:\n%s", want, v)
@@ -340,8 +340,8 @@ func TestCursorRestoreNonzero(t *testing.T) {
 func TestWorkspaceNOColor(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "6")
 	m.dumb = true
-	v := m.View()
-	for _, want := range []string{"Alpha", "[online]"} {
+	v := m.renderString()
+	for _, want := range []string{"Alpha", "○ online"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("NO_COLOR view missing %q:\n%s", want, v)
 		}

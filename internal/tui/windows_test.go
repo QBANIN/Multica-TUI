@@ -7,7 +7,7 @@ import (
 	"github.com/QBANIN/multicatui/internal/api"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 func manyIssues(t *testing.T, n int) []api.Issue {
@@ -23,7 +23,7 @@ func windowedModel(t *testing.T, width, height int) Model {
 	t.Helper()
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: width, Height: height})
-	_ = m.View() // layout() populates the window registry
+	_ = m.renderString() // layout() populates the window registry
 	return m
 }
 
@@ -72,29 +72,29 @@ func TestWindowFocusCycle(t *testing.T) {
 		t.Fatalf("default focus %q, want body", m.winFocus)
 	}
 	for _, want := range []WindowID{WinHeader, WinTabbar} {
-		m = apply(m, tea.KeyMsg{Type: tea.KeyTab})
+		m = apply(m, keyMsg{s: "tab"})
 		if m.winFocus != want {
 			t.Fatalf("Tab focus %q, want %q", m.winFocus, want)
 		}
 	}
 	// Tab on the tabbar switches screens and refocuses the body.
-	m = apply(m, tea.KeyMsg{Type: tea.KeyTab})
+	m = apply(m, keyMsg{s: "tab"})
 	if m.currentScreen != ScreenIssueDetail || m.winFocus != WinBody {
 		t.Fatalf("tabbar Tab: screen=%q focus=%q, want issue-detail/body", m.currentScreen, m.winFocus)
 	}
 	// Back on Issues via number key, Shift+Tab from body -> footer.
-	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("1")})
-	m = apply(m, tea.KeyMsg{Type: tea.KeyShiftTab})
+	m = apply(m, keyMsg{s: "1", text: "1"})
+	m = apply(m, keyMsg{s: "shift+tab"})
 	if m.winFocus != WinFooter {
 		t.Fatalf("Shift+Tab focus %q, want footer", m.winFocus)
 	}
 	// Clicking a window focuses it.
-	m2 := apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 0})
+	m2 := apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 0})
 	if m2.winFocus != WinHeader {
 		t.Fatalf("click header focus %q, want header", m2.winFocus)
 	}
 	// Body actions are gated by focus: j does nothing on header focus.
-	m3 := apply(m2, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	m3 := apply(m2, keyMsg{s: "j", text: "j"})
 	if m3.cursor != m2.cursor {
 		t.Errorf("j on header focus moved cursor %d -> %d", m2.cursor, m3.cursor)
 	}
@@ -102,22 +102,22 @@ func TestWindowFocusCycle(t *testing.T) {
 
 func TestWindowOverlayPreservesBodyState(t *testing.T) {
 	m := windowedModel(t, 80, 24)
-	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
-	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	m = apply(m, keyMsg{s: "j", text: "j"})
+	m = apply(m, keyMsg{s: "j", text: "j"})
 	if m.cursor != 2 {
 		t.Fatalf("cursor %d, want 2", m.cursor)
 	}
-	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")})
+	m = apply(m, keyMsg{s: "f", text: "f"})
 	if m.overlay != overlayFilter || len(m.winStack) != 1 {
 		t.Fatalf("filter overlay=%v stack=%v", m.overlay, m.winStack)
 	}
-	m = apply(m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = apply(m, keyMsg{s: "esc"})
 	if m.overlay != overlayNone || m.cursor != 2 || len(m.winStack) != 0 {
 		t.Fatalf("Esc: overlay=%v cursor=%d stack=%v, want none/2/empty", m.overlay, m.cursor, m.winStack)
 	}
 	// Help overlay covers the body rect but keeps cursor/offset.
-	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
-	_ = m.View()
+	m = apply(m, keyMsg{s: "?", text: "?"})
+	_ = m.renderString()
 	if rect, ok := m.windows.Rect(WinHelp); !ok {
 		t.Fatal("help rect missing after View")
 	} else if body, _ := m.windows.Rect(WinBody); rect != body {
@@ -126,7 +126,7 @@ func TestWindowOverlayPreservesBodyState(t *testing.T) {
 	if m.cursor != 2 {
 		t.Errorf("help open moved cursor to %d", m.cursor)
 	}
-	m = apply(m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = apply(m, keyMsg{s: "esc"})
 	if m.overlay != overlayNone || m.cursor != 2 {
 		t.Errorf("help Esc: overlay=%v cursor=%d, want none/2", m.overlay, m.cursor)
 	}
@@ -135,7 +135,7 @@ func TestWindowOverlayPreservesBodyState(t *testing.T) {
 func TestWindowResizeClampsOffset(t *testing.T) {
 	m := loadedModel(t, manyIssues(t, 20), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View()
+	_ = m.renderString()
 	// Force a deep offset, then shrink the viewport: offset must clamp
 	// to len-page and the cursor stay visible.
 	m.offset, m.cursor = 18, 19
@@ -146,7 +146,7 @@ func TestWindowResizeClampsOffset(t *testing.T) {
 	if m.cursor < m.offset || m.cursor >= m.offset+m.pageSize() {
 		t.Errorf("cursor %d not visible at offset %d page %d", m.cursor, m.offset, m.pageSize())
 	}
-	if v := m.View(); len(v) == 0 {
+	if v := m.renderString(); len(v) == 0 {
 		t.Error("empty view after resize")
 	}
 }
@@ -154,7 +154,7 @@ func TestWindowResizeClampsOffset(t *testing.T) {
 func TestViewHeightEqualsTerminalHeight(t *testing.T) {
 	for _, tc := range []struct{ w, h int }{{80, 24}, {40, 20}, {120, 35}} {
 		m := windowedModel(t, tc.w, tc.h)
-		got := strings.Count(strings.TrimRight(m.View(), "\n"), "\n") + 1
+		got := strings.Count(strings.TrimRight(m.renderString(), "\n"), "\n") + 1
 		if got != tc.h {
 			t.Errorf("%dx%d: View() has %d lines, want %d", tc.w, tc.h, got, tc.h)
 		}

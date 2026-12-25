@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
 	"tuios.dev/tml"
 )
@@ -66,7 +65,7 @@ func (h *loomChromeHolder) get() *loomChromeSurface {
 	return h.ls
 }
 
-func (h *loomChromeHolder) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (h *loomChromeHolder) flushMouse(msg mouseMsg, bodyTop int) {
 	if h == nil {
 		return
 	}
@@ -149,7 +148,7 @@ func mustJSON(v any) []byte {
 	return b
 }
 
-func (ls *loomChromeSurface) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (ls *loomChromeSurface) flushMouse(msg mouseMsg, bodyTop int) {
 	if ls == nil || ls.surf == nil {
 		return
 	}
@@ -243,7 +242,7 @@ func (h *loomHelpHolder) get() *loomHelpSurface {
 	return h.ls
 }
 
-func (h *loomHelpHolder) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (h *loomHelpHolder) flushMouse(msg mouseMsg, bodyTop int) {
 	if h == nil {
 		return
 	}
@@ -270,7 +269,7 @@ func (ls *loomHelpSurface) sync(lines []string, width, height int) (string, bool
 	return ls.surf.Render(width, height).Render(), true
 }
 
-func (ls *loomHelpSurface) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (ls *loomHelpSurface) flushMouse(msg mouseMsg, bodyTop int) {
 	if ls == nil || ls.surf == nil {
 		return
 	}

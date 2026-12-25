@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -84,7 +84,7 @@ func (m Model) openEdit() (Model, tea.Cmd) {
 	return m, m.assigneesCmd()
 }
 
-func (m Model) handleEditKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleEditKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if key == "ctrl+c" {
 		return m, tea.Quit

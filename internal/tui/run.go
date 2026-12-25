@@ -4,7 +4,7 @@ import (
 	"context"
 	"os"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
@@ -36,18 +36,10 @@ func Run(flags config.Flags) error {
 		// Valid startup config: main screen, no config gate.
 		// Init re-issues the first fetch.
 		m, _ = m.applyClient(cfg)
-		opts := []tea.ProgramOption{tea.WithAltScreen()}
-		if os.Getenv("TERM") != "dumb" {
-			opts = append(opts, tea.WithMouseAllMotion())
-		}
-		_, err := tea.NewProgram(m, opts...).Run()
+		_, err := tea.NewProgram(m).Run()
 		return err
 	}
-	opts := []tea.ProgramOption{tea.WithAltScreen()}
-	if os.Getenv("TERM") != "dumb" {
-		opts = append(opts, tea.WithMouseAllMotion())
-	}
-	_, err := tea.NewProgram(m, opts...).Run()
+	_, err := tea.NewProgram(m).Run()
 	return err
 }
 
