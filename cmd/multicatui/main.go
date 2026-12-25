@@ -22,7 +22,7 @@ func main() {
 // isolated instances; no network or config is touched until a subcommand
 // asks for it.
 func newRootCmd() *cobra.Command {
-	var serverURL, token, workspace string
+	var serverURL, token, workspace, theme string
 	var color, noColor bool
 	root := &cobra.Command{
 		Use:   "multicatui",
@@ -51,6 +51,7 @@ func newRootCmd() *cobra.Command {
 				ServerURL:   serverURL,
 				Token:       token,
 				WorkspaceID: workspace,
+				Theme:       theme,
 				Color:       colorPtr,
 			})
 		},
@@ -58,6 +59,7 @@ func newRootCmd() *cobra.Command {
 	root.PersistentFlags().StringVar(&serverURL, "server-url", "", "Multica server URL (env: MULTICA_SERVER_URL)")
 	root.PersistentFlags().StringVar(&token, "token", "", "API token (env: MULTICA_TOKEN)")
 	root.PersistentFlags().StringVar(&workspace, "workspace", "", "Workspace ID (env: MULTICA_WORKSPACE_ID)")
+	root.PersistentFlags().StringVar(&theme, "theme", "", "Colour theme name or .json path (env: MULTICATUI_THEME)")
 	root.PersistentFlags().BoolVar(&color, "color", false, "Force colour, overriding NO_COLOR and TERM=dumb (frames stay Unicode)")
 	root.PersistentFlags().BoolVar(&noColor, "no-color", false, "Force mono (no colour), overriding COLORTERM/TERM")
 	root.MarkFlagsMutuallyExclusive("color", "no-color")

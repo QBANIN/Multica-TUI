@@ -40,6 +40,7 @@ type loomChromeSurface struct {
 	key   string
 	depth loom.Depth
 	mono  bool // NO_COLOR/TERM=dumb: Unicode, no colour
+	gen    int64
 }
 
 func newLoomChromeSurface() *loomChromeSurface {
@@ -93,9 +94,9 @@ func (ls *loomChromeSurface) sync(st loomChromeState, width, height int) (*loom.
 		}
 		ls.key = string(raw)
 	}
-	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono || currentLoomThemeGen() != ls.gen {
 		ls.surf.SetPalette(loomPaletteFor(depth, mono))
-		ls.depth, ls.mono = depth, mono
+		ls.depth, ls.mono, ls.gen = depth, mono, currentLoomThemeGen()
 	}
 	buf := ls.surf.Render(width, height)
 	if buf == nil || buf.Height() != height {
@@ -217,6 +218,7 @@ type loomHelpSurface struct {
 	last  []string
 	depth loom.Depth
 	mono  bool // NO_COLOR/TERM=dumb: Unicode, no colour
+	gen    int64
 }
 
 func newLoomHelpSurface() *loomHelpSurface {
@@ -263,9 +265,9 @@ func (ls *loomHelpSurface) sync(lines []string, width, height int) (string, bool
 		}
 		ls.last = append([]string(nil), lines...)
 	}
-	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono || currentLoomThemeGen() != ls.gen {
 		ls.surf.SetPalette(loomPaletteFor(depth, mono))
-		ls.depth, ls.mono = depth, mono
+		ls.depth, ls.mono, ls.gen = depth, mono, currentLoomThemeGen()
 	}
 	return ls.surf.Render(width, height).Render(), true
 }
