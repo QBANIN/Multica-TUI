@@ -16,6 +16,10 @@ const (
 	ScreenProjects    ScreenID = "projects"
 	ScreenRuntimes    ScreenID = "runtimes"
 	ScreenAutopilots  ScreenID = "autopilots"
+	ScreenMembers     ScreenID = "members"
+	ScreenSkills      ScreenID = "skills"
+	ScreenUsage       ScreenID = "usage"
+	ScreenBilling     ScreenID = "billing"
 	ScreenPlan        ScreenID = "plan"
 	ScreenConfig      ScreenID = "config"
 )
@@ -33,15 +37,19 @@ type screen struct {
 var registry = []screen{
 	{ID: ScreenIssues, Title: "Issues", Short: "Issues"},
 	{ID: ScreenIssueDetail, Title: "Issue detail", Short: "Detail"},
-	{ID: ScreenMyIssues, Title: "My issues", Short: "My issues", Milestone: "PRIV-113 (M6)"},
-	{ID: ScreenInbox, Title: "Inbox", Short: "Inbox", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenMyIssues, Title: "My issues", Short: "My issues"},
+	{ID: ScreenInbox, Title: "Inbox", Short: "Inbox"},
 	{ID: ScreenChat, Title: "Chat", Short: "Chat"},
 	{ID: ScreenAgents, Title: "Agents", Short: "Agents"},
 	{ID: ScreenSquads, Title: "Squads", Short: "Squads"},
 	{ID: ScreenRuns, Title: "Runs", Short: "Runs"},
-	{ID: ScreenProjects, Title: "Projects", Short: "Projects", Milestone: "PRIV-113 (M6)"},
-	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes", Milestone: "PRIV-113 (M6)"},
-	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenProjects, Title: "Projects", Short: "Projects"},
+	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes"},
+	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots"},
+	{ID: ScreenMembers, Title: "Members", Short: "Members"},
+	{ID: ScreenSkills, Title: "Skills", Short: "Skills"},
+	{ID: ScreenUsage, Title: "Usage", Short: "Usage"},
+	{ID: ScreenBilling, Title: "Billing", Short: "Billing"},
 	{ID: ScreenPlan, Title: "New plan", Short: "New plan"},
 	{ID: ScreenConfig, Title: "Config", Short: "Config"},
 }

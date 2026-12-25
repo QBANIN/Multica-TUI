@@ -38,7 +38,7 @@ scripts/package.sh v0.1.0   # writes dist/multicatui-linux-amd64 and dist/*.deb
 
 ### Prerequisites
 
-- **Go 1.25 or newer** (see `go.mod`) — only to build/run from source.
+- **Go 1.26 or newer** (see `go.mod`) — only to build/run from source.
 - A reachable **Multica server**: the default is the cloud
   `https://api.multica.ai`; for a self-hosted server set the URL (see below).
 - The **`multica` CLI** — only to sign in and obtain an API token
@@ -121,19 +121,19 @@ borders. Bubble Tea owns only Model/Update/keys. Tests are fast unit/render test
 ## tuios (PRIV-134 addendum)
 
 Checked against tuios.dev / github.com/Gaurav-Gosain/tuios:
-Bubble Tea stays **v1** (`github.com/charmbracelet/bubbletea v1.3.11`)
-— v2 (`charm.land/bubbletea/v2`) would rewrite all 21 `tea`/`lipgloss`/
-`bubbles` files (KeyMsg, WindowSize, mouse, Program) for no functional
-gain here. `tuios.dev/shot` **is** adopted, test-only (`shot_test.go`:
+Bubble Tea is **v2** (`charm.land/bubbletea/v2` v2.4.1, migrated in
+phase 1; `KeyPressMsg`, `WindowSizeMsg`, mouse, Program API).
+`tuios.dev/shot` **is** adopted, test-only (`shot_test.go`:
 cell buffer → `shot.RenderText`). `vt` (ghostty backend, Go 1.26) and
 `swatch` (color science; palette already ANSI-256 in `styles.go`) and
-`pkg/tuios` (window manager) are not taken.
+`pkg/tuios` (window manager) are not taken. `loom` is vendored via
+`replace => ./third_party/loom` in `go.mod`.
 
 ## tuios-style UI (PRIV-137)
 
 List screens (Issues, Agents, Squads, Runs, Chat sessions) render
 through `tuios.dev/loom` v0.2.2 + `tuios.dev/tml` v0.1.1 (exact
-versions in `go.mod`, never `@latest`/`replace`); Config/Plan/Preview
+versions in `go.mod`, never `@latest` (vendored via `replace => ./third_party/loom`)); Config/Plan/Preview
 keep the tcell cell-buffer. Palette: `tuios.dev/swatch` v0.1.1 static
 only, `loom.DefaultPalette` fallback. Depth from env: `NO_COLOR`/
 `TERM=dumb` -> ASCII, `COLORTERM=truecolor|24bit` -> TrueColor,
@@ -141,5 +141,5 @@ only, `loom.DefaultPalette` fallback. Depth from env: `NO_COLOR`/
 forces reduced motion. Mouse: `tea.WithMouseAllMotion`, one
 `convertMouse` mapping; wheel is +-3 rows. Pinned: `loom v0.2.2`,
 `tml v0.1.1`, `swatch v0.1.1`, `shot v0.2.1` (test-only), Bubble Tea
-v1.3.11. Tests: `go test -race -timeout 60s ./...` + `go vet ./...`;
+v2.4.1. Tests: `go test -race -timeout 60s ./...` + `go vet ./...`;
 `scripts/smoke.sh` is the one final pty smoke.

@@ -70,6 +70,7 @@ func newRootCmd() *cobra.Command {
 			fmt.Fprintln(cmd.OutOrStdout(), version.Info())
 		},
 	})
+	root.AddCommand(cliCmd()...)
 
 	return root
 }

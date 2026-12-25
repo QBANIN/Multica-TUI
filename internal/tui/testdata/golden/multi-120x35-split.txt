@@ -1,5 +1,5 @@
 multicatui — Issues · status: online
- Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots
+ Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots │ Members
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ╭─ Issues───────────────────────────────────────────────╮│╦═ ▸ PRIV-1 Detal═════════════════════════════════ ▁ ⛶ ✕ ╦ │
 │ │ > [todo] PRIV-1 First issue                           │││ PRIV-1 First issue                                     │ │

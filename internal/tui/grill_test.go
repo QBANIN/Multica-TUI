@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -54,7 +54,7 @@ func TestPlanCompactNoANSILeak(t *testing.T) {
 	for _, h := range []int{19, 24} { // compact + full form
 		m := planModel(t, nil, 80, newStyles(true), false)
 		m = apply(m, tea.WindowSizeMsg{Width: 80, Height: h})
-		if rest := stripANSIForTest(m.View()); strings.Contains(rest, "38;5") || strings.Contains(rest, "0m") {
+		if rest := stripANSIForTest(m.renderString()); strings.Contains(rest, "38;5") || strings.Contains(rest, "0m") {
 			t.Errorf("height %d ANSI leak:\n%s", h, rest)
 		}
 		if !strings.Contains(strings.Join(m.planFieldLines(planTitle, 76), "\n"), "Title") {

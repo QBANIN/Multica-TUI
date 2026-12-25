@@ -1,5 +1,5 @@
 multicatui — Chat · host: https://api.multica.ai · status: loading
-Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots│New plan│Config
+Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots│Members│Skills│Usage
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ user · 2026-12-23                                                            │
 │ hi there                                                                     │

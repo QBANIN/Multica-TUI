@@ -33,10 +33,51 @@ type Issue struct {
 // DefaultIssueLimit. The response is decoded tolerantly: a bare JSON array
 // or an envelope with an "issues" field ({"issues": [...], "total": N}).
 func (c *Client) ListIssues(ctx context.Context, limit int) ([]Issue, error) {
+	return c.listIssues(ctx, limit, "")
+}
+
+// SearchIssues is GET /api/issues/search?q= (handler.SearchIssues,
+// limit capped at 50 upstream).
+func (c *Client) SearchIssues(ctx context.Context, q string, limit int) ([]Issue, error) {
+	if limit <= 0 {
+		limit = 20
+	}
+	path := "/api/issues/search?q=" + url.QueryEscape(q) + "&limit=" + strconv.Itoa(limit)
+	var raw json.RawMessage
+	if err := c.GetJSON(ctx, path, &raw); err != nil {
+		return nil, err
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) > 0 && trimmed[0] == '[' {
+		var out []Issue
+		if err := json.Unmarshal(trimmed, &out); err != nil {
+			return nil, err
+		}
+		if out == nil {
+			out = []Issue{}
+		}
+		return out, nil
+	}
+	var env struct {
+		Issues []Issue `json:"issues"`
+	}
+	if err := json.Unmarshal(trimmed, &env); err != nil {
+		return nil, err
+	}
+	if env.Issues == nil {
+		env.Issues = []Issue{}
+	}
+	return env.Issues, nil
+}
+
+func (c *Client) listIssues(ctx context.Context, limit int, extra string) ([]Issue, error) {
 	if limit <= 0 {
 		limit = DefaultIssueLimit
 	}
 	path := "/api/issues?limit=" + strconv.Itoa(limit)
+	if extra != "" {
+		path += "&" + extra
+	}
 	if c.WorkspaceID != "" {
 		path += "&workspace_id=" + url.QueryEscape(c.WorkspaceID)
 	}

@@ -1,5 +1,5 @@
 multicatui — Squads · host: https://api.multica.ai · status: loading
-Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots│New plan│Config
+Squads│Runs│Projects│Runtimes│Autopilots│Members│Skills│Usage│Billing│New plan
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ ▸ SQUADS · 1                                                                 │
 │ ▌  S Squad One  desc  1 members                                              │

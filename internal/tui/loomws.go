@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"tuios.dev/loom"
 
 	"github.com/QBANIN/multicatui/internal/api"
@@ -33,9 +33,41 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, r := range m.wsFilteredRuns() {
 			rows = append(rows, runLoomRow(r, width))
 		}
+	case ScreenProjects:
+		for _, pr := range m.wsFilteredProjects() {
+			rows = append(rows, projectLoomRow(pr, width))
+		}
+	case ScreenRuntimes:
+		for _, rt := range m.wsFilteredRuntimes() {
+			rows = append(rows, runtimeLoomRow(rt, width))
+		}
+	case ScreenAutopilots:
+		for _, ap := range m.wsFilteredAutopilots() {
+			rows = append(rows, autopilotLoomRow(ap, width))
+		}
+	case ScreenMyIssues:
+		for _, iss := range m.wsFilteredMyIssues() {
+			rows = append(rows, issueLoomRow(iss, width))
+		}
+	case ScreenInbox:
+		for _, it := range m.wsFilteredInbox() {
+			rows = append(rows, inboxLoomRow(it, width))
+		}
 	case ScreenChat:
 		for _, s := range m.wsFilteredSessions() {
 			rows = append(rows, sessionLoomRow(s, width))
+		}
+	case ScreenMembers:
+		for _, mb := range m.wsFilteredMembers() {
+			rows = append(rows, memberLoomRow(mb, width))
+		}
+	case ScreenSkills:
+		for _, sk := range m.wsFilteredSkills() {
+			rows = append(rows, skillLoomRow(sk, width))
+		}
+	case ScreenUsage:
+		for _, u := range m.wsFilteredUsage() {
+			rows = append(rows, usageLoomRow(u, width))
 		}
 	default:
 		return joinLines(m.workspaceBodyLines(width, height))
@@ -202,7 +234,7 @@ func (m Model) wsLoomSurf() *loomSurface {
 
 // loomWSHandleMouse: left press selects a workspace list row; double
 // click (<=500ms) opens it via wsEnter (spec §4 parity with Enter).
-func (m Model) loomWSHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
+func (m Model) loomWSHandleMouse(msg mouseMsg) (Model, tea.Cmd, bool) {
 	lm := convertMouse(msg)
 	if lm.Button != loom.MouseLeft || lm.Action != loom.Press {
 		return m, nil, false

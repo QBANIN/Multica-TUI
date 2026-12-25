@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/spinner"
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/spinner"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -193,53 +193,91 @@ type Model struct {
 	editSaving   bool
 	editErr      error
 	// M6 workspace screens (workspace.go).
-	wsAgentsFn      AgentsFunc
-	wsAgentRunsFn   AgentRunsFunc
-	wsSquadsFn      SquadsFunc
-	wsMembersFn     SquadMembersFunc
-	wsRunsFn        RunsFunc
-	wsRunMsgsFn     RunMessagesFunc
-	wsSessionsFn    ChatSessionsFunc
-	wsMessagesFn    ChatMessagesFunc
-	wsSendFn        SendChatFunc
-	wsAgents        []api.Agent
-	wsAgent         api.Agent
-	wsSquads        []api.Squad
-	wsSquad         api.Squad
-	wsMembers       []api.SquadMember
-	wsRuns          []api.Run
-	wsAgentRuns     []api.Run
-	wsSentBody      string
-	wsSavedCursor   int
-	wsSavedOffset   int
-	wsRun           api.Run
-	wsRunMsgs       []api.RunMessage
-	wsSessions      []api.ChatSession
-	wsMessages      []api.ChatMessage
-	wsLoading       bool
-	wsRefreshing    bool
-	wsFetched       bool
-	wsListScreen    ScreenID
-	wsErr           error
-	wsDetailLoading bool
-	wsDetailErr     error
-	wsMode          wsMode
-	wsDetailID      string
-	wsRunID         string
-	wsChatID        string
-	wsTab           int
-	wsCursor        int
-	wsOffset        int
-	wsScroll        int
-	wsStatusFilter  string
-	wsFilterDraft   string
-	wsSearch        string
-	wsComposer      textarea.Model
-	wsSending       bool
-	wsSendErr       error
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
+	wsAgentsFn           AgentsFunc
+	wsAgentRunsFn        AgentRunsFunc
+	wsSquadsFn           SquadsFunc
+	wsMembersFn          SquadMembersFunc
+	wsRunsFn             RunsFunc
+	wsRunMsgsFn          RunMessagesFunc
+	wsSessionsFn         ChatSessionsFunc
+	wsMessagesFn         ChatMessagesFunc
+	wsSendFn             SendChatFunc
+	rtClient             *api.RealtimeClient
+	wsProjectsFn         ProjectsFunc
+	wsRuntimesFn         RuntimesFunc
+	wsAutopilotsFn       AutopilotsFunc
+	wsMyIssuesFn         MyIssuesFunc
+	wsInboxFn            InboxFunc
+	wsWorkspaceMembersFn MembersFunc
+	wsSkillsFn           SkillsFunc
+	wsUsageFn            UsageFunc
+	wsBillingFn          BillingFunc
+	wsProjects           []api.Project
+	wsRuntimes           []api.Runtime
+	wsAutopilots         []api.Autopilot
+	wsMyIssues           []api.Issue
+	wsInbox              []api.InboxItem
+	wsWorkspaceMembers   []api.Member
+	wsSkills             []api.Skill
+	wsUsage              []api.UsageDaily
+	wsBilling            api.BillingBalance
+	wsProjectDetail      api.Project
+	wsRuntimeDetail      api.Runtime
+	wsCreateAgentFn      CreateAgentFunc
+	wsUpdateAgentFn      UpdateAgentFunc
+	wsDeleteAgentFn      DeleteAgentFunc
+	wsCreateSquadFn      CreateSquadFunc
+	wsUpdateSquadFn      UpdateSquadFunc
+	wsDeleteSquadFn      DeleteSquadFunc
+	wsCreateAutoFn       CreateAutopilotFunc
+	wsUpdateAutoFn       UpdateAutopilotFunc
+	wsDeleteAutoFn       DeleteAutopilotFunc
+	wsGetProjectFn       GetProjectFunc
+	wsCreateProjectFn    CreateProjectFunc
+	wsUpdateProjectFn    UpdateProjectFunc
+	wsDeleteProjectFn    DeleteProjectFunc
+	wsUpdateRuntimeFn    UpdateRuntimeFunc
+	wsDeleteRuntimeFn    DeleteRuntimeFunc
+	wsWriteErr           error
+	wsWriteID            string
+	wsAgents             []api.Agent
+	wsAgent              api.Agent
+	wsSquads             []api.Squad
+	wsSquad              api.Squad
+	wsMembers            []api.SquadMember
+	wsRuns               []api.Run
+	wsAgentRuns          []api.Run
+	wsSentBody           string
+	wsSavedCursor        int
+	wsSavedOffset        int
+	wsRun                api.Run
+	wsRunMsgs            []api.RunMessage
+	wsSessions           []api.ChatSession
+	wsMessages           []api.ChatMessage
+	wsLoading            bool
+	wsRefreshing         bool
+	wsFetched            bool
+	wsListScreen         ScreenID
+	wsErr                error
+	wsDetailLoading      bool
+	wsDetailErr          error
+	wsMode               wsMode
+	wsDetailID           string
+	wsRunID              string
+	wsChatID             string
+	wsTab                int
+	wsCursor             int
+	wsOffset             int
+	wsScroll             int
+	wsStatusFilter       string
+	wsFilterDraft        string
+	wsSearch             string
+	wsComposer           textarea.Model
+	wsSending            bool
+	wsSendErr            error
+	wsNotice             string
+	wsAtBottom           bool
+	wsWasAtBottom        bool
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -348,7 +386,7 @@ func (m Model) Init() tea.Cmd {
 	if m.dumb || reducedMotion(os.LookupEnv) {
 		return m.fetchCmd() // reduced motion: no spinner ticks
 	}
-	return tea.Batch(m.fetchCmd(), spinner.Tick)
+	return tea.Batch(m.fetchCmd(), themeWatchCmd(), m.rtEventCmd(), func() tea.Msg { return m.spinner.Tick() })
 }
 
 func (m Model) fetchCmd() tea.Cmd {
@@ -460,71 +498,91 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.preview.open, m.preview.transient = false, false
 		}
 		return m, nil
-	case tea.KeyMsg:
-		// Bracketed paste (bubbletea v1: KeyMsg{Paste:true}, enabled by
-		// default) must be handled before any key dispatch so pasted
-		// q/Ctrl+C/Enter never execute as commands.
-		if msg.Paste && m.view == viewDetail && m.detailMode == detailComposer && !m.picker {
-			return m.handlePaste(string(msg.Runes))
+	case tea.KeyPressMsg:
+		return m.handleKeyMsg(keyMsg{s: msg.String(), text: msg.Key().Text})
+	case rtEventMsg:
+		m2, cmd := m.applyRTEvent(msg)
+		return m2, tea.Batch(cmd, m2.rtEventCmd())
+	case wsWriteMsg:
+		return m.applyWSWrite(msg)
+	case themeChangedMsg:
+		invalidateLoomTheme()
+		return m, themeWatchCmd()
+	case keyMsg:
+		return m.handleKeyMsg(msg)
+	case tea.MouseClickMsg:
+		return m.handleMouseMsg(mouseMsg{X: msg.X, Y: msg.Y, Button: msg.Button, Action: mousePress})
+	case tea.MouseReleaseMsg:
+		return m.handleMouseMsg(mouseMsg{X: msg.X, Y: msg.Y, Button: msg.Button, Action: mouseRelease})
+	case tea.MouseWheelMsg:
+		return m.handleMouseMsg(mouseMsg{X: msg.X, Y: msg.Y, Button: msg.Button, Action: mousePress})
+	case mouseMsg:
+		return m.handleMouseMsg(msg)
+	case tea.MouseMotionMsg:
+		return m.handleMouseMsg(mouseMsg{X: msg.X, Y: msg.Y, Button: msg.Button, Action: mouseMotion})
+	case tea.PasteMsg:
+		if m.view == viewDetail && m.detailMode == detailComposer && !m.picker {
+			return m.handlePaste(msg.Content)
 		}
-		if m2, cmd, ok := m.handleMultiKey(msg); ok {
-			return m2, cmd
-		} else {
-			m = m2 // side effects (e.g. Tab clears multi) still apply
-		}
-		// A focused detail window takes detail-only keys (c/e/a/v/o/d/r/Esc).
-		if m.multiActive() {
-			if w := m.multi.focused(); w != nil && w.kind == winDetail {
-				if m.detailMode != detailBrowse {
-					if msg.Paste && !m.picker {
-						return m.handlePaste(string(msg.Runes))
-					}
-					return m.handleDetailKey(msg)
-				}
-				switch msg.String() {
-				case "c", "e", "a", "v", "o", "d", "r", "esc", "b":
-					return m.handleDetailKey(msg)
-				}
-			}
-		}
-		// Enter on the Issues list opens detail as a floating window
-		// (list keeps cursor/offset); <40 columns keeps the old switch.
-		if msg.String() == "enter" && !m.preview.open && m.overlay == overlayNone &&
-			m.view == viewList && m.currentScreen == ScreenIssues && m.width >= 40 && m.height >= 8 {
-			if filtered := m.filtered(); len(filtered) > 0 {
-				return m.addWin(winDetail)
-			}
-		}
-		if m.preview.open {
-			return m.handlePreviewKey(msg)
-		}
-		if m.view == viewConfig {
-			return m.handleConfigKey(msg)
-		}
-		if m.view == viewPlan {
-			return m.handlePlanKey(msg)
-		}
-		if m.view == viewDetail {
-			return m.handleDetailKey(msg)
-		}
-		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
-			if m.overlay != overlayNone {
-				return m.handleOverlayKey(msg.String())
-			}
-			return m.handleWorkspaceKey(msg)
-		}
-		return m.handleKey(msg)
-	case tea.MouseMsg:
-		if m.preview.open {
-			return m.handlePreviewMouse(msg)
-		}
-		if m2, cmd, ok := m.handleMultiMouse(msg); ok {
-			return m2, cmd
-		}
-		return m.handleMouse(msg)
+		return m, nil
 	default:
 		return m, nil
 	}
+}
+
+func (m Model) handleKeyMsg(msg keyMsg) (Model, tea.Cmd) {
+	km := msg
+	// Bracketed paste is a separate v2 message (tea.PasteMsg).
+	if km.paste && m.view == viewDetail && m.detailMode == detailComposer && !m.picker {
+		return m.handlePaste(km.text)
+	}
+	if m2, cmd, ok := m.handleMultiKey(km); ok {
+		return m2, cmd
+	} else {
+		m = m2 // side effects (e.g. Tab clears multi) still apply
+	}
+	// A focused detail window takes detail-only keys (c/e/a/v/o/d/r/Esc).
+	if m.multiActive() {
+		if w := m.multi.focused(); w != nil && w.kind == winDetail {
+			if m.detailMode != detailBrowse {
+				if km.paste && !m.picker {
+					return m.handlePaste(km.text)
+				}
+				return m.handleDetailKey(km)
+			}
+			switch km.String() {
+			case "c", "e", "a", "v", "o", "d", "r", "esc", "b":
+				return m.handleDetailKey(km)
+			}
+		}
+	}
+	// Enter on the Issues list opens detail as a floating window
+	// (list keeps cursor/offset); <40 columns keeps the old switch.
+	if km.String() == "enter" && !m.preview.open && m.overlay == overlayNone &&
+		m.view == viewList && m.currentScreen == ScreenIssues && m.width >= 40 && m.height >= 8 {
+		if filtered := m.filtered(); len(filtered) > 0 {
+			return m.addWin(winDetail)
+		}
+	}
+	if m.preview.open {
+		return m.handlePreviewKey(km)
+	}
+	if m.view == viewConfig {
+		return m.handleConfigKey(km)
+	}
+	if m.view == viewPlan {
+		return m.handlePlanKey(km)
+	}
+	if m.view == viewDetail {
+		return m.handleDetailKey(km)
+	}
+	if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
+		if m.overlay != overlayNone {
+			return m.handleOverlayKey(km.String())
+		}
+		return m.handleWorkspaceKey(km)
+	}
+	return m.handleKey(km)
 }
 
 // scrollHelp moves the help overlay by one key, reporting whether the key
@@ -586,7 +644,7 @@ func (m Model) helpWindow(height int) []string {
 	return lines[m.helpOffset:]
 }
 
-func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.view == viewList {
 		if (key == "tab" || key == "shift+tab") && m.overlay != overlayFilter {
@@ -962,7 +1020,17 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
+func (m Model) handleMouseMsg(msg mouseMsg) (Model, tea.Cmd) {
+	if m.preview.open {
+		return m.handlePreviewMouse(msg)
+	}
+	if m2, cmd, ok := m.handleMultiMouse(msg); ok {
+		return m2, cmd
+	}
+	return m.handleMouse(msg)
+}
+
+func (m Model) handleMouse(msg mouseMsg) (Model, tea.Cmd) {
 	m.root.flushMouse(msg)
 	m.loomChromeSurf.flushMouse(msg, 0)
 	if m.overlay == overlayHelp {
@@ -975,10 +1043,10 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		return m.handlePlanMouse(msg)
 	}
 	// Right button, motion and releases are no-ops.
-	if msg.Action != tea.MouseActionPress {
+	if msg.Action != mousePress {
 		return m, nil
 	}
-	if msg.Button == tea.MouseButtonLeft && m.isWindowedList() {
+	if msg.Button == tea.MouseLeft && m.isWindowedList() {
 		if m.windows != nil {
 			m.winFocus = m.windows.Hit(msg.X, msg.Y)
 		}
@@ -987,9 +1055,9 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		m.handleOverlayMouse(msg)
 		return m, nil
 	}
-	if msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown {
+	if msg.Button == tea.MouseWheelUp || msg.Button == tea.MouseWheelDown {
 		d := -3
-		if msg.Button == tea.MouseButtonWheelDown {
+		if msg.Button == tea.MouseWheelDown {
 			d = 3
 		}
 		if m.currentScreen == ScreenIssues && m.view == viewList {
@@ -1001,7 +1069,7 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	if msg.Button != tea.MouseButtonLeft {
+	if msg.Button != tea.MouseLeft {
 		return m, nil
 	}
 	if msg.Y <= 0 {
@@ -1097,8 +1165,8 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) handleOverlayMouse(msg tea.MouseMsg) {
-	if msg.Button != tea.MouseButtonLeft {
+func (m *Model) handleOverlayMouse(msg mouseMsg) {
+	if msg.Button != tea.MouseLeft {
 		return
 	}
 	switch m.overlay {
@@ -1333,7 +1401,16 @@ func (m Model) statusText() string {
 // View renders from scratch. After a resize it first clears the
 // screen, so no orphan border cells from the previous size survive
 // (Bubble Tea would otherwise diff lines).
-func (m Model) View() string {
+func (m Model) View() tea.View {
+	v := tea.NewView(m.renderString())
+	v.AltScreen = true
+	if !m.dumb {
+		v.MouseMode = tea.MouseModeAllMotion
+	}
+	return v
+}
+
+func (m Model) renderString() string {
 	if m.resized {
 		return "\x1b[2J\x1b[H" + m.rootView()
 	}
