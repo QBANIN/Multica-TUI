@@ -306,6 +306,18 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
 	}
+	if m.detailMode == detailBrowse && (key == "tab" || key == "shift+tab") {
+		dir := 1
+		if key == "shift+tab" {
+			dir = -1
+		}
+		if m.winFocus == WinTabbar {
+			m2, cmd := m.switchRelative(dir)
+			m2.winFocus = WinFeed
+			return m2, cmd
+		}
+		return m.cycleFocus(dir), nil
+	}
 	if m.detailMode == detailDiscard {
 		switch key {
 		case "y":
@@ -526,38 +538,42 @@ func (m Model) selectedFeedItem() (feedItem, bool) {
 func (m Model) feedCount() int { return len(m.feedItems()) }
 
 func (m Model) handleDetailFeedClick(msg tea.MouseMsg) (Model, tea.Cmd) {
-	m.flushDetailLoomMouse(msg)
-	// Same effective width as loomDetailBody: at >=120 the rail takes
-	// railW+1 columns, so header/feed wrap on effW, not m.width.
-	effW := m.width
-	if m.width >= 120 && m.detailFetched {
-		effW = m.width - min(36, m.width/4) - 1
-	}
+	// Hit-test through the window registry (feed rows, headerLen from
+	// layoutDetail) instead of manual bodyTop/header arithmetic.
+	// Rail clicks are read-only: WinRail is outside WinFeed.
+	effW := m.detailEffWidth(m.width)
 	headerLen := len(m.detailHeaderLines(effW))
-	y := msg.Y - m.bodyTop() - headerLen
-	if y < 0 {
-		return m, nil
-	}
 	blocks := m.feedBlocks(effW, false)
-	flat := m.detailOffset + y
 	for bi, b := range blocks {
-		if flat >= b.start && flat < b.start+len(b.lines) {
-			if bi != m.detailCursor {
-				m.detailCursor = bi
-				m.clampDetailCursor()
-			}
-			if item, ok := m.selectedFeedItem(); ok && item.kind == feedAttachment {
-				double := m.lastClick.screen == ScreenIssueDetail && m.lastClick.row == 20000+bi &&
-					m.now().Sub(m.lastClick.at) <= 500*time.Millisecond
-				m.lastClick = clickMark{screen: ScreenIssueDetail, row: 20000 + bi, at: m.now()}
-				if double {
-					return m.openPreview(item.atts, item.attIndex)
+		for li := range b.lines {
+			flat := b.start + li
+			hit := false
+			if m.windows != nil {
+				if rect, ok := m.windows.RowRectAt(m.detailOffset, flat, headerLen); ok && inRect(rect, msg.X, msg.Y) {
+					hit = true
 				}
-				return m, nil // first click only selects; second opens
+			} else if y := msg.Y - m.bodyTop() - headerLen; y >= 0 && m.detailOffset+y == flat {
+				hit = true
 			}
-			return m, nil
+			if hit {
+				if bi != m.detailCursor {
+					m.detailCursor = bi
+					m.clampDetailCursor()
+				}
+				if item, ok := m.selectedFeedItem(); ok && item.kind == feedAttachment {
+					double := m.lastClick.screen == ScreenIssueDetail && m.lastClick.row == 20000+bi &&
+						m.now().Sub(m.lastClick.at) <= 500*time.Millisecond
+					m.lastClick = clickMark{screen: ScreenIssueDetail, row: 20000 + bi, at: m.now()}
+					if double {
+						return m.openPreview(item.atts, item.attIndex)
+					}
+					return m, nil // first click only selects; second opens
+				}
+				return m, nil
+			}
 		}
 	}
+	m.flushDetailLoomMouse(msg)
 	return m, nil
 }
 
@@ -970,11 +986,12 @@ func (m *Model) clampDetailCursor() {
 	if m.width <= 0 || m.height <= 2 {
 		return
 	}
-	blocks := m.feedBlocks(m.width, false)
+	effW := m.detailEffWidth(m.width)
+	blocks := m.feedBlocks(effW, false)
 	if m.detailCursor >= len(blocks) {
 		return
 	}
-	avail := m.height - 2 - len(m.detailHeaderLines(m.width))
+	avail := m.height - 2 - len(m.detailHeaderLines(effW))
 	if avail < 1 {
 		avail = 1
 	}

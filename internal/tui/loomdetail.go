@@ -16,10 +16,7 @@ func (m Model) loomDetailBody(width, height int) string {
 	if width >= 120 {
 		railW = min(36, width/4)
 	}
-	effW := width - railW
-	if railW > 0 {
-		effW-- // separator column
-	}
+	effW := m.detailEffWidth(width)
 	header := m.detailHeaderLines(effW)
 	if len(header) >= height {
 		return fallback()
@@ -55,40 +52,33 @@ func (m Model) loomDetailBody(width, height int) string {
 			lines = append(lines, flat[off:end]...)
 		}
 	}
-	if railW == 0 {
-		return m.loomDetailSync(lines, width, height, fallback)
-	}
-	rail := m.detailRailLines(railW)
 	if len(lines) > height {
 		lines = lines[:height]
 	}
-	if len(rail) > height {
-		rail = rail[:height]
-	}
-	out := make([]loomBlockLine, 0, max(len(lines), len(rail)))
-	for i := 0; i < len(lines) || i < len(rail); i++ {
-		l, r := "", ""
-		sel := false
-		if i < len(lines) {
-			l, sel = lines[i].Text, lines[i].Sel
+	var rail []string
+	if railW > 0 {
+		rail = m.detailRailLines(railW)
+		if len(rail) > height {
+			rail = rail[:height]
 		}
-		if i < len(rail) {
-			r = rail[i]
-		}
-		out = append(out, loomBlockLine{Text: truncateRunes(padRight(l, effW)+" "+r, width), Sel: sel})
 	}
-	return m.loomDetailSync(out, width, height, fallback)
-}
-
-func (m Model) loomDetailSync(lines []loomBlockLine, width, height int, fallback func() string) string {
 	ls := m.loomDetail.get()
 	if ls == nil {
 		return fallback()
 	}
-	if v, ok := ls.sync(lines, width, height); ok {
+	if v, ok := ls.syncDetailRail(lines, rail, railW, width, height); ok {
 		return v
 	}
 	return fallback()
+}
+
+// detailEffWidth is the feed/header width with the >=120 rail reserved
+// (railW + separator). Shared by rendering, click hit-test and clamp.
+func (m Model) detailEffWidth(width int) int {
+	if width < 120 || !m.detailFetched {
+		return width
+	}
+	return width - min(36, width/4) - 1
 }
 
 // loomChatBody renders chat history through one persistent

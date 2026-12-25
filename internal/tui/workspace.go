@@ -689,6 +689,18 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 		return m, nil
 	}
+	if m.wsMode == wsChatHistory && (key == "tab" || key == "shift+tab") {
+		dir := 1
+		if key == "shift+tab" {
+			dir = -1
+		}
+		if m.winFocus == WinTabbar {
+			m2, cmd := m.switchRelative(dir)
+			m2.winFocus = WinBody
+			return m2, cmd
+		}
+		return m.cycleFocus(dir), nil
+	}
 	if m.wsMode == wsList && (key == "tab" || key == "shift+tab") {
 		dir := 1
 		if key == "shift+tab" {

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
@@ -1308,16 +1309,23 @@ func (m Model) viewBody() string {
 	if m.windows == nil {
 		m.windows = newWindowRegistry()
 	}
-	if m.isWindowedList() {
+	switch {
+	case m.isWindowedList():
 		m.windows.layout(m, width, height)
+	case m.view == viewDetail || (isWorkspaceScreen(m.currentScreen) && (m.wsMode == wsChatHistory || m.wsMode == wsChatConfirm || m.wsMode == wsChatDiscard)):
+		m.windows.layoutDetail(m, width, height)
 	}
 	header, tabbar, footer, ok := m.loomChrome(width)
 	if !ok {
 		header, footer = m.renderHeader(width), m.renderFooter(width)
 	}
-	if m.isWindowedList() {
+	if m.isWindowedList() || m.view == viewDetail || (isWorkspaceScreen(m.currentScreen) && m.wsMode == wsChatHistory) {
 		// Visible focus marker, distinct from row selection (">").
 		switch m.winFocus {
+		case WinBody:
+			if isWorkspaceScreen(m.currentScreen) && m.wsMode == wsChatHistory {
+				header = "▸ " + header // chat body marker on the chrome header
+			}
 		case WinHeader:
 			header = "▸ " + header
 		case WinTabbar:
@@ -1355,6 +1363,13 @@ func (m Model) viewBody() string {
 		return out + joinLines(lines) + "\n" + m.st.footer.Render(truncateRunes(m.previewFooter(width), width)) + m.previewClear
 	}
 	body := m.renderBody(width, bodyHeight)
+	if body != "" && (m.view == viewDetail && m.detailMode == detailBrowse && m.winFocus == WinFeed) {
+		if i := strings.IndexByte(body, '\n'); i >= 0 {
+			body = "▸ " + body[:i] + body[i:]
+		} else {
+			body = "▸ " + body
+		}
+	}
 	if m.wsMode == wsChatComposer && isWorkspaceScreen(m.currentScreen) && height > 5 {
 		body = joinLines(m.workspaceBodyLines(width, height-chrome-composerHeight()))
 		return out + body + "\n" + m.wsComposer.View() + "\n" + footer

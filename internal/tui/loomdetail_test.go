@@ -246,3 +246,126 @@ func BenchmarkLoomChatBodyNoChange(b *testing.B) {
 		_ = m.loomChatBody(80, 21)
 	}
 }
+
+func TestWindowDetailFeedRail(t *testing.T) {
+	_, m := detailViewAt(t, 120, 35)
+	if m.windows == nil {
+		t.Fatal("no window registry")
+	}
+	rail, ok := m.windows.Rect(WinRail)
+	if !ok || rail.Min.X != 120-min(36, 120/4) || rail.Max.X != 120 {
+		t.Fatalf("rail rect %+v ok=%v", rail, ok)
+	}
+	feed, ok := m.windows.Rect(WinFeed)
+	if !ok || feed.Max.X != 120-min(36, 120/4) {
+		t.Fatalf("feed rect %+v ok=%v", feed, ok)
+	}
+	if r, ok := m.windows.RowRectAt(m.detailOffset, m.detailOffset, len(m.detailHeaderLines(m.detailEffWidth(120)))); !ok || r.Min.Y != feed.Min.Y+len(m.detailHeaderLines(m.detailEffWidth(120))) {
+		t.Fatalf("RowRectAt %+v ok=%v", r, ok)
+	}
+	_, m80 := detailViewAt(t, 80, 24)
+	if _, ok := m80.windows.Rect(WinRail); ok {
+		t.Error("rail rect should be absent at 80")
+	}
+	// Rail click is read-only: cursor unchanged.
+	y := m.bodyTop() + len(m.detailHeaderLines(m.detailEffWidth(120)))
+	m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 110, Y: y})
+	if got := m2.(Model).detailCursor; got != m.detailCursor {
+		t.Errorf("rail click changed cursor to %d", got)
+	}
+}
+
+func TestLoomDetailRailSeparatePatch(t *testing.T) {
+	m := detailModel(t, sampleDetail(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	_ = m.View()
+	if ver := m.loomDetail.ls.surf.Version(); ver != 3 {
+		t.Fatalf("first 120 View version %d, want 3 (lines + rail + railW patches)", ver)
+	}
+	_ = m.View()
+	if ver := m.loomDetail.ls.surf.Version(); ver != 3 {
+		t.Fatalf("no-change View version %d, want 3", ver)
+	}
+}
+
+func TestLoomDetailResizeClampsOffset(t *testing.T) {
+	m := detailModel(t, sampleDetail(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View()
+	m.detailOffset = 100
+	m40 := apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
+	if m40.detailOffset > len(m40.feedBlocks(m40.detailEffWidth(40), false)) {
+		t.Errorf("detailOffset %d not clamped at 40", m40.detailOffset)
+	}
+	_ = m40.View()
+}
+
+func TestLoomChatResizeClampsScroll(t *testing.T) {
+	m := chatModelAt(t, 80, 24)
+	m.wsScroll = 100
+	m40 := apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
+	if max := m40.wsMaxScroll(); m40.wsScroll > max {
+		t.Errorf("wsScroll %d > max %d at 40", m40.wsScroll, max)
+	}
+	_ = m40.View()
+}
+
+func TestLoomDetailTabCyclesFocus(t *testing.T) {
+	_, m := detailViewAt(t, 80, 24)
+	want := []WindowID{WinFeed, WinHeader, WinTabbar}
+	for _, w := range want {
+		m2, _ := send(t, m, "tab")
+		m = m2
+		if m.winFocus != w {
+			t.Fatalf("Tab focus %q, want %q", m.winFocus, w)
+		}
+		if m.view != viewDetail {
+			t.Fatalf("Tab changed view to %v", m.view)
+		}
+	}
+	before := m.currentScreen
+	m2, _ := send(t, m, "shift+tab")
+	if m2.currentScreen == before {
+		t.Fatalf("Shift+Tab on tabbar did not switch screen")
+	}
+	if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, "▸ ") {
+		t.Errorf("focused detail view missing ▸ marker:\n%s", v)
+	}
+}
+
+func TestLoomChatTabCyclesFocus(t *testing.T) {
+	m := chatModelAt(t, 80, 24)
+	for _, w := range []WindowID{WinHeader, WinTabbar} {
+		m2, _ := send(t, m, "tab")
+		m = m2
+		if m.winFocus != w {
+			t.Fatalf("Tab focus %q, want %q", m.winFocus, w)
+		}
+		if m.wsMode != wsChatHistory {
+			t.Fatalf("Tab changed wsMode to %v", m.wsMode)
+		}
+	}
+	// Tab on the tabbar switches screens (same as lists/detail).
+	before := m.currentScreen
+	m2, _ := send(t, m, "tab")
+	if m2.currentScreen == before {
+		t.Fatalf("Tab on tabbar did not switch screen (still %v)", before)
+	}
+}
+
+func TestLoomDetailRailWidthResize120To144(t *testing.T) {
+	m := detailModel(t, sampleDetail(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	_ = m.View()
+	ver := m.loomDetail.ls.surf.Version()
+	m144 := apply(m, tea.WindowSizeMsg{Width: 144, Height: 24})
+	v := ansiRe.ReplaceAllString(m144.View(), "")
+	if m144.loomDetail.ls.surf.Version() <= ver {
+		t.Errorf("resize 120->144 did not patch railW (version %d -> %d)", ver, m144.loomDetail.ls.surf.Version())
+	}
+	// railW at 144 is 36: "Status:" starts at column 144-36=108 (0-based).
+	line := strings.Split(v, "\n")[2]
+	if idx := strings.Index(line, "Status:"); idx != 109 { // feed 108 + separator space
+		t.Errorf("Status: at column %d, want 109 (line %q)", idx, line)
+	}
+}
