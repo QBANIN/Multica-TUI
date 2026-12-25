@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"tuios.dev/loom"
 
 	"github.com/QBANIN/multicatui/internal/api"
@@ -94,7 +94,7 @@ func sgrBefore(v, sub string) string {
 }
 
 func TestIssuesViewDistinctColors(t *testing.T) {
-	v := colorIssuesModel(t, 80, "xterm-256color").View()
+	v := colorIssuesModel(t, 80, "xterm-256color").renderString()
 	codes := map[string]bool{}
 	for _, st := range []string{"todo", "in_progress", "in_review", "done", "blocked", "backlog", "cancelled"} {
 		c := ""
@@ -135,7 +135,7 @@ func TestIssuesViewDistinctColors(t *testing.T) {
 }
 
 func TestIssuesViewColor16HasColors(t *testing.T) {
-	v := colorIssuesModel(t, 80, "xterm").View() // no 256color: Color16, still colored
+	v := colorIssuesModel(t, 80, "xterm").renderString() // no 256color: Color16, still colored
 	// BasicColor SGR (3x/9x) or indexed, never the 38;2 truecolor path.
 	if !strings.Contains(v, "\x1b[3") && !strings.Contains(v, "\x1b[9") && !strings.Contains(v, "\x1b[38;5;") {
 		t.Errorf("Color16 view has no color SGR: %q", v)
@@ -158,7 +158,7 @@ func TestIssuesViewMonoZeroSGR(t *testing.T) {
 				t.Setenv(k, val)
 			}
 			m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-			rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H")
+			rest := strings.TrimPrefix(m.renderString(), "\x1b[2J\x1b[H")
 			if strings.Contains(rest, "\x1b[") {
 				t.Errorf("%s view leaks ESC beyond resize clear: %q", name, rest)
 			}

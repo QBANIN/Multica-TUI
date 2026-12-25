@@ -1,7 +1,5 @@
 package tui
 
-import "github.com/charmbracelet/bubbletea"
-
 // loomDetailBody renders the issue detail (header, feed, rail >=120)
 // through one persistent *loom.Surface (PRIV-143). Host still owns
 // detailCursor/detailOffset, tabs, composer (Bubbles) and keys.
@@ -160,7 +158,7 @@ func (m Model) wsDetailLoomSurface() *loomBlockSurface {
 }
 
 // flushDetailLoomMouse forwards a detail feed click to the loom surface.
-func (m Model) flushDetailLoomMouse(msg tea.MouseMsg) {
+func (m Model) flushDetailLoomMouse(msg mouseMsg) {
 	if m.loomDetail != nil && m.loomDetail.ls != nil {
 		m.loomDetail.ls.flushMouse(msg, m.bodyTop())
 	}

@@ -4,7 +4,7 @@ import (
 	"context"
 	"os"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
@@ -36,18 +36,10 @@ func Run(flags config.Flags) error {
 		// Valid startup config: main screen, no config gate.
 		// Init re-issues the first fetch.
 		m, _ = m.applyClient(cfg)
-		opts := []tea.ProgramOption{tea.WithAltScreen()}
-		if os.Getenv("TERM") != "dumb" {
-			opts = append(opts, tea.WithMouseAllMotion())
-		}
-		_, err := tea.NewProgram(m, opts...).Run()
+		_, err := tea.NewProgram(m).Run()
 		return err
 	}
-	opts := []tea.ProgramOption{tea.WithAltScreen()}
-	if os.Getenv("TERM") != "dumb" {
-		opts = append(opts, tea.WithMouseAllMotion())
-	}
-	_, err := tea.NewProgram(m, opts...).Run()
+	_, err := tea.NewProgram(m).Run()
 	return err
 }
 
@@ -103,7 +95,14 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m.wsAgentsFn, m.wsAgentRunsFn, m.wsSquadsFn, m.wsMembersFn = client.ListAgents, func(ctx context.Context, id string) ([]api.Run, error) {
 		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)
 	}, client.ListSquads, client.ListSquadMembers
+	m.wsProjectsFn, m.wsRuntimesFn, m.wsAutopilotsFn = client.ListProjects, client.ListRuntimes, client.ListAutopilots
 	m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage
+	m.wsCreateAgentFn, m.wsUpdateAgentFn, m.wsDeleteAgentFn = client.CreateAgent, client.UpdateAgent, client.DeleteAgent
+	m.wsCreateSquadFn, m.wsUpdateSquadFn, m.wsDeleteSquadFn = client.CreateSquad, client.UpdateSquad, client.DeleteSquad
+	m.wsCreateAutoFn, m.wsUpdateAutoFn, m.wsDeleteAutoFn = client.CreateAutopilot, client.UpdateAutopilot, client.DeleteAutopilot
+	m.wsMyIssuesFn = func(ctx context.Context) ([]api.Issue, error) { return client.ListMyIssues(ctx, api.DefaultIssueLimit) }
+	m.wsInboxFn = client.ListInbox
+	m.rtClient = api.NewRealtime(cfg.ServerURL, cfg.Token)
 	m.host = cfg.ServerURL
 	m.view, m.currentScreen = viewList, InitialScreen()
 	m.config.gate, m.config.errMsg = false, ""
