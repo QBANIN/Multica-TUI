@@ -45,3 +45,5 @@ require (
 	golang.org/x/text v0.41.0 // indirect
 	tuios.dev/plot v0.2.2-0.20261023124927-50c38920e301 // indirect
 )
+
+replace tuios.dev/loom => ./third_party/loom

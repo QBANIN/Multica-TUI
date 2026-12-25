@@ -28,7 +28,7 @@ func polishRole(name string) string {
 	case "win-body-inactive":
 		return "mute"
 	case "scroll-thumb":
-		return "accent"
+		return "dim" // spec §3: grey + weight, never purple
 	case "scroll-track", "track":
 		return loom.RoleTrack
 	case "composer":
@@ -117,6 +117,13 @@ func statusLabel(status string, width int) string {
 	}
 	if status == "" {
 		return ""
+	}
+	if strings.ToLower(status) == "cancelled" { // strikethrough, not colour alone (spec §2)
+		word := ""
+		for _, r := range status {
+			word += string(r) + "̶"
+		}
+		return statusIcon(status) + " " + word
 	}
 	return statusIcon(status) + " " + status
 }
@@ -212,11 +219,11 @@ func winButtonIcon(action string) string {
 	}
 	switch action {
 	case "min":
-		return "▭"
+		return "▁" // low line: shrink to taskbar
 	case "max":
-		return "▢"
+		return "⛶" // corner brackets: fill the screen
 	case "restore":
-		return "❐"
+		return "◫" // overlapping windows: back to previous size
 	case "close":
 		return "✕"
 	}

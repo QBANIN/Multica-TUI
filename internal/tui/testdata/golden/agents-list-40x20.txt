@@ -2,7 +2,7 @@ multicatui — Agents · host: https://api…
 Agents│Squads│Runs│Projects│Runtimes
 ╭──────────────────────────────────────╮
 │ ▸ AGENTS · 2                         │
-│ >  A Alpha  [online]                 │
+│ ▌  A Alpha  [online]                 │
 │   A Beta  [offline]                  │
 │                                      │
 │                                      │

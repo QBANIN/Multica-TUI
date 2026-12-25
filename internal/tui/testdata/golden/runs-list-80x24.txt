@@ -2,7 +2,7 @@ multicatui — Runs · host: https://api.multica.ai · status: loading
 Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots│New plan│Config
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ ▸ RUNS · 2                                                                   │
-│ >  > r1  a1                                                     [ip] running │
+│ ▌  > r1  a1                                                     [ip] running │
 │   > r2  a1                                            [failed] failed  1m30s │
 │                                                                              │
 │                                                                              │

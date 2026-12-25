@@ -18,7 +18,7 @@ import (
 // tabs and footer live in <state>; a state change is a Patch, never
 // a TML rebuild + tml.Check + loom.New per View(). Tab hit-testing
 // stays host-owned via tabRects() (loom v0.2.2 has no Surface.Rect).
-const loomChromeDoc = `<tml version="1"><state>{"header": "", "tabs": [], "footer": "", "showTabs": false}</state><col gap="0"><text role="accent-bright" w="fill">{state.header}</text><row if="state.showTabs" gap="0"><text each="state.tabs" as="t" role="{t.role}">{t.text}</text></row><text role="dim" w="fill">{state.footer}</text></col></tml>`
+const loomChromeDoc = `<tml version="1"><state>{"header": "", "tabs": [], "footer": "", "showTabs": false}</state><col gap="0"><text role="fg" w="fill">{state.header}</text><row if="state.showTabs" gap="0"><text each="state.tabs" as="t" role="{t.role}">{t.text}</text></row><text role="dim" w="fill">{state.footer}</text></col></tml>`
 
 type loomChromeTab struct {
 	Text string `json:"text"`

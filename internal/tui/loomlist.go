@@ -55,7 +55,7 @@ func statusRole(status string) string {
 	case "blocked":
 		return "error"
 	case "cancelled":
-		return "edge"
+		return "mute" // slate grey (spec §2), strikethrough in statusLabel
 	case "in_progress":
 		return "busy"
 	case "in_review":
@@ -63,7 +63,7 @@ func statusRole(status string) string {
 	case "todo":
 		return "info"
 	case "backlog":
-		return "mute"
+		return "series6" // slate (spec §2)
 	default:
 		return "dim"
 	}
@@ -102,16 +102,35 @@ func wsStatusRole(status string) string {
 	return statusRole(status)
 }
 
+// typeRole maps a kind to its distinct hue (spec §2).
+func typeRole(kind string) string {
+	switch kind {
+	case "agent":
+		return "series1"
+	case "squad":
+		return "series2"
+	case "run":
+		return "warning"
+	case "project":
+		return "series3"
+	case "runtime":
+		return "series5"
+	case "autopilot":
+		return "series4"
+	}
+	return "dim"
+}
+
 func issueLoomRow(iss api.Issue, width int) loomRow {
 	cells := []loomCell{
 		{text: iss.Identifier, role: "accent-bright"},
 		{text: iss.Title, role: "fg", fill: true},
 	}
 	if width < 44 { // frame inner width is Dx-4; a status badge would wrap rows
-		return loomRow{cells: append(cells, loomCell{text: statusGlyph(iss.Status), role: statusRole(iss.Status)})}
+		return loomRow{cells: append(cells, loomCell{text: statusGlyph(iss.Status), role: statusRole(iss.Status), badge: true})}
 	}
 	if iss.Status != "" {
-		cells = append(cells, loomCell{text: statusLabel(iss.Status, width), role: statusRole(iss.Status)})
+		cells = append(cells, loomCell{text: statusLabel(iss.Status, width), role: statusRole(iss.Status), badge: true})
 	}
 	if width < 76 {
 		return loomRow{cells: cells}

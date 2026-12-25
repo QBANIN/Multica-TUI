@@ -547,8 +547,10 @@ func (m Model) multiComposite() []rootLine {
 		win := &m.multi.wins[p.winIdx]
 		focused := m.multi.focus == p.winIdx
 		titleRole, edgeRole, bodyRole := "dim", "edge", "mute"
+		topRole := edgeRole // focused: thick top edge in edge grey, not purple
+		// (spec §1 <3% non-bg purple; hue lives in the title + cursor only)
 		if focused {
-			titleRole, edgeRole, bodyRole = "accent-bright", "accent", "fg"
+			titleRole, bodyRole = "fg", "fg" // §1 <3% purple: title weight via ▸ marker, not hue
 		}
 		title := win.kind.title(m)
 		if focused {
@@ -556,8 +558,13 @@ func (m Model) multiComposite() []rootLine {
 		}
 		// Title bar: ╭─ <title> ─… <buttons> ╮ ; buttons are the
 		// last 3 cells, separated by a space.
-		draw(p.x, p.y, '╭', edgeRole)
-		draw(p.x+1, p.y, '─', edgeRole)
+		if focused {
+			draw(p.x, p.y, '╦', topRole)
+			draw(p.x+1, p.y, '═', topRole)
+		} else {
+			draw(p.x, p.y, '╭', edgeRole)
+			draw(p.x+1, p.y, '─', edgeRole)
+		}
 		draw(p.x+2, p.y, ' ', edgeRole)
 		btns := winBtnXs(p, m)
 		limit := p.x + p.w - 1
@@ -572,7 +579,11 @@ func (m Model) multiComposite() []rootLine {
 			}
 		}
 		for ; tx < limit; tx++ {
-			draw(tx, p.y, '─', edgeRole)
+			if focused {
+				draw(tx, p.y, '═', topRole)
+			} else {
+				draw(tx, p.y, '─', edgeRole)
+			}
 		}
 		if btns[0] >= 0 && p.w >= 10 {
 			acts := []string{"min", "max", "close"}
@@ -590,7 +601,11 @@ func (m Model) multiComposite() []rootLine {
 				draw(bx, p.y, []rune(winButtonIcon(acts[i]))[0], role)
 			}
 		}
-		draw(p.x+p.w-1, p.y, '╮', edgeRole)
+		if focused {
+			draw(p.x+p.w-1, p.y, '╦', topRole)
+		} else {
+			draw(p.x+p.w-1, p.y, '╮', edgeRole)
+		}
 		// Body.
 		innerW := p.w - 4
 		innerH := p.h - 2
@@ -605,6 +620,9 @@ func (m Model) multiComposite() []rootLine {
 					rowRole = "accent-bright"
 				}
 				if i < len(lines) {
+					if win.kind == winList {
+						rowRole = lineRole(lines[i]) // status hue per row (spec §2)
+					}
 					drawStr(p.x+1, y, " "+padRight(truncateCells(stripANSI(lines[i]), innerW), innerW)+" ", rowRole)
 				} else {
 					draw(p.x+1, y, ' ', rowRole)
@@ -622,7 +640,7 @@ func (m Model) multiComposite() []rootLine {
 					for i := 0; i < innerH; i++ {
 						y := p.y + 1 + i
 						if i >= top && i < top+thumb {
-							draw(sx, y, '┃', "accent") // scroll-thumb
+							draw(sx, y, '┃', "dim") // scroll-thumb (spec §3: grey, not purple)
 						} else {
 							draw(sx, y, '│', "track") // scroll-track
 						}
@@ -725,7 +743,7 @@ func (m Model) multiFooter() string {
 	for _, id := range m.multi.minStack {
 		mins += " [min] " + id
 	}
-	return title + mins + " · w next · \\ split · x close · z max · m min · Ctrl+←/→ resize · ▭ ▢ ✕ title bar"
+	return title + mins + " · w next · \\ split · x close · z max · m min · Ctrl+←/→ resize · ▁ ⛶ ✕ title bar"
 }
 
 // ---- actions -------------------------------------------------------

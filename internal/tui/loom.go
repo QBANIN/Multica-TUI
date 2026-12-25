@@ -20,9 +20,10 @@ import (
 
 // loomCell is one TML <text> in a loom row; fill makes it absorb slack.
 type loomCell struct {
-	text string
-	role string
-	fill bool
+	text  string
+	role  string
+	fill  bool
+	badge bool // render as <badge>: hue fg on role tint bg, bold
 }
 
 type loomRow struct{ cells []loomCell }
@@ -77,24 +78,26 @@ func loomRowsBody(rows []loomRow, cursor, offset, width, height int, fallback fu
 // change is a Patch/Set, never a TML rebuild + tml.Check + loom.New.
 // loom v0.2.2 has no public Surface.Rect(id), so host hit-testing stays
 // loomRowAt (see loomHandleMouse).
-const loomListDoc = `<tml version="1"><state>{"rows": [], "cursor": -1}</state><col gap="0"><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="accent">&gt;</text><text if="r.idx != state.cursor"> </text><text each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></tml>`
+const loomListDoc = `<tml version="1"><state>{"rows": [], "cursor": -1}</state><col gap="0"><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="{r.bar}">▌</text><text if="r.idx != state.cursor"> </text><badge if="c.badge" each="r.cells" as="c" role="{c.role}">{c.text}</badge><text if="!c.badge" each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></tml>`
 
 // loomIssuesDoc is the redesigned Issues-list document: a loom <modal>
 // frame (Unicode at every depth; mono drops colour only) with a dim
 // header line, then the same state.rows/cursor patch model as loomListDoc.
 // loomIssuesDoc is the unframed Issues body (PRIV-168 round 2): header line
 // + rows, no <modal> — the root Surface owns the only window frame.
-const loomIssuesDoc = `<tml version="1"><state>{"rows": [], "cursor": -1, "header": ""}</state><col gap="0"><text role="dim">{state.header}</text><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="accent">&gt;</text><text if="r.idx != state.cursor"> </text><text each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></tml>`
+const loomIssuesDoc = `<tml version="1"><state>{"rows": [], "cursor": -1, "header": ""}</state><col gap="0"><text role="dim">{state.header}</text><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="{r.bar}">▌</text><text if="r.idx != state.cursor"> </text><badge if="c.badge" each="r.cells" as="c" role="{c.role}">{c.text}</badge><text if="!c.badge" each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></tml>`
 
 // loomStateCell / loomStateRow are the JSON shape of state.rows.
 // Structs (not maps) keep the sync key deterministic.
 type loomStateCell struct {
-	Text string `json:"text"`
-	Role string `json:"role"`
-	W    string `json:"w"`
+	Text  string `json:"text"`
+	Role  string `json:"role"`
+	W     string `json:"w"`
+	Badge bool   `json:"badge"` // status chips: hue fg + role tint bg + bold
 }
 type loomStateRow struct {
 	Idx   int             `json:"idx"`
+	Bar   string          `json:"bar"` // selected-row bar hue (status role)
 	Cells []loomStateCell `json:"cells"`
 }
 
@@ -156,7 +159,7 @@ func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int, h
 		innerW = width - 4 // modal border + inset
 	}
 	for i := offset; i < end; i++ {
-		sr := loomStateRow{Idx: i, Cells: make([]loomStateCell, len(rows[i].cells))}
+		sr := loomStateRow{Idx: i, Bar: "accent", Cells: make([]loomStateCell, len(rows[i].cells))}
 		// One line per row (spec): truncate the fill cell, never wrap.
 		reserved := 2 * len(rows[i].cells) // gaps after cursor and between cells
 		for _, c := range rows[i].cells {
@@ -168,7 +171,10 @@ func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int, h
 			if c.fill && innerW-reserved-1 > 4 {
 				c.text = truncateCells(c.text, innerW-reserved-1)
 			}
-			sr.Cells[j] = loomStateCell{Text: c.text, Role: c.role}
+			sr.Cells[j] = loomStateCell{Text: c.text, Role: c.role, Badge: c.badge && depthFor(os.LookupEnv) != loom.Color16 && !monoFor(os.LookupEnv)} // badge tint needs a grounded palette
+			if c.badge && sr.Bar == "accent" {
+				sr.Bar = c.role
+			}
 			if c.fill {
 				sr.Cells[j].W = "fill"
 			}
@@ -275,42 +281,62 @@ type specRole struct {
 	ground bool // tint/surface ground: nil at Color16 (reverse video)
 }
 
+// De-purple palette (PRIV-180, spec PRIV-179 §1–§2): warm-neutral
+// grounds, purple only as accent. loom v0.2.2 fixes the role set, so
+// status hues ride success/busy/attention/info/error/series6 and type
+// hues ride series1–5 + warning; tints are the *-tint roles (badge
+// only paints success/warning/error/accent tints, others surface).
 var specPalette = map[string]specRole{
-	"canvas":        {"#141218", 233, 0, true},
-	"panel":         {"#221F2B", 236, 0, true},
-	"surface":       {"#2E2A3D", 237, 8, true},
-	"card":          {"#3D3750", 238, 8, true},
-	"fg":            {"#FFFAF1", 255, 15, false},
-	"dim":           {"#BFBCC8", 250, 7, false},
-	"mute":          {"#858392", 245, 8, false},
-	"edge":          {"#4D4C57", 239, 8, false},
+	// Grounds: neutral warm grey, never hue (spec §1).
+	"canvas":        {"#171512", 233, 0, true},
+	"panel":         {"#1E1C19", 235, 0, true},
+	"surface":       {"#272420", 236, 8, true},
+	"card":          {"#322F2A", 237, 8, true},
+	"fg":            {"#F5F1E8", 255, 15, false},
+	"dim":           {"#C9C2B4", 251, 7, false},
+	"mute":          {"#8A8478", 245, 7, false},
+	"edge":          {"#4A463F", 238, 8, false},
 	"accent":        {"#6B50FF", 99, 5, false},
 	"accent-bright": {"#B8A6FF", 147, 13, false},
-	"accent-tint":   {"#322A5C", 60, 5, true},
-	"success":       {"#00FFB2", 48, 10, false},
-	"success-tint":  {"#0E3A2E", 22, 10, true},
-	"busy":          {"#00C8C8", 44, 6, false},
-	"info":          {"#00A4FF", 39, 12, false},
-	"attention":     {"#FFD700", 220, 3, false},
-	"warning":       {"#FF985A", 215, 11, false},
-	"warning-tint":  {"#3A2A12", 94, 11, true},
-	"error":         {"#FF388B", 198, 9, false},
-	"error-tint":    {"#47102B", 89, 9, true},
-	"series1":       {"#B8A6FF", 147, 13, false},
-	"series2":       {"#00A4FF", 39, 12, false},
-	"series3":       {"#00FFB2", 48, 10, false},
-	"series4":       {"#FF985A", 215, 11, false},
-	"series5":       {"#FF388B", 198, 9, false},
-	"series6":       {"#E5C07B", 222, 14, false},
-	// loom-only roles: scroll thumb/track, cursor ground, pill.
-	"track":  {"#2E2A3D", 237, 8, true},
-	"cursor": {"#322A5C", 60, 5, true},
-	"pill":   {"#FFFAF1", 255, 15, false},
-	"heat1":  {"#0A0910", 232, 0, true}, // shadow (spec #1)
-	"heat2":  {"#00A4FF", 39, 12, false},
-	"heat3":  {"#00FFB2", 48, 10, false},
-	"heat4":  {"#FF985A", 215, 11, false},
-	"heat5":  {"#FF388B", 198, 9, false},
+	"accent-tint":   {"#1E1C19", 235, 0, true}, // killed: neutral panel
+	// Status hues (spec §2): done, in_progress, in_review, todo, blocked.
+	"success":      {"#00E676", 46, 10, false},
+	"success-tint": {"#0E3320", 22, 10, true},
+	"busy":         {"#00C8C8", 44, 6, false},
+	"attention":    {"#FFC400", 220, 3, false},
+	"info":         {"#2E9BFF", 33, 12, false},
+	"error":        {"#FF5252", 203, 9, false},
+	"error-tint":   {"#3A1414", 52, 9, true},
+	// Type hues (spec §2): run (warning), agent, squad, project, runtime,
+	// autopilot; series6 is the backlog slate.
+	"busy-tint":      {"#0E2E30", 23, 6, true},
+	"attention-tint": {"#332A0B", 94, 3, true},
+	"info-tint":      {"#10293D", 17, 12, true},
+	"series1-tint":   {"#351A28", 88, 13, true},
+	"series2-tint":   {"#16233E", 17, 12, true},
+	"series3-tint":   {"#123226", 22, 10, true},
+	"series4-tint":   {"#332F12", 94, 3, true},
+	"series5-tint":   {"#232A33", 235, 7, true},
+	"series6-tint":   {"#1F2730", 234, 12, true},
+	"mute-tint":      {"#232323", 235, 7, true},
+
+	"warning":      {"#FF9E4F", 208, 11, false},
+	"warning-tint": {"#33200F", 94, 11, true},
+	"series1":      {"#FF7BAC", 211, 13, false},
+	"series2":      {"#5B8DEF", 68, 12, false},
+	"series3":      {"#69F0AE", 121, 10, false},
+	"series4":      {"#FFE082", 228, 3, false},
+	"series5":      {"#A8B2C1", 145, 7, false},
+	"series6":      {"#9AA7B8", 103, 12, false},
+	// loom-only roles: track/cursor grounds are neutral surface.
+	"track":  {"#272420", 236, 8, true},
+	"cursor": {"#272420", 236, 8, true},
+	"pill":   {"#F5F1E8", 255, 15, false},
+	"heat1":  {"#0A0908", 232, 0, true}, // shadow
+	"heat2":  {"#2E9BFF", 33, 12, false},
+	"heat3":  {"#00E676", 46, 10, false},
+	"heat4":  {"#FF9E4F", 208, 11, false},
+	"heat5":  {"#FF5252", 203, 9, false},
 }
 
 // defaultPalette is the PRIV-175 expanded palette: every role distinct

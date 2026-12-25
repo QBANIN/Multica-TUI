@@ -185,25 +185,51 @@ func TestChatRunlogSplit(t *testing.T) {
 	}
 }
 
+// dePurpleIssues covers every status hue (spec PRIV-179 §2) so the
+// split PNG measures >=5 hue families.
+func dePurpleIssues() []api.Issue {
+	return []api.Issue{
+		{ID: "1", Identifier: "PRIV-1", Title: "Backlog item", Status: "backlog", Priority: "low"},
+		{ID: "2", Identifier: "PRIV-2", Title: "Todo item", Status: "todo", Priority: "high"},
+		{ID: "3", Identifier: "PRIV-3", Title: "In progress item", Status: "in_progress", Priority: "urgent"},
+		{ID: "4", Identifier: "PRIV-4", Title: "In review item", Status: "in_review", Priority: "medium"},
+		{ID: "5", Identifier: "PRIV-5", Title: "Done item", Status: "done"},
+		{ID: "6", Identifier: "PRIV-6", Title: "Blocked item", Status: "blocked"},
+		{ID: "7", Identifier: "PRIV-7", Title: "Cancelled item", Status: "cancelled"},
+	}
+}
+
 func TestMultiWindowPNGs(t *testing.T) {
 	dir := os.Getenv("MULTICATUI_PNG_DIR")
 	if dir == "" {
 		t.Skip("set MULTICATUI_PNG_DIR to render PNGs")
 	}
+	// Screenshot protocol (PRIV-179 §6): truecolor, no NO_COLOR.
 	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("COLORTERM", "truecolor")
 	t.Setenv("NO_COLOR", "")
 	render := func(name string, m Model) {
 		t.Helper()
 		_ = m.View()
 		buf := m.root.ls.surf.Render(m.width, m.height)
+		// Paint grounds (Major 2): loom Buffer leaves Bg nil on empty
+		// cells, so fill them with the palette canvas — never black.
+		canvas := shot.RGB(0x17, 0x15, 0x12)
+		if c := loomPalette().Color("canvas"); c != nil {
+			r, gg, b, _ := c.RGBA()
+			canvas = shot.RGB(byte(r>>8), byte(gg>>8), byte(b>>8))
+		}
 		g := shot.NewGrid(m.width, m.height, shot.RGB(0xe5, 0xe5, 0xe5), shot.RGB(0, 0, 0))
 		for y := 0; y < m.height; y++ {
 			for x := 0; x < m.width; x++ {
 				c := buf.Cell(x, y)
+				cell := &g.Cells[y][x]
 				if c.Content == "" {
+					cell.Cluster = " "
+					cell.BG = canvas
+					cell.BGDefault = false // else bgRuns skips the cell
 					continue
 				}
-				cell := &g.Cells[y][x]
 				cell.Cluster = c.Content
 				if c.Fg != nil {
 					r, gg, b, _ := c.Fg.RGBA()
@@ -212,7 +238,10 @@ func TestMultiWindowPNGs(t *testing.T) {
 				if c.Bg != nil {
 					r, gg, b, _ := c.Bg.RGBA()
 					cell.BG = shot.RGB(byte(r>>8), byte(gg>>8), byte(b>>8))
+				} else {
+					cell.BG = canvas // text cells sit on the ground, not black
 				}
+				cell.BGDefault = false
 				cell.Bold = c.Bold
 			}
 		}
@@ -224,15 +253,18 @@ func TestMultiWindowPNGs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	m := multiModel(t, 120, 35)
+	m := multiModel(t, 120, 40)
+	m.issues = dePurpleIssues()
 	m, _ = mwSendKey(t, m, "\\")
 	m = apply(m, detailLoadedMsg{detail: sampleDetail()})
 	render("split.png", m)
 	m2 := multiModel(t, 80, 24)
+	m2.issues = dePurpleIssues()
 	m2, _ = mwSendKey(t, m2, "enter")
 	m2 = apply(m2, detailLoadedMsg{detail: sampleDetail()})
 	render("floating.png", m2)
-	m3 := multiModel(t, 40, 20)
+	m3 := multiModel(t, 40, 18)
+	m3.issues = dePurpleIssues()
 	m3, _ = mwSendKey(t, m3, "enter")
 	m3 = apply(m3, detailLoadedMsg{detail: sampleDetail()})
 	render("narrow40.png", m3)

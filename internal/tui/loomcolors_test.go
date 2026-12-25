@@ -168,3 +168,88 @@ func TestIssuesViewMonoZeroSGR(t *testing.T) {
 		})
 	}
 }
+
+// TestDePurplePalette asserts PRIV-179 §1–§2: neutral warm grounds,
+// purple only in accent roles, distinct status/type hues + tints at
+// all three depths.
+func TestDePurplePalette(t *testing.T) {
+	for _, d := range []loom.Depth{loom.TrueColor, loom.Color256, loom.Color16} {
+		p := loomPaletteFor(d, false)
+		rgb := func(role string) [3]uint32 {
+			c := p.Color(role)
+			if c == nil {
+				return [3]uint32{}
+			}
+			r, g, b, _ := c.RGBA()
+			return [3]uint32{r >> 8, g >> 8, b >> 8}
+		}
+		for _, ground := range []string{"canvas", "panel", "surface", "card", "edge", "track", "cursor"} {
+			v := rgb(ground)
+			if v == ([3]uint32{}) {
+				continue // Color16: grounds are reverse video
+			}
+			if v[2] > v[0]+8 { // blue/purple tint
+				t.Errorf("depth %v: ground %s %v has blue/purple tint", d, ground, v)
+			}
+		}
+		if d == loom.TrueColor {
+			for _, role := range []string{"canvas", "panel", "surface", "card"} {
+				v := rgb(role)
+				if v[0] < v[1] || v[1] < v[2] { // warm: R>=G>=B
+					t.Errorf("ground %s %v not warm-neutral", role, v)
+				}
+			}
+			if rgb("accent") != [3]uint32{0x6B, 0x50, 0xFF} {
+				t.Errorf("accent = %v, want #6B50FF", rgb("accent"))
+			}
+		}
+		statuses := map[string]string{
+			"todo": "info", "in_progress": "busy", "in_review": "attention",
+			"done": "success", "blocked": "error", "backlog": "series6",
+		}
+		seen := map[[3]uint32]string{}
+		for st, role := range statuses {
+			if v := rgb(role); v == ([3]uint32{}) {
+				t.Errorf("depth %v: status %s role %s nil", d, st, role)
+			} else if prev, dup := seen[v]; dup && d != loom.Color16 {
+				// Color16: glyph + word distinguish (spec §4).
+				t.Errorf("depth %v: statuses %s and %s share hue %v", d, prev, st, v)
+			} else {
+				seen[v] = st
+			}
+		}
+		types := []string{"series1", "series2", "warning", "series3", "series5", "series4"}
+		seen = map[[3]uint32]string{}
+		for _, role := range types {
+			if v := rgb(role); v == ([3]uint32{}) {
+				t.Errorf("depth %v: type role %s nil", d, role)
+			} else if prev, dup := seen[v]; dup {
+				t.Errorf("depth %v: type roles %s and %s share hue %v", d, prev, role, v)
+			} else {
+				seen[v] = role
+			}
+		}
+		if statusRole("cancelled") != "mute" {
+			t.Errorf("cancelled role = %q, want mute", statusRole("cancelled"))
+		}
+		// Every status/type role has a distinct tint value (spec §2).
+		tintNames := []string{"success-tint", "busy-tint", "attention-tint", "info-tint", "error-tint", "series6-tint", "mute-tint", "warning-tint", "series1-tint", "series2-tint", "series3-tint", "series4-tint", "series5-tint"}
+		seenT := map[string]string{}
+		for _, tn := range tintNames {
+			if sr, ok := specPalette[tn]; !ok {
+				t.Errorf("specPalette missing tint %s", tn)
+			} else if prev, dup := seenT[sr.hex]; dup {
+				t.Errorf("tints %s and %s share %s", prev, tn, sr.hex)
+			} else {
+				seenT[sr.hex] = tn
+			}
+		}
+		if d != loom.Color16 { // Color16 tints are reverse video
+			for _, tint := range []string{"success-tint", "error-tint", "warning-tint"} {
+				if rgb(tint) == ([3]uint32{}) {
+					t.Errorf("depth %v: tint %s nil", d, tint)
+				}
+			}
+		}
+	}
+}

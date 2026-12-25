@@ -35,8 +35,8 @@ func TestPolishPaletteDistinct(t *testing.T) {
 			if got := rgbOf(p, "busy"); got != [3]uint32{0, 200, 200} {
 				t.Errorf("busy = %v, want #00C8C8", got)
 			}
-			if got := rgbOf(p, "attention"); got != [3]uint32{0xFF, 0xD7, 0} {
-				t.Errorf("attention = %v, want #FFD700", got)
+			if got := rgbOf(p, "attention"); got != [3]uint32{0xFF, 0xC4, 0x00} {
+				t.Errorf("attention = %v, want #FFC400", got)
 			}
 			if rgbOf(p, "shadow") == ([3]uint32{}) {
 				t.Error("shadow missing at TrueColor")
@@ -65,7 +65,7 @@ func TestIconsModes(t *testing.T) {
 	if typeIcon("agent") != "◈" || typeIcon("autopilot") != "↻" {
 		t.Errorf("type icons: %q %q", typeIcon("agent"), typeIcon("autopilot"))
 	}
-	if winButtonIcon("close") != "✕" || winButtonIcon("max") != "▢" {
+	if winButtonIcon("close") != "✕" || winButtonIcon("max") != "⛶" {
 		t.Errorf("window buttons: %q %q", winButtonIcon("close"), winButtonIcon("max"))
 	}
 	t.Setenv("MULTICATUI_ICONS", "text")
@@ -93,7 +93,7 @@ func TestFloatingButtonsAndMouse(t *testing.T) {
 	m := multiModel(t, 80, 24)
 	m, _ = mwSendKey(t, m, "enter")
 	v := m.View()
-	for _, b := range []string{"▭", "▢", "✕"} {
+	for _, b := range []string{"▁", "⛶", "✕"} {
 		if !strings.Contains(v, b) {
 			t.Errorf("floating title missing button %q\n%s", b, v)
 		}
@@ -115,23 +115,23 @@ func TestFloatingButtonsAndMouse(t *testing.T) {
 	if len(m.multi.wins) != 1 {
 		t.Fatalf("✕ should close: %+v", m.multi.wins)
 	}
-	// reopen, min via ▭
+	// reopen, min via ▁
 	m, _ = mwSendKey(t, m, "enter")
 	panes, _, _ = m.multiLayout()
 	p = panes[1]
 	btns = winBtnXs(p, m)
 	click(2+btns[0], chrome+p.y)
 	if !m.multi.wins[1].minimized {
-		t.Fatal("▭ should minimize")
+		t.Fatal("▁ should minimize")
 	}
 	m, _ = mwSendKey(t, m, "M")
-	// max via ▢
+	// max via ⛶
 	panes, _, _ = m.multiLayout()
 	p = panes[1]
 	btns = winBtnXs(p, m)
 	click(2+btns[1], chrome+p.y)
 	if !m.multi.wins[1].maximized {
-		t.Fatal("▢ should maximize")
+		t.Fatal("⛶ should maximize")
 	}
 	// double-click title toggles restore
 	m.multi.clickID = ""
@@ -215,10 +215,10 @@ func TestPolishBreakpointsAndNoColor(t *testing.T) {
 		if strings.Contains(v, "\x1b[2J\x1b[H") {
 			v = strings.TrimPrefix(v, "\x1b[2J\x1b[H")
 		}
-		if sz.w < 40 && strings.Contains(v, "▭") {
+		if sz.w < 40 && strings.Contains(v, "▁") {
 			t.Errorf("%dx%d: buttons below 40\n%s", sz.w, sz.h, v)
 		}
-		if sz.w == 200 && !strings.Contains(v, "▭") {
+		if sz.w == 200 && !strings.Contains(v, "▁") {
 			t.Errorf("200: floating buttons missing\n%s", v)
 		}
 	}
@@ -231,7 +231,7 @@ func TestPolishBreakpointsAndNoColor(t *testing.T) {
 	if strings.Contains(v, "\x1b[") {
 		t.Errorf("NO_COLOR/dumb leaks SGR: %q", v)
 	}
-	if !strings.Contains(v, "[done]") && !strings.Contains(v, "▭") && !strings.Contains(v, "x") {
+	if !strings.Contains(v, "[done]") && !strings.Contains(v, "▁") && !strings.Contains(v, "x") {
 		t.Errorf("dumb view should use text icons: %q", v)
 	}
 }
@@ -252,7 +252,7 @@ func TestReviewFixes(t *testing.T) {
 	}
 	// buttons separated by spaces, shadow not over border
 	v := m.View()
-	if strings.Contains(v, "▭─") || strings.Contains(v, "▢─") {
+	if strings.Contains(v, "▁─") || strings.Contains(v, "⛶─") {
 		t.Errorf("buttons glued to fill:\n%s", v)
 	}
 	if strings.Contains(v, "─░░░░") || strings.Contains(v, "╰─░░") {
@@ -261,12 +261,12 @@ func TestReviewFixes(t *testing.T) {
 	// buttons at 40 and in split
 	m40 := multiModel(t, 40, 20)
 	m40, _ = mwSendKey(t, m40, "enter")
-	if !strings.Contains(m40.View(), "▭") {
+	if !strings.Contains(m40.View(), "▁") {
 		t.Errorf("40-col floating pane should show buttons\n%s", m40.View())
 	}
 	ms := multiModel(t, 120, 35)
 	ms, _ = mwSendKey(t, ms, "\\")
-	if !strings.Contains(ms.View(), "▭") {
+	if !strings.Contains(ms.View(), "▁") {
 		t.Errorf("split panes should show buttons\n%s", ms.View())
 	}
 	// shadow distinct from canvas
