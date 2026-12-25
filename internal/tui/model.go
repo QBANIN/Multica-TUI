@@ -202,6 +202,7 @@ type Model struct {
 	wsSessionsFn    ChatSessionsFunc
 	wsMessagesFn    ChatMessagesFunc
 	wsSendFn        SendChatFunc
+	rtClient        *api.RealtimeClient
 	wsProjectsFn    ProjectsFunc
 	wsRuntimesFn    RuntimesFunc
 	wsAutopilotsFn  AutopilotsFunc
@@ -354,7 +355,7 @@ func (m Model) Init() tea.Cmd {
 	if m.dumb || reducedMotion(os.LookupEnv) {
 		return m.fetchCmd() // reduced motion: no spinner ticks
 	}
-	return tea.Batch(m.fetchCmd(), themeWatchCmd(), func() tea.Msg { return m.spinner.Tick() })
+	return tea.Batch(m.fetchCmd(), themeWatchCmd(), m.rtEventCmd(), func() tea.Msg { return m.spinner.Tick() })
 }
 
 func (m Model) fetchCmd() tea.Cmd {
@@ -468,6 +469,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.KeyPressMsg:
 		return m.handleKeyMsg(keyMsg{s: msg.String(), text: msg.Key().Text})
+	case rtEventMsg:
+		m2, cmd := m.applyRTEvent(msg)
+		return m2, tea.Batch(cmd, m2.rtEventCmd())
 	case themeChangedMsg:
 		invalidateLoomTheme()
 		return m, themeWatchCmd()
