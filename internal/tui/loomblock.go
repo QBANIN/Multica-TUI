@@ -36,7 +36,7 @@ type loomBlockSurface struct {
 	lastRailW int             // last patched rail width
 	depth     loom.Depth
 	mono      bool // NO_COLOR/TERM=dumb: Unicode, no colour
-	gen int64
+	gen       int64
 }
 
 func newLoomBlockSurface() *loomBlockSurface {

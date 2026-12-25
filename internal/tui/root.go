@@ -45,7 +45,7 @@ type rootSurface struct {
 	key   string
 	depth loom.Depth
 	mono  bool
-	gen int64
+	gen   int64
 }
 
 func newRootSurface() *rootSurface {

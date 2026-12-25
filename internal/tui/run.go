@@ -95,6 +95,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m.wsAgentsFn, m.wsAgentRunsFn, m.wsSquadsFn, m.wsMembersFn = client.ListAgents, func(ctx context.Context, id string) ([]api.Run, error) {
 		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)
 	}, client.ListSquads, client.ListSquadMembers
+	m.wsProjectsFn, m.wsRuntimesFn, m.wsAutopilotsFn = client.ListProjects, client.ListRuntimes, client.ListAutopilots
 	m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage
 	m.host = cfg.ServerURL
 	m.view, m.currentScreen = viewList, InitialScreen()

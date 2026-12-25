@@ -39,9 +39,9 @@ var registry = []screen{
 	{ID: ScreenAgents, Title: "Agents", Short: "Agents"},
 	{ID: ScreenSquads, Title: "Squads", Short: "Squads"},
 	{ID: ScreenRuns, Title: "Runs", Short: "Runs"},
-	{ID: ScreenProjects, Title: "Projects", Short: "Projects", Milestone: "PRIV-113 (M6)"},
-	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes", Milestone: "PRIV-113 (M6)"},
-	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenProjects, Title: "Projects", Short: "Projects"},
+	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes"},
+	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots"},
 	{ID: ScreenPlan, Title: "New plan", Short: "New plan"},
 	{ID: ScreenConfig, Title: "Config", Short: "Config"},
 }

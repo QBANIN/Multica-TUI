@@ -33,6 +33,18 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, r := range m.wsFilteredRuns() {
 			rows = append(rows, runLoomRow(r, width))
 		}
+	case ScreenProjects:
+		for _, pr := range m.wsFilteredProjects() {
+			rows = append(rows, projectLoomRow(pr, width))
+		}
+	case ScreenRuntimes:
+		for _, rt := range m.wsFilteredRuntimes() {
+			rows = append(rows, runtimeLoomRow(rt, width))
+		}
+	case ScreenAutopilots:
+		for _, ap := range m.wsFilteredAutopilots() {
+			rows = append(rows, autopilotLoomRow(ap, width))
+		}
 	case ScreenChat:
 		for _, s := range m.wsFilteredSessions() {
 			rows = append(rows, sessionLoomRow(s, width))

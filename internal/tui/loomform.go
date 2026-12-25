@@ -32,7 +32,7 @@ type loomFormSurface struct {
 	last  []loomFormLine
 	depth loom.Depth
 	mono  bool // NO_COLOR/TERM=dumb: Unicode, no colour
-	gen int64
+	gen   int64
 }
 
 func newLoomFormSurface() *loomFormSurface {

@@ -202,6 +202,12 @@ type Model struct {
 	wsSessionsFn    ChatSessionsFunc
 	wsMessagesFn    ChatMessagesFunc
 	wsSendFn        SendChatFunc
+	wsProjectsFn    ProjectsFunc
+	wsRuntimesFn    RuntimesFunc
+	wsAutopilotsFn  AutopilotsFunc
+	wsProjects      []api.Project
+	wsRuntimes      []api.Runtime
+	wsAutopilots    []api.Autopilot
 	wsAgents        []api.Agent
 	wsAgent         api.Agent
 	wsSquads        []api.Squad
