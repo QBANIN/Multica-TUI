@@ -34,6 +34,7 @@ type loomBlockSurface struct {
 	key         string          // JSON of the last patched lines
 	last        []loomBlockLine // last patched lines, compared without marshaling
 	lastRail    []string        // last patched rail lines (detail, >=120)
+	lastRailW   int             // last patched rail width
 	depth       loom.Depth
 	depthLocked bool // dumb host: keep ASCII regardless of env (PRIV-144)
 }
@@ -104,7 +105,8 @@ func (ls *loomBlockSurface) syncDetailRail(lines []loomBlockLine, rail []string,
 		}
 		ls.key, ls.last = string(raw), append([]loomBlockLine(nil), lines...)
 	}
-	if !slices.Equal(ls.lastRail, rail) {
+	railChanged := !slices.Equal(ls.lastRail, rail)
+	if railChanged {
 		spaced := rail
 		if len(rail) > 0 {
 			spaced = make([]string, len(rail))
@@ -116,13 +118,16 @@ func (ls *loomBlockSurface) syncDetailRail(lines []loomBlockLine, rail []string,
 			railW = 0
 		}
 		raw, _ := json.Marshal(spaced)
-		if err := ls.surf.Patch([]tml.Op{
-			{Op: "replace", Path: "/rail", Value: raw},
-			{Op: "replace", Path: "/railW", Value: json.RawMessage(strconv.Itoa(railW))},
-		}); err != nil {
+		if err := ls.surf.Patch([]tml.Op{{Op: "replace", Path: "/rail", Value: raw}}); err != nil {
 			return "", false
 		}
 		ls.lastRail = append([]string(nil), rail...)
+	}
+	if railChanged || ls.lastRailW != railW { // resize 120->144: content same, width differs
+		if err := ls.surf.Patch([]tml.Op{{Op: "replace", Path: "/railW", Value: json.RawMessage(strconv.Itoa(railW))}}); err != nil {
+			return "", false
+		}
+		ls.lastRailW = railW
 	}
 	if !ls.depthLocked {
 		if depth := loomDepth(os.LookupEnv); depth != ls.depth {

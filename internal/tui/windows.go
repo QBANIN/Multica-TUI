@@ -117,10 +117,10 @@ func (r *windowRegistry) layoutDetail(m Model, width, height int) {
 	}
 	r.rects[WinBody] = image.Rect(0, y, width, y+bodyH)
 	r.rects[WinFeed] = r.rects[WinBody]
-	if m.view == viewDetail && width >= 120 {
+	if m.view == viewDetail && m.detailFetched && width >= 120 {
 		railW := min(36, width/4)
 		r.rects[WinRail] = image.Rect(width-railW, y, width, y+bodyH)
-		r.rects[WinFeed] = image.Rect(0, y, width-railW-1, y+bodyH)
+		r.rects[WinFeed] = image.Rect(0, y, width-railW, y+bodyH) // separator col included
 	}
 	r.lastOverlay = m.overlay
 	if m.overlay != overlayNone {
@@ -196,7 +196,11 @@ func (r *windowRegistry) overlayKind() overlayKind { return r.lastOverlay }
 // the top overlay replaces body focus, otherwise chrome + body.
 func (m Model) focusableWindows() []WindowID {
 	if m.view == viewDetail {
-		return []WindowID{WinFeed, WinHeader, WinFooter}
+		ids := []WindowID{WinFeed, WinHeader}
+		if m.showTabBar() {
+			ids = append(ids, WinTabbar)
+		}
+		return append(ids, WinFooter)
 	}
 	if isWorkspaceScreen(m.currentScreen) && m.wsMode == wsChatHistory {
 		ids := []WindowID{WinBody, WinHeader}
@@ -230,12 +234,20 @@ func (m Model) cycleFocus(dir int) Model {
 	if len(ids) == 0 {
 		return m
 	}
-	idx := 0
+	idx := -1
 	for i, id := range ids {
 		if id == m.winFocus {
 			idx = i
 			break
 		}
+	}
+	if idx < 0 { // focus was on a window this screen does not have
+		if dir < 0 {
+			m.winFocus = ids[len(ids)-1]
+		} else {
+			m.winFocus = ids[0]
+		}
+		return m
 	}
 	m.winFocus = ids[(idx+dir+len(ids))%len(ids)]
 	return m

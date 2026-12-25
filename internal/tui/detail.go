@@ -306,6 +306,18 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
 	}
+	if m.detailMode == detailBrowse && (key == "tab" || key == "shift+tab") {
+		dir := 1
+		if key == "shift+tab" {
+			dir = -1
+		}
+		if m.winFocus == WinTabbar {
+			m2, cmd := m.switchRelative(dir)
+			m2.winFocus = WinFeed
+			return m2, cmd
+		}
+		return m.cycleFocus(dir), nil
+	}
 	if m.detailMode == detailDiscard {
 		switch key {
 		case "y":
