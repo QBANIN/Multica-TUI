@@ -1,0 +1,231 @@
+package tui
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"tuios.dev/loom"
+)
+
+func TestLoomChromePersistentSurface(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	if m.loomChromeSurf == nil || m.loomChromeSurf.ls == nil || m.loomChromeSurf.ls.surf == nil {
+		t.Fatal("loomChrome not initialized")
+	}
+	_ = m.View()
+	ver := m.loomChromeSurf.ls.surf.Version()
+	if got, want := m.View(), m.View(); strings.TrimPrefix(got, "\x1b[2J\x1b[H") != strings.TrimPrefix(want, "\x1b[2J\x1b[H") {
+		t.Error("second View with no change differs")
+	}
+	if m.loomChromeSurf.ls.surf.Version() != ver {
+		t.Errorf("no-change View patched: version %d -> %d", ver, m.loomChromeSurf.ls.surf.Version())
+	}
+	// Tab switch changes chrome state -> exactly one Patch.
+	m2, _ := send(t, m, "2")
+	_ = m2.View()
+	if m2.loomChromeSurf.ls.surf.Version() != ver+1 {
+		t.Errorf("tab switch: version %d -> %d, want +1 Patch", ver, m2.loomChromeSurf.ls.surf.Version())
+	}
+}
+
+func TestLoomChromeTabRectsAlign(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View()
+	// Rendered tabbar (plain) must segment exactly at tabRects bounds.
+	lines := strings.Split(ansiRe.ReplaceAllString(m.View(), ""), "\n")
+	if len(lines) < 2 {
+		t.Fatalf("chrome missing tabbar:\n%s", m.View())
+	}
+	bar := lines[1]
+	for i, r := range m.tabRects() {
+		if r.x1 > len([]rune(bar)) {
+			t.Fatalf("tabRect %v beyond tabbar %q", r, bar)
+		}
+		want := m.tabLabelAt(RegisteredScreens()[indexOfScreen(r.id)], m.width)
+		if m.width >= 120 {
+			want = " " + want + " "
+		}
+		if i > 0 {
+			want = "│" + want
+		}
+		if seg := string([]rune(bar)[r.x0:r.x1]); seg != want {
+			t.Errorf("tab %d: segment %q, want %q", i, seg, want)
+		}
+	}
+}
+
+func indexOfScreen(id ScreenID) int {
+	for i, s := range RegisteredScreens() {
+		if s.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+func TestLoomHelpPersistentSurface(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m2, _ := send(t, m, "?")
+	if m2.overlay != overlayHelp {
+		t.Fatalf("overlay=%v, want help", m2.overlay)
+	}
+	_ = m2.View()
+	if m2.loomHelp == nil || m2.loomHelp.ls == nil || m2.loomHelp.ls.surf == nil {
+		t.Fatal("loomHelp not initialized")
+	}
+	ver := m2.loomHelp.ls.surf.Version()
+	_ = m2.View()
+	if m2.loomHelp.ls.surf.Version() != ver {
+		t.Errorf("no-change help View patched: version %d -> %d", ver, m2.loomHelp.ls.surf.Version())
+	}
+	if !strings.Contains(ansiRe.ReplaceAllString(m2.View(), ""), "Keys:") {
+		t.Error("help body missing Keys:")
+	}
+}
+
+func TestLoomChromeNoColorAndResize(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	if rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") {
+		t.Errorf("NO_COLOR chrome leaks ESC beyond resize clear: %q", rest)
+	}
+	m40 := apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
+	v := m40.View()
+	if !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
+		t.Error("resize View should start with clear")
+	}
+	plain := ansiRe.ReplaceAllString(strings.TrimPrefix(v, "\x1b[2J\x1b[H"), "")
+	if _, tabbar, _, ok := m40.loomChrome(40); !ok || tabbar != "" {
+		t.Errorf("40-col chrome: tabbar=%q ok=%v, want empty (tabbar hidden)", tabbar, ok)
+	}
+	if lines := strings.Split(plain, "\n"); len(lines) < 2 || strings.Contains(lines[1], "│") {
+		t.Errorf("40-col second line should be body, not tabbar:\n%s", plain)
+	}
+	if !strings.Contains(plain, "multicatui") {
+		t.Errorf("40-col chrome missing header:\n%s", plain)
+	}
+}
+
+func TestLoomChromeMouseTab(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View()
+	r := m.tabRects()[1]
+	m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: r.x0, Y: 1})
+	if m2.(Model).currentScreen != r.id {
+		t.Errorf("click tab: screen=%v, want %v", m2.(Model).currentScreen, r.id)
+	}
+}
+
+func TestLoomChromeDumbDepth(t *testing.T) {
+	t.Setenv("TERM", "dumb")
+	m := loadedModel(t, sampleIssues(), nil)
+	m.dumb = true
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View()
+	if m.loomChromeSurf.ls.depth != loom.ASCII {
+		t.Errorf("dumb chrome depth=%v, want ASCII", m.loomChromeSurf.ls.depth)
+	}
+}
+
+func BenchmarkLoomChromeNoChange(b *testing.B) {
+	m := loadedModel(&testing.T{}, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View() // warm the persistent surface
+	b.ReportAllocs()
+	for range b.N {
+		_, _, _, _ = m.loomChrome(80)
+	}
+}
+
+func BenchmarkLoomHelpNoChange(b *testing.B) {
+	m := loadedModel(&testing.T{}, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m2, _ := send(&testing.T{}, m, "?")
+	_ = m2.View()
+	b.ReportAllocs()
+	for range b.N {
+		_ = m2.loomHelpBody(80, 21)
+	}
+}
+
+func TestLoomChromeGolden(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		width, height int
+	}{
+		{"120x35", 120, 35}, {"80x24", 80, 24}, {"40x20", 40, 20}, {"80x24-dumb", 80, 24},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if strings.HasSuffix(tc.name, "-dumb") {
+				t.Setenv("TERM", "dumb")
+			}
+			m := loadedModel(t, sampleIssues(), nil)
+			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
+			header, tabbar, footer, ok := m.loomChrome(tc.width)
+			if !ok {
+				t.Fatal("loomChrome failed")
+			}
+			parts := []string{stripANSIForTest(header)}
+			if tabbar != "" {
+				parts = append(parts, stripANSIForTest(tabbar))
+			}
+			parts = append(parts, stripANSIForTest(footer))
+			got := strings.Join(parts, "\n")
+			path := filepath.Join("testdata", "golden", "chrome-"+tc.name+".txt")
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
+	}
+}
+
+func TestLoomHelpGolden(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		width, height int
+	}{
+		{"120x35", 120, 35}, {"80x24", 80, 24}, {"40x20", 40, 20},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := loadedModel(t, sampleIssues(), nil)
+			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
+			m2, _ := send(t, m, "?")
+			if m2.overlay != overlayHelp {
+				t.Fatalf("overlay=%v, want help", m2.overlay)
+			}
+			got := strings.TrimPrefix(stripANSIForTest(m2.View()), "\x1b[2J\x1b[H")
+			path := filepath.Join("testdata", "golden", "help-"+tc.name+".txt")
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
+	}
+}

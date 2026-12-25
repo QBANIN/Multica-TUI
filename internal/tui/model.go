@@ -88,17 +88,19 @@ type issuesLoadedMsg struct {
 // focus target; number/Tab/click activate it and focus lands on the
 // target screen's pane. An open overlay captures focus until closed.
 type Model struct {
-	fetch        FetchFunc
-	host         string
-	st           styles
-	dumb         bool
-	loomSurf     *loomSurface                   // persistent Issues-list loom surface (PRIV-141)
-	loomWS       map[ScreenID]*loomSurface      // one persistent loom surface per workspace list (PRIV-142)
-	loomDetail   *loomBlockHolder               // persistent loom surface for issue detail (PRIV-143)
-	loomChat     *loomBlockHolder               // persistent loom surface for chat history (PRIV-143)
-	loomWSDetail map[ScreenID]*loomBlockSurface // one persistent loom surface per workspace detail (PRIV-143)
-	loomConfig   *loomBlockHolder               // persistent loom surface for config (PRIV-144)
-	loomPlan     *loomBlockHolder               // persistent loom surface for plan (PRIV-144)
+	fetch          FetchFunc
+	host           string
+	st             styles
+	dumb           bool
+	loomSurf       *loomSurface                   // persistent Issues-list loom surface (PRIV-141)
+	loomWS         map[ScreenID]*loomSurface      // one persistent loom surface per workspace list (PRIV-142)
+	loomDetail     *loomBlockHolder               // persistent loom surface for issue detail (PRIV-143)
+	loomChat       *loomBlockHolder               // persistent loom surface for chat history (PRIV-143)
+	loomWSDetail   map[ScreenID]*loomBlockSurface // one persistent loom surface per workspace detail (PRIV-143)
+	loomConfig     *loomBlockHolder               // persistent loom surface for config (PRIV-144)
+	loomPlan       *loomBlockHolder               // persistent loom surface for plan (PRIV-144)
+	loomChromeSurf *loomChromeHolder              // persistent loom surface for chrome (PRIV-145)
+	loomHelp       *loomBlockHolder               // persistent loom surface for help overlay (PRIV-145)
 
 	width   int
 	height  int
@@ -260,29 +262,31 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 	ta.SetHeight(3)
 	ta.ShowLineNumbers = false
 	return Model{
-		fetch:         fetch,
-		detailFetch:   detail,
-		postComment:   post,
-		createIssue:   create,
-		updateIssue:   update,
-		assigneesFn:   assignees,
-		plan:          newPlanState(),
-		host:          host,
-		st:            st,
-		dumb:          dumb,
-		loomSurf:      newLoomSurface(),
-		loomWS:        map[ScreenID]*loomSurface{},
-		loomDetail:    &loomBlockHolder{ls: newLoomBlockSurface()},
-		loomChat:      &loomBlockHolder{ls: newLoomBlockSurface()},
-		loomWSDetail:  map[ScreenID]*loomBlockSurface{},
-		loomConfig:    &loomBlockHolder{ls: newLoomBlockSurface()},
-		loomPlan:      &loomBlockHolder{ls: newLoomBlockSurface()},
-		spinner:       spinner.New(),
-		loading:       true,
-		currentScreen: InitialScreen(),
-		states:        map[ScreenID]screenState{},
-		now:           time.Now,
-		composer:      ta,
+		fetch:          fetch,
+		detailFetch:    detail,
+		postComment:    post,
+		createIssue:    create,
+		updateIssue:    update,
+		assigneesFn:    assignees,
+		plan:           newPlanState(),
+		host:           host,
+		st:             st,
+		dumb:           dumb,
+		loomSurf:       newLoomSurface(),
+		loomWS:         map[ScreenID]*loomSurface{},
+		loomDetail:     &loomBlockHolder{ls: newLoomBlockSurface()},
+		loomChat:       &loomBlockHolder{ls: newLoomBlockSurface()},
+		loomWSDetail:   map[ScreenID]*loomBlockSurface{},
+		loomConfig:     &loomBlockHolder{ls: newLoomBlockSurface()},
+		loomPlan:       &loomBlockHolder{ls: newLoomBlockSurface()},
+		loomChromeSurf: &loomChromeHolder{ls: newLoomChromeSurface()},
+		loomHelp:       &loomBlockHolder{ls: newLoomBlockSurface()},
+		spinner:        spinner.New(),
+		loading:        true,
+		currentScreen:  InitialScreen(),
+		states:         map[ScreenID]screenState{},
+		now:            time.Now,
+		composer:       ta,
 		wsComposer: func() textarea.Model {
 			wc := textarea.New()
 			wc.Placeholder = "Write a message…"
@@ -858,6 +862,10 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 }
 
 func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
+	m.loomChromeSurf.flushMouse(msg, 0)
+	if m.overlay == overlayHelp {
+		m.loomHelp.flushMouse(msg, m.bodyTop())
+	}
 	if m.view == viewConfig {
 		return m.handleConfigMouse(msg)
 	}
@@ -1024,8 +1032,10 @@ func (m Model) bodyTop() int {
 // showTabBar: per M7.0 §2, 40 cols shows only the header title.
 func (m Model) showTabBar() bool { return m.view != viewConfig && m.width > 40 }
 
-func (m Model) tabLabel(s screen) string {
-	if m.width < 120 && s.Short != "" {
+func (m Model) tabLabel(s screen) string { return m.tabLabelAt(s, m.width) }
+
+func (m Model) tabLabelAt(s screen, width int) string {
+	if width < 120 && s.Short != "" {
 		return s.Short
 	}
 	return s.Title
@@ -1227,8 +1237,10 @@ func (m Model) viewBody() string {
 	if height <= 0 {
 		height = 24
 	}
-	header := m.renderHeader(width)
-	footer := m.renderFooter(width)
+	header, tabbar, footer, ok := m.loomChrome(width)
+	if !ok {
+		header, footer = m.renderHeader(width), m.renderFooter(width)
+	}
 	chrome := 2 // header + footer
 	if m.showTabBar() {
 		chrome++
@@ -1239,7 +1251,10 @@ func (m Model) viewBody() string {
 	banner := m.bannerLine(width)
 	var out string
 	if m.showTabBar() {
-		out = header + "\n" + m.renderTabBar(width) + "\n"
+		if !ok {
+			tabbar = m.renderTabBar(width)
+		}
+		out = header + "\n" + tabbar + "\n"
 	} else {
 		out = header + "\n"
 	}
@@ -1418,21 +1433,21 @@ func (m Model) renderBody(width, height int) string {
 	var lines []string
 	switch {
 	case m.view == viewConfig && m.overlay == overlayHelp:
-		lines = m.helpWindow(height)
+		return m.loomHelpBody(width, height)
 	case m.view == viewConfig:
 		return m.loomConfigBody(width, height)
 	case m.view == viewPlan && m.overlay == overlayHelp:
-		lines = m.helpWindow(height)
+		return m.loomHelpBody(width, height)
 	case m.view == viewPlan:
 		return m.loomPlanBody(width, height)
 	case m.view == viewDetail && m.overlay == overlayHelp:
-		lines = m.helpWindow(height)
+		return m.loomHelpBody(width, height)
 	case m.view == viewDetail && (m.detailMode == detailComposer || m.detailMode == detailDiscard):
 		lines = m.detailBodyLines(width, height) // viewBody re-renders with composer height; skip loom Patch
 	case m.view == viewDetail:
 		return m.loomDetailBody(width, height)
 	case m.overlay == overlayHelp:
-		lines = m.helpWindow(height)
+		return m.loomHelpBody(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone && m.wsMode == wsList:
 		return m.loomWSBody(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone && (m.wsMode == wsAgentDetail || m.wsMode == wsSquadDetail || m.wsMode == wsRunDetail):
