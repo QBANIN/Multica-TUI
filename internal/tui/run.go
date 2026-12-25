@@ -109,6 +109,9 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m = m.WithProjects(func(ctx context.Context) ([]api.Project, error) { return client.ListProjects(ctx, true) }, client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject, client.ArchiveProject, client.RestoreProject, func(ctx context.Context, id string) ([]api.Issue, error) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 	}, client.SetIssueProject)
+	m = m.WithRelations(client.ListChildIssues, client.ListIssueDuplicates, client.SetParent, client.AddBlocker, client.RemoveBlocker, client.AddBlocking, client.RemoveBlocking, client.MarkDuplicate)
+	m = m.WithTasks(client.ListIssueTasks, client.RerunIssue, client.CancelTask)
+	m = m.WithWakeups(client.ListIssueWakeups, client.ListIssueSystemWakeups, client.CreateIssueWakeup, client.EnableIssueWakeup, func(ctx context.Context, id, w string, _ int) error { return client.DisableIssueWakeup(ctx, id, w) }, client.RestoreIssueWakeup, func(ctx context.Context, id, w string, _ int) error { return client.TriggerIssueWakeup(ctx, id, w) }, func(ctx context.Context, id, w string, _ int) error { return client.DeleteIssueWakeup(ctx, id, w) }, client.EditIssueWakeupInstruction, client.UpdateIssueSystemWakeup)
 	m.host = cfg.ServerURL
 	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()

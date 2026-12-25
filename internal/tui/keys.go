@@ -26,7 +26,7 @@ type KeyMap struct {
 	Next       []string // next registered screen
 	Prev       []string // previous registered screen
 	Comment    []string // detail: open composer (c)
-	ToggleFeed []string // detail: comments <-> activity (a)
+	ToggleFeed []string // detail: cycle tabs (a)
 	Send       []string // composer/form: send (Ctrl+S)
 	EditIssue  []string // detail: open edit bar (e)
 	FormNext   []string // form/edit: next field (Tab)
@@ -133,7 +133,7 @@ func placeholderFooterText() string {
 }
 
 func detailFooterText() string {
-	return "↑/↓ j/k move · c comment · e edit · a activity · r refresh · Esc/b back · ? help · q quit"
+	return "↑/↓ j/k move · c comment · e edit · a tabs · r refresh · Esc/b back · ? help · q quit"
 }
 
 func configFooterText(width int, m Model) string {
@@ -230,7 +230,10 @@ func (m Model) helpLines() []string {
 		lines = append(lines,
 			"Issue detail:",
 			"  c                              write a comment",
-			"  a                              toggle comments / activity",
+			"  a                              cycle tabs: comments / activity / relations / tasks / wakeups",
+			"  relations: n new child · p parent · + blocker · * blocking · d duplicate · x remove · Enter open",
+			"  tasks: R rerun · x cancel",
+			"  wakeups: n new · x enable/disable · t trigger · d delete · u restore · i edit instruction",
 			"  Ctrl+S / Ctrl+Enter            send comment",
 			"  e                              edit status / priority / assignee",
 			"  Ctrl+S / Ctrl+Enter           send comment",
