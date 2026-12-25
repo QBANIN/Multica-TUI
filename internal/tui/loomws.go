@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -44,11 +45,25 @@ func (m Model) loomWSBody(width, height int) string {
 	}
 	fallback := func() string { return joinLines(m.workspaceBodyLines(width, height)) }
 	if ls := m.wsLoomSurface(); ls != nil {
-		if v, ok := ls.sync(rows, m.wsCursor, m.wsOffset, width, height, ""); ok {
+		if v, ok := ls.sync(rows, m.wsCursor, m.wsOffset, width, height, m.wsLoomHeader(len(rows))); ok {
 			return v
 		}
 	}
 	return fallback()
+}
+
+// wsLoomHeader mirrors the Issues header: focus marker (distinct from
+// the row ">" selection) + upper-case screen name + count, "filtered"
+// when a search or status filter is active.
+func (m Model) wsLoomHeader(n int) string {
+	header := strings.ToUpper(wsScreenName(m.currentScreen)) + " · " + fmt.Sprint(n)
+	if m.winFocus == WinBody {
+		header = "▸ " + header
+	}
+	if m.wsSearch != "" || m.wsStatusFilter != "" {
+		header += " · filtered"
+	}
+	return header
 }
 
 func agentLoomRow(m Model, a api.Agent, width int) loomRow {
@@ -57,17 +72,14 @@ func agentLoomRow(m Model, a api.Agent, width int) loomRow {
 		name = a.ID
 	}
 	cells := []loomCell{{text: name, fill: true}}
-	if width < 40 {
+	if width < 72 { // narrow: name + status glyph only
 		return loomRow{cells: append(cells, loomCell{text: statusGlyph(a.StatusText()), role: "info"})}
 	}
 	if a.Description != "" {
 		cells = append(cells, loomCell{text: a.Description})
 	}
-	if width < 80 {
-		return loomRow{cells: cells}
-	}
 	cells = append(cells, loomCell{text: "[" + a.StatusText() + "]", role: "info"})
-	if width >= 120 {
+	if width >= 120 { // wide: + last activity
 		if act := m.wsLastActivity(a.ID); act != "" {
 			cells = append(cells, loomCell{text: act, role: "dim"})
 		}
@@ -81,7 +93,7 @@ func squadLoomRow(m Model, s api.Squad, width int) loomRow {
 		name = s.ID
 	}
 	cells := []loomCell{{text: name, fill: true}}
-	if width < 40 {
+	if width < 72 { // narrow: name + active-run glyph only
 		glyph := "○"
 		if m.wsActiveRunsForSquad(s.ID) > 0 {
 			glyph = "●"
@@ -91,11 +103,8 @@ func squadLoomRow(m Model, s api.Squad, width int) loomRow {
 	if s.Description != "" {
 		cells = append(cells, loomCell{text: s.Description})
 	}
-	if width < 80 {
-		return loomRow{cells: cells}
-	}
 	cells = append(cells, loomCell{text: fmt.Sprintf("%d members", s.MemberCount), role: "info"})
-	if width >= 120 && s.UpdatedAt != "" {
+	if width >= 120 && s.UpdatedAt != "" { // wide: + updated
 		cells = append(cells, loomCell{text: formatUpdated(s.UpdatedAt), role: "dim"})
 	}
 	return loomRow{cells: cells}
@@ -103,7 +112,7 @@ func squadLoomRow(m Model, s api.Squad, width int) loomRow {
 
 func runLoomRow(r api.Run, width int) loomRow {
 	cells := []loomCell{{text: r.ID, role: "accent"}}
-	if width < 40 {
+	if width < 72 { // narrow: id + status only
 		return loomRow{cells: append(cells, loomCell{text: "[" + r.Status + "]", role: "info"})}
 	}
 	if r.AgentID != "" {
@@ -137,13 +146,13 @@ func sessionLoomRow(s api.ChatSession, width int) loomRow {
 		title = s.ID
 	}
 	cells := []loomCell{{text: title, fill: true}}
-	if width < 40 {
+	if width < 72 { // narrow: title only
 		return loomRow{cells: cells}
 	}
 	if s.Status != "" {
 		cells = append(cells, loomCell{text: s.Status, role: "info"})
 	}
-	if width >= 80 {
+	if width >= 120 { // wide: + unread / updated
 		if s.HasUnread {
 			cells = append(cells, loomCell{text: fmt.Sprintf("%d unread", s.UnreadCount), role: "warning"})
 		}
@@ -159,12 +168,12 @@ func sessionLoomRow(s api.ChatSession, width int) loomRow {
 // ephemeral surface, still correct.
 func (m Model) wsLoomSurface() *loomSurface {
 	if m.loomWS == nil {
-		return newLoomSurface()
+		return newLoomIssuesSurface() // framed like Issues: modal + header
 	}
 	if ls := m.loomWS[m.currentScreen]; ls != nil {
 		return ls
 	}
-	ls := newLoomSurface()
+	ls := newLoomIssuesSurface()
 	if ls != nil {
 		m.loomWS[m.currentScreen] = ls
 	}
@@ -186,17 +195,30 @@ func (m Model) loomWSHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	if lm.Button != loom.MouseLeft || lm.Action != loom.Press {
 		return m, nil, false
 	}
-	if ls := m.wsLoomSurf(); ls != nil && ls.surf != nil {
-		// Rows have no actions; flush pending state only. Hit-testing
-		// stays loomRowAt: loom v0.2.2 has no public Surface.Rect(id).
-		_, _ = ls.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - m.bodyTop(), Button: lm.Button, Action: lm.Action})
+	// Row hit-test via the window registry (Rect(id) equivalent):
+	// RowRect(idx) for every row; loomRowAt stays the fallback when
+	// View has not laid out yet. Flush surf.Mouse only after the hit.
+	idx, ok := 0, false
+	if m.windows != nil {
+		for i := 0; i < m.wsListCount(); i++ {
+			if rect, hit := m.windows.RowRect(m.wsOffset, i); hit && inRect(rect, msg.X, msg.Y) {
+				idx, ok = i, true
+				break
+			}
+		}
 	}
-	idx, ok := loomRowAt(m.wsOffset, msg.Y-m.bodyTop(), m.wsListCount())
+	if !ok {
+		idx, ok = loomRowAt(m.wsOffset, msg.Y-m.bodyTop()-2, m.wsListCount())
+	}
+	if ls := m.wsLoomSurf(); ls != nil && ls.surf != nil {
+		_, _ = ls.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - m.bodyTop() - 2, Button: lm.Button, Action: lm.Action})
+	}
 	if !ok {
 		return m, nil, false
 	}
 	double := m.lastClick.screen == m.currentScreen && m.lastClick.row == idx &&
 		m.now().Sub(m.lastClick.at) <= 500*time.Millisecond
+	m.winFocus = WinBody
 	m.lastClick = clickMark{screen: m.currentScreen, row: idx, at: m.now()}
 	if m.wsCursor != idx {
 		m.wsCursor = idx

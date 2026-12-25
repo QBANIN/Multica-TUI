@@ -51,11 +51,11 @@ func TestLoomWSMouse(t *testing.T) {
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 35})
 	_ = m.View()
-	m2 := apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop() + 1})
+	m2 := apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop() + 3})
 	if m2.wsCursor != 1 {
 		t.Fatalf("click row 1: wsCursor=%d, want 1", m2.wsCursor)
 	}
-	m3 := apply(m2, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop() + 1})
+	m3 := apply(m2, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop() + 3})
 	if m3.wsMode != wsAgentDetail {
 		t.Fatalf("double click: wsMode=%v, want wsAgentDetail", m3.wsMode)
 	}
@@ -240,6 +240,7 @@ func TestLoomWSNoColorView(t *testing.T) {
 }
 
 func TestLoomWSGolden(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
 	for _, tc := range []struct {
 		name          string
 		width, height int
@@ -269,6 +270,7 @@ func TestLoomWSGolden(t *testing.T) {
 }
 
 func TestLoomWSGoldenSquads(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
 	for _, tc := range []struct {
 		name          string
 		width, height int
@@ -353,5 +355,131 @@ func BenchmarkLoomWSBodyNoChange(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
 		_ = m.loomWSBody(120, 24)
+	}
+}
+
+func TestLoomWSBand72(t *testing.T) {
+	for _, tc := range []struct {
+		width int
+		want  []string
+		not   []string
+	}{
+		{71, []string{"Alpha", "…"}, []string{"[online]"}},
+		{72, []string{"Alpha", "[online]"}, []string{"…"}},
+	} {
+		v := wsViewAt(t, wsGo(t, wsModel(t, tc.width), "6"), tc.width, 24)
+		for _, w := range tc.want {
+			if !strings.Contains(v, w) {
+				t.Errorf("%d: missing %q\n%s", tc.width, w, v)
+			}
+		}
+		for _, w := range tc.not {
+			if strings.Contains(v, w) {
+				t.Errorf("%d: should drop %q\n%s", tc.width, w, v)
+			}
+		}
+	}
+}
+
+func TestLoomWSWindowFocusHitAndOverlay(t *testing.T) {
+	m := wsGo(t, wsModel(t, 80), "6") // Agents
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View()
+	if m.windows == nil || m.windows.band != "medium" {
+		t.Fatalf("registry not laid out: %+v", m.windows)
+	}
+	if rect, ok := m.windows.RowRect(m.wsOffset, 1); !ok || rect.Min.Y != m.bodyTop()+3 {
+		t.Fatalf("row 1 rect %+v ok=%v, want y=%d", rect, ok, m.bodyTop()+3)
+	}
+	if got := m.windows.Hit(1, m.bodyTop()+3); got != WinBody {
+		t.Errorf("hit row 1 = %q, want body", got)
+	}
+	m = apply(m, tea.KeyMsg{Type: tea.KeyTab})
+	if m.winFocus != WinHeader {
+		t.Fatalf("Tab focus %q, want header", m.winFocus)
+	}
+	m2 := apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	if m2.wsCursor != m.wsCursor {
+		t.Errorf("j on header focus moved wsCursor %d -> %d", m.wsCursor, m2.wsCursor)
+	}
+	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 0})
+	if m.winFocus != WinHeader {
+		t.Fatalf("click header focus %q, want header", m.winFocus)
+	}
+	// Help overlay (stack) preserves cursor/offset; Esc restores body.
+	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	if m.overlay != overlayHelp || len(m.winStack) != 1 {
+		t.Fatalf("help overlay=%v stack=%v", m.overlay, m.winStack)
+	}
+	_ = m.View()
+	if _, ok := m.windows.Rect(WinHelp); !ok {
+		t.Fatal("help rect missing after View")
+	}
+	m = apply(m, tea.KeyMsg{Type: tea.KeyEsc})
+	if m.overlay != overlayNone || m.winFocus != WinBody || len(m.winStack) != 0 {
+		t.Fatalf("Esc: overlay=%v focus=%q stack=%v", m.overlay, m.winFocus, m.winStack)
+	}
+}
+
+func TestLoomWSResizeClamps(t *testing.T) {
+	m := wsGo(t, wsModel(t, 120), "6") // 2 agents
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 35})
+	_ = m.View()
+	m.wsCursor, m.wsOffset = 5, 5
+	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 10})
+	if m.wsCursor != 1 || m.wsOffset != 1 {
+		t.Errorf("resize clamp: cursor=%d offset=%d, want 1/1", m.wsCursor, m.wsOffset)
+	}
+	if v := m.View(); !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
+		t.Error("120x35->40x10 resize should emit full clear + home")
+	}
+}
+
+func TestLoomWSGoldenRunsChat(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	for _, tc := range []struct{ name, key string }{
+		{"runs-list", "8"}, {"chat-list", "5"},
+	} {
+		for _, size := range []struct {
+			name          string
+			width, height int
+		}{
+			{"80x24", 80, 24}, {"40x20", 40, 20}, {"120x35", 120, 35},
+		} {
+			t.Run(tc.name+"/"+size.name, func(t *testing.T) {
+				m := wsGo(t, wsModel(t, size.width), tc.key)
+				m = apply(m, tea.WindowSizeMsg{Width: size.width, Height: size.height})
+				got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+				path := "testdata/golden/" + tc.name + "-" + size.name + ".txt"
+				if *updateGolden {
+					if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					return
+				}
+				want, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatalf("missing golden %s (run with -update): %v", path, err)
+				}
+				if got+"\n" != string(want) {
+					t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+				}
+			})
+		}
+	}
+}
+
+func TestLoomWSDumbTermASCII(t *testing.T) {
+	t.Setenv("TERM", "dumb")
+	t.Setenv("NO_COLOR", "")
+	m := wsGo(t, wsModel(t, 80), "6") // Agents
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	_ = m.View()
+	rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H")
+	if strings.Contains(rest, "\x1b[") {
+		t.Errorf("TERM=dumb Agents view leaks ESC beyond resize clear: %q", rest)
+	}
+	if !strings.Contains(rest, "+------------------------------------------------------------------------------+") {
+		t.Errorf("TERM=dumb should render ASCII frame:\n%s", rest)
 	}
 }

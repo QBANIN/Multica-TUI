@@ -538,6 +538,11 @@ func (m Model) wsChatAvail() int {
 
 func (m *Model) wsEnsureVisible() {
 	page := m.pageSize()
+	if m.wsMode == wsList {
+		// Framed loom list: frame (2) + header (1) shrink the row
+		// window vs pageSize; banner shrinks it too.
+		page = m.wsRowCapacity()
+	}
 	if page <= 0 {
 		return
 	}
@@ -549,6 +554,40 @@ func (m *Model) wsEnsureVisible() {
 	}
 	if m.wsOffset < 0 {
 		m.wsOffset = 0
+	}
+}
+
+// wsRowCapacity is the framed-list row window after resize.
+func (m Model) wsRowCapacity() int {
+	cap := m.pageSize() - 3 // frame (2) + header (1)
+	if m.bannerLine(m.width) != "" {
+		cap--
+	}
+	if cap < 1 {
+		return 1
+	}
+	return cap
+}
+
+// clampWSList clamps cursor/offset/scroll after a resize (PRIV-149).
+func (m *Model) clampWSList() {
+	if m.wsMode == wsList {
+		if n := m.wsListCount(); n > 0 {
+			if m.wsCursor >= n {
+				m.wsCursor = n - 1
+			}
+			if m.wsCursor < 0 {
+				m.wsCursor = 0
+			}
+		}
+		m.wsEnsureVisible()
+		return
+	}
+	if max := m.wsMaxScroll(); m.wsScroll > max {
+		m.wsScroll = max
+	}
+	if m.wsScroll < 0 {
+		m.wsScroll = 0
 	}
 }
 
@@ -650,13 +689,35 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 		return m, nil
 	}
+	if m.wsMode == wsList && (key == "tab" || key == "shift+tab") {
+		dir := 1
+		if key == "shift+tab" {
+			dir = -1
+		}
+		if m.winFocus == WinTabbar {
+			m2, cmd := m.switchRelative(dir)
+			m2.winFocus = WinBody
+			return m2, cmd
+		}
+		return m.cycleFocus(dir), nil
+	}
+	if m.wsMode == wsList && m.winFocus != WinBody && m.winFocus != WinTabbar {
+		// Body actions go to the focused window only (Issues parity).
+		if key != "q" && key != "ctrl+c" && key != "?" && key != "esc" {
+			return m, nil
+		}
+	}
 	switch {
 	case matches(Keys.Quit, key) && key == "ctrl+c":
 		return m, tea.Quit
 	case matches(Keys.Quit, key):
 		return m, tea.Quit
 	case matches(Keys.Help, key):
-		m.overlay = overlayHelp
+		if m.wsMode == wsList {
+			m.pushOverlay(overlayHelp)
+		} else {
+			m.overlay = overlayHelp
+		}
 	case matches(Keys.Next, key):
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):

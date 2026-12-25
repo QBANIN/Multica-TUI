@@ -384,6 +384,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewList && m.currentScreen == ScreenIssues {
 			m.clampOffset()
+		} else if m.view == viewList && isWorkspaceScreen(m.currentScreen) {
+			m.clampWSList()
 		}
 		if m.previewClear != "" {
 			return m, func() tea.Msg { return previewClearedMsg{} }
@@ -844,7 +846,7 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 				return m, nil
 			}
 			if matches(Keys.Close, key) || matches(Keys.Help, key) || key == "q" || key == "ctrl+c" {
-				m.overlay = overlayNone
+				m.popOverlay()
 			}
 			return m, nil
 		}
@@ -938,7 +940,7 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	if msg.Action != tea.MouseActionPress {
 		return m, nil
 	}
-	if msg.Button == tea.MouseButtonLeft && m.view == viewList && m.currentScreen == ScreenIssues {
+	if msg.Button == tea.MouseButtonLeft && m.isWindowedList() {
 		if m.windows != nil {
 			m.winFocus = m.windows.Hit(msg.X, msg.Y)
 		}
@@ -1306,14 +1308,14 @@ func (m Model) viewBody() string {
 	if m.windows == nil {
 		m.windows = newWindowRegistry()
 	}
-	if m.view == viewList && m.currentScreen == ScreenIssues {
+	if m.isWindowedList() {
 		m.windows.layout(m, width, height)
 	}
 	header, tabbar, footer, ok := m.loomChrome(width)
 	if !ok {
 		header, footer = m.renderHeader(width), m.renderFooter(width)
 	}
-	if m.view == viewList && m.currentScreen == ScreenIssues {
+	if m.isWindowedList() {
 		// Visible focus marker, distinct from row selection (">").
 		switch m.winFocus {
 		case WinHeader:
