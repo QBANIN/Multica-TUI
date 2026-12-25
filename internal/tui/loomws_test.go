@@ -19,6 +19,7 @@ func wsViewAt(t *testing.T, m Model, width, height int) string {
 }
 
 func TestLoomWSBreakpoints(t *testing.T) {
+	t.Setenv("MULTICATUI_ICONS", "unicode")
 	// Agents: model only >=120, status bracket only >=80.
 	for _, tc := range []struct {
 		width int
@@ -26,8 +27,8 @@ func TestLoomWSBreakpoints(t *testing.T) {
 		not   []string
 	}{
 		{39, []string{"Alpha"}, []string{"[online]", "claude"}},
-		{80, []string{"Alpha", "[online]"}, []string{"claude"}},
-		{120, []string{"Alpha", "[online]"}, []string{"claude"}},
+		{80, []string{"Alpha", "online"}, []string{"claude"}},
+		{120, []string{"Alpha", "online"}, []string{"claude"}},
 	} {
 		v := wsViewAt(t, wsGo(t, wsModel(t, tc.width), "6"), tc.width, 24)
 		for _, w := range tc.want {
@@ -301,6 +302,7 @@ func TestLoomWSGoldenSquads(t *testing.T) {
 }
 
 func TestLoomWSResize80To40(t *testing.T) {
+	t.Setenv("MULTICATUI_ICONS", "unicode")
 	m := wsGo(t, wsModel(t, 120), "6") // Agents
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	_ = m.View()
@@ -360,13 +362,14 @@ func BenchmarkLoomWSBodyNoChange(b *testing.B) {
 }
 
 func TestLoomWSBand72(t *testing.T) {
+	t.Setenv("MULTICATUI_ICONS", "unicode")
 	for _, tc := range []struct {
 		width int
 		want  []string
 		not   []string
 	}{
 		{71, []string{"Alpha", "…"}, []string{"[online]"}},
-		{72, []string{"Alpha", "[online]"}, []string{"…"}},
+		{72, []string{"Alpha", "online"}, []string{"…"}},
 	} {
 		v := wsViewAt(t, wsGo(t, wsModel(t, tc.width), "6"), tc.width, 24)
 		for _, w := range tc.want {

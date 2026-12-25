@@ -232,6 +232,10 @@ func TestMultiWindowPNGs(t *testing.T) {
 	m2, _ = mwSendKey(t, m2, "enter")
 	m2 = apply(m2, detailLoadedMsg{detail: sampleDetail()})
 	render("floating.png", m2)
+	m3 := multiModel(t, 40, 20)
+	m3, _ = mwSendKey(t, m3, "enter")
+	m3 = apply(m3, detailLoadedMsg{detail: sampleDetail()})
+	render("narrow40.png", m3)
 }
 
 func TestShiftWAndMRealKeys(t *testing.T) {

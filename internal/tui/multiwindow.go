@@ -88,6 +88,11 @@ type multiWin struct {
 	dragOrigY     int
 	clickID       string
 	clickAt       time.Time
+	hoverWin      int    // -1 none
+	hoverBtn      string // "", "min", "max", "restore", "close"
+	hoverY        int
+	resizeFw      int
+	resizeFh      int
 }
 
 func (m Model) primaryKind() winKind {
@@ -104,7 +109,7 @@ func (m *Model) ensureMulti() {
 	if m.multi != nil && len(m.multi.wins) > 0 && m.multi.wins[0].kind == m.primaryKind() {
 		return
 	}
-	m.multi = &multiWin{ratio: 0.5}
+	m.multi = &multiWin{ratio: 0.5, hoverWin: -1}
 	w := winState{id: string(m.primaryKind()), kind: m.primaryKind()}
 	m.multi.wins = []winState{w}
 	m.syncWinFromUnderlying(&m.multi.wins[0])
@@ -495,48 +500,101 @@ func (m *Model) cycleWin(dir int) {
 
 // ---- rendering -----------------------------------------------------
 
+// winBtnX returns absolute-in-pane button xs for min/max/close, or
+// -1 when the pane shows no buttons (primary, split, <40 wide).
+func winBtnXs(p paneRect, m Model) [3]int {
+	if m.multi == nil || m.multi.split || p.w < 40 || m.width < 40 {
+		return [3]int{-1, -1, -1}
+	}
+	win := &m.multi.wins[p.winIdx]
+	if win.kind == m.primaryKind() || win.maximized {
+		// Maximized panes still show buttons (restore instead of max).
+		if win.maximized && win.kind != m.primaryKind() {
+			// fall through: buttons shown
+		} else if !win.maximized {
+			return [3]int{-1, -1, -1}
+		}
+	}
+	return [3]int{p.x + p.w - 7, p.x + p.w - 5, p.x + p.w - 3}
+}
+
 func (m Model) multiComposite() []rootLine {
 	w, h := m.multiBodySize()
 	panes, dividerX, dividerY := m.multiLayout()
 	if len(panes) == 0 {
 		return nil
 	}
-	grid := make([][]rune, h)
+	type cell struct {
+		ch   rune
+		role string
+	}
+	grid := make([][]cell, h)
 	for i := range grid {
-		grid[i] = make([]rune, w)
+		grid[i] = make([]cell, w)
 		for j := range grid[i] {
-			grid[i][j] = ' '
+			grid[i][j] = cell{' ', "fg"}
 		}
 	}
-	draw := func(x, y int, r rune) {
+	draw := func(x, y int, r rune, role string) {
 		if x >= 0 && x < w && y >= 0 && y < h {
-			grid[y][x] = r
+			grid[y][x] = cell{r, role}
 		}
 	}
-	drawStr := func(x, y int, s string) {
-		for i, r := range []rune(s) {
-			draw(x+i, y, r)
+	drawStr := func(x, y int, str, role string) {
+		for i, r := range []rune(str) {
+			draw(x+i, y, r, role)
 		}
 	}
-	focusedTitleY := -1
+	floating := func(p paneRect) bool {
+		return !m.multi.split && p.winIdx != 0 && !m.multi.wins[p.winIdx].maximized && p.w < w
+	}
 	drawPane := func(p paneRect) {
 		win := &m.multi.wins[p.winIdx]
 		focused := m.multi.focus == p.winIdx
+		titleRole, edgeRole, bodyRole := "dim", "edge", "mute"
 		if focused {
-			focusedTitleY = p.y
+			titleRole, edgeRole, bodyRole = "accent-bright", "accent", "fg"
+		}
+		if m.multi.hoverWin == p.winIdx && m.multi.hoverBtn != "" && focused {
+			// hover tint: fg role change (loom text has no bg role).
 		}
 		title := win.kind.title(m)
 		if focused {
 			title = "▸ " + title
-		} else if strings.HasPrefix(title, "▸ ") {
-			title = strings.TrimPrefix(title, "▸ ")
 		}
-		// Top border.
-		drawStr(p.x, p.y, "╭─ "+title)
-		for x := p.x + 3 + len([]rune(title)); x < p.x+p.w-1; x++ {
-			draw(x, p.y, '─')
+		// Title bar: ╭─ <title> ─… <buttons> ╮ ; buttons are the
+		// last 3 cells, separated by a space.
+		draw(p.x, p.y, '╭', edgeRole)
+		draw(p.x+1, p.y, '─', edgeRole)
+		draw(p.x+2, p.y, ' ', edgeRole)
+		tx := p.x + 3
+		for _, r := range []rune(title) {
+			if tx < p.x+p.w-1 {
+				draw(tx, p.y, r, titleRole)
+				tx++
+			}
 		}
-		draw(p.x+p.w-1, p.y, '╮')
+		for ; tx < p.x+p.w-1; tx++ {
+			draw(tx, p.y, '─', edgeRole)
+		}
+		btns := winBtnXs(p, m)
+		if btns[0] >= 0 && p.w >= 10 {
+			acts := []string{"min", "max", "close"}
+			if win.maximized {
+				acts[1] = "restore"
+			}
+			for i, bx := range btns {
+				role := titleRole
+				if m.multi.hoverWin == p.winIdx && m.multi.hoverBtn == acts[i] {
+					role = "error"
+					if acts[i] != "close" {
+						role = "accent-bright"
+					}
+				}
+				draw(bx, p.y, []rune(winButtonIcon(acts[i]))[0], role)
+			}
+		}
+		draw(p.x+p.w-1, p.y, '╮', edgeRole)
 		// Body.
 		innerW := p.w - 4
 		innerH := p.h - 2
@@ -544,31 +602,54 @@ func (m Model) multiComposite() []rootLine {
 			lines := m.winLines(win, innerW, innerH)
 			for i := 0; i < innerH; i++ {
 				y := p.y + 1 + i
-				draw(p.x, y, '│')
-				draw(p.x+p.w-1, y, '│')
+				draw(p.x, y, '│', edgeRole)
+				draw(p.x+p.w-1, y, '│', edgeRole)
+				rowRole := bodyRole
+				if m.multi.hoverWin == p.winIdx && m.multi.hoverY == y {
+					rowRole = "accent-bright"
+				}
 				if i < len(lines) {
-					drawStr(p.x+1, y, " "+padRight(truncateCells(stripANSI(lines[i]), innerW), innerW)+" ")
+					drawStr(p.x+1, y, " "+padRight(truncateCells(stripANSI(lines[i]), innerW), innerW)+" ", rowRole)
 				} else {
-					drawStr(p.x+1, y, " ")
+					draw(p.x+1, y, ' ', rowRole)
+				}
+			}
+			// Scrollbar ≥80 when total > innerH (spec §8).
+			if m.width >= 80 {
+				if total := m.winCount(win); total > innerH {
+					sx := p.x + p.w - 2
+					thumb := max(1, innerH*innerH/total)
+					top := 0
+					if total-innerH > 0 {
+						top = win.offset * (innerH - thumb) / (total - innerH)
+					}
+					for i := 0; i < innerH; i++ {
+						y := p.y + 1 + i
+						if i >= top && i < top+thumb {
+							draw(sx, y, '┃', "accent") // scroll-thumb
+						} else {
+							draw(sx, y, '│', "track") // scroll-track
+						}
+					}
 				}
 			}
 		} else {
 			for i := 1; i < p.h-1; i++ {
-				draw(p.x, p.y+i, '│')
-				draw(p.x+p.w-1, p.y+i, '│')
+				draw(p.x, p.y+i, '│', edgeRole)
+				draw(p.x+p.w-1, p.y+i, '│', edgeRole)
 			}
 		}
 		// Bottom border.
-		drawStr(p.x, p.y+p.h-1, "╰─")
-		for x := p.x + 2; x < p.x+p.w-1; x++ {
-			draw(x, p.y+p.h-1, '─')
+		draw(p.x, p.y+p.h-1, '╰', edgeRole)
+		for x := p.x + 1; x < p.x+p.w-1; x++ {
+			draw(x, p.y+p.h-1, '─', edgeRole)
 		}
-		draw(p.x+p.w-1, p.y+p.h-1, '╯')
+		draw(p.x+p.w-1, p.y+p.h-1, '╯', edgeRole)
 	}
 	if dividerY >= 0 && len(panes) >= 2 && m.multi.split {
 		drawPane(panes[0])
 		for x := 0; x < w; x++ {
-			draw(x, dividerY, '─')
+			draw(x, dividerY, '─', "edge")
 		}
 		drawPane(panes[1])
 		for _, p := range panes[2:] {
@@ -577,7 +658,7 @@ func (m Model) multiComposite() []rootLine {
 	} else if dividerX >= 0 && len(panes) >= 2 && m.multi.split {
 		drawPane(panes[0])
 		for y := 0; y < h; y++ {
-			draw(dividerX, y, '│')
+			draw(dividerX, y, '│', "edge")
 		}
 		drawPane(panes[1])
 		for _, p := range panes[2:] {
@@ -588,14 +669,44 @@ func (m Model) multiComposite() []rootLine {
 			drawPane(p)
 		}
 	}
-	var out []rootLine
-	for yi, row := range grid {
-		text := strings.TrimRight(string(row), " ")
-		role := lineRole(text)
-		if yi == focusedTitleY {
-			role = "accent"
+	// Drop shadow: 1 col right + 1 row below floating panes only,
+	// TrueColor/256 and ≥80, never in a split.
+	if shadowAllowed(m.width) && !m.multi.split {
+		for _, p := range panes {
+			if !floating(p) {
+				continue
+			}
+			for y := p.y; y < p.y+p.h && y < h; y++ {
+				draw(p.x+p.w, y, '░', "canvas")
+			}
+			for x := p.x; x < p.x+p.w && x < w; x++ {
+				draw(x, p.y+p.h, '░', "canvas")
+			}
 		}
-		out = append(out, rootLine{Text: sanitizeLine(text), Role: role})
+	}
+	var out []rootLine
+	for _, row := range grid {
+		var segs []rootSeg
+		var sb strings.Builder
+		curRole := ""
+		flush := func() {
+			if sb.Len() > 0 {
+				segs = append(segs, rootSeg{Text: sanitizeLine(sb.String()), Role: curRole})
+				sb.Reset()
+			}
+		}
+		for _, c := range row {
+			if c.role != curRole {
+				flush()
+				curRole = c.role
+			}
+			sb.WriteRune(c.ch)
+		}
+		flush()
+		if len(segs) == 0 {
+			segs = []rootSeg{{Text: "", Role: "fg"}}
+		}
+		out = append(out, rootLine{Segs: segs})
 	}
 	return out
 }
@@ -612,9 +723,9 @@ func (m Model) multiFooter() string {
 	}
 	mins := ""
 	for _, id := range m.multi.minStack {
-		mins += " ▭ " + id
+		mins += " [min] " + id
 	}
-	return title + mins + " · w next window · \\ split · x close · z max · m min · Ctrl+←/→ resize"
+	return title + mins + " · w next · \\ split · x close · z max · m min · Ctrl+←/→ resize · ▭ ▢ ✕ title bar"
 }
 
 // ---- actions -------------------------------------------------------
@@ -764,7 +875,7 @@ func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m, nil, false
 	}
 	switch {
-	case key == "w" || key == "ctrl+w":
+	case key == "w" || key == "ctrl+w" || key == "ctrl+tab":
 		m.cycleWin(1)
 		return m, nil, true
 	case key == "shift+w" || key == "W":
@@ -776,9 +887,9 @@ func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			m.focusWin(vis[n-1])
 		}
 		return m, nil, true
-	case key == "x":
+	case key == "x" || key == "alt+x":
 		return m.closeFocused(), nil, true
-	case key == "z":
+	case key == "z" || key == "alt+enter":
 		w := m.multi.focused()
 		if w == nil {
 			return m, nil, true
@@ -794,7 +905,7 @@ func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			w.maximized = !w.maximized
 		}
 		return m, nil, true
-	case key == "m":
+	case key == "m" || key == "alt+m":
 		if m.multi.split {
 			return m, nil, true // m is a no-op in a split (spec)
 		}
@@ -825,6 +936,17 @@ func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 				m.multi.ratio += d
 			}
 			m.multi.ratio = min(max(m.multi.ratio, 0.1), 0.9)
+		}
+		return m, nil, true
+	case key == "ctrl+shift+left" || key == "ctrl+shift+right":
+		if !m.multi.split {
+			if w := m.multi.focused(); w != nil && w.kind != m.primaryKind() && !w.maximized {
+				d := 2
+				if key == "ctrl+shift+left" {
+					d = -2
+				}
+				w.fw = max(w.kind.minWidth(), w.fw+d)
+			}
 		}
 		return m, nil, true
 	case key == "ctrl+left" || key == "ctrl+right":
@@ -914,7 +1036,7 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	if !m.multiActive() || m.width < 40 || m.height < 8 {
 		return m, nil, false
 	}
-	panes, dividerX, _ := m.multiLayout()
+	panes, dividerX, dividerY := m.multiLayout()
 	_, h := m.multiBodySize()
 	chrome := m.multiChromeRows()
 	abs := func(p paneRect) image.Rectangle {
@@ -929,12 +1051,39 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 		}
 		return paneRect{}, false, false
 	}
+	// Title-bar buttons: returns action for a press/motion on a button.
+	btnAt := func(p paneRect) string {
+		btns := winBtnXs(p, m)
+		if btns[0] < 0 || msg.Y != chrome+p.y {
+			return ""
+		}
+		acts := []string{"min", "max", "close"}
+		if m.multi.wins[p.winIdx].maximized {
+			acts[1] = "restore"
+		}
+		for i, bx := range btns {
+			if msg.X-2 == bx {
+				return acts[i]
+			}
+		}
+		return ""
+	}
 	if msg.Action == tea.MouseActionMotion {
 		if m.multi.drag == "divider" {
 			innerW, _ := m.multiBodySize()
 			if innerW > 2 {
 				m.multi.ratio = float64(msg.X-2) / float64(innerW-1)
 				m.multi.ratio = min(max(m.multi.ratio, 0.1), 0.9)
+			}
+			return m, nil, true
+		}
+		if strings.HasPrefix(m.multi.drag, "resize:") {
+			id := strings.TrimPrefix(m.multi.drag, "resize:")
+			for i := range m.multi.wins {
+				if m.multi.wins[i].id == id {
+					m.multi.wins[i].fw = max(m.multi.wins[i].kind.minWidth(), m.multi.resizeFw+(msg.X-m.multi.dragX))
+					m.multi.wins[i].fh = max(6, m.multi.resizeFh+(msg.Y-m.multi.dragY))
+				}
 			}
 			return m, nil, true
 		}
@@ -951,6 +1100,16 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 			}
 			return m, nil, true
 		}
+		// Hover state (host-owned; WithMouseAllMotion already on).
+		if p, onTitle, ok := hitPane(); ok {
+			m.multi.hoverWin, m.multi.hoverY = p.winIdx, msg.Y
+			m.multi.hoverBtn = ""
+			if onTitle {
+				m.multi.hoverBtn = btnAt(p)
+			}
+			return m, nil, true
+		}
+		m.multi.hoverWin, m.multi.hoverBtn = -1, ""
 		return m, nil, false
 	}
 	if msg.Action == tea.MouseActionRelease {
@@ -958,6 +1117,7 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 			m.multi.drag = ""
 			return m, nil, true
 		}
+		m.multi.hoverWin, m.multi.hoverBtn = -1, ""
 		return m, nil, false
 	}
 	if msg.Action != tea.MouseActionPress {
@@ -971,7 +1131,6 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 			if msg.Button == tea.MouseButtonWheelDown {
 				d = 3
 			}
-			// Scroll the window under the cursor, not the focused one.
 			saved := m.multi.focus
 			m.multi.focus = p.winIdx
 			m.moveWin(d)
@@ -981,6 +1140,10 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 		return m, nil, false
 	}
 	if dividerX >= 0 && msg.X == 2+dividerX && msg.Y >= chrome && msg.Y < chrome+h {
+		m.multi.drag = "divider"
+		return m, nil, true
+	}
+	if dividerY >= 0 && msg.Y == chrome+dividerY && msg.X >= 2 && msg.X < 2+h {
 		m.multi.drag = "divider"
 		return m, nil, true
 	}
@@ -997,6 +1160,38 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	}
 	if msg.Button != tea.MouseButtonLeft {
 		return m, nil, false
+	}
+	// Resize handle: right or bottom edge of a floating pane.
+	if !m.multi.split && win.kind != m.primaryKind() && !win.maximized &&
+		(msg.X == 2+p.x+p.w-1 || msg.Y == chrome+p.y+p.h-1) {
+		m.multi.drag = "resize:" + win.id
+		m.multi.dragX, m.multi.dragY = msg.X, msg.Y
+		m.multi.resizeFw, m.multi.resizeFh = p.w, p.h
+		m.focusWin(p.winIdx)
+		return m, nil, true
+	}
+	// Title-bar buttons first.
+	if onTitle {
+		if act := btnAt(p); act != "" {
+			m.focusWin(p.winIdx)
+			switch act {
+			case "min":
+				if !m.multi.split && win.kind != m.primaryKind() {
+					win.minimized = true
+					m.multi.minStack = append(m.multi.minStack, win.id)
+					m.cycleWin(1)
+				}
+			case "max", "restore":
+				if !m.multi.split && win.kind != m.primaryKind() {
+					win.maximized = !win.maximized
+				}
+			case "close":
+				if win.kind != m.primaryKind() {
+					m = m.closeWin(p.winIdx)
+				}
+			}
+			return m, nil, true
+		}
 	}
 	double := m.multi.clickID == win.id && m.now().Sub(m.multi.clickAt) <= 500*time.Millisecond
 	m.multi.clickID, m.multi.clickAt = win.id, m.now()
