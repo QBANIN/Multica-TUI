@@ -23,6 +23,7 @@ func main() {
 // asks for it.
 func newRootCmd() *cobra.Command {
 	var serverURL, token, workspace string
+	var color, noColor bool
 	root := &cobra.Command{
 		Use:   "multicatui",
 		Short: "Terminal UI client for Multica",
@@ -37,16 +38,29 @@ func newRootCmd() *cobra.Command {
 			// Config resolution and the incomplete-config gate live in
 			// tui.Run, so a TTY without a token opens the config
 			// screen instead of failing here.
+			var colorPtr *bool
+			switch {
+			case color:
+				v := true
+				colorPtr = &v
+			case noColor:
+				v := false
+				colorPtr = &v
+			}
 			return tui.Run(config.Flags{
 				ServerURL:   serverURL,
 				Token:       token,
 				WorkspaceID: workspace,
+				Color:       colorPtr,
 			})
 		},
 	}
 	root.PersistentFlags().StringVar(&serverURL, "server-url", "", "Multica server URL (env: MULTICA_SERVER_URL)")
 	root.PersistentFlags().StringVar(&token, "token", "", "API token (env: MULTICA_TOKEN)")
 	root.PersistentFlags().StringVar(&workspace, "workspace", "", "Workspace ID (env: MULTICA_WORKSPACE_ID)")
+	root.PersistentFlags().BoolVar(&color, "color", false, "Force colour, overriding NO_COLOR and TERM=dumb (frames stay Unicode)")
+	root.PersistentFlags().BoolVar(&noColor, "no-color", false, "Force mono (no colour), overriding COLORTERM/TERM")
+	root.MarkFlagsMutuallyExclusive("color", "no-color")
 
 	root.AddCommand(&cobra.Command{
 		Use:   "version",

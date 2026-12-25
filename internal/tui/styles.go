@@ -6,10 +6,21 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
+// colorOverride, when non-nil, forces colour (true) or mono (false)
+// regardless of NO_COLOR/TERM. Set once by Run before the program starts
+// (the TUI renders on one goroutine); nil means follow the environment.
+var colorOverride *bool
+
+func setColorOverride(force bool) { colorOverride = &force }
+
 // colorEnabled reports whether colored output is available. NO_COLOR
 // (any value, per the NO_COLOR convention) or TERM=dumb disables it;
-// selection still uses reverse video in that case.
+// a --color/--no-color override wins over both. Selection still uses
+// reverse video in mono mode.
 func colorEnabled(getenv func(string) string) bool {
+	if colorOverride != nil {
+		return *colorOverride
+	}
 	if getenv("NO_COLOR") != "" {
 		return false
 	}

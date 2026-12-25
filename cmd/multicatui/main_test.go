@@ -20,6 +20,27 @@ func TestRootNonTTYPrintsUsage(t *testing.T) {
 		t.Errorf("non-TTY root output missing usage:\n%s", out.String())
 	}
 }
+func TestColorFlagsInHelpAndMutuallyExclusive(t *testing.T) {
+	cmd := newRootCmd()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetErr(&out)
+	cmd.SetArgs([]string{"--help"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("Execute(--help) error: %v", err)
+	}
+	if !strings.Contains(out.String(), "--color") || !strings.Contains(out.String(), "--no-color") {
+		t.Errorf("--help missing --color/--no-color:\n%s", out.String())
+	}
+
+	cmd = newRootCmd()
+	cmd.SetOut(&bytes.Buffer{})
+	cmd.SetErr(&bytes.Buffer{})
+	cmd.SetArgs([]string{"--color", "--no-color"})
+	if err := cmd.Execute(); err == nil {
+		t.Error("Execute(--color --no-color) should error (mutually exclusive)")
+	}
+}
 
 func TestVersionSubcommandUnchanged(t *testing.T) {
 	cmd := newRootCmd()

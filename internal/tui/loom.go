@@ -196,9 +196,13 @@ func depthFor(lookup func(string) (string, bool)) loom.Depth {
 }
 
 // monoFor reports the no-colour host: NO_COLOR set and non-empty, or
-// TERM=dumb. Mono drops colour only; loom keeps unicodeGlyphs because
-// the palette depth is never loom.ASCII.
+// TERM=dumb, unless a --color/--no-color override wins. Mono drops
+// colour only; loom keeps unicodeGlyphs because the palette depth is
+// never loom.ASCII.
 func monoFor(lookup func(string) (string, bool)) bool {
+	if colorOverride != nil {
+		return !*colorOverride
+	}
 	if v, ok := lookup("NO_COLOR"); ok && v != "" {
 		return true
 	}
