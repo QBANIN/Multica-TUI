@@ -272,7 +272,7 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		host:           host,
 		st:             st,
 		dumb:           dumb,
-		loomSurf:       newLoomSurface(),
+		loomSurf:       newLoomIssuesSurface(),
 		loomWS:         map[ScreenID]*loomSurface{},
 		loomDetail:     &loomBlockHolder{ls: newLoomBlockSurface()},
 		loomChat:       &loomBlockHolder{ls: newLoomBlockSurface()},

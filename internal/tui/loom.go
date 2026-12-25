@@ -77,6 +77,11 @@ func loomRowsBody(rows []loomRow, cursor, offset, width, height int, fallback fu
 // loomRowAt (see loomHandleMouse).
 const loomListDoc = `<tml version="1"><state>{"rows": [], "cursor": -1}</state><col gap="0"><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="accent">&gt;</text><text if="r.idx != state.cursor"> </text><text each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></tml>`
 
+// loomIssuesDoc is the redesigned Issues-list document: a loom <modal>
+// frame (rounded in colour, ASCII in ASCII depth) with a dim header
+// line, then the same state.rows/cursor patch model as loomListDoc.
+const loomIssuesDoc = `<tml version="1"><state>{"rows": [], "cursor": -1, "header": ""}</state><modal open="true"><col gap="0"><text role="dim">{state.header}</text><row each="state.rows" as="r" gap="2"><text if="r.idx == state.cursor" role="accent">&gt;</text><text if="r.idx != state.cursor"> </text><text each="r.cells" as="c" role="{c.role}" w="{c.w}">{c.text}</text></row></col></modal></tml>`
+
 // loomStateCell / loomStateRow are the JSON shape of state.rows.
 // Structs (not maps) keep the sync key deterministic.
 type loomStateCell struct {
@@ -97,11 +102,17 @@ type loomSurface struct {
 	surf   *loom.Surface
 	key    string // JSON of the last patched visible window
 	cursor int
+	header string
 	depth  loom.Depth
+	framed bool // modal frame + header line (Issues only)
 }
 
-func newLoomSurface() *loomSurface {
-	doc, problems, err := tml.Check([]byte(loomListDoc), nil)
+func newLoomSurface() *loomSurface { return newLoomSurfaceDoc(loomListDoc, false) }
+
+func newLoomIssuesSurface() *loomSurface { return newLoomSurfaceDoc(loomIssuesDoc, true) }
+
+func newLoomSurfaceDoc(src string, framed bool) *loomSurface {
+	doc, problems, err := tml.Check([]byte(src), nil)
 	if err != nil || len(problems) > 0 {
 		return nil
 	}
@@ -109,13 +120,19 @@ func newLoomSurface() *loomSurface {
 	if err != nil {
 		return nil
 	}
-	return &loomSurface{surf: s, cursor: -1, depth: loomDepth(os.LookupEnv)}
+	return &loomSurface{surf: s, cursor: -1, depth: loomDepth(os.LookupEnv), framed: framed}
 }
 
 // sync patches only what changed (visible window / cursor / palette
 // depth), then renders. With no change, no Patch is issued and
 // Surface.Render repaints nothing. ok=false on any error -> fallback.
-func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int) (string, bool) {
+func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int, header string) (string, bool) {
+	if ls.framed {
+		if height < 4 { // frame (2) + header (1) + at least one row
+			return "", false
+		}
+		height -= 3 // modal frame + header line are not rows
+	}
 	if ls == nil || ls.surf == nil || len(rows) == 0 || width <= 0 || height <= 0 {
 		return "", false
 	}
@@ -135,15 +152,19 @@ func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int) (
 		state = append(state, sr)
 	}
 	key, _ := json.Marshal(state)
-	if string(key) != ls.key || cursor != ls.cursor {
+	if string(key) != ls.key || cursor != ls.cursor || header != ls.header {
 		raw, _ := json.Marshal(state)
-		if err := ls.surf.Patch([]tml.Op{
+		ops := []tml.Op{
 			{Op: "replace", Path: "/rows", Value: raw},
 			{Op: "replace", Path: "/cursor", Value: json.RawMessage(strconv.Itoa(cursor))},
-		}); err != nil {
+		}
+		if ls.framed {
+			ops = append(ops, tml.Op{Op: "replace", Path: "/header", Value: json.RawMessage(mustJSON(header))})
+		}
+		if err := ls.surf.Patch(ops); err != nil {
 			return "", false
 		}
-		ls.key, ls.cursor = string(key), cursor
+		ls.key, ls.cursor, ls.header = string(key), cursor, header
 	}
 	if depth := loomDepth(os.LookupEnv); depth != ls.depth {
 		ls.surf.SetPalette(loomPalette())

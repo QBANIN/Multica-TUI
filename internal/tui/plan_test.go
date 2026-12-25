@@ -27,7 +27,14 @@ func planModel(t *testing.T, create CreateIssueFunc, width int, st styles, dumb 
 }
 
 func stripANSIForTest(s string) string {
-	return regexp.MustCompile("\x1b\\[[0-9;]*m").ReplaceAllString(s, "")
+	s = regexp.MustCompile("\x1b\\[[0-9;]*m").ReplaceAllString(s, "")
+	// Trailing padding depends on ANSI presence (loom pads with a ground
+	// colour in colour mode only); goldens must be env-independent.
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimRight(l, " \t")
+	}
+	return strings.Join(lines, "\n")
 }
 
 func TestPlanOpensAndEscEmptyReturns(t *testing.T) {

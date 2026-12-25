@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -29,32 +30,66 @@ func (m Model) loomListBody(width, height int) string {
 	fallback := func() string { return joinLines(m.listBodyLines(width, height)) }
 	ls := m.loomSurf
 	if ls == nil { // Model literal (tests) bypassing newModelWithWrite: ephemeral, still correct.
-		ls = newLoomSurface()
+		ls = newLoomIssuesSurface()
 		if ls == nil {
 			return fallback()
 		}
 	}
-	if v, ok := ls.sync(rows, m.cursor, m.offset, width, height); ok {
+	header := fmt.Sprintf("ISSUES · %d", len(filtered))
+	if m.search != "" || !m.filters.empty() {
+		header += " · filtered"
+	}
+	if v, ok := ls.sync(rows, m.cursor, m.offset, width, height, header); ok {
 		return v
 	}
 	return fallback()
 }
 
+func statusRole(status string) string {
+	switch status {
+	case "done":
+		return "success"
+	case "blocked", "cancelled":
+		return "error"
+	case "in_progress":
+		return "info"
+	case "backlog":
+		return "warning"
+	default:
+		return "dim"
+	}
+}
+
+func priorityRole(priority string) string {
+	switch priority {
+	case "urgent":
+		return "error"
+	case "high":
+		return "warning"
+	case "low":
+		return "dim"
+	default:
+		return "dim"
+	}
+}
+
 func issueLoomRow(iss api.Issue, width int) loomRow {
 	cells := []loomCell{
-		{text: iss.Identifier, role: "accent"},
-		{text: iss.Title, fill: true},
+		{text: iss.Identifier, role: "accent-bright"},
+		{text: iss.Title, role: "fg", fill: true},
 	}
-	if width < 40 {
-		return loomRow{cells: append(cells, loomCell{text: statusGlyph(iss.Status), role: "info"})}
+	if width < 48 { // frame inner width is Dx-4; a status badge would wrap rows
+		return loomRow{cells: append(cells, loomCell{text: statusGlyph(iss.Status), role: statusRole(iss.Status)})}
+	}
+	if iss.Status != "" {
+		cells = append(cells, loomCell{text: "● " + iss.Status, role: statusRole(iss.Status)})
 	}
 	if width < 80 {
 		return loomRow{cells: cells}
 	}
-	cells = append(cells,
-		loomCell{text: iss.Status, role: "info"},
-		loomCell{text: iss.Priority, role: "warning"},
-	)
+	if iss.Priority != "" {
+		cells = append(cells, loomCell{text: "▲ " + iss.Priority, role: priorityRole(iss.Priority)})
+	}
 	if width < 120 {
 		return loomRow{cells: cells}
 	}
@@ -77,13 +112,15 @@ func (m Model) loomHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	if lm.Button != loom.MouseLeft || lm.Action != loom.Press {
 		return m, nil, false
 	}
+	y := msg.Y - m.bodyTop()
 	if m.loomSurf != nil && m.loomSurf.surf != nil {
-		// Surface-local coords (body top = 0); rows have no actions,
+		// Surface-local coords; framed surface: rows start 2 lines
+		// below the body top (frame + header). Rows have no actions,
 		// so this only flushes pending state. Index stays loomRowAt:
 		// loom v0.2.2 exposes no Surface.Rect(id).
-		_, _ = m.loomSurf.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - m.bodyTop(), Button: lm.Button, Action: lm.Action})
+		_, _ = m.loomSurf.surf.Mouse(loom.Mouse{X: msg.X, Y: y - 2, Button: lm.Button, Action: lm.Action})
 	}
-	idx, ok := loomRowAt(m.offset, msg.Y-m.bodyTop(), len(m.filtered()))
+	idx, ok := loomRowAt(m.offset, y-2, len(m.filtered()))
 	if !ok {
 		return m, nil, false
 	}

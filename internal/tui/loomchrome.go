@@ -164,7 +164,7 @@ func (m Model) loomChrome(width int) (header, tabbar, footer string, ok bool) {
 	}
 	lines := strings.Split(v, "\n")
 	for i := range lines {
-		lines[i] = chromeTrailANSI.ReplaceAllString(lines[i], "$1")
+		lines[i] = strings.TrimRight(chromeTrailANSI.ReplaceAllString(lines[i], "$1"), " \t")
 	}
 	if len(lines) != want {
 		return "", "", "", false

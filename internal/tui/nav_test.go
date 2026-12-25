@@ -146,11 +146,11 @@ func TestMouseNonActionableNoOp(t *testing.T) {
 func TestTabBarAbsentAt40PresentAbove(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 24})
-	if v := m.View(); strings.Contains(v, "│") {
+	if v := m.View(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
 		t.Errorf("40-col view should have no tab bar:\n%s", v)
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 41, Height: 24})
-	if !strings.Contains(m.View(), "│") {
+	if !strings.Contains(stripANSIForTest(m.View()), "Issues│Detail") {
 		t.Errorf("41-col view should have a tab bar:\n%s", m.View())
 	}
 }
