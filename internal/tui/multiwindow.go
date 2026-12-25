@@ -74,18 +74,20 @@ type winState struct {
 }
 
 type multiWin struct {
-	wins      []winState // wins[0] is the primary window
-	focus     int        // index into wins
-	split     bool
-	ratio     float64 // left-pane share of body width in split mode
-	minStack  []string
-	drag      string // "", "title:<id>", "divider"
-	dragX     int
-	dragY     int
-	dragOrigX int
-	dragOrigY int
-	clickID   string
-	clickAt   time.Time
+	wins          []winState // wins[0] is the primary window
+	focus         int        // index into wins
+	split         bool
+	splitV        bool    // vertical split (detail primary) vs horizontal
+	splitDegraded bool    // split degraded by narrow resize; restore at >=80
+	ratio         float64 // left/top-pane share of body in split mode
+	minStack      []string
+	drag          string // "", "title:<id>", "divider"
+	dragX         int
+	dragY         int
+	dragOrigX     int
+	dragOrigY     int
+	clickID       string
+	clickAt       time.Time
 }
 
 func (m Model) primaryKind() winKind {
@@ -194,19 +196,36 @@ type paneRect struct {
 	title  bool // hit-test title row (first row of pane)
 }
 
-func (m Model) multiLayout() (panes []paneRect, dividerX int) {
+func (m Model) multiLayout() (panes []paneRect, dividerX, dividerY int) {
 	if m.multi == nil {
-		return nil, -1
+		return nil, -1, -1
 	}
 	w, h := m.multiBodySize()
 	vis := m.multi.visible()
 	if len(vis) == 0 {
-		return nil, -1
+		return nil, -1, -1
 	}
 	// Narrow fallback: one window only (state of others preserved).
 	if m.width < 40 || m.height < 8 || len(vis) < 2 {
 		i := vis[0]
-		return []paneRect{{winIdx: i, x: 0, y: 0, w: w, h: h}}, -1
+		return []paneRect{{winIdx: i, x: 0, y: 0, w: w, h: h}}, -1, -1
+	}
+	if m.multi.split && m.multi.splitV && m.width >= 80 && m.height >= 8 && len(vis) >= 2 {
+		a, b := vis[0], vis[1]
+		th := int(m.multi.ratio * float64(h-1))
+		if th < 6 {
+			th = 6
+		}
+		if th > h-1-6 {
+			th = h - 1 - 6
+		}
+		panes = append(panes, paneRect{winIdx: a, x: 0, y: 0, w: w, h: th})
+		dividerY = th
+		panes = append(panes, paneRect{winIdx: b, x: 0, y: th + 1, w: w, h: h - th - 1})
+		for _, idx := range vis[2:] {
+			panes = append(panes, m.floatPane(idx, w, h))
+		}
+		return panes, -1, dividerY
 	}
 	if m.multi.split && m.width >= 80 && len(vis) >= 2 {
 		a, b := vis[0], vis[1]
@@ -231,7 +250,7 @@ func (m Model) multiLayout() (panes []paneRect, dividerX int) {
 			for _, idx := range vis[2:] {
 				panes = append(panes, m.floatPane(idx, w, h))
 			}
-			return panes, dividerX
+			return panes, dividerX, -1
 		}
 	}
 	// Floating: primary full body, extras cascaded over it.
@@ -239,7 +258,7 @@ func (m Model) multiLayout() (panes []paneRect, dividerX int) {
 	for _, idx := range vis[1:] {
 		panes = append(panes, m.floatPane(idx, w, h))
 	}
-	return panes, -1
+	return panes, -1, -1
 }
 
 func (m Model) floatPane(idx, bodyW, bodyH int) paneRect {
@@ -303,7 +322,12 @@ func (m *Model) multiRelayout() {
 		return
 	}
 	if m.width < 80 {
-		m.multi.split = false
+		if m.multi.split {
+			m.multi.splitDegraded = true
+		}
+		m.multi.split, m.multi.splitV = false, false
+	} else if m.multi.splitDegraded && len(m.multi.wins) >= 2 {
+		m.multi.split, m.multi.splitDegraded = true, false
 	}
 	if m.width < 40 {
 		// Single-window fallback: state kept, only primary renders.
@@ -321,7 +345,7 @@ func (m *Model) multiRelayout() {
 		if win.fh > h {
 			win.fh = h
 		}
-		if win.dx+w > w {
+		if win.dx+win.fw > w {
 			win.dx = max(0, w-win.fw)
 		}
 		if win.dy+h > h {
@@ -473,7 +497,7 @@ func (m *Model) cycleWin(dir int) {
 
 func (m Model) multiComposite() []rootLine {
 	w, h := m.multiBodySize()
-	panes, dividerX := m.multiLayout()
+	panes, dividerX, dividerY := m.multiLayout()
 	if len(panes) == 0 {
 		return nil
 	}
@@ -494,9 +518,13 @@ func (m Model) multiComposite() []rootLine {
 			draw(x+i, y, r)
 		}
 	}
+	focusedTitleY := -1
 	drawPane := func(p paneRect) {
 		win := &m.multi.wins[p.winIdx]
 		focused := m.multi.focus == p.winIdx
+		if focused {
+			focusedTitleY = p.y
+		}
 		title := win.kind.title(m)
 		if focused {
 			title = "▸ " + title
@@ -537,7 +565,16 @@ func (m Model) multiComposite() []rootLine {
 		}
 		draw(p.x+p.w-1, p.y+p.h-1, '╯')
 	}
-	if dividerX >= 0 && len(panes) >= 2 && m.multi.split {
+	if dividerY >= 0 && len(panes) >= 2 && m.multi.split {
+		drawPane(panes[0])
+		for x := 0; x < w; x++ {
+			draw(x, dividerY, '─')
+		}
+		drawPane(panes[1])
+		for _, p := range panes[2:] {
+			drawPane(p)
+		}
+	} else if dividerX >= 0 && len(panes) >= 2 && m.multi.split {
 		drawPane(panes[0])
 		for y := 0; y < h; y++ {
 			draw(dividerX, y, '│')
@@ -552,9 +589,13 @@ func (m Model) multiComposite() []rootLine {
 		}
 	}
 	var out []rootLine
-	for _, row := range grid {
+	for yi, row := range grid {
 		text := strings.TrimRight(string(row), " ")
-		out = append(out, rootLine{Text: sanitizeLine(text), Role: lineRole(text)})
+		role := lineRole(text)
+		if yi == focusedTitleY {
+			role = "accent"
+		}
+		out = append(out, rootLine{Text: sanitizeLine(text), Role: role})
 	}
 	return out
 }
@@ -634,7 +675,7 @@ func (m Model) toggleSplit() (Model, tea.Cmd) {
 			return m, cmd
 		}
 	}
-	m.multi.split = true
+	m.multi.split, m.multi.splitV, m.multi.splitDegraded = true, m.primaryKind() == winDetail, false
 	return m, nil
 }
 
@@ -678,6 +719,9 @@ func (m Model) closeFocused() Model {
 	if m.multi.split && len(m.multi.wins) >= 2 && m.multi.focus == 0 {
 		return m.closeWin(1)
 	}
+	if m.multi.focus == 0 && len(m.multi.wins) > 1 {
+		return m.closeWin(len(m.multi.wins) - 1)
+	}
 	return m.closeWin(m.multi.focus)
 }
 
@@ -701,6 +745,21 @@ func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		m2, cmd := m.toggleSplit()
 		return m2, cmd, true
 	}
+	if key == "tab" || key == "shift+tab" {
+		m.multi = nil // screen focus cycling discards window state
+		return m, nil, false
+	}
+	if key == "?" && m.multiActive() {
+		for i := range m.multi.wins {
+			if m.multi.wins[i].kind == winHelp {
+				m.multi.wins[i].minimized = false
+				m.focusWin(i)
+				return m, nil, true
+			}
+		}
+		m2, _ := m.addWin(winHelp)
+		return m2, nil, true
+	}
 	if !m.multiActive() {
 		return m, nil, false
 	}
@@ -708,7 +767,7 @@ func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case key == "w" || key == "ctrl+w":
 		m.cycleWin(1)
 		return m, nil, true
-	case key == "shift+w":
+	case key == "shift+w" || key == "W":
 		m.cycleWin(-1)
 		return m, nil, true
 	case len(key) == 5 && strings.HasPrefix(key, "alt+") && key[4] >= '1' && key[4] <= '9':
@@ -736,13 +795,16 @@ func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 		return m, nil, true
 	case key == "m":
+		if m.multi.split {
+			return m, nil, true // m is a no-op in a split (spec)
+		}
 		if w := m.multi.focused(); w != nil && w.kind != m.primaryKind() {
 			w.minimized = true
 			m.multi.minStack = append(m.multi.minStack, w.id)
 			m.cycleWin(1)
 		}
 		return m, nil, true
-	case key == "shift+m":
+	case key == "shift+m" || key == "M":
 		if len(m.multi.minStack) > 0 {
 			id := m.multi.minStack[len(m.multi.minStack)-1]
 			m.multi.minStack = m.multi.minStack[:len(m.multi.minStack)-1]
@@ -754,8 +816,19 @@ func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			}
 		}
 		return m, nil, true
+	case key == "ctrl+up" || key == "ctrl+down":
+		if m.multi.split && m.multi.splitV {
+			d := 2.0 / float64(max(m.height-4, 1))
+			if key == "ctrl+up" {
+				m.multi.ratio -= d
+			} else {
+				m.multi.ratio += d
+			}
+			m.multi.ratio = min(max(m.multi.ratio, 0.1), 0.9)
+		}
+		return m, nil, true
 	case key == "ctrl+left" || key == "ctrl+right":
-		if m.multi.split {
+		if m.multi.split && !m.multi.splitV {
 			innerW, _ := m.multiBodySize()
 			d := 2.0 / float64(max(innerW-1, 1))
 			if key == "ctrl+left" {
@@ -824,7 +897,7 @@ func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			}
 		}
 		return m, nil, true
-	case key == "q" || key == "ctrl+c":
+	case key == "q":
 		// q first closes the topmost extra window.
 		for i := len(m.multi.wins) - 1; i >= 1; i-- {
 			if !m.multi.wins[i].minimized {
@@ -841,13 +914,15 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	if !m.multiActive() || m.width < 40 || m.height < 8 {
 		return m, nil, false
 	}
-	panes, dividerX := m.multiLayout()
+	panes, dividerX, _ := m.multiLayout()
+	_, h := m.multiBodySize()
 	chrome := m.multiChromeRows()
 	abs := func(p paneRect) image.Rectangle {
 		return image.Rect(2+p.x, chrome+p.y, 2+p.x+p.w, chrome+p.y+p.h)
 	}
 	hitPane := func() (paneRect, bool, bool) {
-		for _, p := range panes {
+		for i := len(panes) - 1; i >= 0; i-- {
+			p := panes[i]
 			if r := abs(p); inRect(r, msg.X, msg.Y) {
 				return p, msg.Y == r.Min.Y, true
 			}
@@ -864,6 +939,9 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		if strings.HasPrefix(m.multi.drag, "title:") {
+			if (msg.X-m.multi.dragX < 2 && msg.X-m.multi.dragX > -2) && (msg.Y-m.multi.dragY < 2 && msg.Y-m.multi.dragY > -2) {
+				return m, nil, true
+			}
 			id := strings.TrimPrefix(m.multi.drag, "title:")
 			for i := range m.multi.wins {
 				if m.multi.wins[i].id == id {
@@ -902,7 +980,7 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 		}
 		return m, nil, false
 	}
-	if dividerX >= 0 && msg.X == 2+dividerX {
+	if dividerX >= 0 && msg.X == 2+dividerX && msg.Y >= chrome && msg.Y < chrome+h {
 		m.multi.drag = "divider"
 		return m, nil, true
 	}
@@ -923,6 +1001,21 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	double := m.multi.clickID == win.id && m.now().Sub(m.multi.clickAt) <= 500*time.Millisecond
 	m.multi.clickID, m.multi.clickAt = win.id, m.now()
 	m.focusWin(p.winIdx)
+	if !onTitle && win.kind == winList && m.view == viewList && m.currentScreen == ScreenIssues {
+		r := abs(p)
+		row := msg.Y - r.Min.Y - 1 // skip frame title row
+		if row >= 0 {
+			if filtered := m.filtered(); row < len(filtered) {
+				m.multi.wins[p.winIdx].cursor = m.multi.wins[p.winIdx].offset + row
+				m.syncUnderlyingFromWin(&m.multi.wins[p.winIdx])
+				if double {
+					m2, cmd := m.addWin(winDetail)
+					return m2, cmd, true
+				}
+			}
+		}
+		return m, nil, true
+	}
 	if onTitle {
 		if double && win.kind != m.primaryKind() && !m.multi.split {
 			win.maximized = !win.maximized

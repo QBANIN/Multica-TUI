@@ -90,7 +90,7 @@ func TestCloseMinimizeMaximizeAndQ(t *testing.T) {
 	if len(m.multi.wins) != 2 || !m.multi.wins[1].minimized {
 		t.Fatalf("m should minimize, not close: %+v", m.multi)
 	}
-	m, _ = mwSendKey(t, m, "shift+m")
+	m, _ = mwSendKey(t, m, "M")
 	if m.multi.wins[1].minimized || m.multi.focus != 1 {
 		t.Fatalf("shift+m should restore+focus: %+v", m.multi)
 	}
@@ -132,7 +132,7 @@ func TestResizeDegradesSplitToFloatingAndPreservesCursor(t *testing.T) {
 	if len(m.multi.wins) != 2 {
 		t.Fatal("39 columns should keep window state, hide extras")
 	}
-	panes, _ := m.multiLayout()
+	panes, _, _ := m.multiLayout()
 	if len(panes) != 1 {
 		t.Fatalf("39 columns should render one window, got %d panes", len(panes))
 	}
@@ -232,4 +232,118 @@ func TestMultiWindowPNGs(t *testing.T) {
 	m2, _ = mwSendKey(t, m2, "enter")
 	m2 = apply(m2, detailLoadedMsg{detail: sampleDetail()})
 	render("floating.png", m2)
+}
+
+func TestShiftWAndMRealKeys(t *testing.T) {
+	m := multiModel(t, 120, 24)
+	m, _ = mwSendKey(t, m, "enter")
+	m, _ = mwSendKey(t, m, "m")
+	if !m.multi.wins[1].minimized {
+		t.Fatal("m should minimize")
+	}
+	// Restore via Shift+M with focus on the minimized window.
+	m.multi.focus = 1
+	m, _ = mwSendKey(t, m, "M")
+	if m.multi.wins[1].minimized {
+		t.Fatal("M (Shift+M) should restore last minimized")
+	}
+	m, _ = mwSendKey(t, m, "W") // Shift+W: previous window
+	if m.multi.focus != 0 {
+		t.Fatalf("W should focus previous window, focus=%d", m.multi.focus)
+	}
+}
+
+func TestWheelOverFloatingScrollsFloating(t *testing.T) {
+	m := multiModel(t, 80, 24)
+	m, _ = mwSendKey(t, m, "enter")
+	// Floating pane covers most of the body; wheel inside it scrolls detail.
+	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown, X: 10, Y: 10})
+	m = mm.(Model)
+	if m.multi.wins[1].cursor == 0 && m.multi.wins[0].cursor != 0 {
+		t.Fatalf("wheel over floating should scroll detail, not list: %+v", m.multi.wins)
+	}
+}
+
+func TestTabClearsMulti(t *testing.T) {
+	m := multiModel(t, 120, 24)
+	m, _ = mwSendKey(t, m, "enter")
+	m, _ = mwSendKey(t, m, "tab")
+	if m.multi != nil {
+		t.Fatalf("Tab should clear multi, got %+v", m.multi)
+	}
+}
+
+func TestBodyClickSelectsRow(t *testing.T) {
+	m := multiModel(t, 120, 24)
+	m, _ = mwSendKey(t, m, "enter")
+	// Click second list row (abs y = chrome+1+1, x outside float? float starts x=2 rel)
+	// Use narrow float: set detail pane small via resize? Instead click row at x=3,y=4 (inside float by layout).
+	// Force float to cascade offset by setting dx/dy.
+	m.multi.wins[1].dx, m.multi.wins[1].dy = 40, 1
+	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: 3, Y: 5})
+	m = mm.(Model)
+	if m.multi.wins[0].cursor != 1 {
+		t.Fatalf("body click should select row 1, got %+v", m.multi.wins[0])
+	}
+}
+
+func TestMinimizeNoOpInSplit(t *testing.T) {
+	m := multiModel(t, 120, 24)
+	m, _ = mwSendKey(t, m, "\\")
+	m, _ = mwSendKey(t, m, "m")
+	if m.multi.wins[1].minimized || !m.multi.split {
+		t.Fatalf("m in split should be no-op: %+v", m.multi)
+	}
+}
+
+func TestHelpWindowWhenMulti(t *testing.T) {
+	m := multiModel(t, 120, 24)
+	m, _ = mwSendKey(t, m, "enter")
+	m, _ = mwSendKey(t, m, "?")
+	if len(m.multi.wins) != 3 || m.multi.wins[2].kind != winHelp {
+		t.Fatalf("? in multi should open help window: %+v", m.multi)
+	}
+}
+
+func TestMultiWindowGoldens(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		width, height int
+		key           string
+		nocolor       bool
+		dumb          bool
+	}{
+		{"multi-120x35-split", 120, 35, "\\", false, false},
+		{"multi-80x24-floating", 80, 24, "enter", false, false},
+		{"multi-120x35-nocolor", 120, 35, "\\", true, false},
+		{"multi-80x24-dumb", 80, 24, "enter", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("TERM", "xterm-256color")
+			t.Setenv("NO_COLOR", "")
+			if tc.nocolor {
+				t.Setenv("NO_COLOR", "1")
+			}
+			if tc.dumb {
+				t.Setenv("TERM", "dumb")
+			}
+			m := multiModel(t, tc.width, tc.height)
+			m, _ = mwSendKey(t, m, tc.key)
+			m = apply(m, detailLoadedMsg{detail: sampleDetail()})
+			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			path := filepath.Join("testdata", "golden", tc.name+".txt")
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", tc.name, got, want)
+			}
+		})
+	}
 }

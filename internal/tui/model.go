@@ -469,6 +469,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m2, cmd, ok := m.handleMultiKey(msg); ok {
 			return m2, cmd
+		} else {
+			m = m2 // side effects (e.g. Tab clears multi) still apply
 		}
 		// A focused detail window takes detail-only keys (c/e/a/v/o/d/r/Esc).
 		if m.multiActive() {
@@ -712,6 +714,7 @@ func (m *Model) restoreState() {
 // enterScreen lands on id without touching history. Detail opens the
 // currently selected issue; with no selection it shows the placeholder.
 func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
+	m.multi = nil // a screen switch discards window state
 	switch id {
 	case ScreenIssueDetail:
 		if filtered := m.filtered(); len(filtered) > 0 {
