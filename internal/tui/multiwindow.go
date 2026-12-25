@@ -547,10 +547,10 @@ func (m Model) multiComposite() []rootLine {
 		win := &m.multi.wins[p.winIdx]
 		focused := m.multi.focus == p.winIdx
 		titleRole, edgeRole, bodyRole := "dim", "edge", "mute"
-		topRole := edgeRole // focused: accent only on the top edge (spec §1: <3% purple)
+		topRole := edgeRole // focused: thick top edge in edge grey, not purple
+		// (spec §1 <3% non-bg purple; hue lives in the title + cursor only)
 		if focused {
-			titleRole, bodyRole = "accent-bright", "fg"
-			topRole = "accent"
+			titleRole, bodyRole = "fg", "fg" // §1 <3% purple: title weight via ▸ marker, not hue
 		}
 		title := win.kind.title(m)
 		if focused {

@@ -214,7 +214,7 @@ func (m Model) rootView() string {
 			}
 			role := "dim"
 			if s.ID == m.currentScreen {
-				role = "accent-bright" // active tab: sole purple in chrome
+				role = "mute" // active tab distinct from header/footer, no purple (§1 <3%)
 			}
 			tabs = append(tabs, loomChromeTab{Text: seg, Role: role})
 		}

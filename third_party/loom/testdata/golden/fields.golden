@@ -1,0 +1,89 @@
+=== truecolor 56x7
+|Tag           ▏v0.11.0                                 ▕|
+|Note          ▏Why this deploy                         ▕|
+|Target        ‹ staging ›                               |
+|Canary first  ●━━ on                                    |
+|Dry run       ──○ off                                   |
+|Canary share  ━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  10|
+|Checked       [x]                                       |
+--- styles
+|aaabbbbbbbbbbbcdddddddebbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc|
+|aaaabbbbbbbbbbcfffbffffbffffffbbbbbbbbbbbbbbbbbbbbbbbbbc|
+|aaaaaabbbbbbbbfbdddddddbfbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|
+|aaaaaabaaaaabbghhbddbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|
+|aaabaaabbbbbbbfffbfffbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|
+|aaaaaabaaaaabbhhhhhhgiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibbdd|
+|aaaaaaabbbbbbbgggbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|
+a: fg=dim bg=panel
+b: bg=panel
+c: fg=edge bg=panel
+d: fg=fg bg=panel
+e: bg=panel reverse
+f: fg=mute bg=panel
+g: fg=accent-bright bg=panel
+h: fg=accent bg=panel
+i: fg=track bg=panel
+=== 256 56x7
+|Tag           ▏v0.11.0                                 ▕|
+|Note          ▏Why this deploy                         ▕|
+|Target        ‹ staging ›                               |
+|Canary first  ●━━ on                                    |
+|Dry run       ──○ off                                   |
+|Canary share  ━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  10|
+|Checked       [x]                                       |
+--- styles
+|aaabbbbbbbbbbbcdddddddebbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc|
+|aaaabbbbbbbbbbcfffbffffbffffffbbbbbbbbbbbbbbbbbbbbbbbbbc|
+|aaaaaabbbbbbbbfbdddddddbfbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|
+|aaaaaabaaaaabbghhbddbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|
+|aaabaaabbbbbbbfffbfffbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|
+|aaaaaabaaaaabbhhhhhhgiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibbdd|
+|aaaaaaabbbbbbbgggbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|
+a: fg=dim bg=panel
+b: bg=panel
+c: fg=edge bg=panel
+d: fg=fg bg=panel
+e: bg=panel reverse
+f: fg=mute bg=panel
+g: fg=accent-bright bg=panel
+h: fg=accent bg=panel
+i: fg=success-tint bg=panel
+=== 16 56x7
+|Tag           ▏v0.11.0                                 ▕|
+|Note          ▏Why this deploy                         ▕|
+|Target        ‹ staging ›                               |
+|Canary first  ●━━ on                                    |
+|Dry run       ──○ off                                   |
+|Canary share  ━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  10|
+|Checked       [x]                                       |
+--- styles
+|aaa           bcccccccd                                b|
+|aaaa          bbbb bbbb bbbbbb                         b|
+|aaaaaa        b ccccccc b                               |
+|aaaaaa aaaaa  eff cc                                    |
+|aaa aaa       bbb bbb                                   |
+|aaaaaa aaaaa  ffffffebbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  cc|
+|aaaaaaa       eee                                       |
+a: fg=dim
+b: fg=mute
+c: fg=fg
+d: reverse
+e: fg=accent-bright
+f: fg=accent
+=== ascii 56x7
+|Tag           [v0.11.0                                 ]|
+|Note          [Why this deploy                         ]|
+|Target        < staging >                               |
+|Canary first  O== on                                    |
+|Dry run       --( ) off                                 |
+|Canary share  ======O===============================  10|
+|Checked       [x]                                       |
+--- styles
+|                      a                                 |
+|                                                        |
+|                                                        |
+|                                                        |
+|                                                        |
+|                                                        |
+|                                                        |
+a: reverse
