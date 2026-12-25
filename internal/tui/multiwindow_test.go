@@ -37,7 +37,7 @@ func TestEnterOpensFloatingDetailAndKeepsList(t *testing.T) {
 	if m.multi.wins[0].cursor != 1 {
 		t.Fatalf("list cursor lost: %+v", m.multi.wins[0])
 	}
-	v := m.View()
+	v := ansiRe.ReplaceAllString(m.View(), "")
 	if !strings.Contains(v, "╭─ Issues") || !strings.Contains(v, "PRIV-2 Detal") {
 		t.Fatalf("floating view missing frames:\n%s", v)
 	}
@@ -180,7 +180,7 @@ func TestChatRunlogSplit(t *testing.T) {
 	if !m.multi.split || len(m.multi.wins) != 2 || m.multi.wins[1].kind != winRunlog {
 		t.Fatalf("chat \\ should split with runlog: %+v", m.multi)
 	}
-	if v := m.View(); !strings.Contains(v, "Czat") || !strings.Contains(v, "Log runu") {
+	if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, "Czat") || !strings.Contains(v, "Log runu") {
 		t.Fatalf("chat split view missing panes:\n%s", v)
 	}
 }
