@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"testing"
@@ -147,5 +148,15 @@ func TestWindowResizeClampsOffset(t *testing.T) {
 	}
 	if v := m.View(); len(v) == 0 {
 		t.Error("empty view after resize")
+	}
+}
+
+func TestViewHeightEqualsTerminalHeight(t *testing.T) {
+	for _, tc := range []struct{ w, h int }{{80, 24}, {40, 20}, {120, 35}} {
+		m := windowedModel(t, tc.w, tc.h)
+		got := strings.Count(strings.TrimRight(m.View(), "\n"), "\n") + 1
+		if got != tc.h {
+			t.Errorf("%dx%d: View() has %d lines, want %d", tc.w, tc.h, got, tc.h)
+		}
 	}
 }

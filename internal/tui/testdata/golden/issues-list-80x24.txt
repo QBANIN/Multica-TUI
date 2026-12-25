@@ -17,5 +17,8 @@ Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects�
 |                                                                              |
 |                                                                              |
 |                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
 +------------------------------------------------------------------------------+
 ↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q

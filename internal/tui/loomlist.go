@@ -120,7 +120,8 @@ func (m Model) loomHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	// fallback when View has not laid out yet.
 	idx, ok := 0, false
 	if m.windows != nil {
-		for i := range m.filtered() {
+		filtered := m.filtered()
+		for i := range filtered {
 			if rect, hit := m.windows.RowRect(m.offset, i); hit && inRect(rect, msg.X, msg.Y) {
 				idx, ok = i, true
 				break

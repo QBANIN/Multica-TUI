@@ -127,19 +127,23 @@ func newLoomSurfaceDoc(src string, framed bool) *loomSurface {
 // depth), then renders. With no change, no Patch is issued and
 // Surface.Render repaints nothing. ok=false on any error -> fallback.
 func (ls *loomSurface) sync(rows []loomRow, cursor, offset, width, height int, header string) (string, bool) {
+	if ls == nil || ls.surf == nil || len(rows) == 0 || width <= 0 || height <= 0 {
+		return "", false
+	}
+	// The modal frame (2) + header line (1) are not rows: only the row
+	// window shrinks; Render keeps the full body height so View()
+	// returns exactly the terminal height (footer not 3 lines early).
+	rowHeight := height
 	if ls.framed {
 		if height < 4 { // frame (2) + header (1) + at least one row
 			return "", false
 		}
-		height -= 3 // modal frame + header line are not rows
-	}
-	if ls == nil || ls.surf == nil || len(rows) == 0 || width <= 0 || height <= 0 {
-		return "", false
+		rowHeight = height - 3
 	}
 	if offset < 0 || offset >= len(rows) {
 		offset = 0
 	}
-	end := min(offset+height, len(rows))
+	end := min(offset+rowHeight, len(rows))
 	state := make([]loomStateRow, 0, end-offset)
 	for i := offset; i < end; i++ {
 		sr := loomStateRow{Idx: i, Cells: make([]loomStateCell, len(rows[i].cells))}

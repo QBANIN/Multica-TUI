@@ -13,5 +13,8 @@ multicatui — Issues · host: https://api…
 |                                      |
 |                                      |
 |                                      |
+|                                      |
+|                                      |
+|                                      |
 +--------------------------------------+
 ↑/↓ j/k move · Enter · f filter · / sea…
