@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
 	"tuios.dev/tml"
 )
@@ -37,6 +36,7 @@ type loomBlockSurface struct {
 	lastRailW int             // last patched rail width
 	depth     loom.Depth
 	mono      bool // NO_COLOR/TERM=dumb: Unicode, no colour
+	gen       int64
 }
 
 func newLoomBlockSurface() *loomBlockSurface {
@@ -64,7 +64,7 @@ func (h *loomBlockHolder) get() *loomBlockSurface {
 	}
 	return h.ls
 }
-func (h *loomBlockHolder) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (h *loomBlockHolder) flushMouse(msg mouseMsg, bodyTop int) {
 	if h == nil {
 		return
 	}
@@ -116,16 +116,16 @@ func (ls *loomBlockSurface) syncDetailRail(lines []loomBlockLine, rail []string,
 		}
 		ls.lastRailW = railW
 	}
-	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
-		ls.surf.SetPalette(loomPaletteFor(depth, mono)) // no error return in loom v0.2.2
-		ls.depth, ls.mono = depth, mono
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono || currentLoomThemeGen() != ls.gen {
+		ls.surf.SetPalette(loomPalette()) // no error return in loom v0.2.2
+		ls.depth, ls.mono, ls.gen = depth, mono, currentLoomThemeGen()
 	}
 	return ls.surf.Render(width, height).Render(), true
 }
 
-// flushMouse forwards a tea.MouseMsg to the surface (body-relative
+// flushMouse forwards a mouseMsg to the surface (body-relative
 // coords); rows have no actions, so this only flushes pending state.
-func (ls *loomBlockSurface) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (ls *loomBlockSurface) flushMouse(msg mouseMsg, bodyTop int) {
 	if ls == nil || ls.surf == nil {
 		return
 	}

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"tuios.dev/loom"
 	"tuios.dev/swatch"
 )
@@ -21,7 +21,7 @@ func loomView(t *testing.T, width, height int) (string, Model) {
 	t.Helper()
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: width, Height: height})
-	return m.View(), m
+	return m.renderString(), m
 }
 
 func TestLoomListWidthsDropColumns(t *testing.T) {
@@ -108,7 +108,7 @@ func TestMonoPaletteUnicodeNoANSI(t *testing.T) {
 func TestLoomMouseIntegration(t *testing.T) {
 	_, m := loomView(t, 80, 24) // View() must populate hit-testing state
 	click := func(m Model, y int) Model {
-		m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
+		m2, _ := m.Update(mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: y})
 		return m2.(Model)
 	}
 	if m2 := click(m, m.bodyTop()+2); m2.cursor != 1 {
@@ -146,9 +146,9 @@ func TestLoomMouseWithBanner(t *testing.T) {
 		t.Fatal("probe: banner should be visible")
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	_ = m.View() // populate hit-testing state
+	_ = m.renderString() // populate hit-testing state
 	click := func(m Model, y int) Model {
-		m2, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: y})
+		m2, _ := m.Update(mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: y})
 		return m2.(Model)
 	}
 	// First visible row is 1 below bodyTop() (header line).
@@ -170,14 +170,14 @@ func TestLoomListPersistentSurface(t *testing.T) {
 	}
 	_ = v
 	ver := m.loomSurf.surf.Version()
-	if got := m.View(); got != v {
+	if got := m.renderString(); got != v {
 		t.Error("second View with no change differs")
 	}
 	if m.loomSurf.surf.Version() != ver {
 		t.Errorf("no-change View patched: version %d -> %d", ver, m.loomSurf.surf.Version())
 	}
-	m2 := apply(m, tea.KeyMsg{Type: tea.KeyDown})
-	_ = m2.View()
+	m2 := apply(m, keyMsg{s: "down"})
+	_ = m2.renderString()
 	if m.loomSurf.surf.Version() != ver+1 {
 		t.Errorf("cursor move: version %d -> %d, want +1 Patch", ver, m.loomSurf.surf.Version())
 	}
@@ -186,7 +186,7 @@ func TestLoomListPersistentSurface(t *testing.T) {
 func TestLoomListNoColorView(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	_, m := loomView(t, 80, 24)
-	v := m.View() // second View: no resize clear, palette already ASCII
+	v := m.renderString() // second View: no resize clear, palette already ASCII
 	if rest := strings.TrimPrefix(v, "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") {
 		t.Errorf("NO_COLOR Issues view leaks ESC beyond resize clear: %q", rest)
 	}
@@ -225,7 +225,7 @@ func BenchmarkLoomListBodyNoChange(b *testing.B) {
 	m := newModel(fakeFetch(sampleIssues(), nil), "https://api.multica.ai", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
-	_ = m.View() // warm the persistent surface
+	_ = m.renderString() // warm the persistent surface
 	b.ReportAllocs()
 	for range b.N {
 		_ = m.loomListBody(80, 21)
@@ -246,7 +246,7 @@ func TestLoomListFramedAndColored(t *testing.T) {
 	}
 	t.Setenv("NO_COLOR", "1")
 	_, m := loomView(t, 80, 24)
-	if rest := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") || !strings.Contains(rest, "╭─") || strings.Contains(rest, "+-") {
+	if rest := strings.TrimPrefix(m.renderString(), "\x1b[2J\x1b[H"); strings.Contains(rest, "\x1b[") || !strings.Contains(rest, "╭─") || strings.Contains(rest, "+-") {
 		t.Errorf("NO_COLOR framed list should be Unicode without ANSI:\n%q", rest)
 	}
 }

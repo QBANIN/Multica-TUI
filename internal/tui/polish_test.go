@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"tuios.dev/loom"
 )
 
@@ -92,7 +92,7 @@ func TestFloatingButtonsAndMouse(t *testing.T) {
 	t.Setenv("MULTICATUI_ICONS", "unicode")
 	m := multiModel(t, 80, 24)
 	m, _ = mwSendKey(t, m, "enter")
-	v := m.View()
+	v := m.renderString()
 	for _, b := range []string{"▁", "⛶", "✕"} {
 		if !strings.Contains(v, b) {
 			t.Errorf("floating title missing button %q\n%s", b, v)
@@ -106,7 +106,7 @@ func TestFloatingButtonsAndMouse(t *testing.T) {
 		t.Fatalf("no buttons for floating pane %+v", p)
 	}
 	click := func(x, y int) Model {
-		mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: x, Y: y})
+		mm, _ := m.Update(mouseMsg{Action: mousePress, Button: tea.MouseLeft, X: x, Y: y})
 		m = mm.(Model)
 		return m
 	}
@@ -153,28 +153,28 @@ func TestResizeDragAndHover(t *testing.T) {
 	p := panes[1]
 	chrome := m.multiChromeRows()
 	// press right edge
-	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: 2 + p.x + p.w - 1, Y: chrome + p.y + 2})
+	mm, _ := m.Update(mouseMsg{Action: mousePress, Button: tea.MouseLeft, X: 2 + p.x + p.w - 1, Y: chrome + p.y + 2})
 	m = mm.(Model)
 	if !strings.HasPrefix(m.multi.drag, "resize:") {
 		t.Fatalf("right edge press should start resize, drag=%q", m.multi.drag)
 	}
 	before := m.multi.wins[1].fw
-	mm, _ = m.Update(tea.MouseMsg{Action: tea.MouseActionMotion, Button: tea.MouseButtonLeft, X: 2 + p.x + p.w - 1 + 4, Y: chrome + p.y + 2})
+	mm, _ = m.Update(mouseMsg{Action: mouseMotion, Button: tea.MouseLeft, X: 2 + p.x + p.w - 1 + 4, Y: chrome + p.y + 2})
 	m = mm.(Model)
 	if m.multi.wins[1].fw <= before {
 		t.Fatalf("resize drag should grow fw: %d -> %d", before, m.multi.wins[1].fw)
 	}
-	mm, _ = m.Update(tea.MouseMsg{Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft, X: 0, Y: 0})
+	mm, _ = m.Update(mouseMsg{Action: mouseRelease, Button: tea.MouseLeft, X: 0, Y: 0})
 	m = mm.(Model)
 	// hover title button
 	panes, _, _ = m.multiLayout()
 	btns := winBtnXs(panes[1], m)
-	mm, _ = m.Update(tea.MouseMsg{Action: tea.MouseActionMotion, Button: tea.MouseButtonLeft, X: 2 + btns[2], Y: chrome + panes[1].y})
+	mm, _ = m.Update(mouseMsg{Action: mouseMotion, Button: tea.MouseLeft, X: 2 + btns[2], Y: chrome + panes[1].y})
 	m = mm.(Model)
 	if m.multi.hoverBtn != "close" {
 		t.Fatalf("hover over ✕: hoverBtn=%q hoverWin=%d panes=%+v btns=%v X=%d Y=%d chrome=%d", m.multi.hoverBtn, m.multi.hoverWin, panes, btns, 2+btns[2], chrome+panes[1].y, chrome)
 	}
-	mm, _ = m.Update(tea.MouseMsg{Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft, X: 0, Y: 0})
+	mm, _ = m.Update(mouseMsg{Action: mouseRelease, Button: tea.MouseLeft, X: 0, Y: 0})
 	m = mm.(Model)
 	if m.multi.hoverBtn != "" {
 		t.Fatal("hover should clear on release")
@@ -211,7 +211,7 @@ func TestPolishBreakpointsAndNoColor(t *testing.T) {
 	for _, sz := range []struct{ w, h int }{{39, 18}, {40, 20}, {200, 50}} {
 		m := multiModel(t, sz.w, sz.h)
 		m, _ = mwSendKey(t, m, "enter")
-		v := m.View()
+		v := m.renderString()
 		if strings.Contains(v, "\x1b[2J\x1b[H") {
 			v = strings.TrimPrefix(v, "\x1b[2J\x1b[H")
 		}
@@ -227,7 +227,7 @@ func TestPolishBreakpointsAndNoColor(t *testing.T) {
 	t.Setenv("TERM", "dumb")
 	m := multiModel(t, 80, 24)
 	m, _ = mwSendKey(t, m, "enter")
-	v := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H")
+	v := strings.TrimPrefix(m.renderString(), "\x1b[2J\x1b[H")
 	if strings.Contains(v, "\x1b[") {
 		t.Errorf("NO_COLOR/dumb leaks SGR: %q", v)
 	}
@@ -245,13 +245,13 @@ func TestReviewFixes(t *testing.T) {
 	m, _ = mwSendKey(t, m, "enter")
 	chrome := m.multiChromeRows()
 	panes, _, _ := m.multiLayout()
-	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionMotion, Button: tea.MouseButtonLeft, X: 10, Y: chrome + panes[1].y + 2})
+	mm, _ := m.Update(mouseMsg{Action: mouseMotion, Button: tea.MouseLeft, X: 10, Y: chrome + panes[1].y + 2})
 	m = mm.(Model)
 	if m.multi.hoverY != panes[1].y+2 {
 		t.Fatalf("hoverY=%d want %d", m.multi.hoverY, panes[1].y+2)
 	}
 	// buttons separated by spaces, shadow not over border
-	v := m.View()
+	v := m.renderString()
 	if strings.Contains(v, "▁─") || strings.Contains(v, "⛶─") {
 		t.Errorf("buttons glued to fill:\n%s", v)
 	}
@@ -261,13 +261,13 @@ func TestReviewFixes(t *testing.T) {
 	// buttons at 40 and in split
 	m40 := multiModel(t, 40, 20)
 	m40, _ = mwSendKey(t, m40, "enter")
-	if !strings.Contains(m40.View(), "▁") {
-		t.Errorf("40-col floating pane should show buttons\n%s", m40.View())
+	if !strings.Contains(m40.renderString(), "▁") {
+		t.Errorf("40-col floating pane should show buttons\n%s", m40.renderString())
 	}
 	ms := multiModel(t, 120, 35)
 	ms, _ = mwSendKey(t, ms, "\\")
-	if !strings.Contains(ms.View(), "▁") {
-		t.Errorf("split panes should show buttons\n%s", ms.View())
+	if !strings.Contains(ms.renderString(), "▁") {
+		t.Errorf("split panes should show buttons\n%s", ms.renderString())
 	}
 	// shadow distinct from canvas
 	p := loomPaletteFor(loom.TrueColor, false)
@@ -287,7 +287,7 @@ func TestSplitButtonsMinMax(t *testing.T) {
 		if btns[btn] < 0 {
 			t.Fatalf("pane %d has no buttons", idx)
 		}
-		mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: 2 + btns[btn], Y: m.multiChromeRows() + p.y})
+		mm, _ := m.Update(mouseMsg{Action: mousePress, Button: tea.MouseLeft, X: 2 + btns[btn], Y: m.multiChromeRows() + p.y})
 		return mm.(Model)
 	}
 	m := multiModel(t, 120, 35)

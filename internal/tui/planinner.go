@@ -1,6 +1,6 @@
 package tui
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // planInnerLines renders the plan form as plain inner lines for the
 // loom <modal> (PRIV-151); the frame and focus highlight come from
@@ -87,9 +87,9 @@ func (m Model) planCompactInner(inner int) (lines []string, starts, ends []int) 
 // handlePlanMouse focuses the field under the cursor via FieldRect
 // (fallback: recompute planInnerLines). Assignee is disabled. The
 // loom surface flush happens before the hit-test.
-func (m Model) handlePlanMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
+func (m Model) handlePlanMouse(msg mouseMsg) (Model, tea.Cmd) {
 	m.loomPlan.flushMouse(msg, m.bodyTop())
-	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft || msg.Y < m.bodyTop() {
+	if msg.Action != mousePress || msg.Button != tea.MouseLeft || msg.Y < m.bodyTop() {
 		return m, nil
 	}
 	if m.plan.mode != planEditing {
