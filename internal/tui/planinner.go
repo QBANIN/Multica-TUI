@@ -16,7 +16,7 @@ func (m Model) planInnerLines(width, bodyHeight int) (lines []string, starts, en
 			ident = iss.ID
 		}
 		return []string{
-			"✓ Created " + ident + " — " + iss.Title,
+			statusIcon("done") + " Created " + ident + " — " + iss.Title,
 			"",
 			iss.Status + " · " + iss.Priority,
 			"",
@@ -24,7 +24,7 @@ func (m Model) planInnerLines(width, bodyHeight int) (lines []string, starts, en
 		}, nil, nil
 	}
 	if m.plan.errMsg != "" {
-		lines = append(lines, truncateRunes("✗ "+m.plan.errMsg, innerW))
+		lines = append(lines, truncateRunes(errIcon()+" "+m.plan.errMsg, innerW))
 	}
 	inner, fStarts, fEnds := m.planFrameInner(width, bodyHeight)
 	lines = append(lines, inner...)
@@ -56,7 +56,7 @@ func (m Model) planFrameInner(width, bodyHeight int) (lines []string, starts, en
 	if bodyHeight < 18 {
 		return m.planCompactInner(inner)
 	}
-	lines = append(lines, "✦ New plan", "")
+	lines = append(lines, headingIcon()+" New plan", "")
 	for _, f := range []planField{planTitle, planDesc, planStatus, planPriority, planAssignee} {
 		starts = append(starts, len(lines))
 		for _, l := range m.planFieldLines(f, inner) {

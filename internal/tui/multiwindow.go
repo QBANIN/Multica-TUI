@@ -586,7 +586,7 @@ func (m Model) multiComposite() []rootLine {
 		}
 		title := win.kind.title(m)
 		if focused {
-			title = "▸ " + title
+			title = cursorIcon() + " " + title
 		}
 		// Title bar: ╭─ <title> ─… <buttons> ╮ ; buttons are the
 		// last 3 cells, separated by a space.
@@ -775,7 +775,7 @@ func (m Model) multiFooter() string {
 	for _, id := range m.multi.minStack {
 		mins += " [min] " + id
 	}
-	return title + mins + " · w next · \\ split · x close · z max · m min · Ctrl+←/→ resize · ▁ ⛶ ✕ title bar"
+	return title + mins + " · w next · \\ split · x close · z max · m min · Ctrl+←/→ resize · " + winButtonIcon("min") + " " + winButtonIcon("max") + " " + winButtonIcon("close") + " title bar"
 }
 
 // ---- actions -------------------------------------------------------

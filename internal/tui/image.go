@@ -314,7 +314,7 @@ func FormatSize(n int64) string {
 }
 
 // AttachmentRow renders one attachment placeholder/inline row:
-// "▸ 📎 name · size · type · WxH" (icon only when colour is on and
+// attachIcon() + " name · size · type · WxH" (icon only when colour is on and
 // the terminal is at least 40 cols wide).
 func AttachmentRow(att api.Attachment, width int, plain bool) string {
 	name := att.Filename
@@ -330,7 +330,7 @@ func AttachmentRow(att api.Attachment, width int, plain bool) string {
 	}
 	line := strings.Join(parts, " · ")
 	if !plain && width >= 40 {
-		line = "📎 " + line
+		line = attachIcon() + " " + line
 	}
 	return truncateRunes(line, width)
 }

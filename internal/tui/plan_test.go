@@ -89,6 +89,7 @@ func TestPlanSubmitEmptyTitleBlocks(t *testing.T) {
 }
 
 func TestPlanSubmitSuccessAndEnterOpensDetail(t *testing.T) {
+	t.Setenv("MULTICATUI_ICONS", "unicode")
 	var got api.CreateIssueRequest
 	m := planModel(t, func(_ context.Context, req api.CreateIssueRequest) (api.Issue, error) {
 		got = req
@@ -116,6 +117,7 @@ func TestPlanSubmitSuccessAndEnterOpensDetail(t *testing.T) {
 }
 
 func TestPlanAPIErrorKeepsDataAnd401Text(t *testing.T) {
+	t.Setenv("MULTICATUI_ICONS", "unicode")
 	m := planModel(t, func(context.Context, api.CreateIssueRequest) (api.Issue, error) {
 		return api.Issue{}, &api.APIError{StatusCode: 401, Message: "unauthorized"}
 	}, 80, newStyles(false), false)
@@ -164,14 +166,14 @@ func TestPlanNoColorAndDumb(t *testing.T) {
 	if strings.Contains(v, "38;5;") || strings.Contains(v, "48;5;") {
 		t.Errorf("NO_COLOR view has color codes:\n%q", v)
 	}
-	if !strings.Contains(v, "┃") || !strings.Contains(v, "▶") {
+	if !strings.Contains(v, "┃") || !strings.Contains(v, ">") {
 		t.Errorf("NO_COLOR must keep markers:\n%s", v)
 	}
-	// Glyphs stay Unicode even on a dumb host: dumb drops the spinner
-	// only, never the markers (frames come from loom).
+	// NO_COLOR forces ascii icons (iconMode), even on a dumb host:
+	// headings/fields use * and >, frames stay Unicode (loom).
 	d := planModel(t, nil, 80, newStyles(false), true)
 	dv := d.View()
-	for _, want := range []string{"✦ New plan", "▶ todo", "┃ Title"} {
+	for _, want := range []string{"* New plan", "> todo", "┃ Title"} {
 		if !strings.Contains(dv, want) {
 			t.Errorf("dumb view missing %q:\n%s", want, dv)
 		}

@@ -1,17 +1,17 @@
 multicatui — Config
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ ✦ Configuration                                                              │
+│ * Configuration                                                              │
 │ ┃ Server URL [file]                                                          │
-│   ▸https://api.multica.ai                                                    │
+│   >https://api.multica.ai                                                    │
 │ · Token [file]                                                               │
 │   ••••••••                                                                   │
 │ · Workspace ID (optional)                                                    │
 │   Optional — leave empty…                                                    │
 │ Notifications                                                                │
-│ · ☑ Notifications (on)                                                       │
-│ · ☑ Run finished                                                             │
-│ · ☐ New chat message                                                         │
-│ · ☑ API error                                                                │
+│ · [x] Notifications (on)                                                     │
+│ · [x] Run finished                                                           │
+│ · [ ] New chat message                                                       │
+│ · [x] API error                                                              │
 │ · Priority: Normal  (←/→)                                                    │
 │ · Test notification — Enter                                                  │
 │ ✗ no daemon (no D-Bus session)                                               │

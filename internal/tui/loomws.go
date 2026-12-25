@@ -70,7 +70,7 @@ func (m Model) wsLoomHeader(n int) string {
 		header = typeIcon(kind) + " " + header
 	}
 	if m.winFocus == WinBody {
-		header = "▸ " + header
+		header = cursorIcon() + " " + header
 	}
 	if m.wsSearch != "" || m.wsStatusFilter != "" {
 		header += " · filtered"
@@ -106,9 +106,9 @@ func squadLoomRow(m Model, s api.Squad, width int) loomRow {
 	}
 	cells := []loomCell{{text: typeIcon("squad") + " " + name, role: typeRole("squad")}}
 	if width < 68 { // narrow: name + active-run glyph only
-		glyph, role := "○", "mute"
+		glyph, role := dotIcon(false), "mute"
 		if m.wsActiveRunsForSquad(s.ID) > 0 {
-			glyph, role = "●", "success"
+			glyph, role = dotIcon(true), "success"
 		}
 		return loomRow{cells: append(cells, loomCell{text: glyph, role: role})}
 	}

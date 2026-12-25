@@ -222,13 +222,13 @@ func (m Model) rootView() string {
 	}
 	switch m.winFocus {
 	case WinHeader:
-		header = "▸ " + header
+		header = cursorIcon() + " " + header
 	case WinTabbar:
 		if show {
-			tabs[0].Text = "▸ " + tabs[0].Text
+			tabs[0].Text = cursorIcon() + " " + tabs[0].Text
 		}
 	case WinFooter:
-		footer = "▸ " + footer
+		footer = cursorIcon() + " " + footer
 	}
 	banner := m.bannerLine(width)
 	chrome := 2 // header + footer

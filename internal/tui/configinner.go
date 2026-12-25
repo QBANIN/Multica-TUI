@@ -11,6 +11,12 @@ import tea "github.com/charmbracelet/bubbletea"
 // notifRow renders one notifications section row (focusable fields 3..8).
 func (m Model) notifRow(f configField) string {
 	box := func(on bool) string {
+		if iconMode() != "unicode" {
+			if on {
+				return "[x]"
+			}
+			return "[ ]"
+		}
 		if on {
 			return "☑"
 		}
@@ -84,7 +90,7 @@ func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, 
 			add(m.configErrRow("", m.config.errMsg))
 		}
 	} else {
-		add("✦ Configuration")
+		add(headingIcon() + " Configuration")
 		if m.config.warning != "" {
 			add("! " + m.config.warning)
 		}
@@ -139,7 +145,7 @@ func (m Model) configLoginInnerLines(width, bodyHeight int) []string {
 	innerW := max(0, width-4)
 	var lines []string
 	add := func(s string) { lines = append(lines, truncateRunes(s, innerW)) }
-	add("✦ Sign in by email")
+	add(headingIcon() + " Sign in by email")
 	if m.config.loginPhase == loginCode {
 		add("Code sent to " + m.config.loginEmail + " — check your inbox (expires in 10 minutes).")
 	}
@@ -165,13 +171,13 @@ func (m Model) configLoginInnerLines(width, bodyHeight int) []string {
 
 func loginValueText(v string, cur int) string {
 	if v == "" {
-		return "▸"
+		return cursorIcon()
 	}
 	runes := []rune(v)
 	if cur > len(runes) {
 		cur = len(runes)
 	}
-	return string(runes[:cur]) + "▸" + string(runes[cur:])
+	return string(runes[:cur]) + cursorIcon() + string(runes[cur:])
 }
 
 // handleConfigMouse focuses the field under the cursor via the window
