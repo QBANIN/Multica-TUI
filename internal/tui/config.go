@@ -477,7 +477,7 @@ func (m Model) configSave() Model {
 		c.errMsg = "no save function"
 		return m
 	}
-	if err := c.save(config.Config{ServerURL: c.values[0], Token: c.values[1], WorkspaceID: c.values[2], AppURL: c.appURL, Notifications: c.notif}); err != nil {
+	if err := c.save(config.Config{ServerURL: c.values[0], Token: c.values[1], WorkspaceID: c.values[2], AppURL: c.appURL, Theme: c.effective.Theme, Notifications: c.notif}); err != nil {
 		c.errMsg = "Could not save to " + c.savePath + ": " + err.Error()
 		return m
 	}

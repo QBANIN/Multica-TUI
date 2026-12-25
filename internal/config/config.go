@@ -55,6 +55,7 @@ type Config struct {
 	AppURL        string
 	WorkspaceID   string
 	Token         string
+	Theme         string
 	Notifications Notifications
 }
 
@@ -64,6 +65,7 @@ type Flags struct {
 	ServerURL   string
 	Token       string
 	WorkspaceID string
+	Theme       string
 	// Color, when non-nil, forces colour (true) or mono (false),
 	// overriding NO_COLOR/TERM=dumb. nil means follow the environment.
 	Color *bool
@@ -78,6 +80,7 @@ type fileConfig struct {
 	AppURL        string         `json:"app_url"`
 	WorkspaceID   string         `json:"workspace_id"`
 	Token         string         `json:"token"`
+	Theme         string         `json:"theme,omitempty"`
 	Notifications *Notifications `json:"notifications"`
 }
 
@@ -106,7 +109,7 @@ func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath stri
 			if err := json.Unmarshal(data, &fc); err != nil {
 				return Config{}, origins, fmt.Errorf("parse config %s: %w", configPath, err)
 			}
-			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token, Notifications: DefaultNotifications()}
+			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token, Theme: fc.Theme, Notifications: DefaultNotifications()}
 			if fc.Notifications != nil {
 				// Merge onto defaults by raw key presence, so a
 				// partial block (e.g. only "enabled") keeps defaults.
@@ -170,6 +173,9 @@ func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath stri
 	}
 	if flags.WorkspaceID != "" {
 		cfg.WorkspaceID, origins[2] = flags.WorkspaceID, OriginFlag
+	}
+	if flags.Theme != "" {
+		cfg.Theme = flags.Theme
 	}
 
 	if cfg.Notifications.Urgency == "" {
@@ -248,6 +254,11 @@ func Save(path string, cfg Config) error {
 	n.Urgency = NormalizeUrgency(n.Urgency)
 	if b, err := json.Marshal(n); err == nil {
 		raw["notifications"] = b
+	}
+	if cfg.Theme == "" {
+		delete(raw, "theme")
+	} else {
+		set("theme", cfg.Theme)
 	}
 	data, err := json.MarshalIndent(raw, "", "  ")
 	if err != nil {

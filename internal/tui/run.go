@@ -23,9 +23,10 @@ func Run(flags config.Flags) error {
 	if loadErr != nil {
 		cfg = config.Config{ServerURL: config.DefaultServerURL}
 	}
+	setThemeSources(flags.Theme, cfg.Theme)
 	st, dumb := defaultStyles()
 	m := newModelWithWrite(nil, nil, nil, nil, nil, nil, cfg.ServerURL, st, dumb)
-	m = m.WithConfig(cfg, origins, path, loadErr,
+	m = m.WithTheme(cfg, func(c config.Config) error { return config.Save(path, c) }).WithConfig(cfg, origins, path, loadErr,
 		func(c config.Config) error { return config.Save(path, c) },
 		func() (config.Config, []config.FieldOrigin, error) {
 			return config.ResolveWithOrigins(flags, os.Getenv, path)

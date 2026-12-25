@@ -152,6 +152,9 @@ type Model struct {
 	lastAPITime  time.Time
 	config       configState
 	view         viewKind
+	themePicker  themePickerState
+	themeCfg     config.Config
+	themeSave    func(config.Config) error
 
 	detailID         string
 	detailIssue      api.Issue
@@ -472,6 +475,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.KeyMsg:
+		if m.overlay == overlayTheme {
+			return m.handleThemeKey(msg.String())
+		}
+		if msg.String() == "t" && !themeEditing(m) {
+			m.openThemePicker()
+			return m, nil
+		}
+		if themeWarn != "" && !themeWarnSeen {
+			themeWarnSeen = true
+		}
 		// Bracketed paste (bubbletea v1: KeyMsg{Paste:true}, enabled by
 		// default) must be handled before any key dispatch so pasted
 		// q/Ctrl+C/Enter never execute as commands.
@@ -1462,6 +1475,9 @@ func (m Model) viewBody() string {
 }
 
 func (m Model) bannerLine(width int) string {
+	if themeWarn != "" && !themeWarnSeen {
+		return themeWarn
+	}
 	if m.view == viewConfig {
 		return ""
 	}
