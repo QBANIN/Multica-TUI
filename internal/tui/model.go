@@ -248,8 +248,18 @@ type Model struct {
 	wsMyIssues []api.Issue
 	wsInbox    []api.InboxItem
 	wsMyIssuesFn func(ctx context.Context) ([]api.Issue, error)
-	wsInboxFn    func(ctx context.Context) ([]api.InboxItem, error)
-	wsAgentsFn        AgentsFunc
+	wsInboxFn    func(ctx context.Context) ([]api.InboxItem, error)	rtClient     *api.RealtimeClient
+	wsProjectsFn     func(ctx context.Context) ([]api.Project, error)
+	wsRuntimesFn     func(ctx context.Context) ([]api.Runtime, error)
+	wsProjectDetail  api.Project
+	wsRuntimeDetail  api.Runtime
+	wsGetProjectFn    func(ctx context.Context, id string) (api.Project, error)
+	wsCreateProjectFn func(ctx context.Context, title string) (api.Project, error)
+	wsDeleteProjectFn func(ctx context.Context, id string) error
+	wsUpdateProjectFn func(ctx context.Context, id, title string) (api.Project, error)
+	wsGetRuntimeFn    func(ctx context.Context, id string) (api.Runtime, error)
+	wsUpdateRuntimeFn func(ctx context.Context, id, customName string) (api.Runtime, error)
+	wsDeleteRuntimeFn func(ctx context.Context, id string) error	wsAgentsFn        AgentsFunc
 	wsAgentRunsFn     AgentRunsFunc
 	wsSquadsFn        SquadsFunc
 	wsMembersFn       SquadMembersFunc
