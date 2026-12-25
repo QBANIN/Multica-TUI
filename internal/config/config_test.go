@@ -175,3 +175,48 @@ func TestSavePreservesKeysAndPerms(t *testing.T) {
 		t.Errorf("fresh file missing: %v", err)
 	}
 }
+
+func TestNotificationsDefaultsAndRoundTrip(t *testing.T) {
+	cfg, err := Resolve(Flags{}, func(string) string { return "" }, "/nonexistent-xyz/config.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Notifications != DefaultNotifications() {
+		t.Fatalf("defaults: %+v", cfg.Notifications)
+	}
+	dir := t.TempDir()
+	path := dir + "/config.json"
+	cfg.Notifications = Notifications{Enabled: false, RunFinished: false, ChatMessage: true, APIError: false, Urgency: "critical"}
+	if err := Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Resolve(Flags{}, func(string) string { return "" }, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Notifications != cfg.Notifications {
+		t.Fatalf("roundtrip: %+v != %+v", got.Notifications, cfg.Notifications)
+	}
+	// Bad urgency falls back to normal.
+	if err := os.WriteFile(path, []byte(`{"notifications":{"enabled":true,"urgency":"bogus"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = Resolve(Flags{}, func(string) string { return "" }, path)
+	if got.Notifications.Urgency != "normal" {
+		t.Fatalf("bad urgency: %+v", got.Notifications)
+	}
+}
+
+func TestNotificationsPartialMergeKeepsDefaults(t *testing.T) {
+	path := t.TempDir() + "/config.json"
+	if err := os.WriteFile(path, []byte(`{"notifications":{"enabled":false}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Resolve(Flags{}, func(string) string { return "" }, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Notifications.Enabled || !got.Notifications.RunFinished || !got.Notifications.APIError || got.Notifications.Urgency != "normal" {
+		t.Fatalf("partial merge: %+v", got.Notifications)
+	}
+}

@@ -210,7 +210,7 @@ func TestConfigEmailLoginFlow(t *testing.T) {
 	m.config.sendCode = func(_ context.Context, _, email string) error { sentEmail = email; return nil }
 	m.config.verifyCode = func(_ context.Context, _, _, code string) (string, error) { verifiedCode = code; return "tok-9", nil }
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	for i := 0; i < 3; i++ {
+	for i := 0; i < 9; i++ {
 		m, _ = send(t, m, "tab")
 	}
 	if m.config.focus != configLogin {
@@ -246,7 +246,7 @@ func TestConfigEmailLoginBadCodeAndEmail(t *testing.T) {
 	m = m.WithConfig(config.Config{ServerURL: "https://x.example"}, nil, "p", nil, nil, nil,
 		func(m Model, c config.Config) (Model, tea.Cmd) { return m, nil }, true)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	for i := 0; i < 3; i++ {
+	for i := 0; i < 9; i++ {
 		m, _ = send(t, m, "tab")
 	}
 	m, _ = send(t, m, "enter")

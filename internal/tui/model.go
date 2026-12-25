@@ -16,6 +16,7 @@ import (
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
+	"github.com/QBANIN/multicatui/internal/notify"
 )
 
 // Statuses are the canonical API status values, in filter order.
@@ -141,15 +142,19 @@ type Model struct {
 	now          func() time.Time
 	lastClick    clickMark
 
-	detailFetch DetailFetchFunc
-	postComment PostCommentFunc
-	createIssue CreateIssueFunc
-	plan        planState
-	config      configState
-	view        viewKind
-	themePicker themePickerState
-	themeCfg    config.Config
-	themeSave   func(config.Config) error
+	detailFetch  DetailFetchFunc
+	postComment  PostCommentFunc
+	createIssue  CreateIssueFunc
+	plan         planState
+	notifBackend notify.Backend
+	notifCfg     config.Notifications
+	lastAPIKey   string
+	lastAPITime  time.Time
+	config       configState
+	view         viewKind
+	themePicker  themePickerState
+	themeCfg     config.Config
+	themeSave    func(config.Config) error
 
 	detailID         string
 	detailIssue      api.Issue
@@ -408,7 +413,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.loading, m.refreshing, m.fetched = false, false, true
 		if msg.err != nil {
 			m.err = msg.err
-			return m, nil
+			return m, m.apiErrorCmd("issues", msg.err)
 		}
 		m.issues = msg.issues
 		if m.issues == nil {
@@ -439,6 +444,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyWSDetail(msg)
 	case wsChatSentMsg:
 		return m.applyWSSent(msg)
+	case notifyDoneMsg:
+		if msg.err != nil {
+			m.notice = "Notification failed: " + msg.err.Error()
+		}
+		return m, nil
 	case previewLoadedMsg:
 		return m.applyPreviewLoaded(msg)
 	case previewOpenedMsg:
