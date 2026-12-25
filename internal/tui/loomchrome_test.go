@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -40,16 +42,19 @@ func TestLoomChromeTabRectsAlign(t *testing.T) {
 		t.Fatalf("chrome missing tabbar:\n%s", m.View())
 	}
 	bar := lines[1]
-	for _, r := range m.tabRects() {
-		seg := bar[r.x0:r.x1]
-		if !strings.Contains(seg, m.tabLabel(RegisteredScreens()[indexOfScreen(r.id)])) && r.x0 == 0 {
-			// first segment may be unpadded; just ensure non-empty bounds
-			if seg == "" {
-				t.Errorf("empty tab segment %v", r)
-			}
+	for i, r := range m.tabRects() {
+		if r.x1 > len([]rune(bar)) {
+			t.Fatalf("tabRect %v beyond tabbar %q", r, bar)
 		}
-		if r.x1 > len(bar) {
-			t.Errorf("tabRect %v beyond tabbar %q", r, bar)
+		want := m.tabLabelAt(RegisteredScreens()[indexOfScreen(r.id)], m.width)
+		if m.width >= 120 {
+			want = " " + want + " "
+		}
+		if i > 0 {
+			want = "│" + want
+		}
+		if seg := string([]rune(bar)[r.x0:r.x1]); seg != want {
+			t.Errorf("tab %d: segment %q, want %q", i, seg, want)
 		}
 	}
 }
@@ -97,8 +102,11 @@ func TestLoomChromeNoColorAndResize(t *testing.T) {
 		t.Error("resize View should start with clear")
 	}
 	plain := ansiRe.ReplaceAllString(strings.TrimPrefix(v, "\x1b[2J\x1b[H"), "")
-	if strings.Contains(plain, "│") && false { // tabbar hidden at 40
-		t.Error("40-col should hide tabbar")
+	if _, tabbar, _, ok := m40.loomChrome(40); !ok || tabbar != "" {
+		t.Errorf("40-col chrome: tabbar=%q ok=%v, want empty (tabbar hidden)", tabbar, ok)
+	}
+	if lines := strings.Split(plain, "\n"); len(lines) < 2 || strings.Contains(lines[1], "│") {
+		t.Errorf("40-col second line should be body, not tabbar:\n%s", plain)
 	}
 	if !strings.Contains(plain, "multicatui") {
 		t.Errorf("40-col chrome missing header:\n%s", plain)
@@ -145,5 +153,79 @@ func BenchmarkLoomHelpNoChange(b *testing.B) {
 	b.ReportAllocs()
 	for range b.N {
 		_ = m2.loomHelpBody(80, 21)
+	}
+}
+
+func TestLoomChromeGolden(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		width, height int
+	}{
+		{"120x35", 120, 35}, {"80x24", 80, 24}, {"40x20", 40, 20}, {"80x24-dumb", 80, 24},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if strings.HasSuffix(tc.name, "-dumb") {
+				t.Setenv("TERM", "dumb")
+			}
+			m := loadedModel(t, sampleIssues(), nil)
+			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
+			header, tabbar, footer, ok := m.loomChrome(tc.width)
+			if !ok {
+				t.Fatal("loomChrome failed")
+			}
+			parts := []string{stripANSIForTest(header)}
+			if tabbar != "" {
+				parts = append(parts, stripANSIForTest(tabbar))
+			}
+			parts = append(parts, stripANSIForTest(footer))
+			got := strings.Join(parts, "\n")
+			path := filepath.Join("testdata", "golden", "chrome-"+tc.name+".txt")
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
+	}
+}
+
+func TestLoomHelpGolden(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		width, height int
+	}{
+		{"120x35", 120, 35}, {"80x24", 80, 24}, {"40x20", 40, 20},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := loadedModel(t, sampleIssues(), nil)
+			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
+			m2, _ := send(t, m, "?")
+			if m2.overlay != overlayHelp {
+				t.Fatalf("overlay=%v, want help", m2.overlay)
+			}
+			got := strings.TrimPrefix(stripANSIForTest(m2.View()), "\x1b[2J\x1b[H")
+			path := filepath.Join("testdata", "golden", "help-"+tc.name+".txt")
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
 	}
 }

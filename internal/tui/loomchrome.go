@@ -129,8 +129,8 @@ func (m Model) loomChrome(width int) (header, tabbar, footer string, ok bool) {
 	}
 	if show {
 		for i, s := range m.visibleTabs() {
-			seg := m.tabLabel(s)
-			if m.width >= 120 {
+			seg := m.tabLabelAt(s, width)
+			if width >= 120 {
 				seg = " " + seg + " "
 			}
 			if i > 0 {

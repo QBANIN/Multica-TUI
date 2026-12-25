@@ -1032,8 +1032,10 @@ func (m Model) bodyTop() int {
 // showTabBar: per M7.0 §2, 40 cols shows only the header title.
 func (m Model) showTabBar() bool { return m.view != viewConfig && m.width > 40 }
 
-func (m Model) tabLabel(s screen) string {
-	if m.width < 120 && s.Short != "" {
+func (m Model) tabLabel(s screen) string { return m.tabLabelAt(s, m.width) }
+
+func (m Model) tabLabelAt(s screen, width int) string {
+	if width < 120 && s.Short != "" {
 		return s.Short
 	}
 	return s.Title
