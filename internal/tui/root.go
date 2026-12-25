@@ -202,15 +202,15 @@ func (m Model) rootView() string {
 	if innerH < 1 {
 		innerH = 1
 	}
-	bodyH := innerH
-	if m.overlay == overlayHelp {
-		bodyH = max(1, innerH-2)
-	}
+	bodyH := innerH // help body is unframed too: root modal is the only frame
 	lines := []rootLine{}
 	if body := m.renderBody(max(1, width-4), bodyH); body != "" {
 		for _, l := range strings.Split(body, "\n") {
 			l = truncateCells(stripANSI(l), width-4)
 			if l == "" {
+				// Keep empty separator lines: dropping them shifts
+				// later rows up while RowRectAt counts original offsets.
+				lines = append(lines, rootLine{Text: "", Role: "fg"})
 				continue
 			}
 			lines = append(lines, rootLine{Text: sanitizeLine(l), Role: lineRole(l)})

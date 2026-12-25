@@ -531,9 +531,7 @@ func (m Model) helpHeight() int {
 	if m.showTabBar() {
 		h--
 	}
-	h -= 2 // help <modal> border rows (loomHelpBody renders height-2 lines)
-	h -= 2 // root <modal> border rows (rootView renders body 2 rows shorter)
-	h -= 2 // rootView passes body 2 rows shorter than the modal interior
+	h -= 2 // root <modal> border rows (rootView renders innerH lines)
 	if h < 1 {
 		h = 1
 	}
@@ -1094,8 +1092,10 @@ func (m *Model) handleOverlayMouse(msg tea.MouseMsg) {
 	}
 }
 
-// bodyTop is the Y of the first body row: header (+ tab bar) plus the
-// banner row viewBody prints when bannerLine() is non-empty.
+// bodyTop is the Y of the first interior body row (0-based): header
+// (+ tabbar, + banner) plus the root modal's top border, so
+// msg.Y - bodyTop() is the 0-based interior index. -1 adjustments
+// elsewhere account for an in-body header line, not this border.
 func (m Model) bodyTop() int {
 	top := 2 // header + root modal top border
 	if m.showTabBar() {
