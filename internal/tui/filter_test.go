@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -67,7 +67,7 @@ func TestFilterOverlayDimensionsAndSpaceToggle(t *testing.T) {
 	if got := ids(m.filtered()); len(got) != 0 {
 		t.Fatalf("todo+unassigned filtered = %v, want none", got)
 	}
-	if v := m.View(); !strings.Contains(v, "No issues match filters.") || !strings.Contains(v, "Press c to clear.") {
+	if v := m.renderString(); !strings.Contains(v, "No issues match filters.") || !strings.Contains(v, "Press c to clear.") {
 		t.Errorf("empty-filtered view wrong:\n%s", v)
 	}
 	// c clears everything without a refetch.
@@ -92,8 +92,8 @@ func TestSearchIncrementalCancelAndEmptyState(t *testing.T) {
 	if got := ids(m.filtered()); len(got) != 2 || got[0] != "PRIV-1" || got[1] != "PRIV-3" {
 		t.Fatalf("search alpha = %v", got)
 	}
-	if !strings.Contains(m.View(), "/ alpha") {
-		t.Errorf("search field not rendered:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "/ alpha") {
+		t.Errorf("search field not rendered:\n%s", m.renderString())
 	}
 	// Backspace + Ctrl+U, then Esc restores the pre-search (empty) query.
 	m, _ = send(t, m, "backspace")
@@ -106,7 +106,7 @@ func TestSearchIncrementalCancelAndEmptyState(t *testing.T) {
 	}
 	m, _ = send(t, m, "z")
 	m, _ = send(t, m, "z")
-	if v := m.View(); !strings.Contains(v, `No issues match search: "zz".`) || strings.Contains(v, "No issues yet.") {
+	if v := m.renderString(); !strings.Contains(v, `No issues match search: "zz".`) || strings.Contains(v, "No issues yet.") {
 		t.Errorf("empty-search view must differ from global empty:\n%s", v)
 	}
 	m, _ = send(t, m, "esc")
@@ -168,7 +168,7 @@ func TestFilterOverlayMouse(t *testing.T) {
 		t.Fatalf("target = %+v", tgt)
 	}
 	press := func() {
-		m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop() + tgt.y})
+		m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: m.bodyTop() + tgt.y})
 	}
 	press()
 	if m.filterCursor != tgt.idx || m.overlay != overlayFilter {
@@ -180,7 +180,7 @@ func TestFilterOverlayMouse(t *testing.T) {
 	}
 	// Click outside the overlay discards the draft.
 	m, _ = send(t, m, "f")
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop()})
+	m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: m.bodyTop()})
 	if m.overlay != overlayNone || !m.filters.Status["todo"] {
 		t.Fatalf("outside click: overlay=%v filters=%v", m.overlay, m.filters)
 	}
@@ -192,7 +192,7 @@ func TestSearchMouseFocus(t *testing.T) {
 	m, _ = send(t, m, "a")
 	m, _ = send(t, m, "enter")
 	// Footer click re-focuses the search field.
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.height - 1})
+	m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: m.height - 1})
 	if m.overlay != overlaySearch {
 		t.Fatalf("footer click overlay = %v, want overlaySearch", m.overlay)
 	}
@@ -201,7 +201,7 @@ func TestSearchMouseFocus(t *testing.T) {
 func TestActiveFilterVisibleInHeaderAndFooter(t *testing.T) {
 	m := loadedModel(t, filterIssues(), nil)
 	m.filters = Filters{Priority: map[string]bool{"high": true}}
-	v := m.View()
+	v := m.renderString()
 	if !strings.Contains(v, "Filters: priority:high (3)") || !strings.Contains(v, "Filter: priority:high · 3 issues") {
 		t.Errorf("active filter not shown in header+footer:\n%s", v)
 	}

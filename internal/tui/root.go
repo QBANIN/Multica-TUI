@@ -5,7 +5,6 @@ import (
 	"os"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
 	"tuios.dev/tml"
 )
@@ -72,7 +71,7 @@ func (h *rootHolder) get() *rootSurface {
 	return h.ls
 }
 
-func (h *rootHolder) flushMouse(msg tea.MouseMsg) {
+func (h *rootHolder) flushMouse(msg mouseMsg) {
 	if h == nil {
 		return
 	}

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
 	"tuios.dev/tml"
 )
@@ -64,7 +63,7 @@ func (h *loomBlockHolder) get() *loomBlockSurface {
 	}
 	return h.ls
 }
-func (h *loomBlockHolder) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (h *loomBlockHolder) flushMouse(msg mouseMsg, bodyTop int) {
 	if h == nil {
 		return
 	}
@@ -123,9 +122,9 @@ func (ls *loomBlockSurface) syncDetailRail(lines []loomBlockLine, rail []string,
 	return ls.surf.Render(width, height).Render(), true
 }
 
-// flushMouse forwards a tea.MouseMsg to the surface (body-relative
+// flushMouse forwards a mouseMsg to the surface (body-relative
 // coords); rows have no actions, so this only flushes pending state.
-func (ls *loomBlockSurface) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (ls *loomBlockSurface) flushMouse(msg mouseMsg, bodyTop int) {
 	if ls == nil || ls.surf == nil {
 		return
 	}

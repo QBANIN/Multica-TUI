@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"tuios.dev/shot"
@@ -37,7 +37,7 @@ func TestEnterOpensFloatingDetailAndKeepsList(t *testing.T) {
 	if m.multi.wins[0].cursor != 1 {
 		t.Fatalf("list cursor lost: %+v", m.multi.wins[0])
 	}
-	v := m.View()
+	v := ansiRe.ReplaceAllString(m.renderString(), "")
 	if !strings.Contains(v, "╭─ Issues") || !strings.Contains(v, "PRIV-2 Detal") {
 		t.Fatalf("floating view missing frames:\n%s", v)
 	}
@@ -142,7 +142,7 @@ func TestMouseWheelScrollsWindowUnderCursor(t *testing.T) {
 	m := multiModel(t, 120, 24)
 	m, _ = mwSendKey(t, m, "enter") // detail focused, floating over list
 	// Wheel over the primary list area (top-left corner, outside float).
-	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown, X: 3, Y: 3})
+	mm, _ := m.Update(mouseMsg{Action: mousePress, Button: tea.MouseWheelDown, X: 3, Y: 3})
 	m = mm.(Model)
 	if m.multi.wins[0].cursor != 2 {
 		t.Fatalf("wheel over list should scroll list only: %+v", m.multi.wins[0])
@@ -156,7 +156,7 @@ func TestMouseTitleClickFocuses(t *testing.T) {
 	m := multiModel(t, 120, 24)
 	m, _ = mwSendKey(t, m, "enter")
 	// Click the list title row (first body row, absolute chrome+0).
-	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: 3, Y: 3})
+	mm, _ := m.Update(mouseMsg{Action: mousePress, Button: tea.MouseLeft, X: 3, Y: 3})
 	m = mm.(Model)
 	if m.multi.focus != 0 {
 		t.Fatalf("clicking list title should focus list, focus=%d", m.multi.focus)
@@ -180,7 +180,7 @@ func TestChatRunlogSplit(t *testing.T) {
 	if !m.multi.split || len(m.multi.wins) != 2 || m.multi.wins[1].kind != winRunlog {
 		t.Fatalf("chat \\ should split with runlog: %+v", m.multi)
 	}
-	if v := m.View(); !strings.Contains(v, "Czat") || !strings.Contains(v, "Log runu") {
+	if v := ansiRe.ReplaceAllString(m.renderString(), ""); !strings.Contains(v, "Czat") || !strings.Contains(v, "Log runu") {
 		t.Fatalf("chat split view missing panes:\n%s", v)
 	}
 }
@@ -210,7 +210,7 @@ func TestMultiWindowPNGs(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	render := func(name string, m Model) {
 		t.Helper()
-		_ = m.View()
+		_ = m.renderString()
 		buf := m.root.ls.surf.Render(m.width, m.height)
 		// Paint grounds (Major 2): loom Buffer leaves Bg nil on empty
 		// cells, so fill them with the palette canvas — never black.
@@ -293,7 +293,7 @@ func TestWheelOverFloatingScrollsFloating(t *testing.T) {
 	m := multiModel(t, 80, 24)
 	m, _ = mwSendKey(t, m, "enter")
 	// Floating pane covers most of the body; wheel inside it scrolls detail.
-	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown, X: 10, Y: 10})
+	mm, _ := m.Update(mouseMsg{Action: mousePress, Button: tea.MouseWheelDown, X: 10, Y: 10})
 	m = mm.(Model)
 	if m.multi.wins[1].cursor == 0 && m.multi.wins[0].cursor != 0 {
 		t.Fatalf("wheel over floating should scroll detail, not list: %+v", m.multi.wins)
@@ -316,7 +316,7 @@ func TestBodyClickSelectsRow(t *testing.T) {
 	// Use narrow float: set detail pane small via resize? Instead click row at x=3,y=4 (inside float by layout).
 	// Force float to cascade offset by setting dx/dy.
 	m.multi.wins[1].dx, m.multi.wins[1].dy = 40, 1
-	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: 3, Y: 5})
+	mm, _ := m.Update(mouseMsg{Action: mousePress, Button: tea.MouseLeft, X: 3, Y: 5})
 	m = mm.(Model)
 	if m.multi.wins[0].cursor != 1 {
 		t.Fatalf("body click should select row 1, got %+v", m.multi.wins[0])
@@ -366,7 +366,7 @@ func TestMultiWindowGoldens(t *testing.T) {
 			m := multiModel(t, tc.width, tc.height)
 			m, _ = mwSendKey(t, m, tc.key)
 			m = apply(m, detailLoadedMsg{detail: sampleDetail()})
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := filepath.Join("testdata", "golden", tc.name+".txt")
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
