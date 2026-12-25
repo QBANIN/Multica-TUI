@@ -176,7 +176,7 @@ func TestHelpOverlay(t *testing.T) {
 	}
 	lines := m.helpLines()
 	joined := strings.Join(lines, "\n")
-	for _, want := range []string{"CLI commands", "multicatui version", "multicatui help [command]", "multicatui completion <shell>", "Screens", "1 Issues", "10 Runtimes (Tab only)", "12 New plan (Tab only)", "clear filters and search"} {
+	for _, want := range []string{"CLI commands", "multicatui version", "multicatui help [command]", "multicatui completion <shell>", "Screens", "1 Issues", "10 Runtimes (Tab only)", "12 Members (Tab only)", "16 New plan (Tab only)", "clear filters and search"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("help overlay missing %q:\n%s", want, joined)
 		}
@@ -373,11 +373,11 @@ func TestScreensRegistry(t *testing.T) {
 		t.Fatalf("initial screen = %q", InitialScreen())
 	}
 	got := RegisteredScreens()
-	if len(got) != 13 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail || got[7].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig {
+	if len(got) != 17 || got[0].ID != ScreenIssues || got[1].ID != ScreenIssueDetail || got[7].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig {
 		t.Fatalf("registry = %v", got)
 	}
 	for _, s := range got[2 : len(got)-2] { // exclude implemented Plan and Config
-		if s.ID == ScreenMyIssues || s.ID == ScreenInbox || s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns || s.ID == ScreenProjects || s.ID == ScreenRuntimes || s.ID == ScreenAutopilots {
+		if s.ID == ScreenMyIssues || s.ID == ScreenInbox || s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns || s.ID == ScreenProjects || s.ID == ScreenRuntimes || s.ID == ScreenAutopilots || s.ID == ScreenMembers || s.ID == ScreenSkills || s.ID == ScreenUsage || s.ID == ScreenBilling {
 			if s.Milestone != "" {
 				t.Errorf("M6 screen %q should have no milestone", s.ID)
 			}

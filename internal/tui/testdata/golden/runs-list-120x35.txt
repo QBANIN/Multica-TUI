@@ -1,5 +1,5 @@
 multicatui — Runs · host: https://api.multica.ai · status: loading
- My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots │ New plan │ Config
+ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots │ Members │ Skills │ Usage │ Billing │ New plan │ Config
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ▸ RUNS · 2                                                                                                           │
 │ ▌  > r1  a1                                                                         [ip] running  PRIV-1  2026-12-23 │
