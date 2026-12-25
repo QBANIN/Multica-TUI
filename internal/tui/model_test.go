@@ -186,11 +186,15 @@ func TestQuitKeys(t *testing.T) {
 func TestEnterOpensDetail(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m, cmd := send(t, m, "enter")
-	if m.view != viewDetail || m.detailID != "1" {
-		t.Fatalf("enter should open detail for first issue, view=%v id=%q", m.view, m.detailID)
+	if m.view != viewList || !m.multiActive() || m.detailID != "1" {
+		t.Fatalf("enter should open floating detail window, view=%v multi=%v id=%q", m.view, m.multiActive(), m.detailID)
 	}
 	if cmd == nil {
 		t.Fatal("enter should return a detail fetch cmd")
+	}
+	m, _ = send(t, m, "enter") // promote floating detail to primary view
+	if m.view != viewDetail {
+		t.Fatalf("second enter should promote detail, view=%v", m.view)
 	}
 	m = apply(m, detailLoadedMsg{detail: Detail{Issue: sampleIssues()[0], Comments: []api.Comment{{ID: "c1", AuthorID: "u-1", Body: "hi"}}}})
 	if !strings.Contains(m.View(), "hi") || !strings.Contains(m.View(), "PRIV-1") {

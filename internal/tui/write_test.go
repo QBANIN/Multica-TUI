@@ -33,6 +33,7 @@ func TestEditSavesWithOneUpdate(t *testing.T) {
 		return api.Issue{ID: id, Identifier: "PRIV-1", Title: "First issue", Status: status, Priority: priority, AssigneeID: aid}, nil
 	})
 	m, _ = send(t, m, "enter")
+	m, _ = send(t, m, "enter") // promote floating detail
 	m = apply(m, detailLoadedMsg{detail: sampleDetail()})
 	m, cmd := send(t, m, "e")
 	m = apply(m, cmd()) // assignees

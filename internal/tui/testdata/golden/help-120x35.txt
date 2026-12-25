@@ -19,17 +19,17 @@ multicatui — Issues · host: https://api.multica.ai · status: online
 │   q / ctrl+c                     quit                                                                                │
 │   Esc                            back (or close overlay)                                                             │
 │   ,                            open config (save writes the config file only; flags/env still win)                   │
-│ CLI commands (outside the TUI):                                                                                      │
-│   multicatui [flags]             open the TUI (needs a TTY)                                                          │
-│   multicatui --help              list subcommands and flags                                                          │
-│   multicatui version             print version information                                                           │
-│   multicatui help [command]      help for a subcommand                                                               │
-│   multicatui completion <shell>  generate shell completion                                                           │
-│   --server-url / --token / --workspace  override config (env: MULTICA_*)                                             │
+│ Windows / split:                                                                                                     │
+│   Enter (list)               open detail as floating window                                                          │
+│   \                          toggle split (≥80 columns)                                                              │
+│   w / Shift+W                next / previous window                                                                  │
+│   Alt+1..9                   jump to visible window                                                                  │
+│   x                          close focused window/pane                                                               │
+│   z                          maximize/restore or collapse split                                                      │
+│   m / Shift+M                minimize / restore floating window                                                      │
+│   Ctrl+←/→                   resize split by 2 columns                                                               │
+│   Alt+←/→/↑/↓                move floating window by 2                                                               │
+│   q                          close topmost window, then quit                                                         │
 │                                                                                                                      │
-│ Screens (Tab / Shift+Tab cycle all; digits jump to 1-9 only):                                                        │
-│   1 Issues                                                                                                           │
-│   2 Issue detail                                                                                                     │
-│   3 My issues                                                                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 Esc / ? / q close

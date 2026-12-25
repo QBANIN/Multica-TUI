@@ -249,6 +249,20 @@ func (m Model) helpLines() []string {
 		)
 	}
 	lines = append(lines,
+		"Windows / split:",
+		"  Enter (list)               open detail as floating window",
+		"  \\                          toggle split (≥80 columns)",
+		"  w / Shift+W                next / previous window",
+		"  Alt+1..9                   jump to visible window",
+		"  x                          close focused window/pane",
+		"  z                          maximize/restore or collapse split",
+		"  m / Shift+M                minimize / restore floating window",
+		"  Ctrl+←/→                   resize split by 2 columns",
+		"  Alt+←/→/↑/↓                move floating window by 2",
+		"  q                          close topmost window, then quit",
+		"",
+	)
+	lines = append(lines,
 		"CLI commands (outside the TUI):",
 		"  multicatui [flags]             open the TUI (needs a TTY)",
 		"  multicatui --help              list subcommands and flags",

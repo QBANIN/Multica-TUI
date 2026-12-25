@@ -19,6 +19,6 @@ Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects�
 │   q / ctrl+c                     quit                                        │
 │   Esc                            back (or close overlay)                     │
 │   ,                            open config (save writes the config file onl… │
-│ CLI commands (outside the TUI):                                              │
+│ Windows / split:                                                             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 Esc / ? / q close

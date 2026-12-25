@@ -30,6 +30,7 @@ func detailModel(t *testing.T, d Detail, err error) Model {
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
 	m, _ = send(t, m, "enter")
+	m, _ = send(t, m, "enter") // promote floating detail to primary view
 	m = apply(m, detailLoadedMsg{detail: d, err: err})
 	return m
 }
@@ -170,6 +171,7 @@ func TestPostCommentAppendsWithoutRefetch(t *testing.T) {
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
 	m, cmd := send(t, m, "enter")
 	m = apply(m, cmd())
+	m, _ = send(t, m, "enter") // promote
 	m, _ = send(t, m, "c")
 	for _, r := range "hello" {
 		m, _ = send(t, m, string(r))
@@ -199,6 +201,7 @@ func TestPostCommentErrorKeepsDraft(t *testing.T) {
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
 	m, cmd := send(t, m, "enter")
 	m = apply(m, cmd())
+	m, _ = send(t, m, "enter") // promote
 	m, _ = send(t, m, "c")
 	m, _ = send(t, m, "x")
 	m, cmd = send(t, m, "ctrl+s")
@@ -232,6 +235,7 @@ func TestDetailBackPreservesListCursor(t *testing.T) {
 	if cmd == nil || m.detailID != "2" {
 		t.Fatalf("second open wrong id=%q", m.detailID)
 	}
+	m, _ = send(t, m, "enter") // promote
 	m, _ = send(t, m, "esc")
 	if m.view != viewList || m.cursor != 1 {
 		t.Fatalf("list cursor not preserved: view=%v cursor=%d", m.view, m.cursor)

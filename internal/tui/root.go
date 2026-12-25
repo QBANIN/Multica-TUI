@@ -204,7 +204,10 @@ func (m Model) rootView() string {
 	}
 	bodyH := innerH // help body is unframed too: root modal is the only frame
 	lines := []rootLine{}
-	if body := m.renderBody(max(1, width-4), bodyH); body != "" {
+	if m.multiActive() && m.overlay == overlayNone && !m.preview.open &&
+		(m.view == viewList || m.view == viewDetail) {
+		lines = m.multiComposite()
+	} else if body := m.renderBody(max(1, width-4), bodyH); body != "" {
 		for _, l := range strings.Split(body, "\n") {
 			l = truncateCells(stripANSI(l), width-4)
 			if l == "" {
@@ -215,6 +218,9 @@ func (m Model) rootView() string {
 			}
 			lines = append(lines, rootLine{Text: sanitizeLine(l), Role: lineRole(l)})
 		}
+	}
+	if extra := m.multiFooter(); extra != "" {
+		footer += extra
 	}
 	st := rootState{
 		Header: header, Tabs: tabs, ShowTabs: show,
