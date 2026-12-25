@@ -9,16 +9,16 @@ multicatui — Chat · host: https://api.multica.ai · status: loading
 │  Ru│                                                                         │
 │  Pr│                                                                         │
 │  Cf│                                                                         │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ scroll · c write · r refresh · Esc/b back · ? help · q quit

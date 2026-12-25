@@ -1,23 +1,23 @@
 multicatui — Home · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ▸ Home│ > Home · https://api.multica.ai                                                                              │
-│   Issues│ My issues: 3 · Agents online: 0/0 · Active runs: 0                                                         │
-│   Inbox│                                                                                                             │
-│   Chat│ > My issues                                                                                                  │
-│   Agents│ ▌ PRIV-1 First issue [todo]                                                                                │
-│   Squads│   PRIV-2 Second issue [in_progress]                                                                        │
-│   Runs│   PRIV-3 Third issue [done]                                                                                  │
-│   Projects│                                                                                                          │
-│   Config│ > Agents                                                                                                   │
-│               │                                                                                                      │
-│               │ Agents: loading…                                                                                     │
+│ WIDOKI                     │ ┌─ Statystyki ────────────────────────────────────────────────────────────────────────┐ │
+│ 1 ▸ Home — start           │ │ Moje issue                  Agenci online               Aktywne runy                │ │
+│ 2   Issues — wszystkie     │ │ 3                           —                           —                           │ │
+│ 3   Inbox — powiadomienia  │ └─────────────────────────────────────────────────────────────────────────────────────┘ │
+│ 4   Chat — czat            │                                                                                         │
+│ 5   Agents — agenci        │ ┌─ Moje issue (3) ────────────────────────────────────────────────────────────────────┐ │
+│ 6   Squads — squady        │ │ ▌ PRIV-1 First issue [todo]                                                         │ │
+│ 7   Runs — przebiegi       │ │   PRIV-2 Second issue [in_progress]                                                 │ │
+│ 8   Projects — projekty    │ │   PRIV-3 Third issue [done]                                                         │ │
+│ 9   Config — ustawienia    │ │ Enter: otwórz · n: nowe                                                             │ │
+│                            │ └─────────────────────────────────────────────────────────────────────────────────────┘ │
+│                            │                                                                                         │
+│                            │ ┌─ Agenci ────────────────────────────────────────────────────────────────────────────┐ │
+│                            │ │ Ładowanie…                                                                          │ │
+│                            │ │ r: odśwież                                                                          │ │
+│                            │ └─────────────────────────────────────────────────────────────────────────────────────┘ │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit
-
-
-
-
-
+1–9 widoki · Tab: rail ↔ treść · Enter otwórz · n nowe · r odśwież · Ctrl+W workspace · ? pomoc · q wyjście
 
 
 

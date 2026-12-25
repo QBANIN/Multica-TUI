@@ -210,7 +210,7 @@ func (m Model) rootView() string {
 	// PRIV-200: left rail replaces the tab bar at >=80 cols.
 	rw := 0
 	if m.view == viewList && m.currentScreen != ScreenIssueDetail && m.overlay != overlayHelp {
-		rw = railWidth(width)
+		rw = m.railWidthFor(width)
 	}
 	header := stripANSI(m.renderHeader(width))
 	footer := stripANSI(m.renderFooter(width))
@@ -265,8 +265,8 @@ func (m Model) rootView() string {
 		for ri, l := range strings.Split(body, "\n") {
 			l = truncateCells(stripANSI(l), max(1, rootBodyWidth(width, rw)))
 			if rw > 0 {
-				rail := railLines(m, width)
-				r := " " + strings.Repeat(" ", rw-1) + "│"
+				rail := m.railLinesFor(width)
+				r := strings.Repeat(" ", rw-1) + "│"
 				if ri < len(rail) {
 					r = rail[ri]
 				}

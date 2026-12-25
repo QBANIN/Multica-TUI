@@ -9,16 +9,16 @@ multicatui — Runs · host: https://api.multica.ai · status: loading
 │ ▸Ru│                                                                         │
 │  Pr│                                                                         │
 │  Cf│                                                                         │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q

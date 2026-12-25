@@ -252,6 +252,8 @@ type Model struct {
 	wsAtBottom      bool
 	wsWasAtBottom   bool
 	homeCursor      int
+	homeRail        bool // Home focus: rail (true) vs content (false)
+	homeRailCursor  int
 	deleteIssue     DeleteIssueFunc
 	wsCursor2       int // workspace-switcher cursor
 }
@@ -625,6 +627,28 @@ func (m Model) helpWindow(height int) []string {
 
 func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	// PRIV-207: Home has two focus areas (rail / content), not winFocus.
+	if m.view == viewList && m.currentScreen == ScreenHome && m.overlay == overlayNone {
+		switch key {
+		case "tab", "shift+tab":
+			m.homeRail = !m.homeRail
+			if m.homeRail {
+				m.homeRailCursor = 0
+				for i, id := range railScreens {
+					if id == m.currentScreen {
+						m.homeRailCursor = i
+					}
+				}
+			}
+			return m, nil
+		case "esc":
+			if !m.homeRail {
+				m.homeRail = true
+				m.homeRailCursor = 0
+				return m, nil
+			}
+		}
+	}
 	if m.view == viewList {
 		if (key == "tab" || key == "shift+tab") && m.overlay != overlayFilter {
 			if m.winFocus == WinTabbar {
@@ -705,15 +729,25 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		m.refreshing, m.notice = true, ""
+		if m.currentScreen == ScreenHome {
+			m.wsLoading = true
+			return m, tea.Batch(m.fetchCmd(), m.wsListCmd(ScreenAgents), m.wsListCmd(ScreenRuns))
+		}
 		return m, m.fetchCmd()
 	case matches(Keys.OpenConfig, key):
 		return m.openConfig()
 	case matches(Keys.NewPlan, key):
-		if m.currentScreen == ScreenIssues {
+		if m.currentScreen == ScreenIssues || m.currentScreen == ScreenHome {
 			return m.openPlan()
 		}
 	case matches(Keys.Enter, key):
 		if m.currentScreen == ScreenHome {
+			if m.homeRail {
+				if m.homeRailCursor >= 0 && m.homeRailCursor < len(railScreens) {
+					return m.gotoScreen(railScreens[m.homeRailCursor])
+				}
+				return m, nil
+			}
 			if m.homeCursor < len(m.issues) {
 				m2, cmd := m.openDetail(m.issues[m.homeCursor])
 				m2.backStack = append(m2.backStack, ScreenHome)
@@ -728,7 +762,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 	case matches(Keys.Up, key):
 		if m.currentScreen == ScreenHome {
-			if m.homeCursor > 0 {
+			if m.homeRail {
+				if m.homeRailCursor > 0 {
+					m.homeRailCursor--
+				}
+			} else if m.homeCursor > 0 {
 				m.homeCursor--
 			}
 			return m, nil
@@ -736,16 +774,36 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.move(-1)
 	case matches(Keys.Down, key):
 		if m.currentScreen == ScreenHome {
-			if m.homeCursor < len(m.issues)-1 {
+			if m.homeRail {
+				if m.homeRailCursor < len(railScreens)-1 {
+					m.homeRailCursor++
+				}
+			} else if m.homeCursor < len(m.issues)-1 {
 				m.homeCursor++
 			}
 			return m, nil
 		}
 		m.move(1)
 	case matches(Keys.Top, key):
+		if m.currentScreen == ScreenHome {
+			if m.homeRail {
+				m.homeRailCursor = 0
+			} else {
+				m.homeCursor = 0
+			}
+			return m, nil
+		}
 		m.cursor, m.notice = 0, ""
 		m.ensureVisible()
 	case matches(Keys.Bottom, key):
+		if m.currentScreen == ScreenHome {
+			if m.homeRail {
+				m.homeRailCursor = len(railScreens) - 1
+			} else if len(m.issues) > 0 {
+				m.homeCursor = len(m.issues) - 1
+			}
+			return m, nil
+		}
 		if filtered := m.filtered(); len(filtered) > 0 {
 			m.cursor, m.notice = len(filtered)-1, ""
 			m.ensureVisible()
@@ -792,6 +850,7 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		return m.openPlan()
 	case ScreenHome:
 		m.currentScreen, m.view = id, viewList
+		m.homeRail, m.homeRailCursor = false, 0
 		return m.homeEnter()
 	case ScreenIssues:
 		m.currentScreen, m.view = id, viewList
@@ -1482,7 +1541,7 @@ func (m Model) viewBody() string {
 	// PRIV-200: left rail replaces the tab bar at >=80 cols.
 	rw := 0
 	if m.view == viewList && m.currentScreen != ScreenIssueDetail && m.overlay != overlayHelp {
-		rw = railWidth(width)
+		rw = m.railWidthFor(width)
 	}
 	showTabs := m.showTabBar() && rw == 0
 	chrome := 2 // header + footer
@@ -1558,10 +1617,10 @@ func (m Model) viewBody() string {
 		return out + footer
 	}
 	if rw > 0 {
-		rail := railLines(m, width)
+		rail := m.railLinesFor(width)
 		blines := strings.Split(body, "\n")
 		for i := range blines {
-			r := " " + strings.Repeat(" ", rw-1) + "│"
+			r := strings.Repeat(" ", rw-1) + "│"
 			if i < len(rail) {
 				r = rail[i]
 			}
@@ -1600,6 +1659,15 @@ func (m Model) bannerLine(width int) string {
 				err, hasData = m.wsErr, true
 			} else {
 				err = m.wsErr
+			}
+		} else if m.currentScreen == ScreenHome {
+			err = m.err
+			if err == nil {
+				err = m.wsErr
+			}
+			hasData = (m.fetched && len(m.issues) > 0) || m.wsFetched
+			if m.fetched && len(m.issues) > 0 && m.issues[0].UpdatedAt != "" {
+				updated = formatUpdated(m.issues[0].UpdatedAt)
 			}
 		} else if m.fetched && len(m.issues) > 0 {
 			err, hasData = m.err, true
@@ -1690,7 +1758,11 @@ func (m Model) renderFooter(width int) string {
 		case m.overlay == overlayWorkspace:
 			line = "Enter select · Esc close · Ctrl+W workspaces"
 		case m.currentScreen == ScreenHome:
-			line = "1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit"
+			if width >= 80 {
+				line = "1–9 widoki · Tab: rail ↔ treść · Enter otwórz · n nowe · r odśwież · Ctrl+W workspace · ? pomoc · q wyjście"
+			} else {
+				line = "1–9 widoki · Enter · n nowe · ? pomoc · q wyjście"
+			}
 		case isSimpleScreen(m.currentScreen):
 			line = "1–9 rail · r refresh · ? help · q quit"
 		case width < 40 && m.overlay == overlayNone:

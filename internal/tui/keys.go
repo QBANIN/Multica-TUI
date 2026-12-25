@@ -201,6 +201,19 @@ func (m Model) helpLines() []string {
 			"",
 		)
 	}
+	if m.currentScreen == ScreenHome {
+		lines = append(lines,
+			"Home:",
+			"  Tab / Shift+Tab       rail \u2194 treść (Esc: treść \u2192 rail)",
+			"  \u2191/\u2193 j/k               move in active area (rail: view, treść: issue row)",
+			"  g / G                 first / last in active area",
+			"  Enter                 rail: open view \u00b7 treść: open issue",
+			"  1-9                   jump to view (either area)",
+			"  n                     new issue \u00b7 r refresh",
+			"  Cards: Statystyki / Moje issue / Agenci",
+			"",
+		)
+	}
 	if isWorkspaceScreen(m.currentScreen) {
 		lines = append(lines,
 			"Workspace:",
