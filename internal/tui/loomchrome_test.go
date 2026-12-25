@@ -205,10 +205,17 @@ func TestLoomHelpGolden(t *testing.T) {
 		width, height int
 	}{
 		{"120x35", 120, 35}, {"80x24", 80, 24}, {"40x20", 40, 20},
+		{"80x24-nocolor", 80, 24}, {"80x24-dumb", 80, 24},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("NO_COLOR", "")
 			t.Setenv("TERM", "xterm-256color")
+			if strings.HasSuffix(tc.name, "-nocolor") {
+				t.Setenv("NO_COLOR", "1")
+			}
+			if strings.HasSuffix(tc.name, "-dumb") {
+				t.Setenv("TERM", "dumb")
+			}
 			m := loadedModel(t, sampleIssues(), nil)
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
 			m2, _ := send(t, m, "?")
@@ -231,5 +238,55 @@ func TestLoomHelpGolden(t *testing.T) {
 				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
 			}
 		})
+	}
+}
+
+func TestHelpScrollReachesLastLine(t *testing.T) {
+	for _, tc := range []struct{ w, h int }{{120, 24}, {80, 24}, {40, 20}} {
+		m := loadedModel(t, sampleIssues(), nil)
+		m = apply(m, tea.WindowSizeMsg{Width: tc.w, Height: tc.h})
+		m, _ = send(t, m, "?")
+		m, _ = send(t, m, "G") // Bottom
+		if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, "[cancelled]") {
+			t.Errorf("%dx%d: help at G missing last line [cancelled]\n%s", tc.w, tc.h, v)
+		}
+	}
+}
+
+func TestChromeRowTrimmedNoTrailingSpaces(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("TERM", "xterm-256color")
+	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	header, _, footer, ok := m.loomChrome(80)
+	if !ok {
+		t.Fatal("loomChrome failed")
+	}
+	for name, row := range map[string]string{"header": header, "footer": footer} {
+		if strings.HasSuffix(row, " ") || strings.HasSuffix(row, " \x1b[m") {
+			t.Errorf("%s has trailing spaces: %q", name, row)
+		}
+		if plain := ansiRe.ReplaceAllString(row, ""); plain != strings.TrimRight(plain, " \t") {
+			t.Errorf("%s plain row not trimmed: %q", name, plain)
+		}
+	}
+}
+
+func TestTabRectsWidePadding(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	_ = m.View()
+	rects := m.tabRects()
+	if len(rects) == 0 {
+		t.Fatal("no tab rects at 120")
+	}
+	if r := rects[0]; r.x0 != 0 || r.x1 <= 2 {
+		t.Errorf("first wide tab rect = %+v, want padded segment", r)
+	}
+	// Wide segments are " Title " (padding), so the rendered tabbar
+	// must start with a space and keep the rects aligned.
+	_, tabbar, _, ok := m.loomChrome(120)
+	if !ok || !strings.HasPrefix(ansiRe.ReplaceAllString(tabbar, ""), " ") {
+		t.Errorf("wide tabbar should start with padding: %q ok=%v", tabbar, ok)
 	}
 }

@@ -113,22 +113,27 @@ func chromeRow(buf *loom.Buffer, y int) string {
 	styled := false
 	var lastFg color.Color
 	lastBold := false
-	for x := 0; x < buf.Width(); x++ {
+	end := buf.Width()
+	for end > 0 {
+		c := buf.Cell(end-1, y)
+		if c.Content != "" && c.Content != " " && c.Content != "\t" {
+			break
+		}
+		end--
+	}
+	for x := 0; x < end; x++ {
 		c := buf.Cell(x, y)
 		if c.Content == "" {
 			continue
 		}
 		if c.Fg != lastFg || c.Bold != lastBold {
-			if c.Fg == nil && !c.Bold {
-				b.WriteString("\x1b[m")
-			} else {
-				if c.Fg != nil {
-					r, g, bl, _ := c.Fg.RGBA()
-					fmt.Fprintf(&b, "\x1b[38;2;%d;%d;%dm", r>>8, g>>8, bl>>8)
-				}
-				if c.Bold {
-					b.WriteString("\x1b[1m")
-				}
+			b.WriteString("\x1b[m") // reset first: bold-only must not keep Fg
+			if c.Fg != nil {
+				r, g, bl, _ := c.Fg.RGBA()
+				fmt.Fprintf(&b, "\x1b[38;2;%d;%d;%dm", r>>8, g>>8, bl>>8)
+			}
+			if c.Bold {
+				b.WriteString("\x1b[1m")
 			}
 			lastFg, lastBold = c.Fg, c.Bold
 			styled = true
@@ -138,7 +143,7 @@ func chromeRow(buf *loom.Buffer, y int) string {
 	if styled {
 		b.WriteString("\x1b[m")
 	}
-	return strings.TrimRight(b.String(), " \t")
+	return b.String()
 }
 
 func mustJSON(v any) []byte {
@@ -297,6 +302,9 @@ func (m Model) loomHelpBody(width, height int) string {
 		return fallback()
 	}
 	lines := m.helpWindow(height - 2) // modal border rows
+	for i := range lines {
+		lines[i] = truncateRunes(lines[i], width-4) // modal border + inset: no wrap
+	}
 	if len(lines) == 0 {
 		return fallback()
 	}

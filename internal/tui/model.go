@@ -525,10 +525,11 @@ func (m *Model) scrollHelp(key string) bool {
 }
 
 func (m Model) helpHeight() int {
-	h := m.height - 2
+	h := m.height - 2 // header + footer
 	if m.showTabBar() {
 		h--
 	}
+	h -= 2 // help <modal> border rows (loomHelpBody renders height-2 lines)
 	if h < 1 {
 		h = 1
 	}
@@ -1164,7 +1165,10 @@ type tabRect struct {
 
 func (m Model) tabRects() []tabRect {
 	// Registry first (computed by the last layout); fall back to a
-	// fresh compute when View has not run for this size yet.
+	// fresh compute when View has not run for this size yet. The nil
+	// case only happens before handleMouse/viewBody create the
+	// registry on the value copy; the computed tabs are stored back
+	// on that copy, which is fine for a one-off hit test.
 	if m.windows != nil && m.windows.width == m.width && m.windows.band != "" && m.windows.tabsScreen == m.currentScreen {
 		return m.windows.TabRects()
 	}
