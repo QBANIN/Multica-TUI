@@ -6,7 +6,10 @@ require (
 	charm.land/bubbles/v2 v2.2.2
 	charm.land/bubbletea/v2 v2.4.1
 	github.com/charmbracelet/x/ansi v0.12.0
+<<<<<<< HEAD
 	github.com/godbus/dbus/v5 v5.2.4
+=======
+>>>>>>> a904078 (chore: promote gorilla/websocket to direct dependency)
 	github.com/gorilla/websocket v1.5.3
 	github.com/mattn/go-runewidth v0.0.31
 	github.com/spf13/cobra v1.10.2
