@@ -250,6 +250,17 @@ type Model struct {
 	wsInboxFn      func(ctx context.Context) ([]api.InboxItem, error)
 	wsMyIssuesFn   func(ctx context.Context) ([]api.Issue, error)
 	wsInbox        []api.InboxItem
+	wsGetProjectFn    func(ctx context.Context, id string) (api.Project, error)
+	wsCreateProjectFn func(ctx context.Context, title string) (api.Project, error)
+	wsDeleteProjectFn func(ctx context.Context, id string) error
+	wsUpdateProjectFn func(ctx context.Context, id, title string) (api.Project, error)
+	wsGetRuntimeFn    func(ctx context.Context, id string) (api.Runtime, error)
+	wsUpdateRuntimeFn func(ctx context.Context, id, customName string) (api.Runtime, error)
+	wsProjectsFn     func(ctx context.Context) ([]api.Project, error)
+	wsRuntimesFn     func(ctx context.Context) ([]api.Runtime, error)
+	wsDeleteRuntimeFn func(ctx context.Context, id string) error
+	wsProjectDetail api.Project
+	wsRuntimeDetail api.Runtime
 	wsCreateAgentFn   func(ctx context.Context, name, runtimeID string) (api.Agent, error)
 	wsUpdateAgentFn   func(ctx context.Context, id, name string) (api.Agent, error)
 	wsDeleteAgentFn   func(ctx context.Context, id string) error
