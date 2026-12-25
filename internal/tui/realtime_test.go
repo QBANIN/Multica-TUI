@@ -8,7 +8,7 @@ import (
 
 func TestRTEventRefreshesCurrentList(t *testing.T) {
 	m := NewModel(fakeFetch(sampleIssues(), nil), "https://api.multica.ai")
-_, cmd := m.Update(rtEventMsg{ev: api.Event{Type: "issue_updated"}})
+	_, cmd := m.Update(rtEventMsg{ev: api.Event{Type: "issue_updated"}})
 	if cmd == nil {
 		t.Fatal("expected refresh cmd")
 	}

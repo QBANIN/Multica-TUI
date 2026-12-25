@@ -14,10 +14,10 @@ import (
 // Event is one server broadcast frame: {"type":..., "payload":...,
 // "actor_id":..., "actor_type":...} (packages/core/api/ws-client.ts).
 type Event struct {
-	Type      string  `json:"type"`
-	Payload   json.RawMessage  `json:"payload"`
-	ActorID   string  `json:"actor_id"`
-	ActorType string  `json:"actor_type"`
+	Type      string          `json:"type"`
+	Payload   json.RawMessage `json:"payload"`
+	ActorID   string          `json:"actor_id"`
+	ActorType string          `json:"actor_type"`
 }
 
 // RealtimeClient holds one /ws connection. Events() blocks until the next
@@ -59,7 +59,7 @@ func (c *RealtimeClient) Connect(ctx context.Context) error {
 		return fmt.Errorf("ws auth_ack: %w", err)
 	}
 	var ack struct {
-		Type string  `json:"type"`
+		Type string `json:"type"`
 	}
 	if json.Unmarshal(raw, &ack) != nil || ack.Type != "auth_ack" {
 		conn.Close()
