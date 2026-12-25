@@ -161,6 +161,7 @@ func TestDetailRailAt120(t *testing.T) {
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
 	// Open detail via Enter on first row.
 	m2, _ := send(t, m, "enter")
+	m2, _ = send(t, m2, "enter") // promote floating detail to primary view
 	m2 = apply(m2, detailLoadedMsg{detail: Detail{Issue: sampleIssues()[0]}})
 	v := ansiRe.ReplaceAllString(m2.View(), "")
 	if !strings.Contains(v, "Status:") || !strings.Contains(v, "Attachments:") {

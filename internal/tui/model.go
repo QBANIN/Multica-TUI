@@ -96,6 +96,7 @@ type Model struct {
 	loomSurf       *loomSurface                   // persistent Issues-list loom surface (PRIV-141)
 	windows        *windowRegistry                // window rects/focus for the Issues screen
 	winFocus       WindowID                       // focused window (default WinBody)
+	multi          *multiWin                      // multi-window manager (PRIV-172)
 	winStack       []overlayKind                  // overlay stack; top == overlay
 	loomWS         map[ScreenID]*loomSurface      // one persistent loom surface per workspace list (PRIV-142)
 	loomDetail     *loomBlockHolder               // persistent loom surface for issue detail (PRIV-143)
@@ -368,6 +369,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height, m.resized = msg.Width, msg.Height, true
+		m.multiRelayout()
 		m.syncComposerSize()
 		m.wsComposer.SetWidth(max(10, m.width-2))
 		if m.preview.open {
@@ -465,6 +467,34 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.Paste && m.view == viewDetail && m.detailMode == detailComposer && !m.picker {
 			return m.handlePaste(string(msg.Runes))
 		}
+		if m2, cmd, ok := m.handleMultiKey(msg); ok {
+			return m2, cmd
+		} else {
+			m = m2 // side effects (e.g. Tab clears multi) still apply
+		}
+		// A focused detail window takes detail-only keys (c/e/a/v/o/d/r/Esc).
+		if m.multiActive() {
+			if w := m.multi.focused(); w != nil && w.kind == winDetail {
+				if m.detailMode != detailBrowse {
+					if msg.Paste && !m.picker {
+						return m.handlePaste(string(msg.Runes))
+					}
+					return m.handleDetailKey(msg)
+				}
+				switch msg.String() {
+				case "c", "e", "a", "v", "o", "d", "r", "esc", "b":
+					return m.handleDetailKey(msg)
+				}
+			}
+		}
+		// Enter on the Issues list opens detail as a floating window
+		// (list keeps cursor/offset); <40 columns keeps the old switch.
+		if msg.String() == "enter" && !m.preview.open && m.overlay == overlayNone &&
+			m.view == viewList && m.currentScreen == ScreenIssues && m.width >= 40 && m.height >= 8 {
+			if filtered := m.filtered(); len(filtered) > 0 {
+				return m.addWin(winDetail)
+			}
+		}
 		if m.preview.open {
 			return m.handlePreviewKey(msg)
 		}
@@ -487,6 +517,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseMsg:
 		if m.preview.open {
 			return m.handlePreviewMouse(msg)
+		}
+		if m2, cmd, ok := m.handleMultiMouse(msg); ok {
+			return m2, cmd
 		}
 		return m.handleMouse(msg)
 	default:
@@ -681,6 +714,7 @@ func (m *Model) restoreState() {
 // enterScreen lands on id without touching history. Detail opens the
 // currently selected issue; with no selection it shows the placeholder.
 func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
+	m.multi = nil // a screen switch discards window state
 	switch id {
 	case ScreenIssueDetail:
 		if filtered := m.filtered(); len(filtered) > 0 {
@@ -1589,6 +1623,12 @@ func (m Model) renderBody(width, height int) string {
 }
 
 func (m Model) listBodyLines(width, height int) []string {
+	return m.listBodyLinesAt(width, height, m.offset, m.cursor)
+}
+
+// listBodyLinesAt renders the list with an explicit viewport/cursor,
+// so a list window keeps its own scroll independent of other windows.
+func (m Model) listBodyLinesAt(width, height, offset, cursor int) []string {
 	if m.loading && !m.fetched {
 		if m.dumb {
 			return []string{"Loading…"}
@@ -1617,7 +1657,6 @@ func (m Model) listBodyLines(width, height int) []string {
 			"Press c to clear.",
 		}
 	}
-	offset := m.offset
 	if offset < 0 || offset > len(filtered) {
 		offset = 0
 	}
@@ -1627,7 +1666,7 @@ func (m Model) listBodyLines(width, height int) []string {
 	}
 	lines := make([]string, 0, end-offset)
 	for i := offset; i < end; i++ {
-		lines = append(lines, m.renderRow(filtered[i], i == m.cursor, width))
+		lines = append(lines, m.renderRow(filtered[i], i == cursor, width))
 	}
 	return lines
 }

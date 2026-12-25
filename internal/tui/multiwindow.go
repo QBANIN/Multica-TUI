@@ -1,0 +1,1029 @@
+package tui
+
+import (
+	"image"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// Multi-window manager (PRIV-172, proposal PRIV-171): floating windows
+// and a 2-pane horizontal split over the persistent root loom Surface.
+// State is per window (cursor/offset), never reset by focus changes;
+// geometry is recomputed from terminal size on each View, so resize
+// preserves data, cursors and split ratio.
+
+type winKind string
+
+const (
+	winList   winKind = "list"
+	winDetail winKind = "detail"
+	winChat   winKind = "chat"
+	winRunlog winKind = "runlog"
+	winHelp   winKind = "help"
+)
+
+func (k winKind) minWidth() int {
+	switch k {
+	case winList:
+		return 24
+	case winDetail:
+		return 32
+	case winRunlog:
+		return 20
+	default:
+		return 24
+	}
+}
+
+func (k winKind) title(m Model) string {
+	switch k {
+	case winList:
+		return "Issues"
+	case winDetail:
+		id := m.detailIssue.Identifier
+		if id == "" {
+			id = m.detailIssue.ID
+		}
+		if id == "" {
+			id = "detail"
+		}
+		return id + " Detal"
+	case winChat:
+		return "Czat"
+	case winRunlog:
+		return "Log runu"
+	default:
+		return "Pomoc"
+	}
+}
+
+// winState is one window: content kind plus its own scroll/cursor and
+// floating geometry (dx/dy/fw/fh relative to the body interior).
+type winState struct {
+	id        string
+	kind      winKind
+	cursor    int
+	offset    int
+	minimized bool
+	maximized bool
+	dx, dy    int
+	fw, fh    int
+	cascade   int
+}
+
+type multiWin struct {
+	wins          []winState // wins[0] is the primary window
+	focus         int        // index into wins
+	split         bool
+	splitV        bool    // vertical split (detail primary) vs horizontal
+	splitDegraded bool    // split degraded by narrow resize; restore at >=80
+	ratio         float64 // left/top-pane share of body in split mode
+	minStack      []string
+	drag          string // "", "title:<id>", "divider"
+	dragX         int
+	dragY         int
+	dragOrigX     int
+	dragOrigY     int
+	clickID       string
+	clickAt       time.Time
+}
+
+func (m Model) primaryKind() winKind {
+	if m.view == viewDetail {
+		return winDetail
+	}
+	if isWorkspaceScreen(m.currentScreen) && m.wsMode == wsChatHistory {
+		return winChat
+	}
+	return winList
+}
+
+func (m *Model) ensureMulti() {
+	if m.multi != nil && len(m.multi.wins) > 0 && m.multi.wins[0].kind == m.primaryKind() {
+		return
+	}
+	m.multi = &multiWin{ratio: 0.5}
+	w := winState{id: string(m.primaryKind()), kind: m.primaryKind()}
+	m.multi.wins = []winState{w}
+	m.syncWinFromUnderlying(&m.multi.wins[0])
+}
+
+func (m Model) multiActive() bool {
+	return m.multi != nil && len(m.multi.wins) > 1
+}
+
+func (m *Model) syncWinFromUnderlying(w *winState) {
+	switch w.kind {
+	case winList:
+		w.cursor, w.offset = m.cursor, m.offset
+	case winDetail:
+		w.cursor, w.offset = m.detailCursor, m.detailOffset
+	}
+}
+
+func (m *Model) syncUnderlyingFromWin(w *winState) {
+	switch w.kind {
+	case winList:
+		m.cursor, m.offset = w.cursor, w.offset
+	case winDetail:
+		m.detailCursor, m.detailOffset = w.cursor, w.offset
+	case winChat:
+		m.wsScroll = w.offset
+	}
+}
+
+func (m *multiWin) visible() []int {
+	var out []int
+	for i := range m.wins {
+		if !m.wins[i].minimized {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func (m *multiWin) focused() *winState {
+	if m == nil || m.focus < 0 || m.focus >= len(m.wins) {
+		return nil
+	}
+	return &m.wins[m.focus]
+}
+
+func (m *multiWin) focusIndex(i int) {
+	if i >= 0 && i < len(m.wins) {
+		m.focus = i
+	}
+}
+
+func (m Model) multiBodySize() (int, int) {
+	// Inner size inside the root modal frame, mirroring rootView.
+	w := m.width - 4
+	h := m.height
+	chrome := 2
+	if m.showTabBar() {
+		chrome++
+	}
+	if m.bannerLine(m.width) != "" {
+		chrome++
+	}
+	h -= chrome + 2
+	if w < 1 {
+		w = 1
+	}
+	if h < 1 {
+		h = 1
+	}
+	return w, h
+}
+
+func (m Model) multiChromeRows() int {
+	chrome := 2
+	if m.showTabBar() {
+		chrome++
+	}
+	if m.bannerLine(m.width) != "" {
+		chrome++
+	}
+	return chrome
+}
+
+type paneRect struct {
+	winIdx int
+	x, y   int // relative to body interior
+	w, h   int
+	title  bool // hit-test title row (first row of pane)
+}
+
+func (m Model) multiLayout() (panes []paneRect, dividerX, dividerY int) {
+	if m.multi == nil {
+		return nil, -1, -1
+	}
+	w, h := m.multiBodySize()
+	vis := m.multi.visible()
+	if len(vis) == 0 {
+		return nil, -1, -1
+	}
+	// Narrow fallback: one window only (state of others preserved).
+	if m.width < 40 || m.height < 8 || len(vis) < 2 {
+		i := vis[0]
+		return []paneRect{{winIdx: i, x: 0, y: 0, w: w, h: h}}, -1, -1
+	}
+	if m.multi.split && m.multi.splitV && m.width >= 80 && m.height >= 8 && len(vis) >= 2 {
+		a, b := vis[0], vis[1]
+		th := int(m.multi.ratio * float64(h-1))
+		if th < 6 {
+			th = 6
+		}
+		if th > h-1-6 {
+			th = h - 1 - 6
+		}
+		panes = append(panes, paneRect{winIdx: a, x: 0, y: 0, w: w, h: th})
+		dividerY = th
+		panes = append(panes, paneRect{winIdx: b, x: 0, y: th + 1, w: w, h: h - th - 1})
+		for _, idx := range vis[2:] {
+			panes = append(panes, m.floatPane(idx, w, h))
+		}
+		return panes, -1, dividerY
+	}
+	if m.multi.split && m.width >= 80 && len(vis) >= 2 {
+		a, b := vis[0], vis[1]
+		// Clamp ratio so both panes keep their minimum width + divider.
+		minA, minB := m.multi.wins[a].kind.minWidth(), m.multi.wins[b].kind.minWidth()
+		if w-1 < minA+minB {
+			// Too narrow for a split: fall through to floating.
+		} else {
+			lo := float64(minA+1) / float64(w)
+			hi := float64(w-minB-1) / float64(w)
+			r := min(max(m.multi.ratio, lo), hi)
+			lw := int(r * float64(w-1))
+			if lw < minA {
+				lw = minA
+			}
+			if lw > w-1-minB {
+				lw = w - 1 - minB
+			}
+			panes = append(panes, paneRect{winIdx: a, x: 0, y: 0, w: lw, h: h})
+			dividerX = lw
+			panes = append(panes, paneRect{winIdx: b, x: lw + 1, y: 0, w: w - lw - 1, h: h})
+			for _, idx := range vis[2:] {
+				panes = append(panes, m.floatPane(idx, w, h))
+			}
+			return panes, dividerX, -1
+		}
+	}
+	// Floating: primary full body, extras cascaded over it.
+	panes = append(panes, paneRect{winIdx: vis[0], x: 0, y: 0, w: w, h: h})
+	for _, idx := range vis[1:] {
+		panes = append(panes, m.floatPane(idx, w, h))
+	}
+	return panes, -1, -1
+}
+
+func (m Model) floatPane(idx, bodyW, bodyH int) paneRect {
+	win := &m.multi.wins[idx]
+	if win.maximized {
+		return paneRect{winIdx: idx, x: 0, y: 0, w: bodyW, h: bodyH}
+	}
+	fw := win.fw
+	if fw <= 0 {
+		fw = min(bodyW*3/4, bodyW-4)
+		if fw < win.kind.minWidth() {
+			fw = min(bodyW, win.kind.minWidth())
+		}
+	}
+	fh := win.fh
+	if fh <= 0 {
+		fh = min(bodyH-2, bodyH)
+		if fh < 6 {
+			fh = min(bodyH, 6)
+		}
+	}
+	// Max 90% of body.
+	if fw > bodyW*9/10 {
+		fw = bodyW * 9 / 10
+	}
+	if fh > bodyH*9/10 {
+		fh = bodyH * 9 / 10
+	}
+	dx := win.dx
+	dy := win.dy
+	if win.dx == 0 && win.dy == 0 && win.cascade > 0 {
+		dx, dy = 2*win.cascade, win.cascade
+	}
+	if dx < 0 {
+		dx = 0
+	}
+	if dy < 0 {
+		dy = 0
+	}
+	if dx+fw > bodyW {
+		dx = max(0, bodyW-fw)
+	}
+	if dy+fh > bodyH {
+		dy = max(0, bodyH-fh)
+	}
+	if fw > bodyW {
+		fw = bodyW
+		dx = 0
+	}
+	if fh > bodyH {
+		fh = bodyH
+		dy = 0
+	}
+	return paneRect{winIdx: idx, x: dx, y: dy, w: fw, h: fh}
+}
+
+// relayout after resize: preserve cursors/offsets/ratio, degrade
+// split to floating below 80 columns, hide extras below 40.
+func (m *Model) multiRelayout() {
+	if m.multi == nil {
+		return
+	}
+	if m.width < 80 {
+		if m.multi.split {
+			m.multi.splitDegraded = true
+		}
+		m.multi.split, m.multi.splitV = false, false
+	} else if m.multi.splitDegraded && len(m.multi.wins) >= 2 {
+		m.multi.split, m.multi.splitDegraded = true, false
+	}
+	if m.width < 40 {
+		// Single-window fallback: state kept, only primary renders.
+		return
+	}
+	w, h := m.multiBodySize()
+	for i := range m.multi.wins {
+		win := &m.multi.wins[i]
+		if win.maximized {
+			continue
+		}
+		if win.fw > w {
+			win.fw = w
+		}
+		if win.fh > h {
+			win.fh = h
+		}
+		if win.dx+win.fw > w {
+			win.dx = max(0, w-win.fw)
+		}
+		if win.dy+h > h {
+			win.dy = max(0, h-win.fh)
+		}
+	}
+}
+
+// ---- content -------------------------------------------------------
+
+func (m Model) winLines(w *winState, width, height int) []string {
+	if height <= 0 || width <= 0 {
+		return nil
+	}
+	switch w.kind {
+	case winList:
+		m2 := m
+		m2.cursor, m2.offset = w.cursor, w.offset
+		return m2.listBodyLinesAt(width, height, w.offset, w.cursor)
+	case winDetail:
+		m2 := m
+		m2.detailCursor, m2.detailOffset = w.cursor, w.offset
+		return m2.detailBodyLines(width, height)
+	case winChat:
+		return sliceLines(m.chatAllLines(width), w.offset, height)
+	case winRunlog:
+		return sliceLines(m.runlogAllLines(width), w.offset, height)
+	case winHelp:
+		return sliceLines(m.helpLines(), w.offset, height)
+	}
+	return nil
+}
+
+func sliceLines(all []string, offset, height int) []string {
+	if offset < 0 {
+		offset = 0
+	}
+	if offset > len(all) {
+		offset = len(all)
+	}
+	end := min(len(all), offset+height)
+	if offset >= end {
+		return nil
+	}
+	return all[offset:end]
+}
+
+func (m Model) chatAllLines(width int) []string {
+	if len(m.wsMessages) == 0 {
+		return []string{"No messages yet. Press c to write the first one."}
+	}
+	var out []string
+	for _, msg := range m.wsMessages {
+		if msg.Role != "" {
+			out = append(out, truncateRunes(msg.Role, width))
+		}
+		out = append(out, wrapText(msg.Content, width)...)
+	}
+	return out
+}
+
+func (m Model) runlogAllLines(width int) []string {
+	if len(m.wsRunMsgs) == 0 {
+		return []string{"No run log yet."}
+	}
+	var out []string
+	for _, msg := range m.wsRunMsgs {
+		parts := []string{}
+		if msg.Type != "" {
+			parts = append(parts, msg.Type)
+		}
+		if msg.Content != "" {
+			parts = append(parts, msg.Content)
+		}
+		if msg.Output != "" {
+			parts = append(parts, msg.Output)
+		}
+		out = append(out, wrapText(strings.Join(parts, " "), width)...)
+	}
+	return out
+}
+
+func (m Model) winCount(w *winState) int {
+	switch w.kind {
+	case winList:
+		return len(m.filtered())
+	case winDetail:
+		return m.feedCount()
+	case winChat:
+		return len(m.chatAllLines(m.width))
+	case winRunlog:
+		return len(m.runlogAllLines(m.width))
+	case winHelp:
+		return len(m.helpLines())
+	}
+	return 0
+}
+
+// moveWin moves only the focused window's cursor/offset.
+func (m *Model) moveWin(delta int) {
+	if m.multi == nil || m.multi.focus < 0 || m.multi.focus >= len(m.multi.wins) {
+		return
+	}
+	w := &m.multi.wins[m.multi.focus]
+	switch w.kind {
+	case winList:
+		m.cursor, m.offset = w.cursor, w.offset
+		m.move(delta)
+		w.cursor, w.offset = m.cursor, m.offset
+	case winDetail:
+		m.detailCursor, m.detailOffset = w.cursor, w.offset
+		m.moveDetail(delta)
+		w.cursor, w.offset = m.detailCursor, m.detailOffset
+	default:
+		w.offset += delta
+		maxOff := max(0, m.winCount(w)-4)
+		w.offset = min(max(w.offset, 0), maxOff)
+		w.cursor = w.offset
+	}
+	m.notice = ""
+}
+
+func (m *Model) focusWin(idx int) {
+	if m.multi == nil || idx < 0 || idx >= len(m.multi.wins) {
+		return
+	}
+	m.multi.focus = idx
+	m.syncUnderlyingFromWin(&m.multi.wins[idx])
+}
+
+func (m *Model) cycleWin(dir int) {
+	if m.multi == nil {
+		return
+	}
+	vis := m.multi.visible()
+	if len(vis) == 0 {
+		return
+	}
+	pos := 0
+	for i, idx := range vis {
+		if idx == m.multi.focus {
+			pos = i
+		}
+	}
+	m.focusWin(vis[(pos+dir+len(vis))%len(vis)])
+}
+
+// ---- rendering -----------------------------------------------------
+
+func (m Model) multiComposite() []rootLine {
+	w, h := m.multiBodySize()
+	panes, dividerX, dividerY := m.multiLayout()
+	if len(panes) == 0 {
+		return nil
+	}
+	grid := make([][]rune, h)
+	for i := range grid {
+		grid[i] = make([]rune, w)
+		for j := range grid[i] {
+			grid[i][j] = ' '
+		}
+	}
+	draw := func(x, y int, r rune) {
+		if x >= 0 && x < w && y >= 0 && y < h {
+			grid[y][x] = r
+		}
+	}
+	drawStr := func(x, y int, s string) {
+		for i, r := range []rune(s) {
+			draw(x+i, y, r)
+		}
+	}
+	focusedTitleY := -1
+	drawPane := func(p paneRect) {
+		win := &m.multi.wins[p.winIdx]
+		focused := m.multi.focus == p.winIdx
+		if focused {
+			focusedTitleY = p.y
+		}
+		title := win.kind.title(m)
+		if focused {
+			title = "▸ " + title
+		} else if strings.HasPrefix(title, "▸ ") {
+			title = strings.TrimPrefix(title, "▸ ")
+		}
+		// Top border.
+		drawStr(p.x, p.y, "╭─ "+title)
+		for x := p.x + 3 + len([]rune(title)); x < p.x+p.w-1; x++ {
+			draw(x, p.y, '─')
+		}
+		draw(p.x+p.w-1, p.y, '╮')
+		// Body.
+		innerW := p.w - 4
+		innerH := p.h - 2
+		if innerW > 0 && innerH > 0 {
+			lines := m.winLines(win, innerW, innerH)
+			for i := 0; i < innerH; i++ {
+				y := p.y + 1 + i
+				draw(p.x, y, '│')
+				draw(p.x+p.w-1, y, '│')
+				if i < len(lines) {
+					drawStr(p.x+1, y, " "+padRight(truncateCells(stripANSI(lines[i]), innerW), innerW)+" ")
+				} else {
+					drawStr(p.x+1, y, " ")
+				}
+			}
+		} else {
+			for i := 1; i < p.h-1; i++ {
+				draw(p.x, p.y+i, '│')
+				draw(p.x+p.w-1, p.y+i, '│')
+			}
+		}
+		// Bottom border.
+		drawStr(p.x, p.y+p.h-1, "╰─")
+		for x := p.x + 2; x < p.x+p.w-1; x++ {
+			draw(x, p.y+p.h-1, '─')
+		}
+		draw(p.x+p.w-1, p.y+p.h-1, '╯')
+	}
+	if dividerY >= 0 && len(panes) >= 2 && m.multi.split {
+		drawPane(panes[0])
+		for x := 0; x < w; x++ {
+			draw(x, dividerY, '─')
+		}
+		drawPane(panes[1])
+		for _, p := range panes[2:] {
+			drawPane(p)
+		}
+	} else if dividerX >= 0 && len(panes) >= 2 && m.multi.split {
+		drawPane(panes[0])
+		for y := 0; y < h; y++ {
+			draw(dividerX, y, '│')
+		}
+		drawPane(panes[1])
+		for _, p := range panes[2:] {
+			drawPane(p)
+		}
+	} else {
+		for _, p := range panes {
+			drawPane(p)
+		}
+	}
+	var out []rootLine
+	for yi, row := range grid {
+		text := strings.TrimRight(string(row), " ")
+		role := lineRole(text)
+		if yi == focusedTitleY {
+			role = "accent"
+		}
+		out = append(out, rootLine{Text: sanitizeLine(text), Role: role})
+	}
+	return out
+}
+
+func (m Model) multiFooter() string {
+	if !m.multiActive() {
+		return ""
+	}
+	vis := m.multi.visible()
+	_ = vis
+	title := ""
+	if w := m.multi.focused(); w != nil {
+		title = " · " + w.kind.title(m)
+	}
+	mins := ""
+	for _, id := range m.multi.minStack {
+		mins += " ▭ " + id
+	}
+	return title + mins + " · w next window · \\ split · x close · z max · m min · Ctrl+←/→ resize"
+}
+
+// ---- actions -------------------------------------------------------
+
+func (m Model) addWin(kind winKind) (Model, tea.Cmd) {
+	m.ensureMulti()
+	for i := range m.multi.wins {
+		if m.multi.wins[i].kind == kind {
+			m.multi.focus = i
+			return m, nil
+		}
+	}
+	var cmd tea.Cmd
+	switch kind {
+	case winDetail:
+		if filtered := m.filtered(); len(filtered) > 0 {
+			m.syncWinFromUnderlying(&m.multi.wins[0])
+			iss := filtered[m.cursor]
+			m2, c := m.openDetail(iss)
+			// Stay on the list; detail is a window, not a switch.
+			m = m2
+			m.view, m.currentScreen = viewList, ScreenIssues
+			cmd = c
+		}
+	case winList:
+		// List is already primary in most cases; keep underlying state.
+	}
+	win := winState{id: string(kind), kind: kind, cascade: len(m.multi.wins)}
+	switch kind {
+	case winDetail:
+		win.cursor, win.offset = m.detailCursor, m.detailOffset
+	case winList:
+		win.cursor, win.offset = m.cursor, m.offset
+	}
+	m.multi.wins = append(m.multi.wins, win)
+	m.multi.focus = len(m.multi.wins) - 1
+	return m, cmd
+}
+
+func (m Model) toggleSplit() (Model, tea.Cmd) {
+	m.ensureMulti()
+	if m.width < 40 || m.height < 8 {
+		m.notice = "windows need ≥40×8"
+		return m, nil
+	}
+	if m.multi.split {
+		m.multi.split = false
+		return m, nil
+	}
+	if m.width < 80 {
+		m.notice = "split needs ≥80 columns (floating window instead)"
+		// Open the counterpart as a floating window.
+		return m.openCounterpart()
+	}
+	if len(m.multi.wins) < 2 {
+		m, cmd := m.openCounterpart()
+		if len(m.multi.wins) < 2 {
+			return m, cmd
+		}
+	}
+	m.multi.split, m.multi.splitV, m.multi.splitDegraded = true, m.primaryKind() == winDetail, false
+	return m, nil
+}
+
+func (m Model) openCounterpart() (Model, tea.Cmd) {
+	switch m.primaryKind() {
+	case winDetail:
+		m.ensureMulti()
+		win := winState{id: "list", kind: winList, cursor: m.cursor, offset: m.offset, cascade: len(m.multi.wins)}
+		m.multi.wins = append(m.multi.wins, win)
+		m.multi.focus = len(m.multi.wins) - 1
+		return m, nil
+	case winChat:
+		return m.addWin(winRunlog)
+	default:
+		return m.addWin(winDetail)
+	}
+}
+
+func (m Model) closeWin(idx int) Model {
+	if m.multi == nil || idx < 0 || idx >= len(m.multi.wins) || len(m.multi.wins) <= 1 {
+		return m
+	}
+	m.multi.wins = append(m.multi.wins[:idx], m.multi.wins[idx+1:]...)
+	if m.multi.split && len(m.multi.wins) < 2 {
+		m.multi.split = false
+	}
+	if m.multi.focus >= len(m.multi.wins) {
+		m.multi.focus = len(m.multi.wins) - 1
+	}
+	if m.multi.focus > idx {
+		m.multi.focus--
+	}
+	return m
+}
+
+func (m Model) closeFocused() Model {
+	if m.multi == nil {
+		return m
+	}
+	// Focused primary in a split closes the other pane.
+	if m.multi.split && len(m.multi.wins) >= 2 && m.multi.focus == 0 {
+		return m.closeWin(1)
+	}
+	if m.multi.focus == 0 && len(m.multi.wins) > 1 {
+		return m.closeWin(len(m.multi.wins) - 1)
+	}
+	return m.closeWin(m.multi.focus)
+}
+
+func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+	key := msg.String()
+	if m.overlay != overlayNone || m.preview.open {
+		return m, nil, false
+	}
+	if m.detailMode != detailBrowse {
+		return m, nil, false
+	}
+	if isWorkspaceScreen(m.currentScreen) && m.wsMode != wsChatHistory {
+		return m, nil, false
+	}
+	if m.multi != nil && len(m.multi.wins) > 0 && m.multi.wins[0].kind != m.primaryKind() {
+		m.multi = nil
+		return m, nil, false
+	}
+	if key == "\\" {
+		m.ensureMulti()
+		m2, cmd := m.toggleSplit()
+		return m2, cmd, true
+	}
+	if key == "tab" || key == "shift+tab" {
+		m.multi = nil // screen focus cycling discards window state
+		return m, nil, false
+	}
+	if key == "?" && m.multiActive() {
+		for i := range m.multi.wins {
+			if m.multi.wins[i].kind == winHelp {
+				m.multi.wins[i].minimized = false
+				m.focusWin(i)
+				return m, nil, true
+			}
+		}
+		m2, _ := m.addWin(winHelp)
+		return m2, nil, true
+	}
+	if !m.multiActive() {
+		return m, nil, false
+	}
+	switch {
+	case key == "w" || key == "ctrl+w":
+		m.cycleWin(1)
+		return m, nil, true
+	case key == "shift+w" || key == "W":
+		m.cycleWin(-1)
+		return m, nil, true
+	case len(key) == 5 && strings.HasPrefix(key, "alt+") && key[4] >= '1' && key[4] <= '9':
+		vis := m.multi.visible()
+		if n := int(key[4] - '0'); n >= 1 && n <= len(vis) {
+			m.focusWin(vis[n-1])
+		}
+		return m, nil, true
+	case key == "x":
+		return m.closeFocused(), nil, true
+	case key == "z":
+		w := m.multi.focused()
+		if w == nil {
+			return m, nil, true
+		}
+		if m.multi.split {
+			// Collapse: keep focused pane only.
+			other := 1 - m.multi.focus
+			if other >= 0 && other < len(m.multi.wins) {
+				m = m.closeWin(other)
+				m.multi.split = false
+			}
+		} else if w.kind != m.primaryKind() {
+			w.maximized = !w.maximized
+		}
+		return m, nil, true
+	case key == "m":
+		if m.multi.split {
+			return m, nil, true // m is a no-op in a split (spec)
+		}
+		if w := m.multi.focused(); w != nil && w.kind != m.primaryKind() {
+			w.minimized = true
+			m.multi.minStack = append(m.multi.minStack, w.id)
+			m.cycleWin(1)
+		}
+		return m, nil, true
+	case key == "shift+m" || key == "M":
+		if len(m.multi.minStack) > 0 {
+			id := m.multi.minStack[len(m.multi.minStack)-1]
+			m.multi.minStack = m.multi.minStack[:len(m.multi.minStack)-1]
+			for i := range m.multi.wins {
+				if m.multi.wins[i].id == id {
+					m.multi.wins[i].minimized = false
+					m.focusWin(i)
+				}
+			}
+		}
+		return m, nil, true
+	case key == "ctrl+up" || key == "ctrl+down":
+		if m.multi.split && m.multi.splitV {
+			d := 2.0 / float64(max(m.height-4, 1))
+			if key == "ctrl+up" {
+				m.multi.ratio -= d
+			} else {
+				m.multi.ratio += d
+			}
+			m.multi.ratio = min(max(m.multi.ratio, 0.1), 0.9)
+		}
+		return m, nil, true
+	case key == "ctrl+left" || key == "ctrl+right":
+		if m.multi.split && !m.multi.splitV {
+			innerW, _ := m.multiBodySize()
+			d := 2.0 / float64(max(innerW-1, 1))
+			if key == "ctrl+left" {
+				m.multi.ratio -= d
+			} else {
+				m.multi.ratio += d
+			}
+			m.multi.ratio = min(max(m.multi.ratio, 0.1), 0.9)
+		}
+		return m, nil, true
+	case strings.HasPrefix(key, "alt+"):
+		// Detail history (Alt+←/→) keeps priority in the detail view.
+		if m.view == viewDetail && (key == "alt+left" || key == "alt+right") {
+			return m, nil, false
+		}
+		if w := m.multi.focused(); w != nil && w.kind != m.primaryKind() && !w.maximized {
+			switch key {
+			case "alt+left":
+				w.dx -= 2
+			case "alt+right":
+				w.dx += 2
+			case "alt+up":
+				w.dy -= 2
+			case "alt+down":
+				w.dy += 2
+			}
+		}
+		return m, nil, true
+	case matches(Keys.Up, key):
+		m.moveWin(-1)
+		return m, nil, true
+	case matches(Keys.Down, key):
+		m.moveWin(1)
+		return m, nil, true
+	case matches(Keys.Top, key):
+		if w := m.multi.focused(); w != nil {
+			w.cursor, w.offset = 0, 0
+			m.syncUnderlyingFromWin(w)
+		}
+		return m, nil, true
+	case matches(Keys.Bottom, key):
+		if w := m.multi.focused(); w != nil {
+			m.moveWin(1 << 30)
+		}
+		return m, nil, true
+	case matches(Keys.PageUp, key):
+		m.moveWin(-m.pageSize())
+		return m, nil, true
+	case matches(Keys.PageDown, key):
+		m.moveWin(m.pageSize())
+		return m, nil, true
+	case matches(Keys.Enter, key):
+		// Enter on a focused detail window promotes it to the primary view.
+		if w := m.multi.focused(); w != nil && w.kind == winDetail && m.view != viewDetail {
+			m.detailCursor, m.detailOffset = w.cursor, w.offset
+			m.view, m.currentScreen, m.multi = viewDetail, ScreenIssueDetail, nil
+			return m, nil, true
+		}
+		vis := m.multi.visible()
+		if len(vis) >= 2 {
+			for _, idx := range vis {
+				if idx != m.multi.focus {
+					m.focusWin(idx)
+					break
+				}
+			}
+		}
+		return m, nil, true
+	case key == "q":
+		// q first closes the topmost extra window.
+		for i := len(m.multi.wins) - 1; i >= 1; i-- {
+			if !m.multi.wins[i].minimized {
+				m = m.closeWin(i)
+				return m, nil, true
+			}
+		}
+		return m, nil, false
+	}
+	return m, nil, false
+}
+
+func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
+	if !m.multiActive() || m.width < 40 || m.height < 8 {
+		return m, nil, false
+	}
+	panes, dividerX, _ := m.multiLayout()
+	_, h := m.multiBodySize()
+	chrome := m.multiChromeRows()
+	abs := func(p paneRect) image.Rectangle {
+		return image.Rect(2+p.x, chrome+p.y, 2+p.x+p.w, chrome+p.y+p.h)
+	}
+	hitPane := func() (paneRect, bool, bool) {
+		for i := len(panes) - 1; i >= 0; i-- {
+			p := panes[i]
+			if r := abs(p); inRect(r, msg.X, msg.Y) {
+				return p, msg.Y == r.Min.Y, true
+			}
+		}
+		return paneRect{}, false, false
+	}
+	if msg.Action == tea.MouseActionMotion {
+		if m.multi.drag == "divider" {
+			innerW, _ := m.multiBodySize()
+			if innerW > 2 {
+				m.multi.ratio = float64(msg.X-2) / float64(innerW-1)
+				m.multi.ratio = min(max(m.multi.ratio, 0.1), 0.9)
+			}
+			return m, nil, true
+		}
+		if strings.HasPrefix(m.multi.drag, "title:") {
+			if (msg.X-m.multi.dragX < 2 && msg.X-m.multi.dragX > -2) && (msg.Y-m.multi.dragY < 2 && msg.Y-m.multi.dragY > -2) {
+				return m, nil, true
+			}
+			id := strings.TrimPrefix(m.multi.drag, "title:")
+			for i := range m.multi.wins {
+				if m.multi.wins[i].id == id {
+					m.multi.wins[i].dx = m.multi.dragOrigX + (msg.X - m.multi.dragX)
+					m.multi.wins[i].dy = m.multi.dragOrigY + (msg.Y - m.multi.dragY)
+				}
+			}
+			return m, nil, true
+		}
+		return m, nil, false
+	}
+	if msg.Action == tea.MouseActionRelease {
+		if m.multi.drag != "" {
+			m.multi.drag = ""
+			return m, nil, true
+		}
+		return m, nil, false
+	}
+	if msg.Action != tea.MouseActionPress {
+		return m, nil, false
+	}
+	if msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown {
+		if p, _, ok := hitPane(); ok {
+			m.focusWin(p.winIdx)
+			m.multi.focus = p.winIdx
+			d := -3
+			if msg.Button == tea.MouseButtonWheelDown {
+				d = 3
+			}
+			// Scroll the window under the cursor, not the focused one.
+			saved := m.multi.focus
+			m.multi.focus = p.winIdx
+			m.moveWin(d)
+			m.multi.focus = saved
+			return m, nil, true
+		}
+		return m, nil, false
+	}
+	if dividerX >= 0 && msg.X == 2+dividerX && msg.Y >= chrome && msg.Y < chrome+h {
+		m.multi.drag = "divider"
+		return m, nil, true
+	}
+	p, onTitle, ok := hitPane()
+	if !ok {
+		return m, nil, false
+	}
+	win := &m.multi.wins[p.winIdx]
+	if msg.Button == tea.MouseButtonRight && onTitle {
+		if win.kind != m.primaryKind() {
+			m = m.closeWin(p.winIdx)
+		}
+		return m, nil, true
+	}
+	if msg.Button != tea.MouseButtonLeft {
+		return m, nil, false
+	}
+	double := m.multi.clickID == win.id && m.now().Sub(m.multi.clickAt) <= 500*time.Millisecond
+	m.multi.clickID, m.multi.clickAt = win.id, m.now()
+	m.focusWin(p.winIdx)
+	if !onTitle && win.kind == winList && m.view == viewList && m.currentScreen == ScreenIssues {
+		r := abs(p)
+		row := msg.Y - r.Min.Y - 1 // skip frame title row
+		if row >= 0 {
+			if filtered := m.filtered(); row < len(filtered) {
+				m.multi.wins[p.winIdx].cursor = m.multi.wins[p.winIdx].offset + row
+				m.syncUnderlyingFromWin(&m.multi.wins[p.winIdx])
+				if double {
+					m2, cmd := m.addWin(winDetail)
+					return m2, cmd, true
+				}
+			}
+		}
+		return m, nil, true
+	}
+	if onTitle {
+		if double && win.kind != m.primaryKind() && !m.multi.split {
+			win.maximized = !win.maximized
+		} else if !m.multi.split && win.kind != m.primaryKind() && !win.maximized {
+			m.multi.drag = "title:" + win.id
+			m.multi.dragX, m.multi.dragY = msg.X, msg.Y
+			m.multi.dragOrigX, m.multi.dragOrigY = win.dx, win.dy
+		}
+	}
+	return m, nil, true
+}
