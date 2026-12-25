@@ -101,8 +101,8 @@ type Model struct {
 	loomDetail     *loomBlockHolder               // persistent loom surface for issue detail (PRIV-143)
 	loomChat       *loomBlockHolder               // persistent loom surface for chat history (PRIV-143)
 	loomWSDetail   map[ScreenID]*loomBlockSurface // one persistent loom surface per workspace detail (PRIV-143)
-	loomConfig     *loomBlockHolder               // persistent loom surface for config (PRIV-144)
-	loomPlan       *loomBlockHolder               // persistent loom surface for plan (PRIV-144)
+	loomConfig     *loomFormHolder                // persistent loom surface for config (PRIV-151)
+	loomPlan       *loomFormHolder                // persistent loom surface for plan (PRIV-151)
 	loomChromeSurf *loomChromeHolder              // persistent loom surface for chrome (PRIV-145)
 	loomHelp       *loomBlockHolder               // persistent loom surface for help overlay (PRIV-145)
 
@@ -283,8 +283,8 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		loomDetail:     &loomBlockHolder{ls: newLoomBlockSurface()},
 		loomChat:       &loomBlockHolder{ls: newLoomBlockSurface()},
 		loomWSDetail:   map[ScreenID]*loomBlockSurface{},
-		loomConfig:     &loomBlockHolder{ls: newLoomBlockSurface()},
-		loomPlan:       &loomBlockHolder{ls: newLoomBlockSurface()},
+		loomConfig:     &loomFormHolder{ls: newLoomFormSurface()},
+		loomPlan:       &loomFormHolder{ls: newLoomFormSurface()},
 		loomChromeSurf: &loomChromeHolder{ls: newLoomChromeSurface()},
 		loomHelp:       &loomBlockHolder{ls: newLoomBlockSurface()},
 		spinner:        spinner.New(),
@@ -930,12 +930,11 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	if m.overlay == overlayHelp {
 		m.loomHelp.flushMouse(msg, m.bodyTop())
 	}
-	if m.view == viewConfig {
+	if m.view == viewConfig && msg.Y >= m.bodyTop() {
 		return m.handleConfigMouse(msg)
 	}
 	if m.view == viewPlan && msg.Y >= m.bodyTop() {
-		m.loomPlan.flushMouse(msg, m.bodyTop())
-		return m, nil
+		return m.handlePlanMouse(msg)
 	}
 	// Right button, motion and releases are no-ops.
 	if msg.Action != tea.MouseActionPress {

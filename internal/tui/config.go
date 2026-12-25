@@ -583,22 +583,22 @@ func (m Model) configBadge(f configField) string {
 
 func (m Model) configBodyLines(width, height int) []string {
 	if m.config.mode == configSaved {
-		lines := []string{m.st.ok.Render(configCheck(m.dumb) + " Config saved"), ""}
+		lines := []string{configCheck(m.dumb) + " Config saved", ""}
 		lines = append(lines, "Server URL: "+truncateRunes(m.config.values[0], max(0, width-13)))
 		lines = append(lines, "Token: "+configMask(m.dumb))
 		if m.config.values[2] != "" {
 			lines = append(lines, "Workspace ID: "+truncateRunes(m.config.values[2], max(0, width-16)))
 		}
 		if m.config.shadow != "" {
-			lines = append(lines, "", m.st.warn.Render(m.config.shadow))
+			lines = append(lines, "", m.config.shadow)
 		}
 		lines = append(lines, "", "Enter open main screen · Esc edit · q quit")
 		return lines
 	}
 	if m.config.loginPhase != loginIdle {
-		return m.configLoginFrame(width, height)
+		return m.configLoginInnerLines(width, height)
 	}
-	lines, _ := m.configFrame(width, height)
+	lines, _, _ := m.configInnerLines(width, height)
 	return lines
 }
 
@@ -611,32 +611,31 @@ func configMask(dumb bool) string {
 func configCheck(dumb bool) string { return planCheck(dumb) }
 
 // configPrefix returns the focus glyph + label kind for a field.
-func (m Model) configPrefix(f configField) (string, cellKind) {
+func (m Model) configPrefix(f configField) string {
 	if m.config.focus == f && m.config.mode == configEditing {
-		return planBar(m.dumb) + " ", kindAccent
+		return planBar(m.dumb) + " "
 	}
-	return "· ", kindLabel
+	return "· "
 }
 
-// configValueSegs is the plain-first value row: mask/placeholder/caret
-// split, truncated only while plain (boxRows re-truncates at the edge).
-func (m Model) configValueSegs(f configField) []seg {
+// configValueSegs is the plain value row: mask/placeholder/caret split.
+func (m Model) configValueSegs(f configField) string {
 	focused := m.config.focus == f && m.config.mode == configEditing
 	v := m.config.values[f]
 	if f == configToken && !focused && v != "" {
-		return []seg{{configMask(m.dumb), kindPlain}}
+		return configMask(m.dumb)
 	}
 	if v == "" {
 		if focused {
-			return []seg{{"▸", kindSelected}}
+			return "▸"
 		}
 		switch f {
 		case configToken:
-			return []seg{{"Paste API token…", kindMuted}}
+			return "Paste API token…"
 		case configWorkspace:
-			return []seg{{"Optional — leave empty…", kindMuted}}
+			return "Optional — leave empty…"
 		default:
-			return []seg{{"https://…", kindMuted}}
+			return "https://…"
 		}
 	}
 	if focused {
@@ -645,123 +644,11 @@ func (m Model) configValueSegs(f configField) []seg {
 		if cur > len(runes) {
 			cur = len(runes)
 		}
-		return []seg{{string(runes[:cur]), kindSelected}, {"▸", kindSelected}, {string(runes[cur:]), kindSelected}}
+		return string(runes[:cur]) + "▸" + string(runes[cur:])
 	}
-	return []seg{{v, kindPlain}}
+	return v
 }
 
-func (m Model) configErrRow(prefix string, msg string) []seg {
-	return []seg{{prefix, kindPlain}, {"! ", kindErr}, {msg, kindErr}}
-}
-
-// configFrame renders the boxed form in a cell buffer; fieldRows are
-// body-row indices (offset by one from the frame's top border).
-func (m Model) configFrame(width, bodyHeight int) ([]string, []int) {
-	compact := width < 40 || bodyHeight < 20
-	var rows [][]seg
-	var fieldRows []int
-	if compact {
-		if m.config.warning != "" {
-			rows = append(rows, []seg{{"! ", kindErr}, {m.config.warning, kindErr}})
-		}
-		for f := configField(0); f < 3; f++ {
-			fieldRows = append(fieldRows, len(rows))
-			prefix, kind := m.configPrefix(f)
-			row := []seg{{prefix, kind}, {configLabels[f] + ": ", kind}}
-			row = append(row, m.configValueSegs(f)...)
-			if errMsg, ok := m.config.fieldErr[f]; ok {
-				row = append(row, []seg{{"  ! ", kindPlain}, {errMsg, kindErr}}...)
-			}
-			rows = append(rows, row)
-		}
-		prefix, kind := m.configPrefix(configLogin)
-		rows = append(rows, []seg{{prefix, kind}, {"Sign in by email: Enter", kind}})
-		if m.config.errMsg != "" {
-			rows = append(rows, m.configErrRow("", m.config.errMsg))
-		}
-		return m.boxRows(width, bodyHeight, rows, &fieldRows), fieldRows
-	}
-	rows = append(rows, []seg{{planStar(m.dumb) + " Configuration", kindAccent}})
-	if m.config.warning != "" {
-		rows = append(rows, []seg{{"! ", kindErr}, {m.config.warning, kindErr}})
-	}
-	rows = append(rows, nil) // blank
-	for f := configField(0); f < 3; f++ {
-		fieldRows = append(fieldRows, len(rows))
-		prefix, kind := m.configPrefix(f)
-		row := []seg{{prefix, kind}, {configLabels[f], kind}}
-		if badge := m.configBadge(f); badge != "" {
-			row = append(row, seg{badge, kindMuted})
-		}
-		rows = append(rows, row)
-		vrow := []seg{{"  ", kindPlain}}
-		vrow = append(vrow, m.configValueSegs(f)...)
-		rows = append(rows, vrow)
-		if errMsg, ok := m.config.fieldErr[f]; ok {
-			rows = append(rows, m.configErrRow(prefix, errMsg))
-		}
-		rows = append(rows, nil) // blank between fields
-	}
-	prefix, kind := m.configPrefix(configLogin)
-	rows = append(rows, []seg{{prefix, kind}, {"Sign in by email", kind}, {" — Enter", kindLabel}})
-	if m.config.errMsg != "" {
-		rows = append(rows, m.configErrRow("", m.config.errMsg))
-	}
-	return m.boxRows(width, bodyHeight, rows, &fieldRows), fieldRows
-}
-
-func loginValueSegs(v string, cur int) []seg {
-	if v == "" {
-		return []seg{{"▸", kindSelected}}
-	}
-	runes := []rune(v)
-	if cur > len(runes) {
-		cur = len(runes)
-	}
-	return []seg{{string(runes[:cur]), kindSelected}, {"▸", kindSelected}, {string(runes[cur:]), kindSelected}}
-}
-
-// configLoginFrame renders the email/code form in the same centred
-// cell-buffer frame as configFrame.
-func (m Model) configLoginFrame(width, bodyHeight int) []string {
-	var rows [][]seg
-	rows = append(rows, []seg{{planStar(m.dumb) + " Sign in by email", kindAccent}})
-	if m.config.loginPhase == loginCode {
-		rows = append(rows, []seg{{"Code sent to " + m.config.loginEmail + " — check your inbox (expires in 10 minutes).", kindOK}})
-	}
-	if m.config.loginErr != "" {
-		rows = append(rows, []seg{{"! ", kindErr}, {m.config.loginErr, kindErr}})
-	}
-	if m.config.loginBusy {
-		rows = append(rows, []seg{{"Working…", kindPlain}})
-	}
-	rows = append(rows, nil)
-	rows = append(rows, []seg{{planBar(m.dumb) + " ", kindAccent}, {"Email", kindAccent}})
-	rows = append(rows, append([]seg{{"  ", kindPlain}}, loginValueSegs(m.config.loginEmail, m.config.loginCursor)...))
-	if m.config.loginPhase == loginCode {
-		rows = append(rows, nil)
-		rows = append(rows, []seg{{planBar(m.dumb) + " ", kindAccent}, {"Code", kindAccent}})
-		rows = append(rows, append([]seg{{"  ", kindPlain}}, loginValueSegs(m.config.loginCode, m.config.loginCursor)...))
-	}
-	return m.boxRows(width, bodyHeight, rows, nil)
-}
-
-func (m Model) handleConfigMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
-	m.loomConfig.flushMouse(msg, m.bodyTop())
-	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft || msg.Y <= 0 {
-		return m, nil
-	}
-	if m.config.mode != configEditing || m.config.loginPhase != loginIdle {
-		return m, nil
-	}
-	_, fieldRows := m.configFrame(m.width, max(1, m.height-2))
-	top := m.bodyTop()
-	for f, row := range fieldRows {
-		if msg.Y == top+row+1 || msg.Y == top+row+2 {
-			m.config.validateField(m.config.focus)
-			m.config.focus = configField(f)
-			return m, nil
-		}
-	}
-	return m, nil
+func (m Model) configErrRow(prefix string, msg string) string {
+	return prefix + "! " + msg
 }

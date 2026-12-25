@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gdamore/tcell/v2"
 
 	"github.com/QBANIN/multicatui/internal/config"
 )
@@ -17,7 +16,7 @@ func frameLines(t *testing.T, v string) []string {
 	t.Helper()
 	var out []string
 	for _, l := range strings.Split(stripANSIForTest(v), "\n") {
-		if strings.Contains(l, "┌") || strings.Contains(l, "└") || strings.Contains(l, "│") ||
+		if strings.Contains(l, "┌") || strings.Contains(l, "╭") || strings.Contains(l, "└") || strings.Contains(l, "╰") || strings.Contains(l, "│") ||
 			strings.HasPrefix(strings.TrimLeft(l, " "), "+") {
 			out = append(out, l)
 		}
@@ -29,26 +28,27 @@ func frameLines(t *testing.T, v string) []string {
 }
 
 func TestConfigFrameTrueCornersUniformWidth(t *testing.T) {
+	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: config.DefaultServerURL, Token: "tok"}, nil, 80, 24, false)
 	v := m.View()
-	for _, want := range []string{"┌", "┐", "└", "┘"} {
+	for _, want := range []string{"╭", "╮", "╰", "╯"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("missing corner %q\n%s", want, v)
 		}
 	}
+	// The loom <modal> fills the body width (PRIV-151, like Issues).
 	lines := frameLines(t, v)
-	w := len([]rune(lines[0]))
 	for _, l := range lines {
-		if len([]rune(l)) != w {
-			t.Errorf("frame row width %d != %d: %q", len([]rune(l)), w, l)
+		if len([]rune(l)) != 80 {
+			t.Errorf("modal row width %d != 80: %q", len([]rune(l)), l)
 		}
-	}
-	if strings.Contains(v, "v+") || strings.Contains(v, "│─") && strings.Contains(lines[0], "v") {
-		t.Errorf("old v+ corner leaked:\n%s", v)
 	}
 }
 
 func TestConfigLongWarningNoANSILeak(t *testing.T) {
+	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: config.DefaultServerURL}, nil, 80, 24, false)
 	m.config.warning = "parse config /home/qba/.multica/config.json: unexpected end of JSON input: " + strings.Repeat("x", 200)
 	v := m.View()
@@ -69,18 +69,13 @@ func TestConfigLongWarningNoANSILeak(t *testing.T) {
 	}
 }
 
-func TestConfigLoginCentredLikeEditing(t *testing.T) {
+func TestConfigLoginModalLikeEditing(t *testing.T) {
+	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 120, 35, false)
-	lead := func(v string) int {
-		for _, l := range strings.Split(stripANSIForTest(v), "\n") {
-			if strings.Contains(l, "┌") {
-				return len(l) - len(strings.TrimLeft(l, " "))
-			}
-		}
-		t.Fatalf("no top border:\n%s", v)
-		return 0
+	if got := frameLines(t, m.View())[0]; !strings.HasPrefix(got, "╭") {
+		t.Errorf("editing frame should start at col 0 (full-width modal): %q", got)
 	}
-	editLead := lead(m.View())
 	for i := 0; i < 3; i++ {
 		m, _ = send(t, m, "tab")
 	}
@@ -88,15 +83,14 @@ func TestConfigLoginCentredLikeEditing(t *testing.T) {
 	if m.config.loginPhase == loginIdle {
 		t.Fatalf("login not opened")
 	}
-	if got := lead(m.View()); got != editLead {
-		t.Errorf("login pad %d != editing pad %d", got, editLead)
-	}
-	if editLead != 22 { // (120-76)/2
-		t.Errorf("frame not max 76 centred: pad=%d", editLead)
+	if got := frameLines(t, m.View())[0]; !strings.HasPrefix(got, "╭") {
+		t.Errorf("login frame should start at col 0 like editing: %q", got)
 	}
 }
 
 func TestConfigResizeFullRepaintBottomWins(t *testing.T) {
+	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: config.DefaultServerURL, Token: "tok"}, nil, 120, 35, false)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	v := m.View()
@@ -108,7 +102,7 @@ func TestConfigResizeFullRepaintBottomWins(t *testing.T) {
 			t.Errorf("line wider than 80 after resize: %q", l)
 		}
 	}
-	if !strings.Contains(v, "└") || !strings.Contains(v, "┘") {
+	if !strings.Contains(v, "╰") || !strings.Contains(v, "╯") {
 		t.Errorf("bottom border lost after resize:\n%s", v)
 	}
 	m, _ = send(t, m, "tab") // next Update clears the repaint flag
@@ -118,6 +112,7 @@ func TestConfigResizeFullRepaintBottomWins(t *testing.T) {
 }
 
 func TestConfigDumbFrameAndMask(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok-1"}, nil, 80, 24, true)
 	m, _ = send(t, m, "tab")
 	m, _ = send(t, m, "tab") // unfocus token
@@ -131,6 +126,8 @@ func TestConfigDumbFrameAndMask(t *testing.T) {
 }
 
 func TestConfigNarrowSingleLineFields(t *testing.T) {
+	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 39, 18, false)
 	v := m.View()
 	if !strings.Contains(v, "Server URL: ") {
@@ -145,42 +142,14 @@ func TestConfigNarrowSingleLineFields(t *testing.T) {
 }
 
 func TestPlanFrameTrueCorners(t *testing.T) {
+	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("NO_COLOR", "")
 	m := planModel(t, nil, 80, newStyles(false), false)
 	v := m.View()
-	for _, want := range []string{"┌", "┐", "└", "┘"} {
+	for _, want := range []string{"╭", "╮", "╰", "╯"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("plan missing corner %q\n%s", want, v)
 		}
-	}
-}
-
-func TestCellBufDiffAndSimulationScreen(t *testing.T) {
-	a := newCellBuf(10, 4)
-	a.drawBox(0, 0, 10, 4, false)
-	b := newCellBuf(10, 4)
-	b.drawBox(0, 0, 10, 4, false)
-	if d := Diff(a, b); len(d) != 0 {
-		t.Fatalf("identical buffers diff=%v", d)
-	}
-	b.write(2, 1, "X", kindAccent)
-	if d := Diff(a, b); len(d) != 1 || d[0].x != 2 || d[0].y != 1 {
-		t.Fatalf("diff=%v", d)
-	}
-	screen := tcell.NewSimulationScreen("UTF-8")
-	if err := screen.Init(); err != nil {
-		t.Fatal(err)
-	}
-	defer screen.Fini()
-	screen.SetSize(10, 4)
-	PutOnScreen(screen, b)
-	screen.Show()
-	mainc, _, _, _ := screen.GetContent(0, 0)
-	if mainc != '┌' {
-		t.Errorf("screen corner=%q want ┌", mainc)
-	}
-	mainc, _, _, _ = screen.GetContent(2, 1)
-	if mainc != 'X' {
-		t.Errorf("screen cell=%q want X", mainc)
 	}
 }
 
@@ -205,6 +174,13 @@ func TestConfigGolden(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			// Hermetic: modal glyphs follow loom depth, not the shell env.
+			if tc.dumb {
+				t.Setenv("NO_COLOR", "1")
+			} else {
+				t.Setenv("COLORTERM", "truecolor")
+				t.Setenv("NO_COLOR", "")
+			}
 			m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok-123"}, []config.FieldOrigin{config.OriginFile, config.OriginFile, ""}, tc.width, tc.height, tc.dumb)
 			if tc.login {
 				for i := 0; i < 3; i++ {
