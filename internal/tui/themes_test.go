@@ -254,3 +254,27 @@ func TestConfigSavePreservesTheme(t *testing.T) {
 		t.Errorf("configSave saved = %+v, want Theme amoled", saved)
 	}
 }
+
+func TestThemePickerThenConfigSaveKeepsTheme(t *testing.T) {
+	setThemeSources("", "")
+	defer setThemeSources("", "")
+	m := loadedModel(t, sampleIssues(), nil)
+	fresh := config.Config{ServerURL: "https://fresh.example", Token: "fresh-tok", WorkspaceID: "ws1"}
+	m = m.WithTheme(config.Config{ServerURL: "https://stale.example", Token: "stale"}, func(c config.Config) error { return nil })
+	m.config.reload = func() (config.Config, []config.FieldOrigin, error) { return fresh, nil, nil }
+	m = apply(m, keyMsg("t"))
+	m = apply(m, keyMsg("down"))
+	m = apply(m, keyMsg("enter"))
+	if m.config.effective.Theme != "light" {
+		t.Fatalf("after picker Enter: effective.Theme = %q, want light", m.config.effective.Theme)
+	}
+	// Now save from the config screen: must not erase the picked theme.
+	var saved config.Config
+	m.config.save = func(c config.Config) error { saved = c; return nil }
+	m.config.values = [3]string{fresh.ServerURL, fresh.Token, fresh.WorkspaceID}
+	m.config.fieldErr = map[configField]string{}
+	m.configSave()
+	if saved.Theme != "light" {
+		t.Errorf("configSave after picker saved = %+v, want Theme light", saved)
+	}
+}

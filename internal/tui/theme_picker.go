@@ -70,6 +70,7 @@ func (m Model) handleThemeKey(key string) (Model, tea.Cmd) {
 		}
 		setThemeSources(themeFlag, name)
 		m.themeCfg.Theme = name
+		m.config.effective.Theme = name // configSave() reads effective.Theme
 		m.notice = "theme: " + name
 		return m, nil
 	case "esc", "t", "q":
