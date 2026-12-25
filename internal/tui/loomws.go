@@ -56,7 +56,19 @@ func (m Model) loomWSBody(width, height int) string {
 // the row ">" selection) + upper-case screen name + count, "filtered"
 // when a search or status filter is active.
 func (m Model) wsLoomHeader(n int) string {
+	kind := ""
+	switch m.currentScreen {
+	case ScreenProjects:
+		kind = "project"
+	case ScreenRuntimes:
+		kind = "runtime"
+	case ScreenAutopilots:
+		kind = "autopilot"
+	}
 	header := strings.ToUpper(wsScreenName(m.currentScreen)) + " · " + fmt.Sprint(n)
+	if kind != "" {
+		header = typeIcon(kind) + " " + header
+	}
 	if m.winFocus == WinBody {
 		header = "▸ " + header
 	}
@@ -71,14 +83,14 @@ func agentLoomRow(m Model, a api.Agent, width int) loomRow {
 	if name == "" {
 		name = a.ID
 	}
-	cells := []loomCell{{text: name, role: "fg", fill: true}}
+	cells := []loomCell{{text: typeIcon("agent") + " " + name, role: "series1"}}
 	if width < 68 { // narrow: name + status glyph only
 		return loomRow{cells: append(cells, loomCell{text: statusGlyph(a.StatusText()), role: wsStatusRole(a.StatusText())})}
 	}
 	if a.Description != "" {
 		cells = append(cells, loomCell{text: a.Description, role: "dim"})
 	}
-	cells = append(cells, loomCell{text: "[" + a.StatusText() + "]", role: wsStatusRole(a.StatusText())})
+	cells = append(cells, loomCell{text: statusLabel(a.StatusText(), width), role: wsStatusRole(a.StatusText())})
 	if width >= 116 { // wide: + last activity
 		if act := m.wsLastActivity(a.ID); act != "" {
 			cells = append(cells, loomCell{text: act, role: "mute"})
@@ -92,7 +104,7 @@ func squadLoomRow(m Model, s api.Squad, width int) loomRow {
 	if name == "" {
 		name = s.ID
 	}
-	cells := []loomCell{{text: name, role: "fg", fill: true}}
+	cells := []loomCell{{text: typeIcon("squad") + " " + name, role: "series2"}}
 	if width < 68 { // narrow: name + active-run glyph only
 		glyph, role := "○", "mute"
 		if m.wsActiveRunsForSquad(s.ID) > 0 {
@@ -111,16 +123,16 @@ func squadLoomRow(m Model, s api.Squad, width int) loomRow {
 }
 
 func runLoomRow(r api.Run, width int) loomRow {
-	cells := []loomCell{{text: r.ID, role: "accent"}}
+	cells := []loomCell{{text: typeIcon("run") + " " + r.ID, role: "series3"}}
 	if width < 68 { // narrow: id + status only
-		return loomRow{cells: append(cells, loomCell{text: "[" + r.Status + "]", role: wsStatusRole(r.Status)})}
+		return loomRow{cells: append(cells, loomCell{text: statusLabel(r.Status, width), role: wsStatusRole(r.Status)})}
 	}
 	if r.AgentID != "" {
 		cells = append(cells, loomCell{text: r.AgentID, role: "fg", fill: true})
 	} else {
 		cells = append(cells, loomCell{fill: true})
 	}
-	cells = append(cells, loomCell{text: "[" + r.Status + "]", role: wsStatusRole(r.Status)})
+	cells = append(cells, loomCell{text: statusLabel(r.Status, width), role: wsStatusRole(r.Status)})
 	if d := runDuration(r); d != "" {
 		cells = append(cells, loomCell{text: d, role: "mute"})
 	}

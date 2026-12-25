@@ -2,8 +2,8 @@ multicatui — Agents · host: https://api.multica.ai · status: loading
  My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots │ New plan │ Config
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ▸ AGENTS · 2                                                                                                         │
-│ >  Alpha                                                                                        [online]  2026-12-23 │
-│   Beta                                                                                                     [offline] │
+│ >  A Alpha  [online] online  2026-12-23                                                                              │
+│   A Beta  [offline] offline                                                                                          │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │

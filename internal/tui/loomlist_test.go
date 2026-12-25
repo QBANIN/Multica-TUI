@@ -25,6 +25,7 @@ func loomView(t *testing.T, width, height int) (string, Model) {
 }
 
 func TestLoomListWidthsDropColumns(t *testing.T) {
+	t.Setenv("MULTICATUI_ICONS", "unicode")
 	for _, tc := range []struct {
 		width, height int
 		want          []string

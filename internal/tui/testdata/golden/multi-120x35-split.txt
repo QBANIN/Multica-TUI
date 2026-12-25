@@ -1,7 +1,7 @@
 multicatui — Issues · status: online
  Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ╭─ Issues───────────────────────────────────────────────╮│╭─ ▸ PRIV-1 Detal────────────────────────────────────────╮ │
+│ ╭─ Issues───────────────────────────────────────────────╮│╭─ ▸ PRIV-1 Detal───────────────────────────────── ▭ ▢ ✕ ╮ │
 │ │ > [todo] PRIV-1 First issue                           │││ PRIV-1 First issue                                     │ │
 │ │   [in_progress] PRIV-2 Second issue                   │││ [in_progress] · high · user-1 · 2026-12-23             │ │
 │ │   [done] PRIV-3 Third issue                           │││ Long description here.                                 │ │
@@ -32,4 +32,4 @@ multicatui — Issues · status: online
 │ │                                                       │││                                                        │ │
 │ ╰───────────────────────────────────────────────────────╯│╰────────────────────────────────────────────────────────╯ │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q · PRIV-1 Detal · w next window · \ split · x close …
+↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q · PRIV-1 Detal · w next · \ split · x close · z max…

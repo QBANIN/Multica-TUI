@@ -348,6 +348,7 @@ func TestRefreshKeepsOldList(t *testing.T) {
 }
 
 func TestNarrowWidths(t *testing.T) {
+	t.Setenv("MULTICATUI_ICONS", "unicode")
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 60, Height: 24})
 	v := m.View()

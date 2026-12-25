@@ -99,7 +99,7 @@ func TestIssuesViewDistinctColors(t *testing.T) {
 	for _, st := range []string{"todo", "in_progress", "in_review", "done", "blocked", "backlog", "cancelled"} {
 		c := ""
 		for _, ln := range strings.Split(v, "\n") {
-			if idx := strings.Index(ln, "● "+st); idx >= 0 {
+			if idx := strings.Index(ln, statusLabel(st, 80)); idx >= 0 {
 				c = ""
 				for i := strings.LastIndex(ln[:idx], "\x1b["); i >= 0; i = strings.LastIndex(ln[:i], "\x1b[") {
 					if end := strings.Index(ln[i:], "m"); end >= 0 {

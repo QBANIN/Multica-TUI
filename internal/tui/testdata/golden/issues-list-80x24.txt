@@ -2,9 +2,9 @@ multicatui — Issues · host: https://api.multica.ai · status: online
 Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ ▸ ISSUES · 3                                                                 │
-│ >  PRIV-1  First issue                                        ● todo  ▲ high │
-│   PRIV-2  Second issue                                         ● in_progress │
-│   PRIV-3  Third issue                                                 ● done │
+│ >  PRIV-1  First issue                                   [todo] todo  ^ high │
+│   PRIV-2  Second issue                                      [ip] in_progress │
+│   PRIV-3  Third issue                                            [done] done │
 │                                                                              │
 │                                                                              │
 │                                                                              │

@@ -15,11 +15,19 @@ import (
 // Per-screen loom surfaces only produce body lines; this persistent
 // *loom.Surface is the only thing View() renders. No string View
 // joining, no lipgloss, no loom.ASCII anywhere in the path.
-const rootDoc = `<tml version="1"><state>{"header": "", "tabs": [], "showTabs": false, "banner": "", "showBanner": false, "lines": [], "footer": ""}</state><col gap="0"><text role="accent-bright" w="fill">{state.header}</text><row if="state.showTabs" gap="0"><text each="state.tabs" as="t" role="{t.role}">{t.text}</text></row><text if="state.showBanner" role="warning" w="fill">{state.banner}</text><modal open="true"><col gap="0"><row each="state.lines" as="l" gap="0"><text role="{l.role}" w="fill">{l.text}</text></row></col></modal><text role="dim" w="fill">{state.footer}</text></col></tml>`
+const rootDoc = `<tml version="1"><state>{"header": "", "tabs": [], "showTabs": false, "banner": "", "showBanner": false, "bannerRole": "warning", "lines": [], "footer": ""}</state><col gap="0"><text role="accent-bright" w="fill">{state.header}</text><row if="state.showTabs" gap="0"><text each="state.tabs" as="t" role="{t.role}">{t.text}</text></row><text if="state.showBanner" role="{state.bannerRole}" w="fill">{state.banner}</text><modal open="true"><col gap="0"><row each="state.lines" as="l" gap="0"><text each="l.segs" as="s" role="{s.role}">{s.text}</text></row></col></modal><text role="dim" w="fill">{state.footer}</text></col></tml>`
 
-type rootLine struct {
+type rootSeg struct {
 	Text string `json:"text"`
 	Role string `json:"role"`
+}
+
+type rootLine struct {
+	Segs []rootSeg `json:"segs"`
+}
+
+func singleLine(text, role string) rootLine {
+	return rootLine{Segs: []rootSeg{{Text: text, Role: role}}}
 }
 
 type rootState struct {
@@ -28,6 +36,7 @@ type rootState struct {
 	ShowTabs   bool            `json:"showTabs"`
 	Banner     string          `json:"banner"`
 	ShowBanner bool            `json:"showBanner"`
+	BannerRole string          `json:"bannerRole"`
 	Lines      []rootLine      `json:"lines"`
 	Footer     string          `json:"footer"`
 }
@@ -85,6 +94,7 @@ func (ls *rootSurface) sync(st rootState, width, height int) (string, bool) {
 			{Op: "replace", Path: "/showTabs", Value: json.RawMessage(mustJSON(st.ShowTabs))},
 			{Op: "replace", Path: "/banner", Value: json.RawMessage(mustJSON(st.Banner))},
 			{Op: "replace", Path: "/showBanner", Value: json.RawMessage(mustJSON(st.ShowBanner))},
+			{Op: "replace", Path: "/bannerRole", Value: json.RawMessage(mustJSON(st.BannerRole))},
 			{Op: "replace", Path: "/lines", Value: json.RawMessage(mustJSON(st.Lines))},
 			{Op: "replace", Path: "/footer", Value: json.RawMessage(mustJSON(st.Footer))},
 		}); err != nil {
@@ -109,28 +119,38 @@ func lineRole(line string) string {
 	switch {
 	case strings.HasPrefix(line, "> ") || strings.HasPrefix(line, "▸ "):
 		return "accent"
-	case strings.Contains(line, "● done"), strings.Contains(line, "[completed]"):
+	case strings.Contains(line, "✓"), strings.Contains(line, "[done]"), strings.Contains(line, "[completed]"):
 		return "success"
-	case strings.Contains(line, "● in_progress"), strings.Contains(line, "[running]"):
+	case strings.Contains(line, "◐"), strings.Contains(line, "[ip]"), strings.Contains(line, "[running]"):
 		return "busy"
-	case strings.Contains(line, "● in_review"):
+	case strings.Contains(line, "◑"), strings.Contains(line, "[rev]"):
 		return "attention"
-	case strings.Contains(line, "● todo"), strings.Contains(line, "[queued]"):
+	case strings.Contains(line, "○"), strings.Contains(line, "[todo]"), strings.Contains(line, "[queued]"):
 		return "info"
-	case strings.Contains(line, "● blocked"), strings.Contains(line, "▲ błąd"):
+	case strings.Contains(line, "✕"), strings.Contains(line, "[blck]"):
 		return "error"
-	case strings.Contains(line, "● cancelled"):
+	case strings.Contains(line, "⊘"), strings.Contains(line, "[x]"):
 		return "mute"
-	case strings.Contains(line, "● backlog"):
+	case strings.Contains(line, "◌"), strings.Contains(line, "[bl]"):
 		return "dim"
-	case strings.Contains(line, "▲ urgent"), strings.Contains(line, "▲ high"):
+	case strings.Contains(line, "▲▲"), strings.Contains(line, "▲ urgent"), strings.Contains(line, "▲ high"), strings.Contains(line, "! "):
 		return "warning"
-	case strings.Contains(line, "▲ "):
+	case strings.Contains(line, "▲ "), strings.Contains(line, "^ "):
 		return "info"
 	case strings.HasPrefix(line, "▲"):
 		return "warning"
 	}
 	return "fg"
+}
+
+func bannerRole(banner string) string {
+	if banner == "" {
+		return "warning"
+	}
+	if strings.Contains(banner, "offline") || strings.Contains(banner, "failed") || strings.Contains(banner, "error") || strings.Contains(banner, "błąd") {
+		return "error"
+	}
+	return "warning"
 }
 
 // rootView renders the whole screen through the one persistent root
@@ -213,10 +233,10 @@ func (m Model) rootView() string {
 			if l == "" {
 				// Keep empty separator lines: dropping them shifts
 				// later rows up while RowRectAt counts original offsets.
-				lines = append(lines, rootLine{Text: "", Role: "fg"})
+				lines = append(lines, singleLine("", "fg"))
 				continue
 			}
-			lines = append(lines, rootLine{Text: sanitizeLine(l), Role: lineRole(l)})
+			lines = append(lines, singleLine(sanitizeLine(l), lineRole(l)))
 		}
 	}
 	if extra := m.multiFooter(); extra != "" {
@@ -224,7 +244,7 @@ func (m Model) rootView() string {
 	}
 	st := rootState{
 		Header: header, Tabs: tabs, ShowTabs: show,
-		Banner: banner, ShowBanner: banner != "",
+		Banner: banner, ShowBanner: banner != "", BannerRole: bannerRole(banner),
 		Lines: lines, Footer: footer,
 	}
 	if v, ok := m.root.get().sync(st, width, height); ok {

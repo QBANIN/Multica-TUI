@@ -260,46 +260,98 @@ func loomPaletteFor(depth loom.Depth, mono bool) *loom.Palette {
 		}
 		if ok {
 			roles := loomRoles(p)
-			// Status roles distinct from info/warning on a theme too.
-			roles["busy"] = p.Accent
-			roles["attention"] = p.Warning
+			// busy/attention already set in loomRoles (spec §1).
 			return loom.NewPalette(depth, roles)
 		}
 	}
 	return defaultPalette(depth)
 }
 
-// defaultPalette is loom.DefaultPalette with busy/attention pulled apart
-// from info/warning, so in_progress (busy) and in_review (attention)
-// read differently from todo (info) and backlog/high (warning).
+// specRole is one palette entry: TrueColor hex, 256 index, 16 basic slot.
+type specRole struct {
+	hex    string
+	idx    uint8
+	basic  int
+	ground bool // tint/surface ground: nil at Color16 (reverse video)
+}
+
+var specPalette = map[string]specRole{
+	"canvas":        {"#141218", 233, 0, true},
+	"panel":         {"#221F2B", 236, 0, true},
+	"surface":       {"#2E2A3D", 237, 8, true},
+	"card":          {"#3D3750", 238, 8, true},
+	"fg":            {"#FFFAF1", 255, 15, false},
+	"dim":           {"#BFBCC8", 250, 7, false},
+	"mute":          {"#858392", 245, 8, false},
+	"edge":          {"#4D4C57", 239, 8, false},
+	"accent":        {"#6B50FF", 99, 5, false},
+	"accent-bright": {"#B8A6FF", 147, 13, false},
+	"accent-tint":   {"#322A5C", 60, 5, true},
+	"success":       {"#00FFB2", 48, 10, false},
+	"success-tint":  {"#0E3A2E", 22, 10, true},
+	"busy":          {"#00C8C8", 44, 6, false},
+	"info":          {"#00A4FF", 39, 12, false},
+	"attention":     {"#FFD700", 220, 3, false},
+	"warning":       {"#FF985A", 215, 11, false},
+	"warning-tint":  {"#3A2A12", 94, 11, true},
+	"error":         {"#FF388B", 198, 9, false},
+	"error-tint":    {"#47102B", 89, 9, true},
+	"series1":       {"#B8A6FF", 147, 13, false},
+	"series2":       {"#00A4FF", 39, 12, false},
+	"series3":       {"#00FFB2", 48, 10, false},
+	"series4":       {"#FF985A", 215, 11, false},
+	"series5":       {"#FF388B", 198, 9, false},
+	"series6":       {"#E5C07B", 222, 14, false},
+	// loom-only roles: scroll thumb/track, cursor ground, pill.
+	"track":  {"#2E2A3D", 237, 8, true},
+	"cursor": {"#322A5C", 60, 5, true},
+	"pill":   {"#FFFAF1", 255, 15, false},
+	"heat1":  {"#0A0910", 232, 0, true}, // shadow (spec #1)
+	"heat2":  {"#00A4FF", 39, 12, false},
+	"heat3":  {"#00FFB2", 48, 10, false},
+	"heat4":  {"#FF985A", 215, 11, false},
+	"heat5":  {"#FF388B", 198, 9, false},
+}
+
+// defaultPalette is the PRIV-175 expanded palette: every role distinct
+// per depth (busy≠info, attention≠warning). At Color16 grounds stay
+// nil so loom paints them in reverse video; shadow (canvas) is off.
 func defaultPalette(depth loom.Depth) *loom.Palette {
-	base := loom.DefaultPalette(depth)
-	roles := make(map[string]color.Color, len(tml.Roles())+2)
-	for _, name := range tml.Roles() {
-		roles[name] = base.Color(name)
+	roles := make(map[string]color.Color, len(specPalette))
+	for name, sr := range specPalette {
+		if depth == loom.Color16 && sr.ground {
+			continue
+		}
+		roles[name] = depthColor(depth, sr)
 	}
-	roles["busy"] = depthColor(depth, color.RGBA{0x00, 0xC8, 0xC8, 255}, 37, 6)
-	roles["attention"] = depthColor(depth, color.RGBA{0xFF, 0xD7, 0x00, 255}, 11, 3)
 	return loom.NewPalette(depth, roles)
 }
 
-func depthColor(depth loom.Depth, rgb color.RGBA, indexed uint8, basic int) color.Color {
+func depthColor(depth loom.Depth, sr specRole) color.Color {
 	switch depth {
 	case loom.TrueColor:
-		return rgb
+		v, _ := strconv.ParseUint(strings.TrimPrefix(sr.hex, "#"), 16, 32)
+		return color.RGBA{uint8(v >> 16), uint8(v >> 8), uint8(v), 255}
 	case loom.Color256:
-		return ansi.IndexedColor(indexed)
-	default: // Color16 (mono wins)
-		return ansi.BasicColor(basic)
+		return ansi.IndexedColor(sr.idx)
+	default:
+		return ansi.BasicColor(sr.basic)
 	}
 }
 
 func loomRoles(p swatch.Palette) map[string]color.Color {
 	return map[string]color.Color{
 		"fg": p.Foreground, "canvas": p.Background, "panel": p.Background,
-		"surface": p.Surface, "edge": p.Border, "accent": p.Accent,
-		"mute": p.Muted, "dim": p.Muted,
+		"surface": p.Surface, "card": p.Surface, "edge": p.Border, "accent": p.Accent,
+		"accent-bright": p.Accent, "mute": p.Muted, "dim": p.Muted,
 		"success": p.Success, "error": p.Error, "warning": p.Warning, "info": p.Info,
+		// swatch has no separate busy/attention fields (spec §1).
+		"busy": p.Info, "attention": p.Warning,
+		"track": p.Surface, "cursor": p.Surface,
+		"series1": p.Accent, "series2": p.Info, "series3": p.Success,
+		"series4": p.Warning, "series5": p.Error, "series6": p.Muted,
+		"accent-tint": p.Accent, "success-tint": p.Success,
+		"warning-tint": p.Warning, "error-tint": p.Error,
 	}
 }
 
@@ -338,16 +390,7 @@ func loomRowAt(offset, y, n int) (int, bool) {
 	return offset + y, true
 }
 
-func statusGlyph(status string) string {
-	switch status {
-	case "done":
-		return "✓"
-	case "blocked", "cancelled":
-		return "!"
-	default:
-		return "…"
-	}
-}
+func statusGlyph(status string) string { return statusIcon(status) }
 
 // reducedMotion: forced when MULTICA_TUI_ANIMATIONS=0, NO_COLOR set, or
 // TERM=dumb (spec §5). animations_enabled config defaults true and is

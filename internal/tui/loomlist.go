@@ -111,13 +111,13 @@ func issueLoomRow(iss api.Issue, width int) loomRow {
 		return loomRow{cells: append(cells, loomCell{text: statusGlyph(iss.Status), role: statusRole(iss.Status)})}
 	}
 	if iss.Status != "" {
-		cells = append(cells, loomCell{text: "● " + iss.Status, role: statusRole(iss.Status)})
+		cells = append(cells, loomCell{text: statusLabel(iss.Status, width), role: statusRole(iss.Status)})
 	}
 	if width < 76 {
 		return loomRow{cells: cells}
 	}
 	if iss.Priority != "" {
-		cells = append(cells, loomCell{text: "▲ " + iss.Priority, role: priorityRole(iss.Priority)})
+		cells = append(cells, loomCell{text: priorityLabel(iss.Priority, width), role: priorityRole(iss.Priority)})
 	}
 	if width < 116 {
 		return loomRow{cells: cells}
