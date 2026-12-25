@@ -77,7 +77,7 @@ func TestLoomDetailPersistentSurface(t *testing.T) {
 func TestLoomDetailMouse(t *testing.T) {
 	_, m := detailViewAt(t, 120, 24)
 	headerLen := len(m.detailHeaderLines(120 - min(36, 120/4) - 1))
-	y := m.bodyTop() + headerLen + 2 // first feed block is 2 lines
+	y := m.bodyTop() + headerLen + 3 // first feed block is 3 lines (head, body, separator)
 	m2, _ := m.Update(mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: y})
 	if got := m2.(Model).detailCursor; got != 1 {
 		t.Fatalf("click second feed block: detailCursor=%d, want 1", got)
@@ -100,8 +100,8 @@ func TestLoomDetailMouseWrapsAtEffW(t *testing.T) {
 		t.Fatal("test setup: header must wrap differently at 120 vs effW")
 	}
 	_ = m.renderString()
-	// Second feed block (c2) starts after header(effW) + first block (2 lines).
-	y := m.bodyTop() + len(m.detailHeaderLines(effW)) + 2
+	// Second feed block (c2) starts after header(effW) + first block (3 lines).
+	y := m.bodyTop() + len(m.detailHeaderLines(effW)) + 3
 	m2, _ := m.Update(mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: y})
 	if got := m2.(Model).detailCursor; got != 1 {
 		t.Fatalf("click second block with effW wrap: detailCursor=%d, want 1", got)

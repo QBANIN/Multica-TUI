@@ -398,6 +398,18 @@ func sliceLines(all []string, offset, height int) []string {
 	return all[offset:end]
 }
 
+// isDetailHeadLine reports a detail meta/comment/activity head:
+// "author · 2026-12-23" (a " · "-separated line ending in a YYYY- date),
+// as opposed to a body/description line.
+func isDetailHeadLine(s string) bool {
+	if !strings.Contains(s, " · ") {
+		return false
+	}
+	i := strings.LastIndex(s, " · ")
+	seg := s[i+4:]
+	return len(seg) >= 5 && seg[4] == '-' && seg[0] >= '0' && seg[0] <= '9'
+}
+
 func (m Model) chatAllLines(width int) []string {
 	if len(m.wsMessages) == 0 {
 		return []string{"No messages yet. Press c to write the first one."}
@@ -622,6 +634,15 @@ func (m Model) multiComposite() []rootLine {
 				if i < len(lines) {
 					if win.kind == winList {
 						rowRole = lineRole(lines[i]) // status hue per row (spec §2)
+					} else if win.kind == winDetail {
+						// Right pane: title/meta/comment heads must not
+						// all share bodyRole fg. Status hue for the
+						// title, dim for "author · date" heads, fg body.
+						if r := lineRole(lines[i]); r != "fg" {
+							rowRole = r
+						} else if isDetailHeadLine(lines[i]) {
+							rowRole = "dim"
+						}
 					}
 					drawStr(p.x+1, y, " "+padRight(truncateCells(stripANSI(lines[i]), innerW), innerW)+" ", rowRole)
 				} else {

@@ -839,11 +839,18 @@ func (m Model) detailHeaderLines(width int) []string {
 			}
 		}
 	}
+	// Blank line before the description, so title/meta never merge
+	// into it (right pane in split looked like one undifferentiated block).
+	if len(lines) > 1 {
+		lines = append(lines, "")
+	}
 	if iss.Description == "" {
 		lines = append(lines, "No description.")
 	} else {
 		lines = append(lines, wrapText(iss.Description, width)...)
 	}
+	// Blank line before the feed: description vs first comment/activity.
+	lines = append(lines, "")
 	return lines
 }
 
@@ -879,6 +886,9 @@ func (m Model) feedBlocks(width int, loomPlain bool) []feedBlock {
 		if len(lines) == 0 {
 			return
 		}
+		// Trailing blank separator: without it comment/activity blocks
+		// ran together in the right pane ("treść się zlewa").
+		lines = append(lines, "")
 		blocks = append(blocks, feedBlock{start: start, lines: lines})
 		start += len(lines)
 	}

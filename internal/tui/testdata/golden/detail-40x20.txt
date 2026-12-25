@@ -3,12 +3,12 @@ Detail│My issues│Inbox│Chat│Agents
 ╭──────────────────────────────────────╮
 │ PRIV-1 First issue                   │
 │ Long description here.               │
+│                                      │
 │ > u-1 · 2026-12-23                   │
 │ first comment                        │
+│                                      │
 │ u-2 · 2026-12-23                     │
 │ second comment                       │
-│                                      │
-│                                      │
 │                                      │
 │                                      │
 │                                      │

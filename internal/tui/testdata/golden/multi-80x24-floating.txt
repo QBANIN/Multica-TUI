@@ -5,14 +5,14 @@ Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects�
 │ │ ╦═ ▸ PRIV-1 Detal════════════════════════════════ ▁ ⛶ ✕ ╦░               │ │
 │ │ │ PRIV-1 First issue                                    │░               │ │
 │ │ │ [in_progress] · high · user-1 · 2026-12-23            │░               │ │
+│ │ │                                                       │░               │ │
 │ │ │ Long description here.                                │░               │ │
+│ │ │                                                       │░               │ │
 │ │ │ > u-1 · 2026-12-23                                    │░               │ │
 │ │ │ first comment                                         │░               │ │
+│ │ │                                                       │░               │ │
 │ │ │ u-2 · 2026-12-23                                      │░               │ │
 │ │ │ second comment                                        │░               │ │
-│ │ │                                                       │░               │ │
-│ │ │                                                       │░               │ │
-│ │ │                                                       │░               │ │
 │ │ │                                                       │░               │ │
 │ │ │                                                       │░               │ │
 │ │ │                                                       │░               │ │

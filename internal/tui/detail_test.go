@@ -277,3 +277,28 @@ func TestDetailLoading(t *testing.T) {
 		t.Errorf("loading detail view wrong:\n%s", m.renderString())
 	}
 }
+
+func TestDetailFeedSeparatedFromHeaderAndEachOther(t *testing.T) {
+	m := detailModel(t, sampleDetail(), nil)
+	lines := m.detailBodyLines(60, 40)
+	joined := strings.Join(lines, "\n")
+	// Blank line between description and first comment head, and
+	// between comment blocks (right pane must not run together).
+	if !strings.Contains(joined, "Long description here.\n\n> u-1") && !strings.Contains(joined, "Long description here.\n\n u-1") && !strings.Contains(joined, "Long description here.\n\n") {
+		t.Errorf("no blank line after description:\n%s", joined)
+	}
+	if !strings.Contains(joined, "first comment\n\nu-2") && !strings.Contains(joined, "first comment\n\n> u-2") {
+		t.Errorf("no blank line between comment blocks:\n%s", joined)
+	}
+	blocks := m.feedBlocks(60, false)
+	for i, b := range blocks {
+		if len(b.lines) == 0 || b.lines[len(b.lines)-1] != "" {
+			t.Errorf("block %d lacks trailing separator: %q", i, b.lines)
+		}
+	}
+	for _, want := range []string{"u-1 · 2026-12-23", "first comment"} {
+		if !isDetailHeadLine("u-1 · 2026-12-23") || isDetailHeadLine("first comment") {
+			t.Errorf("isDetailHeadLine wrong for %q", want)
+		}
+	}
+}

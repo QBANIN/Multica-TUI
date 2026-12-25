@@ -3,14 +3,14 @@ multicatui — Issue PRIV-1 · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ [in_progress] PRIV-1  First issue                                                       Status: in_progress          │
 │ [in_progress] · high                        user-1 · 2026-12-23                         Priority: high               │
-│ Long description here.                                                                  Assignee: user-1             │
-│ > u-1 · 2026-12-23                                                                      Updated: 2026-12-23          │
-│ first comment                                                                           Attachments: 0               │
-│ u-2 · 2026-12-23                                                                        Activity: 1                  │
+│                                                                                         Assignee: user-1             │
+│ Long description here.                                                                  Updated: 2026-12-23          │
+│                                                                                         Attachments: 0               │
+│ > u-1 · 2026-12-23                                                                      Activity: 1                  │
+│ first comment                                                                                                        │
+│                                                                                                                      │
+│ u-2 · 2026-12-23                                                                                                     │
 │ second comment                                                                                                       │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
