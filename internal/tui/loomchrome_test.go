@@ -164,6 +164,8 @@ func TestLoomChromeGolden(t *testing.T) {
 		{"120x35", 120, 35}, {"80x24", 80, 24}, {"40x20", 40, 20}, {"80x24-dumb", 80, 24},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("NO_COLOR", "")
+			t.Setenv("TERM", "xterm-256color")
 			if strings.HasSuffix(tc.name, "-dumb") {
 				t.Setenv("TERM", "dumb")
 			}
@@ -205,6 +207,8 @@ func TestLoomHelpGolden(t *testing.T) {
 		{"120x35", 120, 35}, {"80x24", 80, 24}, {"40x20", 40, 20},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("NO_COLOR", "")
+			t.Setenv("TERM", "xterm-256color")
 			m := loadedModel(t, sampleIssues(), nil)
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
 			m2, _ := send(t, m, "?")

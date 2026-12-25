@@ -48,10 +48,45 @@ type windowRegistry struct {
 	lastOverlay overlayKind
 	formStarts  []int // first inner-line index of each form field
 	formEnds    []int // exclusive end inner-line index of each form field
+	// tabs are the tabbar segments computed by layout, so mouse
+	// hit-testing uses the registry, not a second tabRects pass.
+	tabs       []tabRect
+	tabsScreen ScreenID // screen the cached tabs were computed for
 }
 
 func newWindowRegistry() *windowRegistry {
 	return &windowRegistry{rects: map[WindowID]loom.Rect{}}
+}
+
+// computeTabRects is the one tabbar geometry: segments exactly as
+// rendered (Short below 120, "│" separators, padding at >=120), so
+// the registry's tabs and the loom tabbar row always agree.
+func computeTabRects(m Model) []tabRect {
+	if m.width <= 40 { // tabbar geometry exists above 40 even for config (hidden)
+		return nil
+	}
+	var rects []tabRect
+	x := 0
+	for i, s := range m.visibleTabs() {
+		seg := m.tabLabelAt(s, m.width)
+		if m.width >= 120 {
+			seg = " " + seg + " "
+		}
+		if i > 0 {
+			seg = "│" + seg
+		}
+		rects = append(rects, tabRect{id: s.ID, x0: x, x1: x + len([]rune(seg))})
+		x += len([]rune(seg))
+	}
+	return rects
+}
+
+// TabRects returns the tabbar segments from the last layout.
+func (r *windowRegistry) TabRects() []tabRect {
+	if r == nil {
+		return nil
+	}
+	return append([]tabRect(nil), r.tabs...)
 }
 
 func windowBand(width int) string {
@@ -70,6 +105,8 @@ func windowBand(width int) string {
 // body rect is the loom surface rect, so row rects derive from it.
 func (r *windowRegistry) layout(m Model, width, height int) {
 	r.rects = map[WindowID]loom.Rect{}
+	r.tabs = computeTabRects(m)
+	r.tabsScreen = m.currentScreen
 	r.formStarts, r.formEnds = nil, nil
 	r.band, r.width, r.height = windowBand(width), width, height
 	if width <= 0 || height <= 0 {
@@ -102,6 +139,8 @@ func (r *windowRegistry) layout(m Model, width, height int) {
 // area below header/tabbar/banner; rail is read-only.
 func (r *windowRegistry) layoutDetail(m Model, width, height int) {
 	r.rects = map[WindowID]loom.Rect{}
+	r.tabs = computeTabRects(m)
+	r.tabsScreen = m.currentScreen
 	r.formStarts, r.formEnds = nil, nil
 	r.band, r.width, r.height = windowBand(width), width, height
 	if width <= 0 || height <= 0 {
@@ -140,6 +179,8 @@ func (r *windowRegistry) layoutDetail(m Model, width, height int) {
 // top border, inset 2 columns); FieldRect derives from them.
 func (r *windowRegistry) layoutForm(m Model, width, height int, starts, ends []int) {
 	r.rects = map[WindowID]loom.Rect{}
+	r.tabs = computeTabRects(m)
+	r.tabsScreen = m.currentScreen
 	r.band, r.width, r.height = windowBand(width), width, height
 	r.formStarts, r.formEnds = append([]int(nil), starts...), append([]int(nil), ends...)
 	if width <= 0 || height <= 0 {

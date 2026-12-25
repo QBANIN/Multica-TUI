@@ -1,20 +1,20 @@
 multicatui — Issues · host: https://api…
-Help
-
-Keys:
-  ↑/↓ / up k              move one row
-  g / home / G / End      first / last
-row
-  PgUp / pgup ctrl+u / PgDn     page by
-viewport
-  Enter                          open
-issue detail
-  f                              filter
-by status/assignee/priority
-  n                              create
-new plan (issue)
-  r                              refresh
-issue list
-  1-9                            jump to
-numbered screen below
+╭──────────────────────────────────────╮
+│ Help                                 │
+│                                      │
+│ Keys:                                │
+│   ↑/↓ / up k              move one   │
+│ row                                  │
+│   g / home / G / End      first /    │
+│ last row                             │
+│   PgUp / pgup ctrl+u / PgDn     page │
+│ by viewport                          │
+│   Enter                              │
+│ open issue detail                    │
+│   f                                  │
+│ filter by status/assignee/priority   │
+│   n                                  │
+│ create new plan (issue)              │
+│   r                              re… │
+╰──────────────────────────────────────╯
 Esc / ? / q close
