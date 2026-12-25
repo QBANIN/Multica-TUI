@@ -65,8 +65,8 @@ func TestIconsModes(t *testing.T) {
 	if typeIcon("agent") != "◈" || typeIcon("autopilot") != "↻" {
 		t.Errorf("type icons: %q %q", typeIcon("agent"), typeIcon("autopilot"))
 	}
-	if winButtonIcon("close") != "✕" || winButtonIcon("max") != "⛶" {
-		t.Errorf("window buttons: %q %q", winButtonIcon("close"), winButtonIcon("max"))
+	if winButtonIcon("close") != "×" || winButtonIcon("max") != "□" || winButtonIcon("min") != "▁" || winButtonIcon("restore") != "▦" {
+		t.Errorf("window buttons: %q %q %q %q", winButtonIcon("min"), winButtonIcon("max"), winButtonIcon("restore"), winButtonIcon("close"))
 	}
 	t.Setenv("MULTICATUI_ICONS", "text")
 	if statusIcon("in_progress") != "[ip]" || statusLabel("in_progress", 43) != "[ip]" {
@@ -93,7 +93,7 @@ func TestFloatingButtonsAndMouse(t *testing.T) {
 	m := multiModel(t, 80, 24)
 	m, _ = mwSendKey(t, m, "enter")
 	v := m.renderString()
-	for _, b := range []string{"▁", "⛶", "✕"} {
+	for _, b := range []string{"▁", "□", "×"} {
 		if !strings.Contains(v, b) {
 			t.Errorf("floating title missing button %q\n%s", b, v)
 		}
@@ -252,7 +252,7 @@ func TestReviewFixes(t *testing.T) {
 	}
 	// buttons separated by spaces, shadow not over border
 	v := m.renderString()
-	if strings.Contains(v, "▁─") || strings.Contains(v, "⛶─") {
+	if strings.Contains(v, "▁─") || strings.Contains(v, "□─") {
 		t.Errorf("buttons glued to fill:\n%s", v)
 	}
 	if strings.Contains(v, "─░░░░") || strings.Contains(v, "╰─░░") {

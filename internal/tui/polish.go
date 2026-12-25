@@ -219,13 +219,13 @@ func winButtonIcon(action string) string {
 	}
 	switch action {
 	case "min":
-		return "▁" // low line: shrink to taskbar
+		return "▁" // low line: shrink to taskbar (block element, in every mono font)
 	case "max":
-		return "⛶" // corner brackets: fill the screen
+		return "□" // white square: fill the screen (U+25A1, not emoji ⛶ U+26F6 -> tofu)
 	case "restore":
-		return "◫" // overlapping windows: back to previous size
+		return "▦" // gridded square: back to previous size (not rare ◫ U+25EB)
 	case "close":
-		return "✕"
+		return "×" // multiplication sign U+00D7 (Latin-1, guaranteed; ✕ U+2715 often tofu)
 	}
 	return ""
 }
