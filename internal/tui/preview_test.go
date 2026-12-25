@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -122,8 +122,8 @@ func TestFeedAttachmentRow(t *testing.T) {
 	d.Issue.Attachments = []api.Attachment{att}
 	m := detailModel(t, d, nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
-	if !strings.Contains(m.View(), "shot.png") {
-		t.Fatalf("feed missing attachment row:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "shot.png") {
+		t.Fatalf("feed missing attachment row:\n%s", m.renderString())
 	}
 	// Cursor starts on last feed item (comment); move up past it.
 	m, _ = send(t, m, "up")
@@ -153,13 +153,13 @@ func sendKey(m Model, s string) (Model, tea.Cmd) {
 	var msg tea.Msg
 	switch s {
 	case "left":
-		msg = tea.KeyMsg{Type: tea.KeyLeft}
+		msg = keyMsg{s: "left"}
 	case "right":
-		msg = tea.KeyMsg{Type: tea.KeyRight}
+		msg = keyMsg{s: "right"}
 	case "esc":
-		msg = tea.KeyMsg{Type: tea.KeyEsc}
+		msg = keyMsg{s: "esc"}
 	default:
-		msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+		msg = keyMsg{s: s, text: s}
 	}
 	m2, cmd := m.Update(msg)
 	return m2.(Model), cmd

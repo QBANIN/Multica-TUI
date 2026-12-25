@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -37,8 +37,8 @@ func TestEditSavesWithOneUpdate(t *testing.T) {
 	m = apply(m, detailLoadedMsg{detail: sampleDetail()})
 	m, cmd := send(t, m, "e")
 	m = apply(m, cmd()) // assignees
-	if m.detailMode != detailEdit || !strings.Contains(m.View(), "Edit issue") {
-		t.Fatalf("e should open edit, mode=%v:\n%s", m.detailMode, m.View())
+	if m.detailMode != detailEdit || !strings.Contains(m.renderString(), "Edit issue") {
+		t.Fatalf("e should open edit, mode=%v:\n%s", m.detailMode, m.renderString())
 	}
 	m, _ = send(t, m, "down") // status -> in_review
 	m, _ = send(t, m, "esc")  // cancel: no update
@@ -56,15 +56,15 @@ func TestEditSavesWithOneUpdate(t *testing.T) {
 	if gotID != "1" || gotStatus != "in_review" || gotPriority != "high" || gotAssignee == nil || *gotAssignee != "user-1" {
 		t.Errorf("update = %s %s %s %v, want 1 in_review high user-1", gotID, gotStatus, gotPriority, gotAssignee)
 	}
-	if m.detailMode != detailBrowse || !strings.Contains(m.View(), "Saved: status in_review") {
-		t.Errorf("after save mode=%v:\n%s", m.detailMode, m.View())
+	if m.detailMode != detailBrowse || !strings.Contains(m.renderString(), "Saved: status in_review") {
+		t.Errorf("after save mode=%v:\n%s", m.detailMode, m.renderString())
 	}
 }
 
 func TestBannerStaleData(t *testing.T) {
 	m := writeModel(t, nil, nil)
 	m = apply(m, issuesLoadedMsg{err: errors.New("dial tcp: connection refused")})
-	v := m.View()
+	v := m.renderString()
 	if !strings.Contains(v, "PRIV-1") || !strings.Contains(v, "Offline — showing last-known data (updated 2026-12-23)") || !strings.Contains(v, "status: offline") {
 		t.Errorf("stale banner wrong:\n%s", v)
 	}

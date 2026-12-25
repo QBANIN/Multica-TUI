@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -23,6 +23,18 @@ type AgentRunsFunc func(ctx context.Context, agentID string) ([]api.Run, error)
 type SquadsFunc func(ctx context.Context) ([]api.Squad, error)
 type SquadMembersFunc func(ctx context.Context, squadID string) ([]api.SquadMember, error)
 type RunsFunc func(ctx context.Context) ([]api.Run, error)
+type ProjectsFunc func(ctx context.Context) ([]api.Project, error)
+type RuntimesFunc func(ctx context.Context) ([]api.Runtime, error)
+type AutopilotsFunc func(ctx context.Context) ([]api.Autopilot, error)
+type CreateAgentFunc func(ctx context.Context, name, runtimeID string) (api.Agent, error)
+type UpdateAgentFunc func(ctx context.Context, id, name string) (api.Agent, error)
+type DeleteAgentFunc func(ctx context.Context, id string) error
+type CreateSquadFunc func(ctx context.Context, name, leaderID string) (api.Squad, error)
+type UpdateSquadFunc func(ctx context.Context, id, name string) (api.Squad, error)
+type DeleteSquadFunc func(ctx context.Context, id string) error
+type CreateAutopilotFunc func(ctx context.Context, title, assigneeID string) (api.Autopilot, error)
+type UpdateAutopilotFunc func(ctx context.Context, id, title string) (api.Autopilot, error)
+type DeleteAutopilotFunc func(ctx context.Context, id string) error
 type RunMessagesFunc func(ctx context.Context, runID string) ([]api.RunMessage, error)
 type ChatSessionsFunc func(ctx context.Context) ([]api.ChatSession, error)
 type ChatMessagesFunc func(ctx context.Context, sessionID string) ([]api.ChatMessage, error)
@@ -39,15 +51,21 @@ const (
 	wsChatComposer
 	wsChatConfirm
 	wsChatDiscard
+	wsCreate
+	wsEdit
+	wsDeleteConfirm
 )
 
 type wsLoadedMsg struct {
-	screen   ScreenID
-	agents   []api.Agent
-	squads   []api.Squad
-	runs     []api.Run
-	sessions []api.ChatSession
-	err      error
+	screen     ScreenID
+	agents     []api.Agent
+	squads     []api.Squad
+	runs       []api.Run
+	sessions   []api.ChatSession
+	projects   []api.Project
+	runtimes   []api.Runtime
+	autopilots []api.Autopilot
+	err        error
 }
 
 type wsDetailLoadedMsg struct {
@@ -68,7 +86,7 @@ type wsChatSentMsg struct{ err error }
 
 func isWorkspaceScreen(id ScreenID) bool {
 	switch id {
-	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat:
+	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenRuntimes, ScreenAutopilots:
 		return true
 	}
 	return false
@@ -84,15 +102,25 @@ func wsScreenName(id ScreenID) string {
 		return "runs"
 	case ScreenChat:
 		return "chat"
+	case ScreenProjects:
+		return "projects"
+	case ScreenRuntimes:
+		return "runtimes"
+	case ScreenAutopilots:
+		return "autopilots"
 	}
 	return string(id)
 }
 
 // NewModelWithWorkspace is NewModelWithWrite plus the M6 fetch funcs.
-func NewModelWithWorkspace(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, update UpdateIssueFunc, assignees AssigneesFunc, agents AgentsFunc, agentRuns AgentRunsFunc, squads SquadsFunc, members SquadMembersFunc, runs RunsFunc, runMsgs RunMessagesFunc, sessions ChatSessionsFunc, messages ChatMessagesFunc, send SendChatFunc, host string) Model {
+func NewModelWithWorkspace(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, update UpdateIssueFunc, assignees AssigneesFunc, agents AgentsFunc, agentRuns AgentRunsFunc, squads SquadsFunc, members SquadMembersFunc, runs RunsFunc, runMsgs RunMessagesFunc, sessions ChatSessionsFunc, messages ChatMessagesFunc, send SendChatFunc, projects ProjectsFunc, runtimes RuntimesFunc, autopilots AutopilotsFunc, createAgent CreateAgentFunc, updateAgent UpdateAgentFunc, deleteAgent DeleteAgentFunc, createSquad CreateSquadFunc, updateSquad UpdateSquadFunc, deleteSquad DeleteSquadFunc, createAuto CreateAutopilotFunc, updateAuto UpdateAutopilotFunc, deleteAuto DeleteAutopilotFunc, host string) Model {
 	st, dumb := defaultStyles()
 	m := newModelWithWrite(fetch, detail, post, create, update, assignees, host, st, dumb)
 	m.wsAgentsFn, m.wsAgentRunsFn, m.wsSquadsFn, m.wsMembersFn, m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = agents, agentRuns, squads, members, runs, runMsgs, sessions, messages, send
+	m.wsProjectsFn, m.wsRuntimesFn, m.wsAutopilotsFn = projects, runtimes, autopilots
+	m.wsCreateAgentFn, m.wsUpdateAgentFn, m.wsDeleteAgentFn = createAgent, updateAgent, deleteAgent
+	m.wsCreateSquadFn, m.wsUpdateSquadFn, m.wsDeleteSquadFn = createSquad, updateSquad, deleteSquad
+	m.wsCreateAutoFn, m.wsUpdateAutoFn, m.wsDeleteAutoFn = createAuto, updateAuto, deleteAuto
 	return m
 }
 
@@ -119,6 +147,12 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 			msg.runs, msg.err = callRuns(runs)
 		case ScreenChat:
 			msg.sessions, msg.err = callSessions(sessions)
+		case ScreenProjects:
+			msg.projects, msg.err = callProjects(m.wsProjectsFn)
+		case ScreenRuntimes:
+			msg.runtimes, msg.err = callRuntimes(m.wsRuntimesFn)
+		case ScreenAutopilots:
+			msg.autopilots, msg.err = callAutopilots(m.wsAutopilotsFn)
 		}
 		return msg
 	}
@@ -139,6 +173,24 @@ func callSquads(f SquadsFunc) ([]api.Squad, error) {
 func callRuns(f RunsFunc) ([]api.Run, error) {
 	if f == nil {
 		return nil, fmt.Errorf("no runs function")
+	}
+	return f(context.Background())
+}
+func callProjects(f ProjectsFunc) ([]api.Project, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no projects function")
+	}
+	return f(context.Background())
+}
+func callRuntimes(f RuntimesFunc) ([]api.Runtime, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no runtimes function")
+	}
+	return f(context.Background())
+}
+func callAutopilots(f AutopilotsFunc) ([]api.Autopilot, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no autopilots function")
 	}
 	return f(context.Background())
 }
@@ -177,6 +229,12 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		m.wsRuns = msg.runs
 	case ScreenChat:
 		m.wsSessions = msg.sessions
+	case ScreenProjects:
+		m.wsProjects = msg.projects
+	case ScreenRuntimes:
+		m.wsRuntimes = msg.runtimes
+	case ScreenAutopilots:
+		m.wsAutopilots = msg.autopilots
 	}
 	m.wsErr = nil
 	if first {
@@ -427,6 +485,36 @@ func (m Model) wsFilteredSessions() []api.ChatSession {
 	return out
 }
 
+func (m Model) wsFilteredProjects() []api.Project {
+	var out []api.Project
+	for _, pr := range m.wsProjects {
+		if m.wsSearch != "" && !strings.Contains(strings.ToLower(pr.Title), strings.ToLower(m.wsSearch)) {
+			continue
+		}
+		out = append(out, pr)
+	}
+	return out
+}
+func (m Model) wsFilteredRuntimes() []api.Runtime {
+	var out []api.Runtime
+	for _, rt := range m.wsRuntimes {
+		if m.wsSearch != "" && !strings.Contains(strings.ToLower(rt.DisplayName()), strings.ToLower(m.wsSearch)) {
+			continue
+		}
+		out = append(out, rt)
+	}
+	return out
+}
+func (m Model) wsFilteredAutopilots() []api.Autopilot {
+	var out []api.Autopilot
+	for _, ap := range m.wsAutopilots {
+		if m.wsSearch != "" && !strings.Contains(strings.ToLower(ap.Title), strings.ToLower(m.wsSearch)) {
+			continue
+		}
+		out = append(out, ap)
+	}
+	return out
+}
 func (m Model) wsListCount() int {
 	switch m.currentScreen {
 	case ScreenAgents:
@@ -435,6 +523,12 @@ func (m Model) wsListCount() int {
 		return len(m.wsFilteredSquads())
 	case ScreenRuns:
 		return len(m.wsFilteredRuns())
+	case ScreenProjects:
+		return len(m.wsFilteredProjects())
+	case ScreenRuntimes:
+		return len(m.wsFilteredRuntimes())
+	case ScreenAutopilots:
+		return len(m.wsFilteredAutopilots())
 	case ScreenChat:
 		return len(m.wsFilteredSessions())
 	}
@@ -639,7 +733,7 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 
 // ---- key handling ----
 
-func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleWorkspaceKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.wsSending {
 		return m, nil
@@ -659,9 +753,12 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m.wsBack()
 		default:
 			var cmd tea.Cmd
-			m.wsComposer, cmd = m.wsComposer.Update(msg)
+			m.wsComposer, cmd = m.wsComposer.Update(toTeaKey(msg))
 			return m, cmd
 		}
+	}
+	if m2, cmd, ok := m.handleWSWriteKey(msg); ok {
+		return m2, cmd
 	}
 	if m.wsMode == wsChatConfirm {
 		switch key {
@@ -760,6 +857,12 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.wsSendErr = nil
 		m.wsComposer.Focus()
 		m.wsMode = wsChatComposer
+	case m.wsMode == wsList && wsWritable(m.currentScreen) && key == "n":
+		return m.wsStartCreate()
+	case m.wsMode == wsList && wsWritable(m.currentScreen) && key == "e":
+		return m.wsStartEdit()
+	case m.wsMode == wsList && wsWritable(m.currentScreen) && key == "d":
+		return m.wsStartDelete()
 	case matches(Keys.Enter, key):
 		return m.wsEnter()
 	case matches(Keys.Up, key):
@@ -876,6 +979,12 @@ func wsLoadingText(id ScreenID) string {
 		return "Loading runs…"
 	case ScreenChat:
 		return "Loading chat…"
+	case ScreenProjects:
+		return "Loading projects…"
+	case ScreenRuntimes:
+		return "Loading runtimes…"
+	case ScreenAutopilots:
+		return "Loading autopilots…"
 	}
 	return "Loading…"
 }
@@ -890,6 +999,12 @@ func wsEmptyText(id ScreenID) string {
 		return "No runs yet."
 	case ScreenChat:
 		return "No chats yet."
+	case ScreenProjects:
+		return "No projects yet."
+	case ScreenRuntimes:
+		return "No runtimes yet."
+	case ScreenAutopilots:
+		return "No autopilots yet."
 	}
 	return "Nothing here yet."
 }
@@ -961,6 +1076,27 @@ func (m Model) wsListLines(width, height int) []string {
 		}
 		if len(rows) == 0 {
 			return []string{"No runs match.", "Press c to clear."}
+		}
+	case ScreenProjects:
+		for _, pr := range m.wsFilteredProjects() {
+			rows = append(rows, m.wsProjectRow(pr, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No projects match.", "Press c to clear."}
+		}
+	case ScreenRuntimes:
+		for _, rt := range m.wsFilteredRuntimes() {
+			rows = append(rows, m.wsRuntimeRow(rt, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No runtimes match.", "Press c to clear."}
+		}
+	case ScreenAutopilots:
+		for _, ap := range m.wsFilteredAutopilots() {
+			rows = append(rows, m.wsAutopilotRow(ap, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No autopilots match.", "Press c to clear."}
 		}
 	case ScreenChat:
 		if len(m.wsSessions) == 0 {

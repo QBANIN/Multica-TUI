@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
 	"tuios.dev/tml"
 )
@@ -40,6 +39,7 @@ type loomChromeSurface struct {
 	key   string
 	depth loom.Depth
 	mono  bool // NO_COLOR/TERM=dumb: Unicode, no colour
+	gen   int64
 }
 
 func newLoomChromeSurface() *loomChromeSurface {
@@ -66,7 +66,7 @@ func (h *loomChromeHolder) get() *loomChromeSurface {
 	return h.ls
 }
 
-func (h *loomChromeHolder) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (h *loomChromeHolder) flushMouse(msg mouseMsg, bodyTop int) {
 	if h == nil {
 		return
 	}
@@ -93,9 +93,9 @@ func (ls *loomChromeSurface) sync(st loomChromeState, width, height int) (*loom.
 		}
 		ls.key = string(raw)
 	}
-	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
-		ls.surf.SetPalette(loomPaletteFor(depth, mono))
-		ls.depth, ls.mono = depth, mono
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono || currentLoomThemeGen() != ls.gen {
+		ls.surf.SetPalette(loomPalette())
+		ls.depth, ls.mono, ls.gen = depth, mono, currentLoomThemeGen()
 	}
 	buf := ls.surf.Render(width, height)
 	if buf == nil || buf.Height() != height {
@@ -149,7 +149,7 @@ func mustJSON(v any) []byte {
 	return b
 }
 
-func (ls *loomChromeSurface) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (ls *loomChromeSurface) flushMouse(msg mouseMsg, bodyTop int) {
 	if ls == nil || ls.surf == nil {
 		return
 	}
@@ -217,6 +217,7 @@ type loomHelpSurface struct {
 	last  []string
 	depth loom.Depth
 	mono  bool // NO_COLOR/TERM=dumb: Unicode, no colour
+	gen   int64
 }
 
 func newLoomHelpSurface() *loomHelpSurface {
@@ -243,7 +244,7 @@ func (h *loomHelpHolder) get() *loomHelpSurface {
 	return h.ls
 }
 
-func (h *loomHelpHolder) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (h *loomHelpHolder) flushMouse(msg mouseMsg, bodyTop int) {
 	if h == nil {
 		return
 	}
@@ -263,14 +264,14 @@ func (ls *loomHelpSurface) sync(lines []string, width, height int) (string, bool
 		}
 		ls.last = append([]string(nil), lines...)
 	}
-	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono {
-		ls.surf.SetPalette(loomPaletteFor(depth, mono))
-		ls.depth, ls.mono = depth, mono
+	if depth, mono := depthFor(os.LookupEnv), monoFor(os.LookupEnv); depth != ls.depth || mono != ls.mono || currentLoomThemeGen() != ls.gen {
+		ls.surf.SetPalette(loomPalette())
+		ls.depth, ls.mono, ls.gen = depth, mono, currentLoomThemeGen()
 	}
 	return ls.surf.Render(width, height).Render(), true
 }
 
-func (ls *loomHelpSurface) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (ls *loomHelpSurface) flushMouse(msg mouseMsg, bodyTop int) {
 	if ls == nil || ls.surf == nil {
 		return
 	}
