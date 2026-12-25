@@ -96,12 +96,17 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)
 	}, client.ListSquads, client.ListSquadMembers
 	m.wsProjectsFn, m.wsRuntimesFn, m.wsAutopilotsFn = client.ListProjects, client.ListRuntimes, client.ListAutopilots
+	m.wsGetProjectFn, m.wsCreateProjectFn, m.wsUpdateProjectFn, m.wsDeleteProjectFn = client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject
+	m.wsUpdateRuntimeFn, m.wsDeleteRuntimeFn = client.UpdateRuntime, client.DeleteRuntime
 	m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage
 	m.wsCreateAgentFn, m.wsUpdateAgentFn, m.wsDeleteAgentFn = client.CreateAgent, client.UpdateAgent, client.DeleteAgent
 	m.wsCreateSquadFn, m.wsUpdateSquadFn, m.wsDeleteSquadFn = client.CreateSquad, client.UpdateSquad, client.DeleteSquad
 	m.wsCreateAutoFn, m.wsUpdateAutoFn, m.wsDeleteAutoFn = client.CreateAutopilot, client.UpdateAutopilot, client.DeleteAutopilot
 	m.wsMyIssuesFn = func(ctx context.Context) ([]api.Issue, error) { return client.ListMyIssues(ctx, api.DefaultIssueLimit) }
 	m.wsInboxFn = client.ListInbox
+	m.wsWorkspaceMembersFn, m.wsSkillsFn = client.ListMembers, client.ListSkills
+	m.wsUsageFn = func(ctx context.Context) ([]api.UsageDaily, error) { return client.GetUsageDaily(ctx, 30) }
+	m.wsBillingFn = client.GetBillingBalance
 	m.rtClient = api.NewRealtime(cfg.ServerURL, cfg.Token)
 	m.host = cfg.ServerURL
 	m.view, m.currentScreen = viewList, InitialScreen()

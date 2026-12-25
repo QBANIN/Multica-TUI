@@ -1,6 +1,10 @@
 package tui
 
-import "github.com/QBANIN/multicatui/internal/api"
+import (
+	"fmt"
+
+	"github.com/QBANIN/multicatui/internal/api"
+)
 
 func (m Model) wsProjectRow(pr api.Project, width int) string {
 	line := pr.Title
@@ -131,5 +135,84 @@ func autopilotLoomRow(ap api.Autopilot, width int) loomRow {
 	if ap.ExecutionMode != "" {
 		cells = append(cells, loomCell{text: ap.ExecutionMode, role: "mute"})
 	}
+	return loomRow{cells: cells}
+}
+
+func wsMemberRow(mb api.Member, width int) string {
+	name := mb.Name
+	if name == "" {
+		name = mb.Email
+	}
+	if name == "" {
+		name = mb.UserID
+	}
+	line := name
+	if mb.Role != "" {
+		line += " · [" + mb.Role + "]"
+	}
+	if mb.Email != "" && mb.Email != name {
+		line += " · " + mb.Email
+	}
+	return truncateRunes(line, width-2)
+}
+
+func wsSkillRow(sk api.Skill, width int) string {
+	line := sk.Name
+	if sk.Description != "" {
+		line += " · " + sk.Description
+	}
+	return truncateRunes(line, width-2)
+}
+
+func wsUsageRow(u api.UsageDaily, width int) string {
+	line := u.Date
+	if u.Provider != "" {
+		line += " · " + u.Provider
+	}
+	if u.Model != "" {
+		line += " · " + u.Model
+	}
+	line += fmt.Sprintf(" · %d tokens · $%.4f", u.TotalTokens(), u.CostUSD())
+	return truncateRunes(line, width-2)
+}
+
+func memberLoomRow(mb api.Member, width int) loomRow {
+	name := mb.Name
+	if name == "" {
+		name = mb.Email
+	}
+	if name == "" {
+		name = mb.UserID
+	}
+	cells := []loomCell{{text: name, role: "fg", fill: true}}
+	if width < 68 {
+		return loomRow{cells: append(cells, loomCell{text: mb.Role, role: "dim", badge: true})}
+	}
+	if mb.Email != "" && mb.Email != name {
+		cells = append(cells, loomCell{text: mb.Email, role: "dim"})
+	}
+	if mb.Role != "" {
+		cells = append(cells, loomCell{text: mb.Role, role: "mute", badge: true})
+	}
+	return loomRow{cells: cells}
+}
+
+func skillLoomRow(sk api.Skill, width int) loomRow {
+	cells := []loomCell{{text: sk.Name, role: "fg", fill: true}}
+	if sk.Description != "" && width >= 68 {
+		cells = append(cells, loomCell{text: sk.Description, role: "dim"})
+	}
+	return loomRow{cells: cells}
+}
+
+func usageLoomRow(u api.UsageDaily, width int) loomRow {
+	cells := []loomCell{{text: u.Date, role: "fg"}}
+	if u.Provider != "" {
+		cells = append(cells, loomCell{text: u.Provider, role: "dim"})
+	}
+	if u.Model != "" && width >= 68 {
+		cells = append(cells, loomCell{text: u.Model, role: "dim"})
+	}
+	cells = append(cells, loomCell{text: fmt.Sprintf("%d tokens · $%.4f", u.TotalTokens(), u.CostUSD()), role: "mute", badge: true})
 	return loomRow{cells: cells}
 }

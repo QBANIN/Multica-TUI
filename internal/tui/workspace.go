@@ -28,6 +28,10 @@ type RuntimesFunc func(ctx context.Context) ([]api.Runtime, error)
 type AutopilotsFunc func(ctx context.Context) ([]api.Autopilot, error)
 type MyIssuesFunc func(ctx context.Context) ([]api.Issue, error)
 type InboxFunc func(ctx context.Context) ([]api.InboxItem, error)
+type MembersFunc func(ctx context.Context) ([]api.Member, error)
+type SkillsFunc func(ctx context.Context) ([]api.Skill, error)
+type UsageFunc func(ctx context.Context) ([]api.UsageDaily, error)
+type BillingFunc func(ctx context.Context) (api.BillingBalance, error)
 type CreateAgentFunc func(ctx context.Context, name, runtimeID string) (api.Agent, error)
 type UpdateAgentFunc func(ctx context.Context, id, name string) (api.Agent, error)
 type DeleteAgentFunc func(ctx context.Context, id string) error
@@ -41,6 +45,12 @@ type RunMessagesFunc func(ctx context.Context, runID string) ([]api.RunMessage, 
 type ChatSessionsFunc func(ctx context.Context) ([]api.ChatSession, error)
 type ChatMessagesFunc func(ctx context.Context, sessionID string) ([]api.ChatMessage, error)
 type SendChatFunc func(ctx context.Context, sessionID, body string) error
+type GetProjectFunc func(ctx context.Context, id string) (api.Project, error)
+type CreateProjectFunc func(ctx context.Context, title string) (api.Project, error)
+type UpdateProjectFunc func(ctx context.Context, id, title string) (api.Project, error)
+type DeleteProjectFunc func(ctx context.Context, id string) error
+type UpdateRuntimeFunc func(ctx context.Context, id, customName string) (api.Runtime, error)
+type DeleteRuntimeFunc func(ctx context.Context, id string) error
 
 type wsMode int
 
@@ -49,6 +59,8 @@ const (
 	wsAgentDetail
 	wsSquadDetail
 	wsRunDetail
+	wsProjectDetail
+	wsRuntimeDetail
 	wsChatHistory
 	wsChatComposer
 	wsChatConfirm
@@ -69,6 +81,10 @@ type wsLoadedMsg struct {
 	autopilots []api.Autopilot
 	myIssues   []api.Issue
 	inbox      []api.InboxItem
+	members    []api.Member
+	skills     []api.Skill
+	usage      []api.UsageDaily
+	billing    api.BillingBalance
 	err        error
 }
 
@@ -81,6 +97,7 @@ type wsDetailLoadedMsg struct {
 	members  []api.SquadMember
 	runs     []api.Run
 	run      api.Run
+	project  api.Project
 	msgs     []api.RunMessage
 	messages []api.ChatMessage
 	err      error
@@ -90,7 +107,7 @@ type wsChatSentMsg struct{ err error }
 
 func isWorkspaceScreen(id ScreenID) bool {
 	switch id {
-	case ScreenMyIssues, ScreenInbox, ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenRuntimes, ScreenAutopilots:
+	case ScreenMyIssues, ScreenInbox, ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenRuntimes, ScreenAutopilots, ScreenMembers, ScreenSkills, ScreenUsage, ScreenBilling:
 		return true
 	}
 	return false
@@ -116,6 +133,14 @@ func wsScreenName(id ScreenID) string {
 		return "runtimes"
 	case ScreenAutopilots:
 		return "autopilots"
+	case ScreenMembers:
+		return "members"
+	case ScreenSkills:
+		return "skills"
+	case ScreenUsage:
+		return "usage"
+	case ScreenBilling:
+		return "billing"
 	}
 	return string(id)
 }
@@ -166,6 +191,14 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 			msg.myIssues, msg.err = callMyIssues(m.wsMyIssuesFn)
 		case ScreenInbox:
 			msg.inbox, msg.err = callInbox(m.wsInboxFn)
+		case ScreenMembers:
+			msg.members, msg.err = callMembers(m.wsWorkspaceMembersFn)
+		case ScreenSkills:
+			msg.skills, msg.err = callSkills(m.wsSkillsFn)
+		case ScreenUsage:
+			msg.usage, msg.err = callUsage(m.wsUsageFn)
+		case ScreenBilling:
+			msg.billing, msg.err = callBilling(m.wsBillingFn)
 		}
 		return msg
 	}
@@ -219,6 +252,30 @@ func callInbox(f InboxFunc) ([]api.InboxItem, error) {
 	}
 	return f(context.Background())
 }
+func callBilling(f BillingFunc) (api.BillingBalance, error) {
+	if f == nil {
+		return api.BillingBalance{}, fmt.Errorf("no billing function")
+	}
+	return f(context.Background())
+}
+func callMembers(f MembersFunc) ([]api.Member, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no members function")
+	}
+	return f(context.Background())
+}
+func callSkills(f SkillsFunc) ([]api.Skill, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no skills function")
+	}
+	return f(context.Background())
+}
+func callUsage(f UsageFunc) ([]api.UsageDaily, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no usage function")
+	}
+	return f(context.Background())
+}
 func callSessions(f ChatSessionsFunc) ([]api.ChatSession, error) {
 	if f == nil {
 		return nil, fmt.Errorf("no chat sessions function")
@@ -264,6 +321,14 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		m.wsMyIssues = msg.myIssues
 	case ScreenInbox:
 		m.wsInbox = msg.inbox
+	case ScreenMembers:
+		m.wsWorkspaceMembers = msg.members
+	case ScreenSkills:
+		m.wsSkills = msg.skills
+	case ScreenUsage:
+		m.wsUsage = msg.usage
+	case ScreenBilling:
+		m.wsBilling = msg.billing
 	}
 	m.wsErr = nil
 	if first {
@@ -416,6 +481,8 @@ func (m Model) applyWSDetail(msg wsDetailLoadedMsg) (Model, tea.Cmd) {
 		}
 	case "run":
 		m.wsRun, m.wsRunMsgs = msg.run, msg.msgs
+	case "project":
+		m.wsProjectDetail = msg.project
 	case "chat":
 		if msg.messages == nil {
 			msg.messages = []api.ChatMessage{}
@@ -576,6 +643,39 @@ func (m Model) wsFilteredInbox() []api.InboxItem {
 	return out
 }
 
+func (m Model) wsFilteredMembers() []api.Member {
+	var out []api.Member
+	for _, mb := range m.wsWorkspaceMembers {
+		if m.wsSearch != "" && !strings.Contains(strings.ToLower(mb.Name), strings.ToLower(m.wsSearch)) && !strings.Contains(strings.ToLower(mb.Email), strings.ToLower(m.wsSearch)) && !strings.Contains(strings.ToLower(mb.Role), strings.ToLower(m.wsSearch)) {
+			continue
+		}
+		out = append(out, mb)
+	}
+	return out
+}
+
+func (m Model) wsFilteredSkills() []api.Skill {
+	var out []api.Skill
+	for _, sk := range m.wsSkills {
+		if m.wsSearch != "" && !strings.Contains(strings.ToLower(sk.Name), strings.ToLower(m.wsSearch)) && !strings.Contains(strings.ToLower(sk.Description), strings.ToLower(m.wsSearch)) {
+			continue
+		}
+		out = append(out, sk)
+	}
+	return out
+}
+
+func (m Model) wsFilteredUsage() []api.UsageDaily {
+	var out []api.UsageDaily
+	for _, u := range m.wsUsage {
+		if m.wsSearch != "" && !strings.Contains(strings.ToLower(u.Provider), strings.ToLower(m.wsSearch)) && !strings.Contains(strings.ToLower(u.Model), strings.ToLower(m.wsSearch)) && !strings.Contains(strings.ToLower(u.Date), strings.ToLower(m.wsSearch)) {
+			continue
+		}
+		out = append(out, u)
+	}
+	return out
+}
+
 func (m Model) wsListCount() int {
 	switch m.currentScreen {
 	case ScreenAgents:
@@ -596,6 +696,12 @@ func (m Model) wsListCount() int {
 		return len(m.wsFilteredMyIssues())
 	case ScreenInbox:
 		return len(m.wsFilteredInbox())
+	case ScreenMembers:
+		return len(m.wsFilteredMembers())
+	case ScreenSkills:
+		return len(m.wsFilteredSkills())
+	case ScreenUsage:
+		return len(m.wsFilteredUsage())
 	}
 	return 0
 }
@@ -1007,6 +1113,14 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 				m.wsWasAtBottom = true
 				return m.wsOpenChat(f[m.wsCursor].ID)
 			}
+		case ScreenProjects:
+			if f := m.wsFilteredProjects(); len(f) > 0 && m.wsCursor < len(f) {
+				return m.wsOpenProject(f[m.wsCursor].ID)
+			}
+		case ScreenRuntimes:
+			if f := m.wsFilteredRuntimes(); len(f) > 0 && m.wsCursor < len(f) {
+				return m.wsOpenRuntime(f[m.wsCursor])
+			}
 		}
 	case wsAgentDetail:
 		if m.wsCursor < len(m.wsAgentRuns) {
@@ -1029,6 +1143,65 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 		}
 	}
 	return m, nil
+}
+
+func (m Model) wsOpenProject(id string) (Model, tea.Cmd) {
+	m.wsMode, m.wsDetailID, m.wsDetailLoading = wsProjectDetail, id, true
+	get := m.wsGetProjectFn
+	return m, func() tea.Msg {
+		var msg wsDetailLoadedMsg
+		msg.kind, msg.id = "project", id
+		if get == nil {
+			msg.err = fmt.Errorf("no get project function")
+			return msg
+		}
+		// Reuse msg.agent slot is wrong type; fetch into project field below.
+		p, err := get(context.Background(), id)
+		msg.project, msg.err = p, err
+		return msg
+	}
+}
+
+func (m Model) wsOpenRuntime(rt api.Runtime) (Model, tea.Cmd) {
+	m.wsMode, m.wsDetailID, m.wsRuntimeDetail = wsRuntimeDetail, rt.ID, rt
+	m.wsDetailLoading = false
+	return m, nil
+}
+
+func (m Model) wsProjectDetailLines(width, height int) []string {
+	p := m.wsProjectDetail
+	lines := []string{truncateRunes(p.Title, width)}
+	for _, kv := range []struct{ k, v string }{
+		{"status", p.Status}, {"priority", p.Priority},
+		{"issues", fmt.Sprintf("%d (%d done)", p.IssueCount, p.DoneCount)},
+		{"resources", fmt.Sprint(p.ResourceCount)},
+		{"created", formatUpdated(p.CreatedAt)}, {"updated", formatUpdated(p.UpdatedAt)},
+	} {
+		if kv.v != "" && kv.v != "0" && kv.v != "0 (0 done)" {
+			lines = append(lines, truncateRunes(kv.k+": "+kv.v, width))
+		}
+	}
+	if p.Description != nil && *p.Description != "" {
+		lines = append(lines, truncateRunes(*p.Description, width))
+	}
+	lines = append(lines, "e edit title · d delete · Esc back")
+	return lines
+}
+
+func (m Model) wsRuntimeDetailLines(width, height int) []string {
+	r := m.wsRuntimeDetail
+	lines := []string{truncateRunes(r.DisplayName(), width)}
+	for _, kv := range []struct{ k, v string }{
+		{"provider", r.Provider}, {"status", r.Status},
+		{"mode", r.RuntimeMode}, {"device", r.DeviceInfo},
+		{"created", formatUpdated(r.CreatedAt)}, {"updated", formatUpdated(r.UpdatedAt)},
+	} {
+		if kv.v != "" {
+			lines = append(lines, truncateRunes(kv.k+": "+kv.v, width))
+		}
+	}
+	lines = append(lines, "e rename (custom name) · d delete · Esc back")
+	return lines
 }
 
 func (m Model) wsSession() *api.ChatSession {
@@ -1062,6 +1235,14 @@ func wsLoadingText(id ScreenID) string {
 		return "Loading my issues…"
 	case ScreenInbox:
 		return "Loading inbox…"
+	case ScreenMembers:
+		return "Loading members…"
+	case ScreenSkills:
+		return "Loading skills…"
+	case ScreenUsage:
+		return "Loading usage…"
+	case ScreenBilling:
+		return "Loading billing…"
 	}
 	return "Loading…"
 }
@@ -1086,6 +1267,14 @@ func wsEmptyText(id ScreenID) string {
 		return "No issues assigned to you."
 	case ScreenInbox:
 		return "Inbox is empty."
+	case ScreenMembers:
+		return "No members yet."
+	case ScreenSkills:
+		return "No skills yet."
+	case ScreenUsage:
+		return "No usage yet."
+	case ScreenBilling:
+		return "No billing data."
 	}
 	return "Nothing here yet."
 }
@@ -1116,6 +1305,10 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsSquadDetailLines(width, height)
 	case wsRunDetail:
 		return m.wsRunDetailLines(width, height)
+	case wsProjectDetail:
+		return m.wsProjectDetailLines(width, height)
+	case wsRuntimeDetail:
+		return m.wsRuntimeDetailLines(width, height)
 	case wsChatHistory, wsChatComposer, wsChatConfirm, wsChatDiscard:
 		return m.wsChatLinesView(width, height)
 	}
@@ -1202,6 +1395,29 @@ func (m Model) wsListLines(width, height int) []string {
 		}
 		if len(rows) == 0 {
 			return []string{"No chats match.", "Press c to clear."}
+		}
+	case ScreenMembers:
+		for _, mb := range m.wsFilteredMembers() {
+			rows = append(rows, wsMemberRow(mb, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No members match.", "Press c to clear."}
+		}
+	case ScreenSkills:
+		for _, sk := range m.wsFilteredSkills() {
+			rows = append(rows, wsSkillRow(sk, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No skills match.", "Press c to clear."}
+		}
+	case ScreenBilling:
+		return []string{fmt.Sprintf("Balance: $%.2f %s", m.wsBilling.BalanceUSD, m.wsBilling.Currency), "Read-only — top up in the web client."}
+	case ScreenUsage:
+		for _, u := range m.wsFilteredUsage() {
+			rows = append(rows, wsUsageRow(u, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No usage matches.", "Press c to clear."}
 		}
 	}
 	if height <= 0 {

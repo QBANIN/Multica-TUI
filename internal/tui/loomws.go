@@ -57,6 +57,18 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, s := range m.wsFilteredSessions() {
 			rows = append(rows, sessionLoomRow(s, width))
 		}
+	case ScreenMembers:
+		for _, mb := range m.wsFilteredMembers() {
+			rows = append(rows, memberLoomRow(mb, width))
+		}
+	case ScreenSkills:
+		for _, sk := range m.wsFilteredSkills() {
+			rows = append(rows, skillLoomRow(sk, width))
+		}
+	case ScreenUsage:
+		for _, u := range m.wsFilteredUsage() {
+			rows = append(rows, usageLoomRow(u, width))
+		}
 	default:
 		return joinLines(m.workspaceBodyLines(width, height))
 	}
