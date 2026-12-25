@@ -12,7 +12,7 @@ import (
 
 func TestLoomChromePersistentSurface(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 24})
 	if m.root == nil || m.root.ls == nil || m.root.ls.surf == nil {
 		t.Fatal("loomChrome not initialized")
 	}
@@ -25,7 +25,7 @@ func TestLoomChromePersistentSurface(t *testing.T) {
 		t.Errorf("no-change View patched: version %d -> %d", ver, m.root.ls.surf.Version())
 	}
 	// Tab switch changes chrome state -> exactly one Patch.
-	m2, _ := send(t, m, "2")
+	m2, _ := send(t, m, "3")
 	_ = m2.View()
 	if m2.root.ls.surf.Version() != ver+1 {
 		t.Errorf("tab switch: version %d -> %d, want +1 Patch", ver, m2.root.ls.surf.Version())
@@ -34,7 +34,7 @@ func TestLoomChromePersistentSurface(t *testing.T) {
 
 func TestLoomChromeTabRectsAlign(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 24})
 	_ = m.View()
 	// Rendered tabbar (plain) must segment exactly at tabRects bounds.
 	lines := strings.Split(ansiRe.ReplaceAllString(m.View(), ""), "\n")

@@ -1,35 +1,35 @@
-multicatui — Chat · host: https://api.multica.ai · status: loading
- My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots │ New plan │ Config
+multicatui — Inbox · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ > CHAT · 2                                                                                                           │
-│ ▌  Run chat                                                                                               2026-12-23 │
-│   Plain chat                                                                                              2026-12-23 │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
+│   Home│ Not yet available: Inbox.                                                                                    │
+│   Issues│ This screen arrives in PRIV-113 (M6).                                                                      │
+│   Detail│ Press 1-9 or Tab to switch screens · b to go back.                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter open · / search · r refresh · ? help · q
+1-9/Tab switch · b/B back/fwd · ? help · q quit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

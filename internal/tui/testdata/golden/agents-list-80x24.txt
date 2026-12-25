@@ -1,24 +1,24 @@
 multicatui — Agents · host: https://api.multica.ai · status: loading
-Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots│New plan│Config
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ > AGENTS · 2                                                                 │
-│ ▌  A Alpha  [online] online                                                  │
-│   A Beta  [offline] offline                                                  │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│  W│ > AGENTS · 2                                                             │
+│  I│ ▌  A Alpha  ● [online]  1 active runs                                    │
+│  D│   A Beta  ○ [offline]                                                    │
+│  M│                                                                          │
+│  I│                                                                          │
+│  C│                                                                          │
+│ ▸A│                                                                          │
+│  S│                                                                          │
+│  R│                                                                          │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q

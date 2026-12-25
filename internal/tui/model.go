@@ -78,6 +78,8 @@ const (
 	overlayHelp
 	overlayFilter
 	overlaySearch
+	overlayConfirm   // destructive y/n (PRIV-200 §2)
+	overlayWorkspace // Ctrl+W workspace switcher (PRIV-200 §5.9)
 )
 
 type issuesLoadedMsg struct {
@@ -249,6 +251,9 @@ type Model struct {
 	wsNotice        string
 	wsAtBottom      bool
 	wsWasAtBottom   bool
+	homeCursor      int
+	deleteIssue     DeleteIssueFunc
+	wsCursor2       int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -444,6 +449,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyWSDetail(msg)
 	case wsChatSentMsg:
 		return m.applyWSSent(msg)
+	case runsTickMsg:
+		if m.currentScreen != ScreenRuns || m.wsMode != wsList {
+			return m, nil
+		}
+		m2, cmd := m.wsRefresh()
+		return m2, tea.Batch(cmd, tea.Tick(5*time.Second, func(time.Time) tea.Msg { return runsTickMsg{} }))
+	case deletedMsg:
+		return m.applyDeleted(msg)
 	case notifyDoneMsg:
 		if msg.err != nil {
 			m.notice = "Notification failed: " + msg.err.Error()
@@ -662,8 +675,15 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
+	case key == "ctrl+w":
+		m.wsCursor2 = 0
+		m.pushOverlay(overlayWorkspace)
 	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
 		return m.switchByNumber(int(key[0] - '0'))
+	case key == "d" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		if len(m.filtered()) > 0 {
+			m.pushOverlay(overlayConfirm)
+		}
 	case matches(Keys.Filter, key):
 		if m.currentScreen == ScreenIssues {
 			m.draftFilters = m.filters.clone()
@@ -693,6 +713,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m.openPlan()
 		}
 	case matches(Keys.Enter, key):
+		if m.currentScreen == ScreenHome {
+			return m.gotoScreen(ScreenIssues)
+		}
 		if filtered := m.filtered(); len(filtered) > 0 {
 			m2, cmd := m.openDetail(filtered[m.cursor])
 			m2.backStack = append(m2.backStack, ScreenIssues)
@@ -750,9 +773,18 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		return m.openConfig()
 	case ScreenPlan:
 		return m.openPlan()
+	case ScreenHome:
+		m.currentScreen, m.view = id, viewList
+		return m.homeEnter()
 	case ScreenIssues:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
+		return m, nil
+	case ScreenRuntimes:
+		m.currentScreen, m.view = id, viewList
+		if m.wsAgentsFn != nil {
+			return m, m.wsListCmd(ScreenAgents)
+		}
 		return m, nil
 	default:
 		m.currentScreen, m.view = id, viewList
@@ -859,6 +891,34 @@ func (m *Model) popOverlay() {
 }
 
 func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
+	switch m.overlay {
+	case overlayConfirm:
+		switch key {
+		case "y":
+			if f := m.filtered(); len(f) > 0 && m.cursor < len(f) && m.deleteIssue != nil {
+				id := f[m.cursor].ID
+				fn := m.deleteIssue
+				m.overlay = overlayNone
+				return m, func() tea.Msg { return deletedMsg{id: id, err: fn(context.Background(), id)} }
+			}
+			m.overlay = overlayNone
+			if m.deleteIssue == nil {
+				m.notice = "No delete function"
+			}
+		case "n", "esc", "enter":
+			m.overlay = overlayNone
+		}
+		return m, nil
+	case overlayWorkspace:
+		switch key {
+		case "esc":
+			m.overlay = overlayNone
+		case "enter":
+			m.overlay = overlayNone
+			m.notice = "Workspace: " + m.host
+		}
+		return m, nil
+	}
 	if isWorkspaceScreen(m.currentScreen) {
 		switch m.overlay {
 		case overlayFilter:
@@ -1403,8 +1463,14 @@ func (m Model) viewBody() string {
 			footer = cursorIcon() + " " + footer
 		}
 	}
+	// PRIV-200: left rail replaces the tab bar at >=80 cols.
+	rw := 0
+	if m.view == viewList && m.currentScreen != ScreenIssueDetail && m.overlay != overlayHelp {
+		rw = railWidth(width)
+	}
+	showTabs := m.showTabBar() && rw == 0
 	chrome := 2 // header + footer
-	if m.showTabBar() {
+	if showTabs {
 		chrome++
 	}
 	if height <= chrome {
@@ -1412,7 +1478,7 @@ func (m Model) viewBody() string {
 	}
 	banner := m.bannerLine(width)
 	var out string
-	if m.showTabBar() {
+	if showTabs {
 		if !ok {
 			tabbar = m.renderTabBar(width)
 		}
@@ -1431,7 +1497,11 @@ func (m Model) viewBody() string {
 		lines, _ := m.previewBodyLines(width, bodyHeight)
 		return out + joinLines(lines) + "\n" + m.st.footer.Render(truncateRunes(m.previewFooter(width), width)) + m.previewClear
 	}
-	body := m.renderBody(width, bodyHeight)
+	bodyW := width
+	if rw > 0 {
+		bodyW = width - rw - 1
+	}
+	body := m.renderBody(bodyW, bodyHeight)
 	if body != "" && (m.view == viewDetail && m.detailMode == detailBrowse && m.winFocus == WinFeed) {
 		if i := strings.IndexByte(body, '\n'); i >= 0 {
 			body = cursorIcon() + " " + body[:i] + body[i:]
@@ -1470,6 +1540,18 @@ func (m Model) viewBody() string {
 			return out + footer
 		}
 		return out + footer
+	}
+	if rw > 0 {
+		rail := railLines(m, width)
+		blines := strings.Split(body, "\n")
+		for i := range blines {
+			r := " " + strings.Repeat(" ", rw-1) + "│"
+			if i < len(rail) {
+				r = rail[i]
+			}
+			blines[i] = r + " " + blines[i]
+		}
+		body = strings.Join(blines, "\n")
 	}
 	return out + body + "\n" + footer + m.previewClear
 }
@@ -1572,6 +1654,14 @@ func (m Model) renderFooter(width int) string {
 		line = m.detailFooter(width)
 	} else {
 		switch {
+		case m.overlay == overlayConfirm:
+			line = "[y] tak · [n] nie · Enter does not confirm"
+		case m.overlay == overlayWorkspace:
+			line = "Enter select · Esc close · Ctrl+W workspaces"
+		case m.currentScreen == ScreenHome:
+			line = "1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit"
+		case isSimpleScreen(m.currentScreen):
+			line = "1–9 rail · r refresh · ? help · q quit"
 		case width < 40 && m.overlay == overlayNone:
 			line = "? help · q quit"
 		case m.overlay == overlayHelp:
@@ -1638,6 +1728,14 @@ func (m Model) renderBody(width, height int) string {
 		}
 	case m.overlay == overlaySearch:
 		lines = append([]string{truncateRunes("/ "+m.search+cursorIcon(), width)}, m.listBodyLines(width, height-1)...)
+	case m.overlay == overlayConfirm:
+		lines = m.confirmLines(width)
+	case m.overlay == overlayWorkspace:
+		lines = m.workspaceLines(width)
+	case m.currentScreen == ScreenHome:
+		lines = m.homeBodyLines(width, height)
+	case isSimpleScreen(m.currentScreen):
+		lines = m.simpleBodyLines(width, height)
 	case m.currentScreen != ScreenIssues:
 		lines = m.placeholderBodyLines()
 	default:

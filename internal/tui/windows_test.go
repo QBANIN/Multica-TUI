@@ -67,7 +67,7 @@ func TestWindowRectHitTest(t *testing.T) {
 }
 
 func TestWindowFocusCycle(t *testing.T) {
-	m := windowedModel(t, 80, 24)
+	m := windowedModel(t, 40, 24)
 	if m.winFocus != WinBody {
 		t.Fatalf("default focus %q, want body", m.winFocus)
 	}
@@ -83,7 +83,7 @@ func TestWindowFocusCycle(t *testing.T) {
 		t.Fatalf("tabbar Tab: screen=%q focus=%q, want issue-detail/body", m.currentScreen, m.winFocus)
 	}
 	// Back on Issues via number key, Shift+Tab from body -> footer.
-	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("1")})
+	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("2")})
 	m = apply(m, tea.KeyMsg{Type: tea.KeyShiftTab})
 	if m.winFocus != WinFooter {
 		t.Fatalf("Shift+Tab focus %q, want footer", m.winFocus)

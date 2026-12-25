@@ -1,24 +1,24 @@
-multicatui — Chat · host: https://api.multica.ai · status: loading
-Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots│New plan│Config
+multicatui — Inbox · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ > CHAT · 2                                                                   │
-│ ▌  Run chat                                                                  │
-│   Plain chat                                                                 │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│  W│ Not yet available: Inbox.                                                │
+│  I│ This screen arrives in PRIV-113 (M6).                                    │
+│  D│ Press 1-9 or Tab to switch screens · b to go back.                       │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter open · / search · r refresh · ? help · q
+1-9/Tab switch · b/B back/fwd · ? help · q quit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

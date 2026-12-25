@@ -90,7 +90,15 @@ func agentLoomRow(m Model, a api.Agent, width int) loomRow {
 	if a.Description != "" {
 		cells = append(cells, loomCell{text: a.Description, role: "dim"})
 	}
-	cells = append(cells, loomCell{text: statusLabel(a.StatusText(), width), role: wsStatusRole(a.StatusText()), badge: true})
+	st := a.StatusText()
+	glyph := "○"
+	if st == "online" {
+		glyph = "●"
+	}
+	cells = append(cells, loomCell{text: glyph + " [" + st + "]", role: wsStatusRole(st), badge: true})
+	if n := m.wsActiveRunsForAgent(a.ID); n > 0 {
+		cells = append(cells, loomCell{text: fmt.Sprintf("%d active runs", n), role: "dim"})
+	}
 	if width >= 116 { // wide: + last activity
 		if act := m.wsLastActivity(a.ID); act != "" {
 			cells = append(cells, loomCell{text: act, role: "mute"})

@@ -19,6 +19,7 @@ func multiModel(t *testing.T, width, height int) Model {
 		func(context.Context, string) (Detail, error) { return sampleDetail(), nil }, nil, "", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: width, Height: height})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	m, _ = send(t, m, "2")
 	return m
 }
 
@@ -37,7 +38,7 @@ func TestEnterOpensFloatingDetailAndKeepsList(t *testing.T) {
 	if m.multi.wins[0].cursor != 1 {
 		t.Fatalf("list cursor lost: %+v", m.multi.wins[0])
 	}
-	v := m.View()
+	v := ansiRe.ReplaceAllString(m.View(), "")
 	if !strings.Contains(v, "╭─ Issues") || !strings.Contains(v, "PRIV-2 Detal") {
 		t.Fatalf("floating view missing frames:\n%s", v)
 	}

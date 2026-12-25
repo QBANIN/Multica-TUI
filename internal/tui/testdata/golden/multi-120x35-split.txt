@@ -1,5 +1,4 @@
 multicatui — Issues · status: online
- Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ╭─ Issues───────────────────────────────────────────────╮│╦═ ▸ PRIV-1 Detal═════════════════════════════════ ▁ □ ✕ ╦ │
 │ │ > [todo] PRIV-1 First issue                           │││ PRIV-1 First issue                                     │ │
@@ -32,4 +31,5 @@ multicatui — Issues · status: online
 │ │                                                       │││                                                        │ │
 │ ╰───────────────────────────────────────────────────────╯│╰────────────────────────────────────────────────────────╯ │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q · PRIV-1 Detal · w next · \ split · x close · z max…
+↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q · PRIV-1 Detal · w next · \ split · x close · z max
+· m min · Ctrl+←/→ resize · ▁ □ ✕ title bar

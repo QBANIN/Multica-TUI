@@ -1,9 +1,9 @@
-multicatui — Runs · host: https://api.m…
+multicatui — Squads · host: https://api…
 Squads│Runs│Projects│Runtimes│Autopilots
 ╭──────────────────────────────────────╮
-│ > RUNS · 2                           │
-│ ▌  > r1  [ip]                        │
-│   > r2  [failed]                     │
+│ > SQUADS · 1                         │
+│ ▌  S Squad One  *                    │
+│                                      │
 │                                      │
 │                                      │
 │                                      │
@@ -17,4 +17,4 @@ Squads│Runs│Projects│Runtimes│Autopilots
 │                                      │
 │                                      │
 ╰──────────────────────────────────────╯
-↑/↓ j/k move · Enter open · f filter · …
+↑/↓ j/k move · Enter open · / search · …

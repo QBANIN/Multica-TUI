@@ -1,20 +1,20 @@
-multicatui — Chat · host: https://api.m…
+multicatui — Inbox · host: https://api.…
 Inbox│Chat│Agents│Squads│Runs│Projects
 ╭──────────────────────────────────────╮
-│ > CHAT · 2                           │
-│ ▌  Run chat                          │
-│   Plain chat                         │
-│                                      │
-│                                      │
-│                                      │
-│                                      │
-│                                      │
-│                                      │
-│                                      │
-│                                      │
-│                                      │
-│                                      │
-│                                      │
-│                                      │
+│ Not yet available: Inbox.            │
+│ This screen arrives in PRIV-113 (M6… │
+│ Press 1-9 or Tab to switch screens … │
 ╰──────────────────────────────────────╯
-↑/↓ j/k move · Enter open · / search · …
+1-9/Tab switch · b/B back/fwd · ? help …
+
+
+
+
+
+
+
+
+
+
+
+

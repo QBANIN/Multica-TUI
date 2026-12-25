@@ -143,7 +143,7 @@ func TestFilterAndSearchSurviveSwitchAndRefresh(t *testing.T) {
 	if m.search != "be" || !m.filters.Status["todo"] {
 		t.Fatalf("setup: search=%q filters=%v", m.search, m.filters)
 	}
-	m, _ = send(t, m, "3") // leave Issues
+	m, _ = send(t, m, "4") // leave Issues
 	m, _ = send(t, m, "b") // back
 	if m.search != "be" || !m.filters.Status["todo"] {
 		t.Fatalf("switch lost state: search=%q filters=%v", m.search, m.filters)

@@ -17,7 +17,7 @@ func detailViewAt(t *testing.T, width, height int) (string, Model) {
 
 func chatModelAt(t *testing.T, width, height int) Model {
 	t.Helper()
-	m := wsGo(t, wsModel(t, width), "5")
+	m := wsGo(t, wsModel(t, width), "6")
 	m = wsGo(t, m, "enter")
 	if m.wsMode != wsChatHistory {
 		t.Fatalf("chat mode=%v, want wsChatHistory", m.wsMode)
@@ -149,7 +149,7 @@ func TestLoomChatPersistentSurface(t *testing.T) {
 }
 
 func TestLoomWSDetailPersistentSurface(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "6")
+	m := wsGo(t, wsModel(t, 120), "7")
 	m = wsGo(t, m, "enter")
 	if m.wsMode != wsAgentDetail {
 		t.Fatalf("mode=%v, want wsAgentDetail", m.wsMode)

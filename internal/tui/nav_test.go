@@ -11,7 +11,7 @@ import (
 
 func TestSwitchByNumberAndTab(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m, _ = send(t, m, "3") // My issues slot
+	m, _ = send(t, m, "4") // My issues slot
 	if m.currentScreen != ScreenMyIssues {
 		t.Fatalf("key 3 screen = %q", m.currentScreen)
 	}
@@ -32,19 +32,19 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 		t.Fatalf("Shift+Tab screen = %q", m.currentScreen)
 	}
 	m, _ = send(t, m, "9")
-	if m.currentScreen != ScreenProjects {
+	if m.currentScreen != ScreenRuns {
 		t.Fatalf("key 9 screen = %q", m.currentScreen)
 	}
 	for range 3 { // focus cycle, then tabbar Tab switches
 		m, _ = send(t, m, "tab")
 	}
-	if m.currentScreen != ScreenRuntimes {
+	if m.currentScreen != ScreenProjects {
 		t.Fatalf("Tab to 10th screen = %q", m.currentScreen)
 	}
 	for range 3 {
 		m, _ = send(t, m, "tab")
 	}
-	if m.currentScreen != ScreenAutopilots {
+	if m.currentScreen != ScreenRuntimes {
 		t.Fatalf("Tab to 11th screen = %q", m.currentScreen)
 	}
 }
@@ -52,7 +52,7 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 func TestSwitchToDetailOpensSelected(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m, _ = send(t, m, "j")
-	m, _ = send(t, m, "2")
+	m, _ = send(t, m, "3")
 	if m.view != viewDetail || m.detailID != "2" {
 		t.Fatalf("key 2: view=%v detailID=%q", m.view, m.detailID)
 	}
@@ -73,7 +73,7 @@ func TestBackForwardRestoresCursorScrollFilter(t *testing.T) {
 	if !m.filters.Status["in_progress"] || m.cursor != 0 {
 		t.Fatalf("setup filter=%v cursor=%d", m.filters.Status, m.cursor)
 	}
-	m, _ = send(t, m, "3")
+	m, _ = send(t, m, "4")
 	m, _ = send(t, m, "b")
 	if m.currentScreen != ScreenIssues || !m.filters.Status["in_progress"] {
 		t.Fatalf("back: screen=%q filter=%v", m.currentScreen, m.filters.Status)
@@ -95,7 +95,7 @@ func TestBackForwardRestoresScroll(t *testing.T) {
 	}
 	m := loadedModel(t, issues, nil)
 	m, _ = send(t, m, "pgdown") // cursor 21, offset 1
-	m, _ = send(t, m, "3")
+	m, _ = send(t, m, "4")
 	m, _ = send(t, m, "b")
 	if m.cursor != 21 || m.offset != 1 {
 		t.Fatalf("back restored cursor=%d offset=%d, want 21/1", m.cursor, m.offset)
@@ -145,7 +145,7 @@ func TestMouseNonActionableNoOp(t *testing.T) {
 			t.Fatalf("msg %+v changed state: cursor=%d screen=%q", msg, m.cursor, m.currentScreen)
 		}
 	}
-	m, _ = send(t, m, "3")
+	m, _ = send(t, m, "4")
 	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonWheelDown})
 	if m.cursor != 0 || m.currentScreen != ScreenMyIssues {
 		t.Fatalf("wheel on placeholder: cursor=%d screen=%q", m.cursor, m.currentScreen)
@@ -213,9 +213,9 @@ func TestSwitchByNumberBeyondRegistryAndForwardCleared(t *testing.T) {
 	if m.currentScreen != ScreenIssues || !strings.Contains(m.View(), "No screen 99") {
 		t.Fatalf("switchByNumber(99): screen=%q", m.currentScreen)
 	}
-	m, _ = send(t, m, "2")
-	m, _ = send(t, m, "b")
 	m, _ = send(t, m, "3")
+	m, _ = send(t, m, "b")
+	m, _ = send(t, m, "4")
 	m, _ = send(t, m, "B")
 	if m.currentScreen != ScreenMyIssues {
 		t.Fatalf("B after fresh switch moved to %q", m.currentScreen)

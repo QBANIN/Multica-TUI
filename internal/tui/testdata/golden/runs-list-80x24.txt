@@ -1,24 +1,24 @@
-multicatui — Runs · host: https://api.multica.ai · status: loading
-Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots│New plan│Config
+multicatui — Squads · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ > RUNS · 2                                                                   │
-│ ▌  > r1  a1                                                     [ip] running │
-│   > r2  a1                                            [failed] failed  1m30s │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│  W│ > SQUADS · 1                                                             │
+│  I│ ▌  S Squad One  desc  1 members                                          │
+│  D│                                                                          │
+│  M│                                                                          │
+│  I│                                                                          │
+│  C│                                                                          │
+│  A│                                                                          │
+│ ▸S│                                                                          │
+│  R│                                                                          │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
+│    │                                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q
+↑/↓ j/k move · Enter open · / search · r refresh · ? help · q
