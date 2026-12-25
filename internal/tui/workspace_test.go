@@ -92,7 +92,7 @@ func TestAgentsListAndDetail(t *testing.T) {
 		t.Fatalf("agents: screen=%q n=%d err=%v", m.currentScreen, len(m.wsAgents), m.wsErr)
 	}
 	v := m.View()
-	for _, want := range []string{"Alpha", "[online]", "[offline]", "Loading agents…"} {
+	for _, want := range []string{"Alpha", "○ online", "○ offline", "Loading agents…"} {
 		if want == "Loading agents…" {
 			continue
 		}
@@ -341,7 +341,7 @@ func TestWorkspaceNOColor(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "6")
 	m.dumb = true
 	v := m.View()
-	for _, want := range []string{"Alpha", "[online]"} {
+	for _, want := range []string{"Alpha", "○ online"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("NO_COLOR view missing %q:\n%s", want, v)
 		}
