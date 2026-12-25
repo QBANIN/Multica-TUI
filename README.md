@@ -88,6 +88,8 @@ until one is provided.
 | `--server-url` | `MULTICA_SERVER_URL` | Multica server API base URL (must be `http(s)://…`) |
 | `--token` | `MULTICA_TOKEN` | API token (`mul_…`) |
 | `--workspace` | `MULTICA_WORKSPACE_ID` | Workspace ID (optional) |
+| `--color` | — | Force colour, overriding `NO_COLOR`/`TERM=dumb` (frames stay Unicode) |
+| `--no-color` | — | Force mono (no colour), overriding `COLORTERM`/`TERM` |
 
 Other environment variables: `MULTICA_HTTP_TIMEOUT` (per-request timeout,
 e.g. `30s` or bare seconds; default `30s`); `NO_COLOR` or `TERM=dumb`

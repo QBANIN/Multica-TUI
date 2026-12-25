@@ -15,6 +15,9 @@ import (
 // opens the config screen first — no API client, no fetch — and only
 // builds the client after a saved config validates.
 func Run(flags config.Flags) error {
+	if flags.Color != nil {
+		setColorOverride(*flags.Color)
+	}
 	path := config.SavePath(flags)
 	cfg, origins, loadErr := config.ResolveWithOrigins(flags, os.Getenv, path)
 	if loadErr != nil {

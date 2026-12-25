@@ -40,7 +40,9 @@ type Flags struct {
 	ServerURL   string
 	Token       string
 	WorkspaceID string
-	// ConfigPath, when set, is the only config file consulted; otherwise
+	// Color, when non-nil, forces colour (true) or mono (false),
+	// overriding NO_COLOR/TERM=dumb. nil means follow the environment.
+	Color *bool
 	// LoadConfig discovers .multica/config.json. Resolve itself treats an
 	// empty path as "no file".
 	ConfigPath string
