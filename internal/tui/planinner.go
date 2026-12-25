@@ -106,7 +106,7 @@ func (m Model) handlePlanMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	}
 	if hit < 0 {
 		_, starts, ends := m.planInnerLines(m.width, max(1, m.height-3))
-		top := m.bodyTop() + 1 // first inner line is below the modal border
+		top := m.bodyTop() // first inner line is at the root modal interior top
 		for f := range starts {
 			if f >= 4 {
 				break

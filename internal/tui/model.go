@@ -1107,7 +1107,7 @@ func (m Model) bodyTop() int {
 	return top
 }
 
-// showTabBar: per M7.0 §2, 40 cols shows only the header title.
+// showTabBar: hidden below 40 cols; from 40 the tabbar shows (PRIV-168).
 func (m Model) showTabBar() bool { return m.view != viewConfig && m.width >= 40 }
 
 func (m Model) tabLabel(s screen) string { return m.tabLabelAt(s, m.width) }

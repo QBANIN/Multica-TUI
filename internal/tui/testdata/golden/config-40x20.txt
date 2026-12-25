@@ -1,20 +1,20 @@
 multicatui — Config
 ╭──────────────────────────────────────╮
-│ ╭──────────────────────────────────╮ │
-│ │ ┃ Server URL: ▸https://api.mult… │ │
-│ │ · Token: ••••••••                │ │
-│ │ · Workspace ID (optional): Opti… │ │
-│ │ · Sign in by email: Enter        │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ ╰──────────────────────────────────╯ │
+│ ┃ Server URL: ▸https://api.mult…     │
+│ · Token: ••••••••                    │
+│ · Workspace ID (optional): Opti…     │
+│ · Sign in by email: Enter            │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
 ╰──────────────────────────────────────╯
 Tab / Shift+Tab field · Enter next · Ct…

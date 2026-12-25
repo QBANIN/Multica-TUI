@@ -119,11 +119,11 @@ func TestMouseTabClickAndDoubleClick(t *testing.T) {
 	if m.currentScreen != ScreenIssues {
 		t.Fatalf("back screen = %q", m.currentScreen)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 6})
+	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 5})
 	if m.cursor != 1 || m.view != viewList {
 		t.Fatalf("single click cursor=%d view=%v", m.cursor, m.view)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 20, Y: 6})
+	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 20, Y: 5})
 	if m.view != viewDetail || m.detailID != "2" {
 		t.Fatalf("double-click (different X, same row) view=%v detailID=%q", m.view, m.detailID)
 	}

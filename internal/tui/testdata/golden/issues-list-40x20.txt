@@ -1,20 +1,20 @@
 multicatui — Issues · host: https://api…
 Issues│Detail│My issues│Inbox│Chat
 ╭──────────────────────────────────────╮
-│ ╭──────────────────────────────────╮ │
-│ │ ▸ ISSUES · 3                     │ │
-│ │ >  PRIV-1  First issue         … │ │
-│ │   PRIV-2  Second issue         … │ │
-│ │   PRIV-3  Third issue          ✓ │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ │                                  │ │
-│ ╰──────────────────────────────────╯ │
+│ ▸ ISSUES · 3                         │
+│ >  PRIV-1  First issue             … │
+│   PRIV-2  Second issue             … │
+│   PRIV-3  Third issue              ✓ │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
 ╰──────────────────────────────────────╯
 ↑/↓ j/k move · Enter · f filter · / sea…

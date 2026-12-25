@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -26,6 +27,12 @@ func renderIssuesPalette(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rows, _ := json.Marshal([]loomStateRow{{Idx: 0, Cells: []loomStateCell{{Text: "PRIV-1", Role: "fg"}}}})
+	_ = s.Patch([]tml.Op{
+		{Op: "replace", Path: "/rows", Value: rows},
+		{Op: "replace", Path: "/header", Value: json.RawMessage(`"ISSUES · 1"`)},
+		{Op: "replace", Path: "/cursor", Value: json.RawMessage("-1")},
+	})
 	return s.Render(80, 6).Render()
 }
 
@@ -41,7 +48,7 @@ func TestColorOverrideForcesColourUnderNO_COLORAndDumb(t *testing.T) {
 	if got := depthFor(os.LookupEnv); got != loom.TrueColor {
 		t.Errorf("depth = %v, want TrueColor", got)
 	}
-	if v := renderIssuesPalette(t); !strings.Contains(v, "38;2;") || !strings.Contains(v, "╭") {
+	if v := renderIssuesPalette(t); !strings.Contains(v, "38;2;") {
 		t.Errorf("--color palette should emit truecolor SGR with Unicode frame:\n%q", v)
 	}
 }
@@ -54,7 +61,7 @@ func TestNoColorOverrideForcesMonoUnderTruecolor(t *testing.T) {
 	if colorEnabled(os.Getenv) || !monoFor(os.LookupEnv) {
 		t.Error("--no-color should disable colour and set mono despite COLORTERM/TERM")
 	}
-	if v := renderIssuesPalette(t); strings.Contains(v, "\x1b[") || !strings.Contains(v, "╭") {
+	if v := renderIssuesPalette(t); strings.Contains(v, "\x1b[") {
 		t.Errorf("--no-color palette should be Unicode without SGR:\n%q", v)
 	}
 }

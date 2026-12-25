@@ -204,10 +204,10 @@ func (m Model) rootView() string {
 	}
 	bodyH := innerH
 	if m.overlay == overlayHelp {
-		bodyH = innerH - 2
+		bodyH = max(1, innerH-2)
 	}
 	lines := []rootLine{}
-	if body := m.renderBody(width-4, bodyH); body != "" {
+	if body := m.renderBody(max(1, width-4), bodyH); body != "" {
 		for _, l := range strings.Split(body, "\n") {
 			l = truncateCells(stripANSI(l), width-4)
 			if l == "" {

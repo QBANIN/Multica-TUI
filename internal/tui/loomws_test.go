@@ -51,11 +51,11 @@ func TestLoomWSMouse(t *testing.T) {
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 35})
 	_ = m.View()
-	m2 := apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop() + 3})
+	m2 := apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop() + 1})
 	if m2.wsCursor != 1 {
 		t.Fatalf("click row 1: wsCursor=%d, want 1", m2.wsCursor)
 	}
-	m3 := apply(m2, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop() + 3})
+	m3 := apply(m2, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: m.bodyTop() + 1})
 	if m3.wsMode != wsAgentDetail {
 		t.Fatalf("double click: wsMode=%v, want wsAgentDetail", m3.wsMode)
 	}
@@ -388,10 +388,10 @@ func TestLoomWSWindowFocusHitAndOverlay(t *testing.T) {
 	if m.windows == nil || m.windows.band != "medium" {
 		t.Fatalf("registry not laid out: %+v", m.windows)
 	}
-	if rect, ok := m.windows.RowRect(m.wsOffset, 1); !ok || rect.Min.Y != m.bodyTop()+3 {
-		t.Fatalf("row 1 rect %+v ok=%v, want y=%d", rect, ok, m.bodyTop()+3)
+	if rect, ok := m.windows.RowRectAt(m.wsOffset, 1, 1); !ok || rect.Min.Y != m.bodyTop()+1 {
+		t.Fatalf("row 1 rect %+v ok=%v, want y=%d", rect, ok, m.bodyTop()+1)
 	}
-	if got := m.windows.Hit(1, m.bodyTop()+3); got != WinBody {
+	if got := m.windows.Hit(1, m.bodyTop()+1); got != WinBody {
 		t.Errorf("hit row 1 = %q, want body", got)
 	}
 	m = apply(m, tea.KeyMsg{Type: tea.KeyTab})

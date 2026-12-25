@@ -201,17 +201,17 @@ func (m Model) loomWSHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	idx, ok := 0, false
 	if m.windows != nil {
 		for i := 0; i < m.wsListCount(); i++ {
-			if rect, hit := m.windows.RowRect(m.wsOffset, i); hit && inRect(rect, msg.X, msg.Y) {
+			if rect, hit := m.windows.RowRectAt(m.wsOffset, i, 1); hit && inRect(rect, msg.X, msg.Y) {
 				idx, ok = i, true
 				break
 			}
 		}
 	}
 	if !ok {
-		idx, ok = loomRowAt(m.wsOffset, msg.Y-m.bodyTop()-2, m.wsListCount())
+		idx, ok = loomRowAt(m.wsOffset, msg.Y-m.bodyTop(), m.wsListCount())
 	}
 	if ls := m.wsLoomSurf(); ls != nil && ls.surf != nil {
-		_, _ = ls.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - m.bodyTop() - 2, Button: lm.Button, Action: lm.Action})
+		_, _ = ls.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - m.bodyTop(), Button: lm.Button, Action: lm.Action})
 	}
 	if !ok {
 		return m, nil, false

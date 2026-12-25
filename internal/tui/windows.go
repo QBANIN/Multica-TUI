@@ -155,7 +155,7 @@ func (r *windowRegistry) layoutDetail(m Model, width, height int) {
 	if m.bannerLine(width) != "" {
 		y++
 	}
-	y++ // root <modal> top border: body surface starts below it
+	y++                     // root <modal> top border: body surface starts below it
 	bodyH := height - y - 1 // footer
 	if bodyH < 0 {
 		bodyH = 0
@@ -196,7 +196,7 @@ func (r *windowRegistry) layoutForm(m Model, width, height int, starts, ends []i
 	if m.bannerLine(width) != "" {
 		y++
 	}
-	y++ // root <modal> top border: body surface starts below it
+	y++                     // root <modal> top border: body surface starts below it
 	bodyH := height - y - 1 // footer
 	if bodyH < 0 {
 		bodyH = 0
@@ -217,7 +217,7 @@ func (r *windowRegistry) FieldRect(field int) (loom.Rect, bool) {
 	if !ok || field < 0 || field >= len(r.formStarts) || field >= len(r.formEnds) {
 		return loom.Rect{}, false
 	}
-	y := form.Min.Y + 1 + r.formStarts[field]
+	y := form.Min.Y + r.formStarts[field] // first inner line is at form top (root modal owns the frame)
 	if y >= form.Max.Y {
 		return loom.Rect{}, false
 	}
@@ -245,13 +245,13 @@ func (r *windowRegistry) Rect(id WindowID) (loom.Rect, bool) {
 }
 
 // RowRect returns the rect of filtered row idx inside the body
-// window (frame + header line are 2 rows below the body top).
+// window (header line is 1 row below the body top).
 func (r *windowRegistry) RowRect(offset, idx int) (loom.Rect, bool) {
 	body, ok := r.Rect(WinBody)
 	if !ok || idx < offset {
 		return loom.Rect{}, false
 	}
-	y := body.Min.Y + 3 + (idx - offset)
+	y := body.Min.Y + 2 + (idx - offset) // root modal border + header line
 	if y >= body.Max.Y {
 		return loom.Rect{}, false
 	}
@@ -263,6 +263,9 @@ func (r *windowRegistry) RowRect(offset, idx int) (loom.Rect, bool) {
 // list case (frame + header = 2 rows).
 func (r *windowRegistry) RowRectAt(offset, idx, headerLen int) (loom.Rect, bool) {
 	feed, ok := r.Rect(WinFeed)
+	if !ok {
+		feed, ok = r.Rect(WinBody) // workspace lists lay out WinBody only
+	}
 	if !ok || idx < offset {
 		return loom.Rect{}, false
 	}

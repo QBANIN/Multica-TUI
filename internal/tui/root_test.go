@@ -116,7 +116,8 @@ func TestRootPNGRealColours(t *testing.T) {
 	b := img.Bounds()
 	for y := b.Min.Y; y < b.Max.Y; y += 3 {
 		for x := b.Min.X; x < b.Max.X; x += 3 {
-			r, gg, bb, _ := img.At(x, y).RGBA(); colors[uint64(r)<<32|uint64(gg)<<16|uint64(bb)] = true
+			r, gg, bb, _ := img.At(x, y).RGBA()
+			colors[uint64(r)<<32|uint64(gg)<<16|uint64(bb)] = true
 		}
 	}
 	if len(colors) < 5 {

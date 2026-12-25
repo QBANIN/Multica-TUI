@@ -140,7 +140,7 @@ func (m Model) handleConfigMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	}
 	if hit < 0 {
 		_, starts, ends := m.configInnerLines(m.width, max(1, m.height-2))
-		top := m.bodyTop() + 1 // first inner line is below the modal border
+		top := m.bodyTop() // first inner line is at the root modal interior top
 		for f := range starts {
 			if msg.Y >= top+starts[f] && msg.Y < top+ends[f] {
 				hit = int(f)

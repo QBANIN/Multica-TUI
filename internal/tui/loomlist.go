@@ -155,10 +155,10 @@ func (m Model) loomHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 		}
 	}
 	if !ok {
-		idx, ok = loomRowAt(m.offset, msg.Y-m.bodyTop()-2, len(m.filtered()))
+		idx, ok = loomRowAt(m.offset, msg.Y-m.bodyTop()-1, len(m.filtered()))
 	}
 	if m.loomSurf != nil && m.loomSurf.surf != nil {
-		_, _ = m.loomSurf.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - m.bodyTop() - 2, Button: lm.Button, Action: lm.Action})
+		_, _ = m.loomSurf.surf.Mouse(loom.Mouse{X: msg.X, Y: msg.Y - m.bodyTop() - 1, Button: lm.Button, Action: lm.Action})
 	}
 	if !ok {
 		return m, nil, false

@@ -113,7 +113,9 @@ func sendLabel() string {
 	names := make([]string, 0, len(Keys.Send))
 	for _, k := range Keys.Send {
 		k2 := k[len("ctrl+"):]
-		if k2 != "" { k2 = strings.ToUpper(k2[:1]) + k2[1:] }
+		if k2 != "" {
+			k2 = strings.ToUpper(k2[:1]) + k2[1:]
+		}
 		names = append(names, "Ctrl+"+k2)
 	}
 	return joinStrings(names, "/")
