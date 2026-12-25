@@ -77,7 +77,11 @@ func TestBackForwardRestoresCursorScrollFilter(t *testing.T) {
 	if m.currentScreen != ScreenHome {
 		t.Fatalf("forward screen = %q", m.currentScreen)
 	}
-	m, _ = send(t, m, "esc")
+	m, _ = send(t, m, "esc") // Home: first Esc focuses the rail (PRIV-207)
+	if !m.homeRail {
+		t.Fatalf("first Esc on Home should focus rail")
+	}
+	m, _ = send(t, m, "esc") // second Esc goes back
 	if m.currentScreen != ScreenIssues || !m.filters.Status["in_progress"] {
 		t.Fatalf("Esc back: screen=%q filter=%v", m.currentScreen, m.filters.Status)
 	}

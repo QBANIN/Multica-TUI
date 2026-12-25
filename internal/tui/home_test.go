@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/QBANIN/multicatui/internal/api"
 )
 
 func TestHomeInitialAndDigits(t *testing.T) {
@@ -16,7 +18,7 @@ func TestHomeInitialAndDigits(t *testing.T) {
 	if m.currentScreen != ScreenHome {
 		t.Fatalf("digit 1 = %q, want home", m.currentScreen)
 	}
-	if v := m.View(); !strings.Contains(v, "Home") || !strings.Contains(v, "My issues") {
+	if v := m.View(); !strings.Contains(v, "Home") || !strings.Contains(v, "Moje issue") {
 		t.Errorf("home view:\n%s", v)
 	}
 	m, _ = send(t, m, "2")
@@ -81,7 +83,7 @@ func TestHomeGolden(t *testing.T) {
 		name          string
 		width, height int
 	}{
-		{"80x24", 80, 24}, {"120x35", 120, 35},
+		{"80x24", 80, 24}, {"120x35", 120, 35}, {"40x20", 40, 20},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := wsModel(t, tc.width)
@@ -142,4 +144,79 @@ func TestRunsTickRefreshes(t *testing.T) {
 func applyCmd(m Model, msg tea.Msg) (Model, tea.Cmd) {
 	m2, cmd := m.Update(msg)
 	return m2.(Model), cmd
+}
+
+func TestHomeFocusRailContent(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	m, _ = send(t, m, "1") // Home
+	if m.homeRail {
+		t.Fatal("Home should start in content focus")
+	}
+	m, _ = send(t, m, "down")
+	if m.homeCursor != 1 {
+		t.Fatalf("content down: homeCursor=%d, want 1", m.homeCursor)
+	}
+	m, _ = send(t, m, "tab")
+	if !m.homeRail || m.homeRailCursor != 0 {
+		t.Fatalf("tab: homeRail=%v cursor=%d", m.homeRail, m.homeRailCursor)
+	}
+	m, _ = send(t, m, "down")
+	m, _ = send(t, m, "down")
+	if m.homeRailCursor != 2 || m.homeCursor != 1 {
+		t.Fatalf("rail down: railCursor=%d homeCursor=%d", m.homeRailCursor, m.homeCursor)
+	}
+	m, _ = send(t, m, "enter")
+	if m.currentScreen != ScreenInbox {
+		t.Fatalf("rail Enter = %q, want inbox", m.currentScreen)
+	}
+	m, _ = send(t, m, "1")
+	m, _ = send(t, m, "tab")
+	m, _ = send(t, m, "shift+tab")
+	if m.homeRail {
+		t.Fatal("shift+tab should return to content")
+	}
+	m, _ = send(t, m, "esc")
+	if !m.homeRail {
+		t.Fatal("Esc in content should focus rail")
+	}
+	m, _ = send(t, m, "3") // digits work from rail
+	if m.currentScreen != ScreenInbox {
+		t.Fatalf("digit 3 = %q, want inbox", m.currentScreen)
+	}
+}
+
+func TestHomeStates(t *testing.T) {
+	m := wsModel(t, 80)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = apply(m, issuesLoadedMsg{issues: []api.Issue{}})
+	if v := m.View(); !strings.Contains(v, "Brak issue") || !strings.Contains(v, "Ładowanie…") {
+		t.Errorf("empty/loading state:\n%s", v)
+	}
+	m.wsFetched, m.wsAgents, m.wsRuns = true, nil, nil
+	m.wsErr = errString("boom")
+	if v := m.View(); !strings.Contains(v, "Brak agentów.") || !strings.Contains(v, "Błąd: boom") || !strings.Contains(v, "stare dane") {
+		t.Errorf("error state:\n%s", v)
+	}
+}
+
+type errString string
+
+func (e errString) Error() string { return string(e) }
+
+func TestHomeStatsLayoutByWidth(t *testing.T) {
+	// Spec §2: >=120 three fields, 80-119 two rows (2+1), <80 one per row.
+	m := wsModel(t, 80)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	lines := m.homeBodyLines(67, 20) // content width at 80 cols
+	if strings.Contains(lines[1], "Aktywne runy") {
+		t.Errorf("80: third field should wrap to second row:\n%v", lines[:4])
+	}
+	if !strings.Contains(lines[3], "Aktywne runy") {
+		t.Errorf("80: expected wrapped field on row 3:\n%v", lines[:4])
+	}
+	lines = m.homeBodyLines(36, 20) // content width at 40 cols
+	if strings.Contains(lines[1], "Agenci online") || strings.Contains(lines[2], "Agenci online") {
+		t.Errorf("40: fields should be stacked one per row:\n%v", lines[:6])
+	}
 }

@@ -1,24 +1,24 @@
 multicatui — Home · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ ▸Ho│ > Home · https://api.multica.ai                                         │
-│  Is│ My issues: 3 · Agents online: 0/0 · Active runs: 0                      │
-│  In│                                                                         │
-│  Ch│ > My issues                                                             │
-│  Ag│ ▌ PRIV-1 First issue [todo]                                             │
-│  Sq│   PRIV-2 Second issue [in_progress]                                     │
-│  Ru│   PRIV-3 Third issue [done]                                             │
-│  Pr│                                                                         │
-│  Cf│ > Agents                                                                │
-│     │                                                                        │
-│     │ Agents: loading…                                                       │
+│ WIDOKI │ ┌─ Statystyki ────────────────────────────────────────────────────┐ │
+│ 1 ▸Ho  │ │ Moje issue                      Agenci online                   │ │
+│ 2  Is  │ │ 3                               —                               │ │
+│ 3  In  │ │ Aktywne runy                                                    │ │
+│ 4  Ch  │ │ —                                                               │ │
+│ 5  Ag  │ └─────────────────────────────────────────────────────────────────┘ │
+│ 6  Sq  │                                                                     │
+│ 7  Ru  │ ┌─ Moje issue (3) ────────────────────────────────────────────────┐ │
+│ 8  Pr  │ │ ▌ PRIV-1 First issue [todo]                                     │ │
+│ 9  Cf  │ │   PRIV-2 Second issue [in_progress]                             │ │
+│        │ │   PRIV-3 Third issue [done]                                     │ │
+│        │ │ Enter: otwórz · n: nowe                                         │ │
+│        │ └─────────────────────────────────────────────────────────────────┘ │
+│        │                                                                     │
+│        │ ┌─ Agenci ────────────────────────────────────────────────────────┐ │
+│        │ │ Ładowanie…                                                      │ │
+│        │ │ r: odśwież                                                      │ │
+│        │ └─────────────────────────────────────────────────────────────────┘ │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit
-
-
-
-
-
-
-
+1–9 widoki · Tab: rail ↔ treść · Enter otwórz · n nowe · r odśwież · Ctrl+W wor…
 
 
