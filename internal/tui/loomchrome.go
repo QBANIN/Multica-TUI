@@ -158,7 +158,11 @@ func (ls *loomChromeSurface) flushMouse(msg tea.MouseMsg, bodyTop int) {
 }
 
 // loomChrome renders header/tabbar/footer through the persistent
-// chrome surface. Falls back to the lipgloss renderers on any loom
+// chrome surface. Fallback-only: rootView renders chrome through the
+// root Surface; this is used only by viewBody (composer/preview).
+// Falls back to the lipgloss renderers on any loom
+// error. Tab segments are built exactly as renderTabBar/tabRects,
+// so host mouse hit-testing (tabRects) stays aligned.
 // error. Tab segments are built exactly as renderTabBar/tabRects,
 // so host mouse hit-testing (tabRects) stays aligned.
 func (m Model) loomChrome(width int) (header, tabbar, footer string, ok bool) {
@@ -203,16 +207,14 @@ func (m Model) loomChrome(width int) (header, tabbar, footer string, ok bool) {
 	return chromeRow(buf, 0), "", chromeRow(buf, 1), true
 }
 
-// loomHelpDoc is the help overlay's one static document (PRIV-152):
-// a <stack> with an empty under-layer and a <modal open="{state.show}">
-// card holding the visible lines. The host owns helpOffset/scroll;
-// only /lines and /show are Patched.
-const loomHelpDoc = `<tml version="1"><state>{"lines": [], "show": false}</state><stack><col gap="0"></col><modal open="{state.show}"><col gap="0"><row each="state.lines" as="l" gap="0"><text w="fill">{l}</text></row></col></modal></stack></tml>`
+// loomHelpDoc is the help overlay's unframed body (PRIV-168 round 2):
+// the root Surface owns the only window frame. The host owns
+// helpOffset/scroll; only /lines is Patched.
+const loomHelpDoc = `<tml version="1"><state>{"lines": []}</state><col gap="0"><row each="state.lines" as="l" gap="0"><text w="fill">{l}</text></row></col></tml>`
 
 type loomHelpSurface struct {
 	surf  *loom.Surface
 	last  []string
-	shown bool
 	depth loom.Depth
 	mono  bool // NO_COLOR/TERM=dumb: Unicode, no colour
 }
@@ -254,12 +256,6 @@ func (ls *loomHelpSurface) sync(lines []string, width, height int) (string, bool
 	if ls == nil || ls.surf == nil || width <= 0 || height <= 0 {
 		return "", false
 	}
-	if !ls.shown {
-		if err := ls.surf.Patch([]tml.Op{{Op: "replace", Path: "/show", Value: json.RawMessage("true")}}); err != nil {
-			return "", false
-		}
-		ls.shown = true
-	}
 	if !slices.Equal(ls.last, lines) {
 		raw, _ := json.Marshal(lines)
 		if err := ls.surf.Patch([]tml.Op{{Op: "replace", Path: "/lines", Value: raw}}); err != nil {
@@ -287,12 +283,12 @@ func (ls *loomHelpSurface) flushMouse(msg tea.MouseMsg, bodyTop int) {
 // plain lines are Patched. Falls back to helpWindow.
 func (m Model) loomHelpBody(width, height int) string {
 	fallback := func() string { return joinLines(m.helpWindow(height)) }
-	if width <= 0 || height < 3 {
+	if width <= 0 || height < 1 {
 		return fallback()
 	}
-	lines := m.helpWindow(height - 2) // modal border rows
+	lines := m.helpWindow(height)
 	for i := range lines {
-		lines[i] = truncateRunes(lines[i], width-4) // modal border + inset: no wrap
+		lines[i] = truncateRunes(lines[i], width) // no wrap
 	}
 	if len(lines) == 0 {
 		return fallback()

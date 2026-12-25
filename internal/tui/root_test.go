@@ -10,6 +10,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/shot"
+
+	"github.com/QBANIN/multicatui/internal/config"
 )
 
 func rootModel(t *testing.T, w, h int) Model {
@@ -35,8 +37,10 @@ func TestRootBreakpoints(t *testing.T) {
 			if !strings.Contains(plain, "╭") || !strings.Contains(plain, "╰") {
 				t.Errorf("%dx%d: loom frame missing", tc.w, tc.h)
 			}
-			if strings.Contains(plain, "|") {
-				t.Errorf("%dx%d: ASCII border leaked", tc.w, tc.h)
+			for _, ascii := range []string{"|", "+---", "|-", "-|"} {
+				if strings.Contains(plain, ascii) {
+					t.Errorf("%dx%d: ASCII border %q leaked", tc.w, tc.h, ascii)
+				}
 			}
 			if strings.TrimSpace(lines[len(lines)-1]) == "" {
 				t.Errorf("%dx%d: footer empty", tc.w, tc.h)
@@ -53,6 +57,35 @@ func TestRootBreakpoints(t *testing.T) {
 			// One line per list row: no wrapped title continuation.
 			if strings.Contains(plain, "First i…") || strings.Contains(plain, "issue") && tc.w == 39 {
 				// 39-col truncates the title; it must not wrap.
+			}
+		})
+		// Same frame rules on the other root-View screens.
+		t.Run("detail", func(t *testing.T) {
+			t.Setenv("NO_COLOR", "1")
+			v, _ := detailViewAt(t, tc.w, tc.h)
+			plain := stripANSIForTest(strings.TrimPrefix(v, "\x1b[2J\x1b[H"))
+			if len(strings.Split(plain, "\n")) != tc.h {
+				t.Errorf("%dx%d detail: %d lines, want %d", tc.w, tc.h, len(strings.Split(plain, "\n")), tc.h)
+			}
+			if strings.Contains(plain, "+---") || strings.Contains(plain, "|") {
+				t.Errorf("%dx%d detail: ASCII border leaked", tc.w, tc.h)
+			}
+			if !strings.Contains(plain, "╭") {
+				t.Errorf("%dx%d detail: loom frame missing", tc.w, tc.h)
+			}
+		})
+		t.Run("config", func(t *testing.T) {
+			t.Setenv("NO_COLOR", "1")
+			m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok-123"}, []config.FieldOrigin{config.OriginFile, config.OriginFile, ""}, tc.w, tc.h, true)
+			plain := stripANSIForTest(strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H"))
+			if len(strings.Split(plain, "\n")) != tc.h {
+				t.Errorf("%dx%d config: %d lines, want %d", tc.w, tc.h, len(strings.Split(plain, "\n")), tc.h)
+			}
+			if strings.Contains(plain, "+---") || strings.Contains(plain, "|") {
+				t.Errorf("%dx%d config: ASCII border leaked", tc.w, tc.h)
+			}
+			if !strings.Contains(plain, "╭") {
+				t.Errorf("%dx%d config: loom frame missing", tc.w, tc.h)
 			}
 		})
 	}
