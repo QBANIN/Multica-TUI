@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -11,8 +12,12 @@ import (
 
 func TestCodeEndpoints(t *testing.T) {
 	var got []string
+	var patchBody []byte
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		got = append(got, r.Method+" "+r.URL.Path)
+		if r.Method == http.MethodPatch {
+			patchBody, _ = io.ReadAll(r.Body)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.URL.Path == "/api/workspaces":
@@ -81,6 +86,13 @@ func TestCodeEndpoints(t *testing.T) {
 	plugs, err := c.ListPlugins(ctx, "ws-1")
 	if err != nil || len(plugs) != 1 || plugs[0].Name != "Demo" {
 		t.Fatalf("ListPlugins = %+v err=%v", plugs, err)
+	}
+	empty := []WorkspaceRepo{}
+	if _, err := c.UpdateWorkspace(ctx, "ws-1", UpdateWorkspaceRequest{Repos: &empty}); err != nil {
+		t.Fatalf("UpdateWorkspace empty repos err=%v", err)
+	}
+	if !strings.Contains(string(patchBody), `"repos":[]`) {
+		t.Fatalf("empty repos patch body = %s", patchBody)
 	}
 	upd, err := c.UpdateWorkspace(ctx, "ws-1", UpdateWorkspaceRequest{Settings: map[string]any{"github_enabled": true}})
 	if err != nil || upd.Settings["github_enabled"] != true {

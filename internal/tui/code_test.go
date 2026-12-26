@@ -20,7 +20,7 @@ func codeModel(t *testing.T) Model {
 				updated.Settings = req.Settings
 			}
 			if req.Repos != nil {
-				updated.Repos = req.Repos
+				updated.Repos = *req.Repos
 			}
 			return updated, nil
 		},
@@ -131,5 +131,38 @@ func TestCodeRotateWebhook(t *testing.T) {
 	m = wsGo(t, m, "enter")
 	if !strings.Contains(m.wsNotice, "rot") {
 		t.Fatalf("notice = %q err=%v", m.wsNotice, m.codeErr)
+	}
+}
+
+func TestCodeCursorKeys(t *testing.T) {
+	m := codeModel(t)
+	m = wsGo(t, m, "down")
+	if m.wsCursor != 1 {
+		t.Fatalf("down cursor = %d", m.wsCursor)
+	}
+	m = wsGo(t, m, "j")
+	if m.wsCursor != 2 {
+		t.Fatalf("j cursor = %d", m.wsCursor)
+	}
+	m = wsGo(t, m, "up")
+	m = wsGo(t, m, "k")
+	if m.wsCursor != 0 {
+		t.Fatalf("up/k cursor = %d", m.wsCursor)
+	}
+	m = wsGo(t, m, "up") // clamp
+	if m.wsCursor != 0 {
+		t.Fatalf("clamp cursor = %d", m.wsCursor)
+	}
+}
+
+func TestCodeRefreshTwice(t *testing.T) {
+	m := codeModel(t)
+	m = wsGo(t, m, "r")
+	if m.wsRefreshing {
+		t.Fatalf("wsRefreshing after first r = true")
+	}
+	m = wsGo(t, m, "r")
+	if m.wsWorkspace.ID != "ws-1" {
+		t.Fatalf("second r lost workspace: %+v", m.wsWorkspace)
 	}
 }

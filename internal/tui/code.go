@@ -66,7 +66,7 @@ type codeRow struct {
 }
 
 func (m Model) codeEnter() (Model, tea.Cmd) {
-	m.wsMode, m.wsCursor, m.wsOffset, m.wsNotice = wsCode, 0, 0, ""
+	m.wsMode, m.wsCursor, m.wsOffset, m.wsNotice, m.wsRefreshing, m.wsErr = wsCode, 0, 0, "", false, nil
 	return m, m.codeLoadCmd()
 }
 
@@ -101,6 +101,7 @@ func (m Model) codeLoadCmd() tea.Cmd {
 }
 
 func (m Model) applyCodeLoaded(msg codeLoadedMsg) (Model, tea.Cmd) {
+	m.wsRefreshing = false
 	if msg.err != nil {
 		m.wsErr = msg.err
 		return m, m.apiErrorCmd("code", msg.err)
@@ -115,6 +116,7 @@ func (m Model) applyCodeAction(msg codeActionMsg) (Model, tea.Cmd) {
 		m.codeErr = msg.err
 		return m, nil
 	}
+	m.codeErr = nil
 	if msg.ws.ID != "" {
 		m.wsWorkspace = msg.ws
 	}
@@ -327,7 +329,7 @@ func (m Model) codeSubmitForm() (Model, tea.Cmd) {
 			if upd == nil {
 				return codeActionMsg{err: fmt.Errorf("no update function")}
 			}
-			w, err := upd(context.Background(), ws.ID, api.UpdateWorkspaceRequest{Repos: repos})
+			w, err := upd(context.Background(), ws.ID, api.UpdateWorkspaceRequest{Repos: &repos})
 			return codeActionMsg{err: err, ws: w, notice: "Repository added"}
 		}
 	}
@@ -354,7 +356,7 @@ func (m Model) codeDoConfirm() (Model, tea.Cmd) {
 			return codeActionMsg{err: fn(context.Background(), ws.ID, id), reload: true}
 		}
 	case "repo-remove":
-		var next []api.WorkspaceRepo
+		next := []api.WorkspaceRepo{}
 		for _, r := range ws.Repos {
 			if r.URL != id {
 				next = append(next, r)
@@ -365,7 +367,7 @@ func (m Model) codeDoConfirm() (Model, tea.Cmd) {
 			if upd == nil {
 				return codeActionMsg{err: fmt.Errorf("no update function")}
 			}
-			w, err := upd(context.Background(), ws.ID, api.UpdateWorkspaceRequest{Repos: next})
+			w, err := upd(context.Background(), ws.ID, api.UpdateWorkspaceRequest{Repos: &next})
 			return codeActionMsg{err: err, ws: w, notice: "Repository removed"}
 		}
 	}
@@ -460,7 +462,7 @@ func (m Model) handleCodeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 						next = append(next, api.WorkspaceRepo{URL: r.CloneURL})
 					}
 				}
-				w, err := upd(context.Background(), ws.ID, api.UpdateWorkspaceRequest{Repos: next})
+				w, err := upd(context.Background(), ws.ID, api.UpdateWorkspaceRequest{Repos: &next})
 				return codeActionMsg{err: err, ws: w, notice: "Repositories saved"}
 			}, true
 		}
@@ -469,6 +471,16 @@ func (m Model) handleCodeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	// Main list.
 	rows := m.codeRows()
 	switch key {
+	case "up", "k":
+		if m.wsCursor > 0 {
+			m.wsCursor--
+		}
+		return m, nil, true
+	case "down", "j":
+		if m.wsCursor < len(rows)-1 {
+			m.wsCursor++
+		}
+		return m, nil, true
 	case "enter", "space":
 		if m.wsCursor < len(rows) {
 			m2, c := m.codeActivate(rows[m.wsCursor])

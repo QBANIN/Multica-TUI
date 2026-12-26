@@ -29,8 +29,11 @@ func (c *Client) CurrentWorkspace(ctx context.Context) (Workspace, error) {
 			return w, nil
 		}
 	}
-	if len(ws) > 0 {
+	if c.WorkspaceID == "" && len(ws) > 0 {
 		return ws[0], nil
+	}
+	if c.WorkspaceID != "" {
+		return Workspace{}, fmt.Errorf("workspace %s not found", c.WorkspaceID)
 	}
 	return Workspace{}, fmt.Errorf("no workspaces returned")
 }
@@ -38,13 +41,13 @@ func (c *Client) CurrentWorkspace(ctx context.Context) (Workspace, error) {
 // UpdateWorkspaceRequest mirrors upstream updateWorkspace; only set
 // fields are sent (omitempty), settings/repo slices replace wholesale.
 type UpdateWorkspaceRequest struct {
-	Name        string          `json:"name,omitempty"`
-	Description string          `json:"description,omitempty"`
-	Context     string          `json:"context,omitempty"`
-	Settings    map[string]any  `json:"settings,omitempty"`
-	Repos       []WorkspaceRepo `json:"repos,omitempty"`
-	IssuePrefix string          `json:"issue_prefix,omitempty"`
-	AvatarURL   string          `json:"avatar_url,omitempty"`
+	Name        string           `json:"name,omitempty"`
+	Description string           `json:"description,omitempty"`
+	Context     string           `json:"context,omitempty"`
+	Settings    map[string]any   `json:"settings,omitempty"`
+	Repos       *[]WorkspaceRepo `json:"repos,omitempty"`
+	IssuePrefix string           `json:"issue_prefix,omitempty"`
+	AvatarURL   string           `json:"avatar_url,omitempty"`
 }
 
 func (c *Client) UpdateWorkspace(ctx context.Context, id string, req UpdateWorkspaceRequest) (Workspace, error) {
