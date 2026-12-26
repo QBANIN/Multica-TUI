@@ -30,7 +30,7 @@ func (m Model) WithAgents(create CreateAgentFunc, update UpdateAgentFunc, archiv
 }
 
 const (
-	wsAgentNew wsMode = 200 + iota
+	wsAgentNew wsMode = 300 + iota
 	wsAgentForm
 	wsAgentConfirm
 	wsAgentBuilder

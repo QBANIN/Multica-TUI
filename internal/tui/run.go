@@ -101,6 +101,8 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m.updateIssue, m.assigneesFn = client.UpdateIssue, client.ListAssignees
 	m.upload, m.deleteAttachment = upload, del
 	m.deleteIssue = client.DeleteIssue
+	m.fetchQuery, m.moveIssue, m.batchDelete, m.quickCreate = client.ListIssuesQuery, client.MoveIssue, client.BatchDeleteIssues, client.QuickCreateIssue
+	m.updateCommentFn, m.deleteCommentFn, m.meFn = client.UpdateComment, client.DeleteComment, client.GetMe
 	m.download, m.openFn, m.saveFn = download, OpenExternal, SaveDownload
 	m.wsAgentsFn, m.wsAgentRunsFn, m.wsSquadsFn, m.wsMembersFn = client.ListAgents, func(ctx context.Context, id string) ([]api.Run, error) {
 		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)
@@ -110,6 +112,17 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 	}, client.SetIssueProject)
 	m = m.WithAgents(client.CreateAgent, client.UpdateAgent, client.ArchiveAgent, client.RestoreAgent, client.CancelAgentTasks, client.ListRuntimes, client.CreateAgentBuilderSession)
+
+	m = m.WithChat(client.CreateChatSession, client.DeleteChatSession, client.UpdateChatSession, client.SetChatSessionPinned, client.SetChatSessionArchived)
+	m = m.WithWorkspaceCreate(client.CreateWorkspace, func(m Model, id string) (Model, tea.Cmd) {
+		c := cfg
+		c.WorkspaceID = id
+		_ = config.Save(config.SavePath(config.Flags{}), c)
+		return m.applyClient(c)
+	})
+	m = m.WithAutopilots(func(ctx context.Context, status string) ([]api.Autopilot, error) {
+		return client.ListAutopilots(ctx, status)
+	}, client.GetAutopilot, client.CreateAutopilot, client.UpdateAutopilot, client.DeleteAutopilot, client.CreateAutopilotTrigger, client.DeleteAutopilotTrigger, client.ListAutopilotRuns, client.GetAutopilotRun, client.TriggerAutopilot, client.ListWorkspaceSystemWakeups)
 	m.host = cfg.ServerURL
 	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()

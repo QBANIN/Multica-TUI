@@ -2,14 +2,14 @@ package tui
 
 import (
 	"context"
-
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
 
-// Minimal stub so the baseline model fields compile: the full Squads
-// CRUD screen lives in PRIV-216 (squads.go there). Do not extend here.
+// Squad CRUD func types (PRIV-216). The full screen lives in squads.go
+// on that issue's branch; this stub only restores compilation of the
+// baseline model.go fields/dispatch. Do not extend it here.
 type SquadCreateFunc func(ctx context.Context, req api.CreateSquadRequest) (api.Squad, error)
 type SquadUpdateFunc func(ctx context.Context, id string, req api.UpdateSquadRequest) (api.Squad, error)
 type SquadDeleteFunc func(ctx context.Context, id string) error
@@ -28,12 +28,19 @@ type sqPickMsg struct {
 	err       error
 }
 
+func (m Model) WithSquads(create SquadCreateFunc, update SquadUpdateFunc, del SquadDeleteFunc, add SquadAddMemberFunc, rem SquadRemoveMemberFunc, role SquadMemberRoleFunc) Model {
+	m.sqCreateFn, m.sqUpdateFn, m.sqDeleteFn, m.sqAddMemFn, m.sqRemMemFn, m.sqRoleFn = create, update, del, add, rem, role
+	return m
+}
+
 func (m Model) applySqAction(msg sqActionMsg) (Model, tea.Cmd) {
 	if msg.err != nil {
-		m.sqFormErr = msg.err
+		m.sqFormErr, m.sqSaving = msg.err, false
 		return m, nil
 	}
-	m.wsNotice = msg.notice
-	m.wsMode = wsList
-	return m, m.wsListCmd(ScreenSquads)
+	m.wsNotice, m.sqSaving = msg.notice, false
+	if msg.toList {
+		m.wsMode = wsList
+	}
+	return m, nil
 }

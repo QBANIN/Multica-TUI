@@ -273,6 +273,7 @@ type ChatSession struct {
 	AgentID     string       `json:"agent_id"`
 	Title       string       `json:"title"`
 	Status      string       `json:"status"`
+	Pinned      bool         `json:"pinned"`
 	HasUnread   bool         `json:"has_unread"`
 	UnreadCount int          `json:"unread_count"`
 	LastMessage *ChatLastMsg `json:"last_message"`
@@ -322,4 +323,42 @@ func (c *Client) ListChatMessages(ctx context.Context, sessionID string) ([]Chat
 // SendChatMessage posts one message (POST .../messages, {"content": …}).
 func (c *Client) SendChatMessage(ctx context.Context, sessionID, content string) error {
 	return c.PostJSON(ctx, "/api/chat/sessions/"+url.PathEscape(sessionID)+"/messages", map[string]string{"content": content}, nil)
+}
+
+// CreateChatSession creates a session for an agent (POST /api/chat/sessions).
+// Title is optional upstream; empty leaves the server default.
+func (c *Client) CreateChatSession(ctx context.Context, agentID, title string) (ChatSession, error) {
+	var s ChatSession
+	body := map[string]string{"agent_id": agentID}
+	if title != "" {
+		body["title"] = title
+	}
+	err := c.PostJSON(ctx, "/api/chat/sessions", body, &s)
+	return s, err
+}
+
+// DeleteChatSession deletes a session (DELETE /api/chat/sessions/{id}).
+func (c *Client) DeleteChatSession(ctx context.Context, id string) error {
+	return c.DeleteJSON(ctx, "/api/chat/sessions/"+url.PathEscape(id), nil)
+}
+
+// UpdateChatSession renames a session (PATCH /api/chat/sessions/{id}).
+func (c *Client) UpdateChatSession(ctx context.Context, id, title string) (ChatSession, error) {
+	var s ChatSession
+	err := c.PatchJSON(ctx, "/api/chat/sessions/"+url.PathEscape(id), map[string]string{"title": title}, &s)
+	return s, err
+}
+
+// SetChatSessionPinned pins/unpins a session (PATCH .../pin).
+func (c *Client) SetChatSessionPinned(ctx context.Context, id string, pinned bool) (ChatSession, error) {
+	var s ChatSession
+	err := c.PatchJSON(ctx, "/api/chat/sessions/"+url.PathEscape(id)+"/pin", map[string]bool{"pinned": pinned}, &s)
+	return s, err
+}
+
+// SetChatSessionArchived archives/unarchives a session (PATCH .../archive).
+func (c *Client) SetChatSessionArchived(ctx context.Context, id string, archived bool) (ChatSession, error) {
+	var s ChatSession
+	err := c.PatchJSON(ctx, "/api/chat/sessions/"+url.PathEscape(id)+"/archive", map[string]bool{"archived": archived}, &s)
+	return s, err
 }
