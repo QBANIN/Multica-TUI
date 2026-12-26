@@ -5,7 +5,7 @@ Autopilots│Workspaces│New plan│Config
 │ · Description: Add details…          │
 │ · Status: ▶ todo                     │
 │ · Priority: ▶ none                   │
-│ Assignee: Unassigned —               │
+│ Assignee: Unassigned                 │
 │                                      │
 │                                      │
 │                                      │

@@ -20,6 +20,17 @@ type Workspace struct {
 	UpdatedAt   string  `json:"updated_at"`
 }
 
+// CreateWorkspaceRequest mirrors upstream CreateWorkspaceRequest. Name
+// and slug are required upstream; slug must match
+// ^[a-z0-9]+(-[a-z0-9]+)*$ and issue_prefix defaults from the slug.
+type CreateWorkspaceRequest struct {
+	Name        string  `json:"name"`
+	Slug        string  `json:"slug"`
+	Description *string `json:"description,omitempty"`
+	Context     *string `json:"context,omitempty"`
+	IssuePrefix *string `json:"issue_prefix,omitempty"`
+}
+
 // UpdateWorkspaceRequest mirrors upstream UpdateWorkspaceRequest. Nil
 // fields are omitted so unset fields stay untouched upstream.
 type UpdateWorkspaceRequest struct {
@@ -27,6 +38,20 @@ type UpdateWorkspaceRequest struct {
 	Description *string `json:"description,omitempty"`
 	Context     *string `json:"context,omitempty"`
 	IssuePrefix *string `json:"issue_prefix,omitempty"`
+}
+
+// CreateWorkspace creates a workspace (upstream createWorkspace,
+// POST /api/workspaces).
+func (c *Client) CreateWorkspace(ctx context.Context, req CreateWorkspaceRequest) (Workspace, error) {
+	var raw json.RawMessage
+	if err := c.PostJSON(ctx, "/api/workspaces", req, &raw); err != nil {
+		return Workspace{}, err
+	}
+	var ws Workspace
+	if err := json.Unmarshal(raw, &ws); err != nil {
+		return Workspace{}, err
+	}
+	return ws, nil
 }
 
 // ListWorkspaces fetches the caller's workspaces (GET /api/workspaces).

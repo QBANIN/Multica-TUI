@@ -1,0 +1,24 @@
+multicatui — Workspaces · host: https://api.multica.ai · status: loading
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  Ho│ > W WORKSPACES · 2                                                      │
+│  Is│ ▌  W Acme  acme  [ACME]  ● current                                      │
+│  In│   W Beta  beta  [BETA]                                                  │
+│  Ch│                                                                         │
+│  Ag│                                                                         │
+│  Sq│                                                                         │
+│  Ru│                                                                         │
+│  Pr│                                                                         │
+│  Cf│                                                                         │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+1-9/Tab switch · b/B back/fwd · ? help · q quit

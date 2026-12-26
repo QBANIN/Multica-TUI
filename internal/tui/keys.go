@@ -26,7 +26,7 @@ type KeyMap struct {
 	Next       []string // next registered screen
 	Prev       []string // previous registered screen
 	Comment    []string // detail: open composer (c)
-	ToggleFeed []string // detail: comments <-> activity (a)
+	ToggleFeed []string // detail: cycle tabs (a)
 	Send       []string // composer/form: send (Ctrl+S)
 	EditIssue  []string // detail: open edit bar (e)
 	FormNext   []string // form/edit: next field (Tab)
@@ -124,7 +124,7 @@ func sendLabel() string {
 // footerText is the normal-mode footer. The key names mirror Keys above;
 // footer and help both live in keys.go as the single keybinding source.
 func footerText() string {
-	return "↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q"
+	return "↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q"
 }
 
 // placeholderFooterText is the footer for not-yet-available screens.
@@ -133,7 +133,7 @@ func placeholderFooterText() string {
 }
 
 func detailFooterText() string {
-	return "↑/↓ j/k move · c comment · e edit · a activity · r refresh · Esc/b back · ? help · q quit"
+	return "↑/↓ j/k move · c comment · u edit · x del · e edit · a tabs · r refresh · Esc/b back · ? help · q quit"
 }
 
 func configFooterText(width int, m Model) string {
@@ -217,20 +217,25 @@ func (m Model) helpLines() []string {
 		)
 		switch m.currentScreen {
 		case ScreenAgents:
-			lines = append(lines, "Agents:", "  f filter by status · / search by name")
+			lines = append(lines, "Agents:", "  f filter by status · / search by name · n new · e edit · a/A archive/restore · x cancel tasks")
 		case ScreenSquads:
-			lines = append(lines, "Squads:", "  / search by name · Enter member -> agent")
+			lines = append(lines, "Squads:", "  n new · e edit · d delete · Enter open · / search by name · detail: + add member · r role · x remove member")
 		case ScreenRuns:
 			lines = append(lines, "Runs:", "  f filter by status · / search by id, issue or agent")
 		case ScreenChat:
 			lines = append(lines, "Chat:", "  c write · "+sendLabel()+" send · Esc cancel", "  "+sendLabel()+" asks \"Send and start a run?\" y/n — every send enqueues a run")
+		case ScreenWorkspaces:
+			lines = append(lines, "Workspaces:", "  Enter/s switch · e edit · d delete · l leave (y/n confirm) · form: Tab fields · Ctrl+S save")
 		}
 	}
 	if m.view == viewDetail {
 		lines = append(lines,
 			"Issue detail:",
 			"  c                              write a comment",
-			"  a                              toggle comments / activity",
+			"  a                              cycle tabs: comments / activity / relations / tasks / wakeups",
+			"  relations: n new child · p parent · + blocker · * blocking · d duplicate · x remove · Enter open",
+			"  tasks: R rerun · x cancel",
+			"  wakeups: n new · x enable/disable · T trigger · d delete · u restore · i edit instruction",
 			"  Ctrl+S / Ctrl+Enter            send comment",
 			"  e                              edit status / priority / assignee",
 			"  Ctrl+S / Ctrl+Enter           send comment",
