@@ -1,0 +1,476 @@
+package tui
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/charmbracelet/bubbles/textarea"
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/QBANIN/multicatui/internal/api"
+)
+
+// Runtimes screen (PRIV-227, matrix rows 61-63, 66): list from listRuntimes,
+// detail (getRuntime + usage + rate limits), edit (updateRuntime: custom
+// name, visibility, max concurrent), delete (strict DELETE, then
+// unbind-agents-and-delete on a 409). Mirrors projects.go.
+
+type RuntimesFunc func(ctx context.Context) ([]api.Runtime, error)
+type RuntimeFunc func(ctx context.Context, id string) (api.Runtime, error)
+type UpdateRuntimeFunc func(ctx context.Context, id string, req api.UpdateRuntimeRequest) (api.Runtime, error)
+type DeleteRuntimeFunc func(ctx context.Context, id string) error
+type UnbindRuntimeFunc func(ctx context.Context, id string, expectedActiveAgentIDs []string) (api.DeleteRuntimeResult, error)
+type RuntimeUsageFunc func(ctx context.Context, id string, days int) ([]api.RuntimeUsage, error)
+type RuntimeRateLimitsFunc func(ctx context.Context, id string) (*api.RuntimeRateLimits, error)
+type RuntimeUsageByAgentFunc func(ctx context.Context, id string, days int) ([]api.RuntimeUsage, error)
+
+func (m Model) WithRuntimes(list RuntimesFunc, get RuntimeFunc, update UpdateRuntimeFunc, del DeleteRuntimeFunc, unbind UnbindRuntimeFunc, usage RuntimeUsageFunc, byAgent RuntimeUsageByAgentFunc, limits RuntimeRateLimitsFunc) Model {
+	m.rtListFn, m.rtGetFn, m.rtUpdateFn, m.rtDeleteFn, m.rtUnbindFn = list, get, update, del, unbind
+	m.rtUsageFn, m.rtUsageByAgentFn, m.rtLimitsFn = usage, byAgent, limits
+	return m
+}
+
+const (
+	wsRuntimeDetail wsMode = 220 + iota
+	wsRuntimeForm
+	wsRuntimeConfirm
+)
+
+type rtLoadedMsg struct {
+	runtimes []api.Runtime
+	err      error
+}
+type rtDetailMsg struct {
+	runtime      api.Runtime
+	usage        []api.RuntimeUsage
+	usageByAgent []api.RuntimeUsage
+	limits       *api.RuntimeRateLimits
+	usageErr     error
+	limitsErr    error
+	err          error
+}
+type rtActionMsg struct {
+	err           error
+	notice        string
+	toList        bool
+	refresh       bool
+	conflictIDs   []string
+	conflictNames []string
+}
+
+func (m Model) wsFilteredRuntimes() []api.Runtime {
+	if m.wsSearch == "" {
+		return m.wsRuntimes
+	}
+	q := strings.ToLower(m.wsSearch)
+	var out []api.Runtime
+	for _, r := range m.wsRuntimes {
+		if strings.Contains(strings.ToLower(r.DisplayName()), q) || strings.Contains(strings.ToLower(r.Provider), q) || strings.Contains(strings.ToLower(r.DeviceInfo), q) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (m Model) rtListCmd() tea.Cmd {
+	f := m.rtListFn
+	return func() tea.Msg {
+		if f == nil {
+			return rtLoadedMsg{err: fmt.Errorf("no runtimes function")}
+		}
+		r, err := f(context.Background())
+		return rtLoadedMsg{runtimes: r, err: err}
+	}
+}
+
+func (m Model) rtOpen(id string) (Model, tea.Cmd) {
+	m.wsMode, m.wsDetailID, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsRuntimeDetail, id, 0, 0, true
+	get, usage, byAgent, limits := m.rtGetFn, m.rtUsageFn, m.rtUsageByAgentFn, m.rtLimitsFn
+	return m, func() tea.Msg {
+		var msg rtDetailMsg
+		if get == nil {
+			msg.err = fmt.Errorf("no runtime function")
+			return msg
+		}
+		msg.runtime, msg.err = get(context.Background(), id)
+		if msg.err != nil {
+			return msg
+		}
+		if usage != nil {
+			msg.usage, msg.usageErr = usage(context.Background(), id, 30)
+		}
+		if byAgent != nil {
+			msg.usageByAgent, _ = byAgent(context.Background(), id, 30)
+		}
+		if limits != nil {
+			msg.limits, msg.limitsErr = limits(context.Background(), id)
+		}
+		return msg
+	}
+}
+
+func (m Model) applyRtLoaded(msg rtLoadedMsg) (Model, tea.Cmd) {
+	m.wsLoading, m.wsRefreshing = false, false
+	if msg.err != nil {
+		m.wsErr = msg.err
+		return m, nil
+	}
+	m.wsFetched, m.wsErr = true, nil
+	m.wsRuntimes = msg.runtimes
+	if m.wsRuntimes == nil {
+		m.wsRuntimes = []api.Runtime{}
+	}
+	m.clampWSList()
+	return m, nil
+}
+
+func (m Model) applyRtDetailMsg(msg rtDetailMsg) (Model, tea.Cmd) {
+	m.wsDetailLoading = false
+	if msg.err != nil {
+		m.wsDetailErr = msg.err
+		return m, nil
+	}
+	m.wsDetailErr = nil
+	m.wsRuntime, m.rtUsage, m.rtUsageByAgent, m.rtLimits, m.rtUsageErr, m.rtLimitsErr = msg.runtime, msg.usage, msg.usageByAgent, msg.limits, msg.usageErr, msg.limitsErr
+	return m, nil
+}
+
+func (m Model) applyRtAction(msg rtActionMsg) (Model, tea.Cmd) {
+	if msg.err != nil {
+		if len(msg.conflictIDs) > 0 {
+			m.wsMode, m.rtConfirm, m.rtConflictIDs, m.rtConflictNames = wsRuntimeConfirm, "unbind", msg.conflictIDs, msg.conflictNames
+			m.rtSaving = false
+			return m, nil
+		}
+		m.rtFormErr, m.rtSaving = msg.err, false
+		return m, nil
+	}
+	m.wsNotice, m.rtSaving = msg.notice, false
+	if msg.toList {
+		m.wsMode, m.wsDetailErr = wsList, nil
+		return m, m.rtListCmd()
+	}
+	if msg.refresh {
+		return m.rtOpen(m.wsDetailID)
+	}
+	return m, m.rtListCmd()
+}
+
+func (m Model) rtCursor() (api.Runtime, bool) {
+	if m.wsMode == wsRuntimeDetail || m.wsMode == wsRuntimeForm || m.wsMode == wsRuntimeConfirm {
+		return m.wsRuntime, m.wsRuntime.ID != ""
+	}
+	f := m.wsFilteredRuntimes()
+	if m.wsCursor < len(f) {
+		return f[m.wsCursor], true
+	}
+	return api.Runtime{}, false
+}
+
+func (m Model) rtFormCmd(r api.Runtime) Model {
+	m.wsMode, m.rtFormID, m.rtFormFocus, m.rtFormErr = wsRuntimeForm, r.ID, 0, nil
+	m.rtVisibility = r.Visibility
+	if m.rtVisibility == "" {
+		m.rtVisibility = "private"
+	}
+	nt := textarea.New()
+	nt.Placeholder = "Custom name (empty clears it)"
+	if r.CustomName != nil {
+		nt.SetValue(*r.CustomName)
+	}
+	mt := textarea.New()
+	mt.Placeholder = "Max concurrent tasks (empty clears cap)"
+	if r.MaxConcurrentTask != nil {
+		mt.SetValue(strconv.Itoa(*r.MaxConcurrentTask))
+	}
+	m.rtName, m.rtMax = nt, mt
+	m.rtName.Focus()
+	return m
+}
+
+func (m Model) rtSubmit() (Model, tea.Cmd) {
+	m.rtSaving = true
+	update, id := m.rtUpdateFn, m.rtFormID
+	name, maxRaw, vis := strings.TrimSpace(m.rtName.Value()), strings.TrimSpace(m.rtMax.Value()), m.rtVisibility
+	return m, func() tea.Msg {
+		req := api.UpdateRuntimeRequest{CustomName: api.StrPtr(name), Visibility: api.StrPtr(vis)}
+		if maxRaw == "" {
+			req.ClearMaxConcurrent = true
+		} else if n, err := strconv.Atoi(maxRaw); err == nil && n > 0 {
+			req.MaxConcurrentTask = &n
+		} else {
+			return rtActionMsg{err: fmt.Errorf("max concurrent must be a positive number or empty")}
+		}
+		if update == nil {
+			return rtActionMsg{err: fmt.Errorf("no update function")}
+		}
+		if _, err := update(context.Background(), id, req); err != nil {
+			return rtActionMsg{err: err}
+		}
+		return rtActionMsg{notice: "Runtime updated", refresh: true}
+	}
+}
+
+func (m Model) rtConfirmCmd(action string) (Model, tea.Cmd) {
+	m.wsMode, m.rtConfirm, m.rtConflictIDs, m.rtConflictNames = wsRuntimeConfirm, action, nil, nil
+	return m, nil
+}
+
+func (m Model) rtDoConfirm() (Model, tea.Cmd) {
+	action, id, ids := m.rtConfirm, m.wsDetailID, m.rtConflictIDs
+	del, unbind := m.rtDeleteFn, m.rtUnbindFn
+	return m, func() tea.Msg {
+		switch action {
+		case "delete":
+			if del == nil {
+				return rtActionMsg{err: fmt.Errorf("no delete function")}
+			}
+			if err := del(context.Background(), id); err != nil {
+				if _, cids, names, ok := api.ActiveAgentsConflict(err); ok {
+					return rtActionMsg{err: err, conflictIDs: cids, conflictNames: names}
+				}
+				return rtActionMsg{err: err}
+			}
+			return rtActionMsg{notice: "Runtime deleted", toList: true}
+		case "unbind":
+			if unbind == nil {
+				return rtActionMsg{err: fmt.Errorf("no unbind function")}
+			}
+			res, err := unbind(context.Background(), id, ids)
+			if err != nil {
+				if _, cids, names, ok := api.ActiveAgentsConflict(err); ok {
+					return rtActionMsg{err: err, conflictIDs: cids, conflictNames: names}
+				}
+				return rtActionMsg{err: err}
+			}
+			return rtActionMsg{notice: fmt.Sprintf("Runtime deleted · %d agents unbound · %d tasks cancelled", res.AgentsUnbound, res.TasksCancelled), toList: true}
+		}
+		return rtActionMsg{err: fmt.Errorf("unknown action %q", action)}
+	}
+}
+
+func (m Model) handleRuntimeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+	key := msg.String()
+	switch m.wsMode {
+	case wsRuntimeForm:
+		if m.rtSaving {
+			return m, nil, true
+		}
+		switch key {
+		case "tab", "shift+tab":
+			if m.rtFormFocus == 0 {
+				m.rtName.Blur()
+				m.rtMax.Focus()
+				m.rtFormFocus = 1
+			} else {
+				m.rtMax.Blur()
+				m.rtName.Focus()
+				m.rtFormFocus = 0
+			}
+			return m, nil, true
+		case "ctrl+s":
+			m2, c := m.rtSubmit()
+			return m2, c, true
+		case "V":
+			m.rtVisibility = cycle(api.RuntimeVisibilities, m.rtVisibility, 1)
+			return m, nil, true
+		case "esc":
+			if m.wsRuntime.ID != "" {
+				m2, c := m.rtOpen(m.wsRuntime.ID)
+				return m2, c, true
+			}
+			m.wsMode = wsList
+			return m, nil, true
+		}
+		if m.rtFormFocus == 0 {
+			var cmd tea.Cmd
+			m.rtName, cmd = m.rtName.Update(msg)
+			return m, cmd, true
+		}
+		var cmd tea.Cmd
+		m.rtMax, cmd = m.rtMax.Update(msg)
+		return m, cmd, true
+	case wsRuntimeConfirm:
+		switch key {
+		case "y":
+			m2, c := m.rtDoConfirm()
+			return m2, c, true
+		case "n", "esc":
+			if m.wsRuntime.ID != "" {
+				m2, c := m.rtOpen(m.wsRuntime.ID)
+				return m2, c, true
+			}
+			m.wsMode = wsList
+		}
+		return m, nil, true
+	}
+	cur := m.rtCursor
+	switch key {
+	case "e":
+		if r, ok := cur(); ok {
+			if m.wsMode != wsRuntimeDetail {
+				m.wsDetailID, m.wsRuntime = r.ID, r
+			}
+			return m.rtFormCmd(r), nil, true
+		}
+	case "d":
+		if r, ok := cur(); ok {
+			m.wsDetailID, m.wsRuntime = r.ID, r
+			m2, c := m.rtConfirmCmd("delete")
+			return m2, c, true
+		}
+	}
+	return m, nil, false
+}
+
+func (m Model) wsRuntimeRow(r api.Runtime, width int) string {
+	glyph := "○"
+	if r.Online() {
+		glyph = "●"
+	}
+	line := glyph + " " + r.DisplayName() + fmt.Sprintf(" · [%s]", r.Status)
+	var segs []string
+	if r.Provider != "" {
+		segs = append(segs, r.Provider)
+	}
+	if r.RuntimeMode != "" {
+		segs = append(segs, r.RuntimeMode)
+	}
+	if r.DeviceInfo != "" {
+		segs = append(segs, r.DeviceInfo)
+	}
+	if r.MaxConcurrentTask != nil {
+		segs = append(segs, fmt.Sprintf("max %d", *r.MaxConcurrentTask))
+	}
+	if len(segs) > 0 {
+		line += " · " + strings.Join(segs, " / ")
+	}
+	return truncateRunes(line, width-2)
+}
+
+func (m Model) wsRuntimeDetailLines(width, height int) []string {
+	r := m.wsRuntime
+	lines := []string{r.DisplayName()}
+	var meta []string
+	if r.Provider != "" {
+		meta = append(meta, "provider: "+r.Provider)
+	}
+	if r.RuntimeMode != "" {
+		meta = append(meta, "mode: "+r.RuntimeMode)
+	}
+	meta = append(meta, "status: "+r.Status)
+	if r.Visibility != "" {
+		meta = append(meta, "visibility: "+r.Visibility)
+	}
+	if len(r.SharedWith) > 0 {
+		meta = append(meta, fmt.Sprintf("shared with %d", len(r.SharedWith)))
+	}
+	if r.MaxConcurrentTask != nil {
+		meta = append(meta, fmt.Sprintf("max concurrent: %d", *r.MaxConcurrentTask))
+	}
+	if r.LaunchHeader != "" {
+		meta = append(meta, "launch: "+r.LaunchHeader)
+	}
+	if r.DeviceInfo != "" {
+		meta = append(meta, "device: "+r.DeviceInfo)
+	}
+	if r.LastSeenAt != nil && *r.LastSeenAt != "" {
+		meta = append(meta, "last seen: "+formatUpdated(*r.LastSeenAt))
+	}
+	if width > 2 {
+		lines = append(lines, truncateRunes(strings.Join(meta, " · "), width-2))
+	} else {
+		lines = append(lines, strings.Join(meta, " · "))
+	}
+	if m.rtUsageErr != nil {
+		lines = append(lines, "Usage (30 days): error: "+m.rtUsageErr.Error())
+	} else if len(m.rtUsage) > 0 {
+		var in, out, cache int
+		for _, u := range m.rtUsage {
+			in += u.InputTokens
+			out += u.OutputTokens
+			cache += u.CacheReadTokens + u.CacheWriteTokens
+		}
+		lines = append(lines, fmt.Sprintf("Usage (30 days): %d input · %d output · %d cache tokens across %d buckets", in, out, cache, len(m.rtUsage)))
+	} else {
+		lines = append(lines, "Usage (30 days): no data.")
+	}
+	if len(m.rtUsageByAgent) > 0 {
+		tasks := 0
+		for _, u := range m.rtUsageByAgent {
+			tasks += u.TaskCount
+		}
+		lines = append(lines, fmt.Sprintf("By agent: %d agent(s) · %d tasks (30 days)", len(m.rtUsageByAgent), tasks))
+	}
+	if m.rtLimitsErr != nil {
+		lines = append(lines, "Rate limits: error: "+m.rtLimitsErr.Error())
+	} else if m.rtLimits != nil {
+		if m.rtLimits.PlanType != "" {
+			lines = append(lines, "Rate limits ("+m.rtLimits.PlanType+"):")
+		} else {
+			lines = append(lines, "Rate limits:")
+		}
+		if len(m.rtLimits.Windows) == 0 {
+			lines = append(lines, "  no windows reported")
+		}
+		for _, w := range m.rtLimits.Windows {
+			label := w.Kind
+			if w.Label != nil && *w.Label != "" {
+				label = *w.Label
+			}
+			line := "  " + label
+			if w.UsedPercent != nil {
+				line += fmt.Sprintf(" %.0f%% used", *w.UsedPercent)
+			}
+			if w.Status != "" {
+				line += " [" + w.Status + "]"
+			}
+			if w.ResetsAt != nil && *w.ResetsAt != "" {
+				line += " · resets " + formatUpdated(*w.ResetsAt)
+			}
+			lines = append(lines, line)
+		}
+	} else {
+		lines = append(lines, "Rate limits: not reported yet.")
+	}
+	lines = append(lines, "", "e edit · d delete · r refresh · esc back")
+	return lines
+}
+
+func (m Model) wsRuntimeFormLines() []string {
+	lines := []string{"Edit runtime"}
+	if m.rtFormFocus == 0 {
+		lines = append(lines, "> custom name: "+m.rtName.Value())
+	} else {
+		lines = append(lines, "  custom name: "+m.rtName.Value())
+	}
+	if m.rtFormFocus == 1 {
+		lines = append(lines, "> max concurrent: "+m.rtMax.Value())
+	} else {
+		lines = append(lines, "  max concurrent: "+m.rtMax.Value())
+	}
+	lines = append(lines, fmt.Sprintf("  visibility: %s (V to cycle)", m.rtVisibility))
+	lines = append(lines, "  tab: switch field · ctrl+s: save · esc: back")
+	if m.rtFormErr != nil {
+		lines = append(lines, "  "+m.rtFormErr.Error())
+	}
+	return lines
+}
+
+func (m Model) wsRuntimeConfirmLines() []string {
+	if m.rtConfirm == "unbind" {
+		lines := []string{fmt.Sprintf("Delete runtime %q and unbind %d active agent(s)?", m.wsRuntime.DisplayName(), len(m.rtConflictIDs))}
+		for _, n := range m.rtConflictNames {
+			lines = append(lines, "  · "+n)
+		}
+		lines = append(lines, "Agents keep their config and history; they need a new runtime to run.")
+		lines = append(lines, "y: delete · n/esc: cancel")
+		return lines
+	}
+	return []string{
+		fmt.Sprintf("Delete runtime %q? (y/n)", m.wsRuntime.DisplayName()),
+		"y: yes · n/esc: cancel",
+	}
+}

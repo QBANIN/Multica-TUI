@@ -56,7 +56,7 @@ func (c *Client) ListIssueSubscribers(ctx context.Context, id string) ([]Subscri
 	if err := c.GetJSON(ctx, "/api/issues/"+url.PathEscape(id)+"/subscribers", &raw); err != nil {
 		return nil, err
 	}
-	return decodeList[Subscriber](raw)
+	return decodeListT[Subscriber](raw)
 }
 
 func (c *Client) AddIssueReaction(ctx context.Context, id, emoji string) (IssueReaction, error) {
@@ -78,7 +78,7 @@ func (c *Client) ListIssueReactions(ctx context.Context, id string) ([]IssueReac
 	if err := c.GetJSON(ctx, "/api/issues/"+url.PathEscape(id)+"/reactions", &raw); err != nil {
 		return nil, err
 	}
-	return decodeList[IssueReaction](raw)
+	return decodeListT[IssueReaction](raw)
 }
 func (c *Client) AddCommentReaction(ctx context.Context, commentID, emoji string) (Reaction, error) {
 	var raw json.RawMessage
@@ -99,12 +99,12 @@ func (c *Client) ListCommentReactions(ctx context.Context, commentID string) ([]
 	if err := c.GetJSON(ctx, "/api/comments/"+url.PathEscape(commentID)+"/reactions", &raw); err != nil {
 		return nil, err
 	}
-	return decodeList[Reaction](raw)
+	return decodeListT[Reaction](raw)
 }
 
 // decodeList tolerates a bare array or an envelope carrying the slice
 // under any of the given keys.
-func decodeList[T any](raw json.RawMessage) ([]T, error) {
+func decodeListT[T any](raw json.RawMessage) ([]T, error) {
 	t := bytes.TrimSpace(raw)
 	if len(t) == 0 {
 		return []T{}, nil
@@ -168,7 +168,7 @@ func (c *Client) ListIssueViews(ctx context.Context, scopeType string) ([]IssueV
 	if err := c.GetJSON(ctx, path, &raw); err != nil {
 		return nil, err
 	}
-	return decodeList[IssueView](raw)
+	return decodeListT[IssueView](raw)
 }
 func (c *Client) CreateIssueView(ctx context.Context, req CreateIssueViewRequest) (IssueView, error) {
 	var raw json.RawMessage

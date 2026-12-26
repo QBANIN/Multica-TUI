@@ -151,6 +151,12 @@ func (c *Client) GetJSON(ctx context.Context, path string, out any) error {
 	return c.do(ctx, http.MethodGet, path, nil, out)
 }
 
+// GetJSONWithHeader is GetJSON plus extra request headers (upstream
+// listMembers sends X-Client-Capabilities: workspace-guests-v1).
+func (c *Client) GetJSONWithHeader(ctx context.Context, path string, header map[string]string, out any) error {
+	return c.doH(ctx, http.MethodGet, path, nil, out, header)
+}
+
 // PostJSON issues POST path with body encoded as JSON and decodes the 2xx
 // response into out.
 func (c *Client) PostJSON(ctx context.Context, path string, body, out any) error {
@@ -182,6 +188,10 @@ func (c *Client) DeleteWithBodyJSON(ctx context.Context, path string, body, out 
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
+	return c.doH(ctx, method, path, body, out, nil)
+}
+
+func (c *Client) doH(ctx context.Context, method, path string, body, out any, header map[string]string) error {
 	if !strings.HasPrefix(path, "/") {
 		return fmt.Errorf("api path %q must start with /", path)
 	}
@@ -210,6 +220,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	req.Header.Set("X-Client-Version", version.Version)
 	req.Header.Set("X-Client-Platform", "cli")
 	req.Header.Set("X-Client-OS", runtime.GOOS)
+	for k, v := range header {
+		req.Header.Set(k, v)
+	}
 
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
