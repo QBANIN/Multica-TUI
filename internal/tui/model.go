@@ -602,16 +602,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyWSDetail(msg)
 	case wsChatSentMsg:
 		return m.applyWSSent(msg)
-	case sqActionMsg:
-		return m.applySqAction(msg)
-	case sqPickMsg:
-		m.sqPickLoad = false
-		if msg.err != nil {
-			m.sqFormErr = msg.err
-		} else {
-			m.sqPick = msg.assignees
-		}
-		return m, nil
 	case chatPickMsg:
 		return m.applyChatPick(msg)
 	case chatActionMsg:
