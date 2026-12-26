@@ -431,6 +431,12 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	// Editing.
+	if key == "ctrl+right" {
+		return m.switchRelative(1)
+	}
+	if key == "ctrl+left" {
+		return m.switchRelative(-1)
+	}
 	if id, ok := formGotoKey(key); ok {
 		m.view = viewList
 		return m.gotoScreen(id)

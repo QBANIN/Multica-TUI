@@ -21,4 +21,4 @@ Usage│Code│Members│Apps│Workspaces│New plan│Extras│Settings│Pins
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-Tab next field · Ctrl+S/Ctrl+Enter/Ctrl+J create · esc cancel · ? help
+Tab next field · Ctrl+S/Ctrl+Enter/Ctrl+J create · Ctrl+←/→ screens · esc cance…

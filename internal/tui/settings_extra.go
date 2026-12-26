@@ -357,6 +357,12 @@ func extrasFirst(vals ...string) string {
 }
 
 func (m Model) extrasKey(key string) (Model, tea.Cmd) {
+	if key == "ctrl+right" {
+		return m.switchRelative(1)
+	}
+	if key == "ctrl+left" {
+		return m.switchRelative(-1)
+	}
 	if m.extras.form != nil {
 		return m.extrasFormKey(key)
 	}

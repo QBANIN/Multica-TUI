@@ -112,6 +112,9 @@ func (p *planState) validateTitle() bool {
 }
 
 func (m Model) openPlanForParent(parentID string) (Model, tea.Cmd) {
+	if m.view == viewList {
+		m.planReturn = m.currentScreen // only `n` sets the origin; Ctrl+arrows keep it
+	}
 	m.resetPlan()
 	m.plan.parentID = parentID
 	m.view, m.currentScreen = viewPlan, ScreenPlan
@@ -120,6 +123,9 @@ func (m Model) openPlanForParent(parentID string) (Model, tea.Cmd) {
 }
 
 func (m Model) openPlan() (Model, tea.Cmd) {
+	if m.view == viewList {
+		m.planReturn = m.currentScreen // `n` sets the origin; Ctrl+arrows keep it
+	}
 	m.resetPlan()
 	m.view, m.currentScreen = viewPlan, ScreenPlan
 	m.overlay, m.notice = overlayNone, ""
@@ -133,7 +139,11 @@ func (m Model) planBack() (Model, tea.Cmd) {
 			return m.openDetail(*iss)
 		}
 	}
-	m.view, m.currentScreen = viewList, ScreenIssues
+	target := m.planReturn
+	if target == "" || target == ScreenPlan {
+		target = ScreenIssues
+	}
+	m.view, m.currentScreen = viewList, target
 	m.restoreState()
 	return m, nil
 }
@@ -245,6 +255,12 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	// Editing.
 	switch {
+	case key == "ctrl+right":
+		return m.switchRelative(1)
+	case key == "ctrl+left":
+		return m.switchRelative(-1)
+	case len(key) == 1 && ((key[0] >= '1' && key[0] <= '9') || key[0] == '0'):
+		return m.switchByNumber(int(key[0] - '0'))
 	case matches(Keys.PlanSubmit, key):
 		if !m.plan.validateTitle() {
 			m.plan.focus = planTitle
@@ -383,9 +399,9 @@ func planFooterText(width int, m Model) string {
 		return "Enter open detail · Esc back to list"
 	}
 	if width < 40 {
-		return "Ctrl+S/Ctrl+Enter create"
+		return "Ctrl+S create · Ctrl+←/→ screens"
 	}
-	return "Tab next field · " + sendLabel() + " create · " + Keys.Close[0] + " cancel · " + Keys.Help[0] + " help"
+	return "Tab next field · " + sendLabel() + " create · Ctrl+←/→ screens · " + Keys.Close[0] + " cancel · " + Keys.Help[0] + " help"
 }
 
 func (m Model) planBodyLines(width, height int) []string {

@@ -250,7 +250,7 @@ func TestDetailBackPreservesListCursor(t *testing.T) {
 
 func TestDetailHelpIncludesM4Keys(t *testing.T) {
 	m := detailModel(t, sampleDetail(), nil)
-	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 40})
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 80})
 	m, _ = send(t, m, "?")
 	v := m.View()
 	for _, want := range []string{"Issue detail:", "Ctrl+S", "Esc / b"} {

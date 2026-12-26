@@ -101,6 +101,7 @@ type issuesLoadedMsg struct {
 // focus target; number/Tab/click activate it and focus lands on the
 // target screen's pane. An open overlay captures focus until closed.
 type Model struct {
+	planReturn     ScreenID // screen Plan was opened from (Esc returns here)
 	fetch          FetchFunc
 	host           string
 	st             styles
@@ -940,7 +941,10 @@ func newModelWithPlan(fetch FetchFunc, detail DetailFetchFunc, post PostCommentF
 
 func newTA() *textarea.Model { t := textarea.New(); return &t }
 
-func updTA(ta *textarea.Model, msg tea.Msg) (*textarea.Model, tea.Cmd) { u, c := ta.Update(msg); return &u, c }
+func updTA(ta *textarea.Model, msg tea.Msg) (*textarea.Model, tea.Cmd) {
+	u, c := ta.Update(msg)
+	return &u, c
+}
 
 // NewModelWithWrite is NewModelWithDetail plus the M5 write functions.
 func NewModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, update UpdateIssueFunc, assignees AssigneesFunc, host string) Model {
@@ -1605,6 +1609,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
+	case key == "ctrl+left":
+		return m.switchRelative(-1)
+	case key == "ctrl+right":
+		return m.switchRelative(1)
 	case matches(Keys.Left, key):
 		return m.switchRelative(-1)
 	case matches(Keys.Right, key):
@@ -1745,7 +1753,11 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 	case ScreenConfig:
 		return m.openConfig()
 	case ScreenPlan:
-		return m.openPlan()
+		m2 := m
+		m2.resetPlan()
+		m2.view, m2.currentScreen = viewPlan, ScreenPlan
+		m2.overlay, m2.notice = overlayNone, ""
+		return m2, m2.assigneesCmd()
 	case ScreenSettings:
 		m.currentScreen, m.view = id, viewList
 		m.settingsLoading, m.settingsMode, m.settingsTab, m.settingsCursor = true, stBrowse, 0, 0
@@ -1988,6 +2000,14 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 			if m.scrollHelp(key) {
 				return m, nil
 			}
+			if key == "ctrl+right" || key == "ctrl+left" {
+				m.popOverlay()
+				dir := 1
+				if key == "ctrl+left" {
+					dir = -1
+				}
+				return m.switchRelative(dir)
+			}
 			if matches(Keys.Close, key) || matches(Keys.Help, key) || key == "q" || key == "ctrl+c" {
 				m.popOverlay()
 			}
@@ -1998,6 +2018,14 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 	case overlayHelp:
 		if m.scrollHelp(key) {
 			return m, nil
+		}
+		if key == "ctrl+right" || key == "ctrl+left" {
+			m.popOverlay()
+			dir := 1
+			if key == "ctrl+left" {
+				dir = -1
+			}
+			return m.switchRelative(dir)
 		}
 		if matches(Keys.Close, key) || matches(Keys.Help, key) || key == "q" || key == "ctrl+c" {
 			m.popOverlay()
