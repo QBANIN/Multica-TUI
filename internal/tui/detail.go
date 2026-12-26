@@ -40,6 +40,7 @@ func (m Model) openDetail(iss api.Issue) (Model, tea.Cmd) {
 	m.detailLoading = true
 	m.detailRefreshing = false
 	m.detailMode = detailBrowse
+	m.editingComment = ""
 	m.detailTab, m.detailCursor, m.detailOffset = 0, 0, 0
 	m.posting, m.postErr = false, nil
 	m.notice = ""
@@ -138,6 +139,15 @@ func (m Model) sendComposer() (Model, tea.Cmd) {
 		}
 		return m, cmd
 	}
+	if m.editingComment != "" {
+		id, fn, body := m.editingComment, m.updateCommentFn, m.composer.Value()
+		if fn == nil {
+			m.notice = "No update-comment function"
+			return m, nil
+		}
+		m.posting = true
+		return m, func() tea.Msg { c, err := fn(context.Background(), id, body); return commentEditedMsg{c, err} }
+	}
 	m.posting, m.notice, m.postErr = true, "", nil
 	return m, m.postCmd(m.composer.Value(), m.attach.AttachmentIDs())
 }
@@ -169,6 +179,7 @@ func (m Model) addChip(path string) (Model, tea.Cmd) {
 func (m Model) cancelComposer() (Model, tea.Cmd) {
 	if m.attach.Empty(m.composer.Value()) {
 		m.detailMode = detailBrowse
+		m.editingComment = ""
 		m.composer.Blur()
 	} else {
 		m.detailMode = detailDiscard
@@ -435,6 +446,9 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m.detailTab >= detailTabRelations {
 		return m.handleRelTabKey(key)
+	}
+	if m2, cmd, ok := m.handleDetailCoreKey(key); ok {
+		return m2, cmd
 	}
 	switch {
 	case matches(Keys.OpenConfig, key):

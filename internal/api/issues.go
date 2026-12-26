@@ -33,21 +33,57 @@ type Issue struct {
 	Blocking      []Blocker    `json:"blocking"`
 	BlockedCount  int          `json:"blocked_count"`
 	DuplicateOf   *DuplicateOf `json:"duplicate_of"`
+	CreatorID     string       `json:"creator_id"`
 }
 
-// ListIssues fetches the first page of workspace issues. limit <= 0 uses
-// DefaultIssueLimit. The response is decoded tolerantly: a bare JSON array
-// or an envelope with an "issues" field ({"issues": [...], "total": N}).
+type ListQuery struct {
+	Limit, Offset int
+	Status        string
+	AssigneeID    string
+	CreatorID     string
+	InvolvesUser  string
+	Sort          string
+	Direction     string
+}
+
 func (c *Client) ListIssues(ctx context.Context, limit int) ([]Issue, error) {
-	if limit <= 0 {
-		limit = DefaultIssueLimit
+	return c.ListIssuesQuery(ctx, ListQuery{Limit: limit})
+}
+
+// ListIssuesQuery fetches one page of workspace issues with q's filters.
+// Response decoding is tolerant: bare array or {"issues": [...]} envelope.
+func (c *Client) ListIssuesQuery(ctx context.Context, q ListQuery) ([]Issue, error) {
+	if q.Limit <= 0 {
+		q.Limit = DefaultIssueLimit
 	}
-	path := "/api/issues?limit=" + strconv.Itoa(limit)
+	vals := url.Values{}
+	vals.Set("limit", strconv.Itoa(q.Limit))
+	if q.Offset > 0 {
+		vals.Set("offset", strconv.Itoa(q.Offset))
+	}
+	if q.Status != "" {
+		vals.Set("status", q.Status)
+	}
+	if q.AssigneeID != "" {
+		vals.Set("assignee_id", q.AssigneeID)
+	}
+	if q.CreatorID != "" {
+		vals.Set("creator_id", q.CreatorID)
+	}
+	if q.InvolvesUser != "" {
+		vals.Set("involves_user_id", q.InvolvesUser)
+	}
+	if q.Sort != "" {
+		vals.Set("sort", q.Sort)
+	}
+	if q.Direction != "" {
+		vals.Set("direction", q.Direction)
+	}
 	if c.WorkspaceID != "" {
-		path += "&workspace_id=" + url.QueryEscape(c.WorkspaceID)
+		vals.Set("workspace_id", c.WorkspaceID)
 	}
 	var raw json.RawMessage
-	if err := c.GetJSON(ctx, path, &raw); err != nil {
+	if err := c.GetJSON(ctx, "/api/issues?"+vals.Encode(), &raw); err != nil {
 		return nil, err
 	}
 	trimmed := bytes.TrimSpace(raw)
@@ -348,4 +384,81 @@ func (c *Client) ListAssignees(ctx context.Context) ([]Assignee, error) {
 		return out, errs[0] // partial list + error: banner shows, form stays usable
 	}
 	return out, nil
+}
+
+// User is the current authenticated user (GET /api/me).
+type User struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+func (c *Client) GetMe(ctx context.Context) (User, error) {
+	var u User
+	if err := c.GetJSON(ctx, "/api/me", &u); err != nil {
+		return User{}, err
+	}
+	return u, nil
+}
+
+// MoveIssue reorders one issue via POST /api/issues/{id}/move (upstream
+// MoveIssueRequest): before/after are neighbour issue IDs, nil = list end.
+func (c *Client) MoveIssue(ctx context.Context, id string, before, after *string) (Issue, error) {
+	var raw json.RawMessage
+	if err := c.PostJSON(ctx, "/api/issues/"+url.PathEscape(id)+"/move", map[string]any{
+		"before_id": before, "after_id": after,
+	}, &raw); err != nil {
+		return Issue{}, err
+	}
+	return decodeIssue(raw)
+}
+
+// BatchDeleteIssues deletes many issues at once (POST /api/issues/batch-delete).
+func (c *Client) BatchDeleteIssues(ctx context.Context, ids []string) (int, error) {
+	var resp struct {
+		Deleted int `json:"deleted"`
+	}
+	if err := c.PostJSON(ctx, "/api/issues/batch-delete", map[string]any{"issue_ids": ids}, &resp); err != nil {
+		return 0, err
+	}
+	return resp.Deleted, nil
+}
+
+// QuickCreateRequest mirrors upstream POST /api/issues/quick-create:
+// the prompt is dispatched to an agent/squad, returning a task id.
+type QuickCreateRequest struct {
+	Prompt      string  `json:"prompt"`
+	AgentID     *string `json:"agent_id,omitempty"`
+	SquadID     *string `json:"squad_id,omitempty"`
+	Priority    string  `json:"priority,omitempty"`
+	ProjectID   *string `json:"project_id,omitempty"`
+	ParentIssue *string `json:"parent_issue_id,omitempty"`
+}
+
+func (c *Client) QuickCreateIssue(ctx context.Context, req QuickCreateRequest) (string, error) {
+	var resp struct {
+		TaskID string `json:"task_id"`
+	}
+	if err := c.PostJSON(ctx, "/api/issues/quick-create", req, &resp); err != nil {
+		return "", err
+	}
+	return resp.TaskID, nil
+}
+
+// UpdateComment edits a comment (PUT /api/comments/{id}, upstream `content`).
+func (c *Client) UpdateComment(ctx context.Context, id, content string) (Comment, error) {
+	var raw json.RawMessage
+	if err := c.PutJSON(ctx, "/api/comments/"+url.PathEscape(id), map[string]string{"content": content}, &raw); err != nil {
+		return Comment{}, err
+	}
+	var cm Comment
+	if err := json.Unmarshal(raw, &cm); err != nil {
+		return Comment{}, fmt.Errorf("decode update comment response: %w", err)
+	}
+	return cm, nil
+}
+
+// DeleteComment removes a comment (DELETE /api/comments/{id}).
+func (c *Client) DeleteComment(ctx context.Context, id string) error {
+	return c.DeleteJSON(ctx, "/api/comments/"+url.PathEscape(id), nil)
 }

@@ -52,18 +52,19 @@ func TestPlanOpensAndEscEmptyReturns(t *testing.T) {
 
 func TestPlanTabOrderAndPicker(t *testing.T) {
 	m := planModel(t, nil, 80, newStyles(false), false)
-	// Assignee is disabled: not a Tab stop (spec §3 v1).
-	for i, want := range []planField{planDesc, planStatus, planPriority, planTitle} {
+	// Assignee is a Tab stop (PRIV-212).
+	for i, want := range []planField{planDesc, planStatus, planPriority, planAssignee, planTitle} {
 		m, _ = send(t, m, "tab")
 		if m.plan.focus != want {
 			t.Fatalf("Tab %d focus=%v want %v", i, m.plan.focus, want)
 		}
 	}
-	m, _ = send(t, m, "shift+tab") // wrap to Priority
-	if m.plan.focus != planPriority {
+	m, _ = send(t, m, "shift+tab") // wrap to Assignee
+	if m.plan.focus != planAssignee {
 		t.Fatalf("Shift+Tab wrap focus=%v", m.plan.focus)
 	}
-	m, _ = send(t, m, "k") // none -> low (up: idx 4 -> 3)
+	m, _ = send(t, m, "shift+tab") // Priority
+	m, _ = send(t, m, "k")         // none -> low (up: idx 4 -> 3)
 	if m.plan.prioIdx != 3 || planPriorities[m.plan.prioIdx] != "low" {
 		t.Fatalf("k priority=%q", planPriorities[m.plan.prioIdx])
 	}

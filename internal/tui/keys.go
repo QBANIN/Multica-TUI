@@ -124,7 +124,7 @@ func sendLabel() string {
 // footerText is the normal-mode footer. The key names mirror Keys above;
 // footer and help both live in keys.go as the single keybinding source.
 func footerText() string {
-	return "↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q"
+	return "↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q"
 }
 
 // placeholderFooterText is the footer for not-yet-available screens.
@@ -133,7 +133,7 @@ func placeholderFooterText() string {
 }
 
 func detailFooterText() string {
-	return "↑/↓ j/k move · c comment · e edit · a tabs · r refresh · Esc/b back · ? help · q quit"
+	return "↑/↓ j/k move · c comment · u edit · x del · e edit · a tabs · r refresh · Esc/b back · ? help · q quit"
 }
 
 func configFooterText(width int, m Model) string {
@@ -219,7 +219,7 @@ func (m Model) helpLines() []string {
 		case ScreenAgents:
 			lines = append(lines, "Agents:", "  f filter by status · / search by name")
 		case ScreenSquads:
-			lines = append(lines, "Squads:", "  / search by name · Enter member -> agent")
+			lines = append(lines, "Squads:", "  n new · e edit · d delete · Enter open · / search by name · detail: + add member · r role · x remove member")
 		case ScreenRuns:
 			lines = append(lines, "Runs:", "  f filter by status · / search by id, issue or agent")
 		case ScreenChat:

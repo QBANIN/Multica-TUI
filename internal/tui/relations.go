@@ -20,7 +20,7 @@ type TasksFunc func(ctx context.Context, id string) ([]api.AgentTask, error)
 type RerunFunc func(ctx context.Context, id, taskID string) (api.AgentTask, error)
 type CancelTaskFunc func(ctx context.Context, id, taskID string) (api.AgentTask, error)
 type WakeupsFunc func(ctx context.Context, id string) ([]api.IssueWakeup, error)
-type SystemWakeupsFunc func(ctx context.Context, id string) ([]api.SystemWakeup, error)
+type IssueSystemWakeupsFunc func(ctx context.Context, id string) ([]api.SystemWakeup, error)
 type CreateWakeupFunc func(ctx context.Context, id string, in api.IssueWakeupInput) error
 type WakeupActionFunc func(ctx context.Context, id, wakeupID string, revision int) error
 type EditWakeupFunc func(ctx context.Context, id, wakeupID, instruction, expected string, revision int) error
@@ -56,7 +56,7 @@ func (m Model) WithTasks(list TasksFunc, rerun RerunFunc, cancel CancelTaskFunc)
 }
 
 // WithWakeups injects wakeup functions.
-func (m Model) WithWakeups(list WakeupsFunc, sysList SystemWakeupsFunc, create CreateWakeupFunc, enable, disable, restore, trigger, del WakeupActionFunc, edit EditWakeupFunc, sysUpdate SystemWakeupUpdateFunc) Model {
+func (m Model) WithWakeups(list WakeupsFunc, sysList IssueSystemWakeupsFunc, create CreateWakeupFunc, enable, disable, restore, trigger, del WakeupActionFunc, edit EditWakeupFunc, sysUpdate SystemWakeupUpdateFunc) Model {
 	m.relWakeups, m.relSysWakeups, m.relCreateWakeup = list, sysList, create
 	m.wkEnable, m.wkDisable, m.wkRestore, m.wkTrigger, m.wkDelete = enable, disable, restore, trigger, del
 	m.wkEdit, m.wkSysUpdate = edit, sysUpdate
