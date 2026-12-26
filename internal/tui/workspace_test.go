@@ -122,7 +122,7 @@ func TestAgentsListAndDetail(t *testing.T) {
 	for range agentTabs[2:] {
 		m, _ = send(t, m, "a")
 	}
-	if m.wsTab != 8 || !strings.Contains(m.View(), "Activity") || !strings.Contains(m.View(), "[running]") {
+	if m.wsTab != 9 || !strings.Contains(m.View(), "Activity") || !strings.Contains(m.View(), "[running]") {
 		t.Errorf("agent activity tab: tab=%d view:\n%s", m.wsTab, m.View())
 	}
 	m, _ = send(t, m, "j") // move detail cursor
