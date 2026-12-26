@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -67,5 +69,61 @@ func TestExportIssuesCSV(t *testing.T) {
 	}
 	if strings.Count(csv, "\n") != 2 {
 		t.Fatalf("csv lines:\n%s", csv)
+	}
+}
+
+func TestImportSquadGitHub(t *testing.T) {
+	var bodies []string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/issues" {
+			b, _ := readBody(r)
+			bodies = append(bodies, string(b))
+			_, _ = w.Write([]byte(`{"id":"i1","title":"Import squad: Team"}`))
+			return
+		}
+		t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+		w.WriteHeader(http.StatusNotFound)
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
+	iss, err := c.ImportSquad(context.Background(), ImportSquadRequest{GitHubURL: "https://github.com/x/y", SquadName: "Team", AssigneeID: "a1"})
+	if err != nil || iss.ID != "i1" {
+		t.Fatalf("import: %+v %v", iss, err)
+	}
+	if len(bodies) != 1 || !strings.Contains(bodies[0], `"attachment_ids"`) == false && !strings.Contains(bodies[0], "Import squad: Team") {
+		t.Fatalf("body: %s", bodies)
+	}
+	if !strings.Contains(bodies[0], "Import squad: Team") || !strings.Contains(bodies[0], "github.com/x/y") {
+		t.Fatalf("body: %s", bodies)
+	}
+}
+
+func TestImportSquadLocal(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "team.squad")
+	if err := os.WriteFile(f, []byte("zip"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var uploads, issues int
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/upload-file":
+			uploads++
+			_, _ = w.Write([]byte(`{"id":"att1","filename":"team.squad"}`))
+		case "/api/issues":
+			issues++
+			b, _ := readBody(r)
+			if !strings.Contains(string(b), "att1") {
+				t.Errorf("issue missing attachment id: %s", b)
+			}
+			_, _ = w.Write([]byte(`{"id":"i2"}`))
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
+	if _, err := c.ImportSquad(context.Background(), ImportSquadRequest{FilePath: f, AssigneeID: "a1"}); err != nil {
+		t.Fatalf("import local: %v", err)
+	}
+	if uploads != 1 || issues != 1 {
+		t.Fatalf("uploads=%d issues=%d", uploads, issues)
 	}
 }

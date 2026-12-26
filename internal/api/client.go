@@ -163,6 +163,11 @@ func (c *Client) PostJSON(ctx context.Context, path string, body, out any) error
 	return c.do(ctx, http.MethodPost, path, body, out)
 }
 
+// PostJSONHeader is PostJSON plus extra request headers (e.g. Idempotency-Key).
+func (c *Client) PostJSONHeader(ctx context.Context, path string, body, out any, headers map[string]string) error {
+	return c.doH(ctx, http.MethodPost, path, body, out, headers)
+}
+
 // PatchJSON issues PATCH path with body encoded as JSON and decodes the 2xx
 // response into out.
 func (c *Client) PatchJSON(ctx context.Context, path string, body, out any) error {
@@ -175,6 +180,7 @@ func (c *Client) PutJSON(ctx context.Context, path string, body, out any) error 
 	return c.do(ctx, http.MethodPut, path, body, out)
 }
 
+// DeleteJSON issues DELETE path and decodes a 2xx JSON body into out.
 // DeleteJSON issues DELETE path and decodes a 2xx JSON body into out.
 func (c *Client) DeleteJSON(ctx context.Context, path string, out any) error {
 	return c.do(ctx, http.MethodDelete, path, nil, out)
@@ -216,12 +222,12 @@ func (c *Client) doH(ctx context.Context, method, path string, body, out any, he
 	if c.WorkspaceID != "" {
 		req.Header.Set("X-Workspace-ID", c.WorkspaceID)
 	}
-	req.Header.Set("X-Client-Version", version.Version)
-	req.Header.Set("X-Client-Platform", "cli")
-	req.Header.Set("X-Client-OS", runtime.GOOS)
 	for k, v := range header {
 		req.Header.Set(k, v)
 	}
+	req.Header.Set("X-Client-Version", version.Version)
+	req.Header.Set("X-Client-Platform", "cli")
+	req.Header.Set("X-Client-OS", runtime.GOOS)
 
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {

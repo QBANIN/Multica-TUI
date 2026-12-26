@@ -64,6 +64,9 @@ func newRootCmd() *cobra.Command {
 	root.PersistentFlags().BoolVar(&noColor, "no-color", false, "Force mono (no colour), overriding COLORTERM/TERM")
 	root.MarkFlagsMutuallyExclusive("color", "no-color")
 
+	root.AddCommand(authCmd(func() config.Flags {
+		return config.Flags{ServerURL: serverURL, Token: token, WorkspaceID: workspace, Theme: theme}
+	}))
 	root.AddCommand(&cobra.Command{
 		Use:   "version",
 		Short: "Print version information",

@@ -168,6 +168,8 @@ type Model struct {
 	themeCfg      config.Config
 	themeSave     func(config.Config) error
 
+	auth             authState
+	authFn           authFuncs
 	detailID         string
 	detailIssue      api.Issue
 	comments         []api.Comment
@@ -299,6 +301,16 @@ type Model struct {
 	projUpdateResFn    UpdateProjectResourceFunc
 	projDeleteResFn    DeleteProjectResourceFunc
 	wsProjects         []api.Project
+	pinListFn          PinsFunc
+	pinCreateFn        CreatePinFunc
+	pinDeleteFn        DeletePinFunc
+	pinReorderFn       ReorderPinsFunc
+	feedbackFn         FeedbackFunc
+	whatsNewSeenFn     WhatsNewSeenFunc
+	wsPins             []api.Pin
+	pinForm            [2]string
+	pinFormFocus       int
+	feedbackKind       string
 	wsProject          api.Project
 	wsProjectIssues    []api.Issue
 	wsProjectMembers   []api.ProjectMember
@@ -556,6 +568,45 @@ type Model struct {
 	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
 	sqPending        api.Assignee
 	sqPendingMem     api.SquadMember
+	exView           string
+	exCursor         int
+	exErr            error
+	exNotice         string
+	exLoading        bool
+	exWorkspaceID    string
+	exQoder          api.QoderConnection
+	exQForm          [6]textarea.Model
+	exQFocus         int
+	exQEdit          bool
+	exQEnvs          []map[string]any
+	exSkills         []api.RuntimeLocalSkillSummary
+	exRuntimeID      string
+	exWakeups        []api.ChatWakeup
+	exPinned         []api.ChatPinnedAgent
+	exPending        []api.PendingChatTaskItem
+	exChatTab        int
+	exImp            [4]textarea.Model
+	exImpFocus       int
+	exImpAgent       int
+	exExportFn       SquadExportFunc
+	exImportFn       SquadImportFunc
+	exQGetFn         QoderGetFunc
+	exQSaveFn        QoderSaveFunc
+	exQResumeFn      QoderResumeFunc
+	exQCheckFn       QoderCheckFunc
+	exQStopFn        QoderStopFunc
+	exQDiscFn        QoderDisconnectFunc
+	exQEnvFn         QoderEnvsFunc
+	exSkillListFn    SkillListFunc
+	exSkillImpFn     SkillImportFunc
+	exWakeFn         ChatWakeupsFunc
+	exMyWakeFn       MyChatWakeupsFunc
+	exWakeActFn      ChatWakeupActionFunc
+	exPinListFn      ChatPinnedListFunc
+	exPinFn          ChatPinFunc
+	exUnpinFn        ChatUnpinFunc
+	exPendFn         PendingTasksFunc
+	exPendClearFn    ClearPendingFunc
 	wsNotice         string
 	wsAtBottom       bool
 	wsWasAtBottom    bool
@@ -580,15 +631,14 @@ type Model struct {
 	exDeleteWorkflow    DeleteWorkflowFunc
 	exSetHandoff        SetHandoffFunc
 	exPreviewHandoff    PreviewHandoffFunc
-	exKind, exCursor    int
+	exKind              int
 	exViews             []api.IssueView
 	exWorkflows         []api.IssueWorkflow
 	exWorkflow          api.IssueWorkflow
 	exForm              bool
 	exFormPrompt        string
 	exFormTA            textarea.Model
-	exConfirm, exNotice string
-	exErr               error
+	exConfirm           string
 	exReacIdx           int
 	exReturnDetail      bool // extras opened from detail: Esc returns there
 	exExportConfirm     bool // x on an existing issues.csv: y/n first
@@ -1020,6 +1070,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginPasskeyBegin(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
+	case pinActionMsg:
+		if msg.err != nil {
+			m.notice = msg.err.Error()
+		} else {
+			m.notice = msg.notice
+			return m, m.pinLoad()
+		}
+		return m, nil
 	case usageLoadedMsg:
 		return m.applyUsageLoaded(msg)
 	case codeLoadedMsg:
@@ -1031,6 +1089,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case projDetailMsg:
 		return m.applyProjDetailMsg(msg)
+	case authDoneMsg:
+		return m.applyAuthDone(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
 	case docLoadedMsg:
@@ -1180,6 +1240,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyExtrasLoaded(msg)
 	case extrasActionMsg:
 		return m.applyExtrasAction(msg)
+	case exQoderMsg, exSkillsMsg, exChatMsg, exActionMsg, exImportMsg, exEnvsMsg:
+		return m.exApply(msg)
 	case sqPickMsg:
 		m.sqPickLoad = false
 		if msg.err != nil {
@@ -1289,6 +1351,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.KeyMsg:
+		if m.currentScreen == ScreenAuth && m.view == viewList && m.auth.mode == authForm {
+			return m.handleAuthKey(msg)
+		}
 		if m.overlay == overlayTheme {
 			return m.handleThemeKey(msg.String())
 		}
@@ -1367,6 +1432,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.view == viewPlan {
 			return m.handlePlanKey(msg)
 		}
+		if m.exView == "" && m.currentScreen == ScreenRuntimes && (msg.String() == "q" || msg.String() == "s") {
+			view := "qoder"
+			if msg.String() == "s" {
+				view = "skills"
+			}
+			return m.exOpen(view)
+		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
 		}
@@ -1374,6 +1446,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m2, cmd, ok := m.handleSettingsKey(msg); ok {
 				return m2, cmd
 			}
+		}
+		if m.exView != "" {
+			return m.exViewKey(msg)
+		}
+		if m.currentScreen == ScreenAuth && m.view == viewList {
+			return m.handleAuthKey(msg)
 		}
 		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 			if m.overlay != overlayNone {
@@ -2622,6 +2700,9 @@ func (m Model) renderFooter(width int) string {
 }
 
 func (m Model) renderBody(width, height int) string {
+	if m.exView != "" {
+		return joinLines(m.extrasLines(width, height))
+	}
 	var lines []string
 	switch {
 	case m.overlay == overlayGlobalActions:
@@ -2678,6 +2759,9 @@ func (m Model) renderBody(width, height int) string {
 		lines = []string{"Quick-create — prompt for an agent (Enter dispatch · Esc cancel)", "> " + m.quickPrompt + cursorIcon()}
 	case m.currentScreen == ScreenHome:
 		lines = m.homeBodyLines(width, height)
+	case m.currentScreen == ScreenAuth:
+		lines = m.authBodyLines(width, height)
+	case m.currentScreen == ScreenHome:
 	case isSimpleScreen(m.currentScreen):
 		lines = m.simpleBodyLines(width, height)
 	case m.currentScreen != ScreenIssues:
