@@ -420,7 +420,32 @@ type Model struct {
 	wsCreateSwitchFn   SwitchWorkspaceFunc
 	wsCreateFocus      int // 0 name, 1 slug, 2 description
 	wsCreateErr        error
-
+	// Skills (PRIV-230, skills.go).
+	skillListFn     SkillsFunc
+	skillGetFn      SkillFunc
+	skillCreateFn   CreateSkillFunc
+	skillUpdateFn   UpdateSkillFunc
+	skillDeleteFn   DeleteSkillFunc
+	skillImportFn   ImportSkillFunc
+	skillRefreshFn  RefreshSkillFunc
+	skillVersionsFn SkillVersionsFunc
+	skillVersionFn  SkillVersionFunc
+	skillRestoreFn  RestoreSkillVersionFunc
+	wsSkills        []api.SkillSummary
+	wsSkill         api.Skill
+	wsSkillVersions []api.SkillVersionSummary
+	wsSkillVersion  api.SkillVersion
+	wsSkillVersionNum int
+	skillFormEdit   bool
+	skillFormID     string
+	skillName       textarea.Model
+	skillDesc       textarea.Model
+	skillContent    textarea.Model
+	skillImportURL  textarea.Model
+	skillFormFocus  int
+	skillFormErr    error
+	skillSaving     bool
+	skillConfirm    string // delete, restore-version
 	// Agents CRUD (PRIV-215, agents.go).
 	agCreateFn       CreateAgentFunc
 	agUpdateFn       UpdateAgentFunc
@@ -979,6 +1004,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyAutoRun(msg)
 	case autoActionMsg:
 		return m.applyAutoAction(msg)
+	case skillDetailMsg:
+		return m.applySkillDetailMsg(msg)
+	case skillActionMsg:
+		return m.applySkillAction(msg)
+	case skillVersionMsg:
+		m.wsDetailLoading = false
+		if msg.err != nil {
+			m.wsDetailErr = msg.err
+		} else {
+			m.wsDetailErr, m.wsSkillVersion = nil, msg.version
+		}
+		return m, nil
 	case projIssuesMsg:
 		m.projAddLoading = false
 		if msg.err != nil {

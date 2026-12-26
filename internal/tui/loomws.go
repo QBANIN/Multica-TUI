@@ -57,6 +57,10 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, s := range m.wsFilteredSessions() {
 			rows = append(rows, sessionLoomRow(s, width))
 		}
+	case ScreenSkills:
+		for _, s := range m.wsFilteredSkills() {
+			rows = append(rows, skillLoomRow(s, width))
+		}
 	case ScreenMembers:
 		switch m.wsTab {
 		case 1:
@@ -103,6 +107,8 @@ func (m Model) wsLoomHeader(n int) string {
 		kind = "runtime"
 	case ScreenAutopilots:
 		kind = "autopilot"
+	case ScreenSkills:
+		kind = "skill"
 	case ScreenApps:
 		kind = "app"
 	}
@@ -318,6 +324,24 @@ func (m Model) loomWSHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 		return m2, cmd, true
 	}
 	return m, nil, true
+}
+
+func skillLoomRow(s api.SkillSummary, width int) loomRow {
+	name := s.Name
+	if name == "" {
+		name = s.ID
+	}
+	cells := []loomCell{{text: typeIcon("skill") + " " + name, role: typeRole("skill")}}
+	if width < 68 {
+		return loomRow{cells: cells}
+	}
+	if s.Description != "" {
+		cells = append(cells, loomCell{text: s.Description, role: "dim"})
+	}
+	if width >= 116 && s.UpdatedAt != "" {
+		cells = append(cells, loomCell{text: formatUpdated(s.UpdatedAt), role: "mute"})
+	}
+	return loomRow{cells: cells}
 }
 
 func projectLoomRow(p api.Project, width int) loomRow {

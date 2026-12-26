@@ -38,8 +38,8 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 	for range 3 { // focus cycle, then tabbar Tab switches
 		m, _ = send(t, m, "tab")
 	}
-	if m.currentScreen != ScreenRuntimes {
-		t.Fatalf("Tab to runtimes = %q", m.currentScreen)
+	if m.currentScreen != ScreenSkills {
+		t.Fatalf("Tab to skills = %q", m.currentScreen)
 	}
 }
 
