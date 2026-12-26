@@ -273,6 +273,32 @@ type Model struct {
 	projConfirm     string // delete, archive, restore
 	projAddIssues   []api.Issue
 	projAddLoading  bool
+	// Squads CRUD + members (PRIV-216, squads.go).
+	sqCreateFn   SquadCreateFunc
+	sqUpdateFn   SquadUpdateFunc
+	sqDeleteFn   SquadDeleteFunc
+	sqAddMemFn   SquadAddMemberFunc
+	sqRemMemFn   SquadRemoveMemberFunc
+	sqRoleFn     SquadMemberRoleFunc
+	sqFormEdit   bool
+	sqFormID     string
+	sqName       textarea.Model
+	sqDesc       textarea.Model
+	sqInstr      textarea.Model
+	sqFormFocus  int // 0 name, 1 description, 2 instructions
+	sqHandoff    string
+	sqLeaderIdx  int
+	sqAgents     []api.Agent
+	sqFormErr    error
+	sqSaving     bool
+	sqConfirm    string // delete, remove-member
+	sqPick       []api.Assignee
+	sqPickCursor int
+	sqPickLoad   bool
+	sqRole       textarea.Model
+	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
+	sqPending     api.Assignee
+	sqPendingMem  api.SquadMember
 	wsNotice        string
 	wsAtBottom      bool
 	wsWasAtBottom   bool
@@ -482,6 +508,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projFormErr = msg.err
 		} else {
 			m.projAddIssues = msg.issues
+		}
+		return m, nil
+	case sqActionMsg:
+		return m.applySqAction(msg)
+	case sqPickMsg:
+		m.sqPickLoad = false
+		if msg.err != nil {
+			m.sqFormErr = msg.err
+		} else {
+			m.sqPick = msg.assignees
 		}
 		return m, nil
 	case wsDetailLoadedMsg:
