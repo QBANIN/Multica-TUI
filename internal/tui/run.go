@@ -109,6 +109,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m = m.WithProjects(func(ctx context.Context) ([]api.Project, error) { return client.ListProjects(ctx, true) }, client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject, client.ArchiveProject, client.RestoreProject, func(ctx context.Context, id string) ([]api.Issue, error) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 	}, client.SetIssueProject)
+	m = m.WithCode(client.CurrentWorkspace, client.UpdateWorkspace, client.ListGitHubInstallations, client.GitHubConnectURL, client.DeleteGitHubInstallation, client.ListGitHubInstallationRepositories, client.ListVCSConnections, client.ConnectVCS, client.DeleteVCSConnection, client.RotateVCSWebhook, client.ListPlugins)
 	m.host = cfg.ServerURL
 	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()

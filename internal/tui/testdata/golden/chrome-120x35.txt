@@ -1,3 +1,3 @@
 multicatui — Issues · host: https://api.multica.ai · status: online
- Home │ Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots
+ Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots │ Code
 ↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q

@@ -274,37 +274,63 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	sqCreateFn       SquadCreateFunc
+	sqUpdateFn       SquadUpdateFunc
+	sqDeleteFn       SquadDeleteFunc
+	sqAddMemFn       SquadAddMemberFunc
+	sqRemMemFn       SquadRemoveMemberFunc
+	sqRoleFn         SquadMemberRoleFunc
+	sqFormEdit       bool
+	sqFormID         string
+	sqName           textarea.Model
+	sqDesc           textarea.Model
+	sqInstr          textarea.Model
+	sqFormFocus      int // 0 name, 1 description, 2 instructions
+	sqHandoff        string
+	sqLeaderIdx      int
+	sqLeaderIDTarget string
+	sqAgents         []api.Agent
+	sqFormErr        error
+	sqSaving         bool
+	sqConfirm        string // delete, remove-member
+	sqPick           []api.Assignee
+	sqPickCursor     int
+	sqPickLoad       bool
+	sqRole           textarea.Model
+	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
+	sqPending        api.Assignee
+	sqPendingMem     api.SquadMember
+	wsNotice         string
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
+	// Code settings (PRIV-234, code.go).
+	codeWsFn         CurrentWorkspaceFunc
+	codeUpdFn        UpdateWorkspaceFunc
+	codeGHListFn     GHInstallationsFunc
+	codeGHConnectFn  GHConnectURLFunc
+	codeGHDelFn      GHDeleteFunc
+	codeGHReposFn    GHReposFunc
+	codeVCSListFn    VCSListFunc
+	codeVCSConnectFn VCSConnectFunc
+	codeVCSDelFn     VCSDeleteFunc
+	codeVCSRotateFn  VCSRotateFunc
+	codePluginsFn    PluginsFunc
+	wsWorkspace      api.Workspace
+	codeGH           api.GitHubInstallationsResponse
+	codeVCS          api.VCSConnectionsResponse
+	codePlugins      []api.PluginInstallation
+	codeErr          error
+	codeFormKind     string
+	codeFormFocus    int
+	codeProvider     api.VCSProvider
+	codeF0, codeF1   textarea.Model
+	codeConfirm      string
+	codeConfirmID    string
+	codePickRepos    []api.GitHubRepository
+	codePickSel      map[int64]bool
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -509,6 +535,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.projAddIssues = msg.issues
 		}
+		return m, nil
+	case codeLoadedMsg:
+		return m.applyCodeLoaded(msg)
+	case codeActionMsg:
+		return m.applyCodeAction(msg)
+	case codePickerMsg:
+		m.wsMode, m.codePickRepos, m.codePickSel, m.wsCursor = wsCodePicker, msg.repos, map[int64]bool{}, 0
 		return m, nil
 	case sqActionMsg:
 		return m.applySqAction(msg)
