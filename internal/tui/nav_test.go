@@ -15,8 +15,8 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 	if m.currentScreen != ScreenMyIssues {
 		t.Fatalf("gotoScreen My issues = %q", m.currentScreen)
 	}
-	if !strings.Contains(m.View(), "Not yet available: My issues") {
-		t.Errorf("placeholder view missing:\n%s", m.View())
+	if !strings.Contains(m.View(), "My issues") {
+		t.Errorf("my-issues view missing:\n%s", m.View())
 	}
 	// Tab cycles window focus first; the tabbar Tab switches screens.
 	for range 3 {
@@ -36,6 +36,12 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 		t.Fatalf("key 8 screen = %q", m.currentScreen)
 	}
 	for range 3 { // focus cycle, then tabbar Tab switches
+		m, _ = send(t, m, "tab")
+	}
+	if m.currentScreen != ScreenDocs {
+		t.Fatalf("Tab to docs = %q", m.currentScreen)
+	}
+	for range 3 {
 		m, _ = send(t, m, "tab")
 	}
 	if m.currentScreen != ScreenRuntimes {
