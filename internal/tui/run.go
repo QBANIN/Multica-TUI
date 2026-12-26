@@ -153,6 +153,9 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m = m.WithAutopilots(func(ctx context.Context, status string) ([]api.Autopilot, error) {
 		return client.ListAutopilots(ctx, status)
 	}, client.GetAutopilot, client.CreateAutopilot, client.UpdateAutopilot, client.DeleteAutopilot, client.CreateAutopilotTrigger, client.DeleteAutopilotTrigger, client.ListAutopilotRuns, client.GetAutopilotRun, client.TriggerAutopilot, client.ListWorkspaceSystemWakeups)
+	m = m.WithChatExtras(client.RegenerateChatQuickActions, func(ctx context.Context, agentID string) (api.ChatSession, error) {
+		return client.CreateChatSession(ctx, agentID, "")
+	}, TranscribeVoice)
 	m.host = cfg.ServerURL
 	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()

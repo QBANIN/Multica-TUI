@@ -229,7 +229,7 @@ func (m Model) helpLines() []string {
 		case ScreenRuns:
 			lines = append(lines, "Runs:", "  f filter by status · / search by id, issue or agent")
 		case ScreenChat:
-			lines = append(lines, "Chat:", "  c write · "+sendLabel()+" send · Esc cancel", "  "+sendLabel()+" asks \"Send and start a run?\" y/n — every send enqueues a run")
+			lines = append(lines, "Chat:", "  c write · "+sendLabel()+" send · Esc cancel", "  "+sendLabel()+" asks \"Send and start a run?\" y/n — every send enqueues a run", "  1-9 quick action · g refresh quick actions · v voice (MULTICATUI_VOICE_CMD) · n restart session")
 		case ScreenWorkspaces:
 			lines = append(lines, "Workspaces:", "  Enter/s switch · e edit · d delete · l leave (y/n confirm) · form: Tab fields · Ctrl+S save")
 		}

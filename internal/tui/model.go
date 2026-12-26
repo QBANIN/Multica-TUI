@@ -211,15 +211,21 @@ type Model struct {
 	editSaving   bool
 	editErr      error
 	// M6 workspace screens (workspace.go).
-	wsAgentsFn    AgentsFunc
-	wsAgentRunsFn AgentRunsFunc
-	wsSquadsFn    SquadsFunc
-	wsMembersFn   SquadMembersFunc
-	wsRunsFn      RunsFunc
-	wsRunMsgsFn   RunMessagesFunc
-	wsSessionsFn  ChatSessionsFunc
-	wsMessagesFn  ChatMessagesFunc
-	wsSendFn      SendChatFunc
+	wsAgentsFn        AgentsFunc
+	wsAgentRunsFn     AgentRunsFunc
+	wsSquadsFn        SquadsFunc
+	wsMembersFn       SquadMembersFunc
+	wsRunsFn          RunsFunc
+	wsRunMsgsFn       RunMessagesFunc
+	wsSessionsFn      ChatSessionsFunc
+	wsMessagesFn      ChatMessagesFunc
+	wsSendFn          SendChatFunc
+	wsRegenFn         RegenerateQuickActionsFunc // PRIV-228
+	wsCreateSessionFn RestartChatSessionFunc     // PRIV-228 restart
+	wsVoiceFn         VoiceTranscribeFunc        // PRIV-228 voice
+	wsChatErr         error                      // PRIV-228 quick/voice/restart error
+	wsQuickBase       string                     // PRIV-228 signature before regenerate
+	wsQuickPoll       int                        // PRIV-228 remaining history re-polls
 	// Chat session CRUD (PRIV-218, chat.go).
 	chatCreateFn    CreateChatSessionFunc
 	chatDeleteFn    DeleteChatSessionFunc
@@ -370,7 +376,7 @@ type Model struct {
 	sqInstr          textarea.Model
 	sqFormFocus      int // 0 name, 1 description, 2 instructions
 	sqHandoff        string
-	sqLeaderIdx      int
+	sqLeaderIdx      int // -1 = target leader not yet resolved
 	sqLeaderIDTarget string
 	sqAgents         []api.Agent
 	sqFormErr        error
@@ -773,6 +779,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyWSDetail(msg)
 	case wsChatSentMsg:
 		return m.applyWSSent(msg)
+	case wsQuickMsg:
+		return m.applyWSQuick(msg)
+	case wsQuickTickMsg:
+		return m.wsQuickTick()
+	case wsRestartMsg:
+		return m.applyWSRestart(msg)
+	case wsVoiceMsg:
+		return m.applyWSVoice(msg)
 	case chatPickMsg:
 		return m.applyChatPick(msg)
 	case chatActionMsg:
