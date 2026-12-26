@@ -1077,6 +1077,22 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, nil
 		}
 	}
+	if m.wsMode == wsSquadDetail && key == "E" {
+		m.exNotice, m.exErr = "", nil
+		return m, m.exExportCmd(m.wsDetailID)
+	}
+	if m.wsMode == wsSquadDetail && key == "i" {
+		return m.exOpen("import")
+	}
+	if m.currentScreen == ScreenChat && m.wsMode == wsList && key == "w" {
+		return m.exOpen("chat")
+	}
+	if m.currentScreen == ScreenRuntimes && key == "q" {
+		return m.exOpen("qoder")
+	}
+	if m.currentScreen == ScreenRuntimes && key == "s" {
+		return m.exOpen("skills")
+	}
 	switch {
 	case matches(Keys.Quit, key) && key == "ctrl+c":
 		return m, tea.Quit
