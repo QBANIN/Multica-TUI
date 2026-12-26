@@ -57,6 +57,7 @@ type wsLoadedMsg struct {
 	catalog    []api.AppCatalogEntry
 	err        error
 	autopilots []api.Autopilot
+	runtimes   []api.Runtime
 }
 
 type wsDetailLoadedMsg struct {
@@ -77,7 +78,7 @@ type wsChatSentMsg struct{ err error }
 
 func isWorkspaceScreen(id ScreenID) bool {
 	switch id {
-	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenAutopilots, ScreenMembers, ScreenApps, ScreenWorkspaces:
+	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenAutopilots, ScreenMembers, ScreenApps, ScreenWorkspaces, ScreenRuntimes:
 		return true
 	}
 	return false
@@ -103,6 +104,8 @@ func wsScreenName(id ScreenID) string {
 		return "members"
 	case ScreenWorkspaces:
 		return "workspaces"
+	case ScreenRuntimes:
+		return "runtimes"
 	}
 	return string(id)
 }
@@ -155,6 +158,12 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 				msg.err = fmt.Errorf("no autopilots function")
 			} else {
 				msg.autopilots, msg.err = m.autoListFn(context.Background(), m.wsStatusFilter)
+			}
+		case ScreenRuntimes:
+			if f := m.rtListFn; f != nil {
+				msg.runtimes, msg.err = f(context.Background())
+			} else {
+				msg.err = fmt.Errorf("no runtimes function")
 			}
 		}
 		return msg
@@ -257,6 +266,11 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		}
 	case ScreenAutopilots:
 		m.wsAutopilots = msg.autopilots
+	case ScreenRuntimes:
+		m.wsRuntimes = msg.runtimes
+		if m.wsRuntimes == nil {
+			m.wsRuntimes = []api.Runtime{}
+		}
 	}
 	m.wsErr = nil
 	if first {
@@ -287,6 +301,8 @@ func (m Model) wsRefresh() (Model, tea.Cmd) {
 	case wsAutoDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
 		return m.autoOpen(m.wsDetailID)
+	case wsRuntimeDetail:
+		return m.rtOpen(m.wsDetailID)
 	case wsAgentDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
 		tab := m.wsTab
@@ -759,7 +775,7 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
 		return m, nil
-	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue:
+	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue, wsRuntimeDetail, wsRuntimeForm, wsRuntimeConfirm:
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
 		return m, nil
@@ -925,6 +941,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m2, cmd
 		}
 	}
+	if m.currentScreen == ScreenRuntimes {
+		if m2, cmd, ok := m.handleRuntimeKey(msg); ok {
+			return m2, cmd
+		}
+	}
 	if m.wsMode == wsChatHistory && (key == "tab" || key == "shift+tab") {
 		dir := 1
 		if key == "shift+tab" {
@@ -1083,6 +1104,10 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 			if f := m.wsFilteredAutopilots(); len(f) > 0 && m.wsCursor < len(f) {
 				return m.autoOpen(f[m.wsCursor].ID)
 			}
+		case ScreenRuntimes:
+			if f := m.wsFilteredRuntimes(); len(f) > 0 && m.wsCursor < len(f) {
+				return m.rtOpen(f[m.wsCursor].ID)
+			}
 		}
 	case wsAutoDetail:
 		if m.wsCursor < len(m.wsAutoRuns) {
@@ -1210,6 +1235,12 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsAutoRunLines(width, height)
 	case wsProjectDetail:
 		return m.wsProjectLines(width, height)
+	case wsRuntimeDetail:
+		return m.wsRuntimeDetailLines(width, height)
+	case wsRuntimeForm:
+		return m.wsRuntimeFormLines()
+	case wsRuntimeConfirm:
+		return m.wsRuntimeConfirmLines()
 	case wsProjectForm:
 		return m.wsProjectFormLines()
 	case wsProjectConfirm:
@@ -1319,6 +1350,16 @@ func (m Model) wsListLines(width, height int) []string {
 		}
 		if len(rows) == 0 {
 			return []string{"No autopilots match.", "Press c to clear."}
+		}
+	case ScreenRuntimes:
+		if len(m.wsRuntimes) == 0 {
+			return []string{"No runtimes yet."}
+		}
+		for _, r := range m.wsFilteredRuntimes() {
+			rows = append(rows, m.wsRuntimeRow(r, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No runtimes match.", "Press c to clear."}
 		}
 	case ScreenProjects:
 		if len(m.wsProjects) == 0 {

@@ -286,6 +286,31 @@ type Model struct {
 	projRestoreFn  RestoreProjectFunc
 	projIssuesFn   ProjectIssuesFunc
 	projSetIssueFn SetIssueProjectFunc
+	// Runtimes (PRIV-227, runtimes.go).
+	rtListFn         RuntimesFunc
+	rtGetFn          RuntimeFunc
+	rtUpdateFn       UpdateRuntimeFunc
+	rtDeleteFn       DeleteRuntimeFunc
+	rtUnbindFn       UnbindRuntimeFunc
+	rtUsageFn        RuntimeUsageFunc
+	rtUsageByAgentFn RuntimeUsageByAgentFunc
+	rtLimitsFn       RuntimeRateLimitsFunc
+	wsRuntimes       []api.Runtime
+	wsRuntime        api.Runtime
+	rtUsage          []api.RuntimeUsage
+	rtUsageByAgent   []api.RuntimeUsage
+	rtUsageErr       error
+	rtLimitsErr      error
+	rtLimits         *api.RuntimeRateLimits
+	rtFormID         string
+	rtName, rtMax    textarea.Model
+	rtFormFocus      int // 0 name, 1 max
+	rtVisibility     string
+	rtFormErr        error
+	rtSaving         bool
+	rtConfirm        string // delete, unbind
+	rtConflictIDs    []string
+	rtConflictNames  []string
 	// Apps (PRIV-231, apps.go).
 	appOverviewFn        AppsOverviewFunc
 	appCatalogFn         AppCatalogFunc
@@ -789,6 +814,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projAddIssues = msg.issues
 		}
 		return m, nil
+	case rtLoadedMsg:
+		return m.applyRtLoaded(msg)
+	case rtDetailMsg:
+		return m.applyRtDetailMsg(msg)
+	case rtActionMsg:
+		return m.applyRtAction(msg)
 	case sqActionMsg:
 		return m.applySqAction(msg)
 	case sqPickMsg:
@@ -1215,10 +1246,7 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		return m, m.fetchQueryCmd()
 	case ScreenRuntimes:
 		m.currentScreen, m.view = id, viewList
-		if m.wsAgentsFn != nil {
-			return m, m.wsListCmd(ScreenAgents)
-		}
-		return m, nil
+		return m.wsEnterScreen()
 	default:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()

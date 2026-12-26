@@ -49,6 +49,10 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, e := range m.wsFilteredApps() {
 			rows = append(rows, appLoomRow(m, e, width))
 		}
+	case ScreenRuntimes:
+		for _, r := range m.wsFilteredRuntimes() {
+			rows = append(rows, loomRow{cells: []loomCell{{text: m.wsRuntimeRow(r, width)}}})
+		}
 	case ScreenChat:
 		for _, s := range m.wsFilteredSessions() {
 			rows = append(rows, sessionLoomRow(s, width))

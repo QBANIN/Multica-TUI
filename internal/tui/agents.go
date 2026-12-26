@@ -20,7 +20,6 @@ type UpdateAgentFunc func(ctx context.Context, id string, req api.UpdateAgentReq
 type ArchiveAgentFunc func(ctx context.Context, id string) (api.Agent, error)
 type RestoreAgentFunc func(ctx context.Context, id string) (api.Agent, error)
 type CancelAgentTasksFunc func(ctx context.Context, id string) (api.CancelTasksResponse, error)
-type RuntimesFunc func(ctx context.Context) ([]api.Runtime, error)
 type BuilderSessionFunc func(ctx context.Context, runtimeID, model string) (api.AgentBuilderSession, error)
 
 func (m Model) WithAgents(create CreateAgentFunc, update UpdateAgentFunc, archive ArchiveAgentFunc, restore RestoreAgentFunc, cancel CancelAgentTasksFunc, runtimes RuntimesFunc, builder BuilderSessionFunc) Model {
