@@ -36,6 +36,9 @@ func (m Model) loomListBody(width, height int) string {
 		}
 	}
 	header := "ISSUES · " + fmt.Sprint(len(filtered))
+	if m.currentScreen == ScreenMyIssues {
+		header = "MY ISSUES (" + m.myScope + ") · " + fmt.Sprint(len(filtered))
+	}
 	if m.winFocus == WinBody {
 		header = cursorIcon() + " " + header
 	}
@@ -117,6 +120,8 @@ func typeRole(kind string) string {
 		return "series5"
 	case "autopilot":
 		return "series4"
+	case "workspace":
+		return "series6"
 	}
 	return "dim"
 }

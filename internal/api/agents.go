@@ -3,17 +3,118 @@ package api
 import (
 	"context"
 	"encoding/json"
-
 	"net/url"
 )
 
-// Agent detail fields (PRIV-226, rows 51/53/54/55). Populated only by
-// GetAgentDetail (GET /api/agents/{id}); list rows omit instructions,
-// skills and the config blobs (upstream AgentDetail, packages/core/types/agent.ts).
-// Extended on the existing Agent struct so wsAgent stays one type.
+// Agents CRUD (PRIV-215, matrix rows 50/52): upstream
+// packages/core/api/client.ts createAgent/updateAgent/archiveAgent/
+// restoreAgent/cancelAgentTasks/createAgentBuilderSession/listRuntimes.
+// Only fields the TUI renders/sets are decoded.
 
-// AgentSkillSummary is one entry of AgentDetail.skills /
-// GET /api/agents/{id}/skills (SkillSummary + enabled).
+type CreateAgentRequest struct {
+	Name               string `json:"name"`
+	Description        string `json:"description,omitempty"`
+	Instructions       string `json:"instructions,omitempty"`
+	RuntimeID          string `json:"runtime_id"`
+	Model              string `json:"model,omitempty"`
+	Visibility         string `json:"visibility,omitempty"`
+	PermissionMode     string `json:"permission_mode,omitempty"`
+	MaxConcurrentTasks int    `json:"max_concurrent_tasks,omitempty"`
+	Template           string `json:"template,omitempty"`
+}
+
+type UpdateAgentRequest struct {
+	Name               *string         `json:"name,omitempty"`
+	Description        *string         `json:"description,omitempty"`
+	Instructions       *string         `json:"instructions,omitempty"`
+	RuntimeID          *string         `json:"runtime_id,omitempty"`
+	Model              *string         `json:"model,omitempty"`
+	Visibility         *string         `json:"visibility,omitempty"`
+	PermissionMode     *string         `json:"permission_mode,omitempty"`
+	MaxConcurrentTasks *int            `json:"max_concurrent_tasks,omitempty"`
+	Status             *string         `json:"status,omitempty"`
+	RuntimeConfig      json.RawMessage `json:"runtime_config,omitempty"`
+	CustomArgs         []string        `json:"custom_args,omitempty"`
+	MCPConfig          json.RawMessage `json:"mcp_config,omitempty"`
+}
+
+var AgentVisibilities = []string{"workspace", "private"}
+var AgentPermissionModes = []string{"private", "public_to"}
+var AgentStatuses = []string{"idle", "working", "blocked", "error", "offline"}
+
+// Label is the picker text for a runtime.
+func (r Runtime) Label() string {
+	if r.Name != "" {
+		return r.Name
+	}
+	return r.ID
+}
+
+func (c *Client) CreateAgent(ctx context.Context, req CreateAgentRequest) (Agent, error) {
+	var a Agent
+	if err := c.PostJSON(ctx, "/api/agents", req, &a); err != nil {
+		return Agent{}, err
+	}
+	return a, nil
+}
+
+func (c *Client) UpdateAgent(ctx context.Context, id string, req UpdateAgentRequest) (Agent, error) {
+	var a Agent
+	if err := c.PutJSON(ctx, "/api/agents/"+url.PathEscape(id), req, &a); err != nil {
+		return Agent{}, err
+	}
+	return a, nil
+}
+
+func (c *Client) ArchiveAgent(ctx context.Context, id string) (Agent, error) {
+	var a Agent
+	if err := c.PostJSON(ctx, "/api/agents/"+url.PathEscape(id)+"/archive", nil, &a); err != nil {
+		return Agent{}, err
+	}
+	return a, nil
+}
+
+func (c *Client) RestoreAgent(ctx context.Context, id string) (Agent, error) {
+	var a Agent
+	if err := c.PostJSON(ctx, "/api/agents/"+url.PathEscape(id)+"/restore", nil, &a); err != nil {
+		return Agent{}, err
+	}
+	return a, nil
+}
+
+// CancelAgentTasks bulk-cancels every active task of the agent.
+type CancelTasksResponse struct {
+	Cancelled int `json:"cancelled"`
+}
+
+func (c *Client) CancelAgentTasks(ctx context.Context, id string) (CancelTasksResponse, error) {
+	var r CancelTasksResponse
+	if err := c.PostJSON(ctx, "/api/agents/"+url.PathEscape(id)+"/cancel-tasks", nil, &r); err != nil {
+		return CancelTasksResponse{}, err
+	}
+	return r, nil
+}
+
+// AgentBuilderSession is the AI-creation session created by
+// POST /api/agent-builder/sessions (upstream createAgentBuilderSession).
+type AgentBuilderSession struct {
+	SessionID      string `json:"session_id"`
+	BuilderAgentID string `json:"builder_agent_id"`
+	RuntimeID      string `json:"runtime_id"`
+}
+
+func (c *Client) CreateAgentBuilderSession(ctx context.Context, runtimeID, model string) (AgentBuilderSession, error) {
+	body := map[string]any{"runtime_id": runtimeID}
+	if model != "" {
+		body["model"] = model
+	}
+	var s AgentBuilderSession
+	if err := c.PostJSON(ctx, "/api/agent-builder/sessions", body, &s); err != nil {
+		return AgentBuilderSession{}, err
+	}
+	return s, nil
+}
+
 type AgentSkillSummary struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -24,13 +125,6 @@ type AgentSkillSummary struct {
 
 // IsEnabled treats a missing enabled flag as enabled (upstream contract).
 func (s AgentSkillSummary) IsEnabled() bool { return s.Enabled == nil || *s.Enabled }
-
-type AgentApp struct {
-	AgentID      string `json:"agent_id"`
-	ToolkitSlug  string `json:"toolkit_slug"`
-	AccountScope string `json:"account_scope"` // team | personal
-	Level        string `json:"level"`         // read | confirm_writes | write
-}
 
 // GetAgentDetail fetches one agent with instructions, skills and config.
 func (c *Client) GetAgentDetail(ctx context.Context, id string) (Agent, error) {
@@ -43,24 +137,6 @@ func (c *Client) GetAgentDetail(ctx context.Context, id string) (Agent, error) {
 
 // UpdateAgent PUTs a partial agent (upstream UpdateAgentRequest).
 // custom_env is intentionally absent: env flows through UpdateAgentEnv.
-type UpdateAgentRequest struct {
-	Name          *string         `json:"name,omitempty"`
-	Description   *string         `json:"description,omitempty"`
-	Instructions  *string         `json:"instructions,omitempty"`
-	Model         *string         `json:"model,omitempty"`
-	RuntimeID     *string         `json:"runtime_id,omitempty"`
-	RuntimeConfig json.RawMessage `json:"runtime_config,omitempty"`
-	CustomArgs    []string        `json:"custom_args,omitempty"`
-	MCPConfig     json.RawMessage `json:"mcp_config,omitempty"`
-}
-
-func (c *Client) UpdateAgent(ctx context.Context, id string, req UpdateAgentRequest) (Agent, error) {
-	var a Agent
-	if err := c.PutJSON(ctx, "/api/agents/"+url.PathEscape(id), req, &a); err != nil {
-		return Agent{}, err
-	}
-	return a, nil
-}
 
 type AgentEnv struct {
 	AgentID   string            `json:"agent_id"`

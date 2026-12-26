@@ -1,0 +1,24 @@
+multicatui — Agents · host: https://api.multica.ai · status: loading
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  Ho│ AI builder session created                                              │
+│  Is│ session: s1                                                             │
+│  In│ builder agent: b1                                                       │
+│  Ch│ runtime: rt-1                                                           │
+│ ▸Ag│ Continue the conversation in the WebUI chat with this builder agent.    │
+│  Sq│ e: open builder agent · esc: back                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q
+
+
+
+
+
+
+
+
+
+
+
+
+
+

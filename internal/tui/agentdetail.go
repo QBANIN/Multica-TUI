@@ -39,7 +39,7 @@ func (m Model) WithAgentDetail(get AgentDetailFunc, upd AgentUpdateFunc, envGet 
 }
 
 const (
-	wsAgentEdit wsMode = 200 + iota
+	wsAgentEdit wsMode = 230 + iota
 	wsAgentPickSkill
 )
 
@@ -109,7 +109,7 @@ func (m Model) applyADLoaded(msg adLoadedMsg) (Model, tea.Cmd) {
 		m.wsDetailErr = msg.err
 		return m, nil
 	}
-	m.wsDetailErr, m.wsNotice = nil, ""
+	m.wsDetailErr = nil
 	m.wsAgent, m.wsAgentRuns, m.wsEnv, m.wsAgentSkills, m.wsAgentApps = msg.agent, msg.runs, msg.env, msg.skills, msg.apps
 	if len(msg.agents) > 0 {
 		m.wsAgents = msg.agents
@@ -184,10 +184,6 @@ func (m Model) adKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m, nil, false
 	}
 	switch key {
-	case "A":
-		m.wsTab = (m.wsTab + len(agentTabs) - 1) % len(agentTabs)
-		m.wsCursor, m.wsScroll = 0, 0
-		return m, nil, true
 	case "e":
 		if m.wsTab == 3 || m.wsTab == 8 || m.wsTab == 9 { // Skills/Apps/Activity: no single-value editor
 			return m, nil, true
