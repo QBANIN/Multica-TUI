@@ -273,6 +273,18 @@ type Model struct {
 	projConfirm     string // delete, archive, restore
 	projAddIssues   []api.Issue
 	projAddLoading  bool
+	// Usage dashboard (PRIV-232, usage.go).
+	usageFn        UsageFunc
+	usageDaily     []api.UsageDaily
+	usageByAgent   []api.UsageByAgent
+	usageBySquad   []api.UsageBySquad
+	usageStorage   api.StorageUsage
+	usageAppCalls  api.AppCallUsage
+	usageTab       int
+	usageDays      int
+	usageLoading   bool
+	usageFetched   bool
+	usageErr       error
 	// Squads CRUD + members (PRIV-216, squads.go).
 	sqCreateFn   SquadCreateFunc
 	sqUpdateFn   SquadUpdateFunc
@@ -288,6 +300,7 @@ type Model struct {
 	sqFormFocus  int // 0 name, 1 description, 2 instructions
 	sqHandoff    string
 	sqLeaderIdx  int
+	sqLeaderIDTarget string
 	sqAgents     []api.Agent
 	sqFormErr    error
 	sqSaving     bool
@@ -496,6 +509,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginVerified(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
+	case usageLoadedMsg:
+		return m.applyUsageLoaded(msg)
 	case projLoadedMsg:
 		return m.applyProjLoaded(msg)
 	case projDetailMsg:
@@ -508,6 +523,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projFormErr = msg.err
 		} else {
 			m.projAddIssues = msg.issues
+		}
+		return m, nil
+	case sqAgentsMsg:
+		if msg.err == nil {
+			m.wsAgents, m.sqAgents = msg.agents, msg.agents
+			m.sqLeaderIdx = -1
+			for i, a := range msg.agents {
+				if a.ID == m.sqLeaderIDTarget {
+					m.sqLeaderIdx = i
+					break
+				}
+			}
+			if m.sqLeaderIdx < 0 && !m.sqFormEdit && len(msg.agents) > 0 {
+				m.sqLeaderIdx = 0
+			}
 		}
 		return m, nil
 	case sqActionMsg:
@@ -733,6 +763,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
 	}
+	if m.currentScreen == ScreenUsage {
+		if m2, cmd, ok := m.handleUsageKey(key); ok {
+			return m2, cmd
+		}
+	}
 	switch {
 	case matches(Keys.Quit, key):
 		return m, tea.Quit
@@ -872,6 +907,12 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
 		return m, nil
+	case ScreenUsage:
+		m.currentScreen, m.view = id, viewList
+		if m.usageDays == 0 {
+			m.usageDays = 30
+		}
+		return m, m.usageCmd()
 	case ScreenRuntimes:
 		m.currentScreen, m.view = id, viewList
 		if m.wsAgentsFn != nil {
@@ -1838,6 +1879,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.confirmLines(width)
 	case m.overlay == overlayWorkspace:
 		lines = m.workspaceLines(width)
+	case m.currentScreen == ScreenUsage:
+		lines = m.usageBodyLines(width, height)
 	case m.currentScreen == ScreenHome:
 		lines = m.homeBodyLines(width, height)
 	case isSimpleScreen(m.currentScreen):
