@@ -2639,9 +2639,12 @@ func (m Model) renderHeader(width int) string {
 		_ = width
 		return m.st.header.Render(truncateRunes("multicatui — Issue "+ident, width))
 	}
-	// Host/status live in the footer (PRIV-261): the header stays one
-	// short title that fits 40 cols.
+	// Header stays short below 80 cols (PRIV-261 40-col fix); at >=80
+	// host/status return to the header, out of the footer (PRIV-249/261).
 	line := "multicatui — " + screenTitle(m.currentScreen)
+	if width >= 80 && m.host != "" {
+		line += fmt.Sprintf(" · host: %s · status: %s", m.host, m.statusText())
+	}
 	if active := m.activeFilterText(); active != "" && m.view == viewList && m.currentScreen == ScreenIssues {
 		line += " · Filters: " + active + fmt.Sprintf(" (%d)", len(m.filtered()))
 	}
@@ -2742,13 +2745,8 @@ func (m Model) renderFooter(width int) string {
 			line += fmt.Sprintf(" · Filter: %s · %d issues", active, len(m.filtered()))
 		}
 	}
-	if width >= 60 && m.overlay == overlayNone && m.host != "" {
-		// Keep host/status visible: trim the base footer, not the tail.
-		part := fmt.Sprintf(" · host: %s · status: %s", m.host, m.statusText())
-		if r := []rune(line); len(r)+len([]rune(part)) > width {
-			line = string(r[:max(0, width-len([]rune(part)))])
-		}
-		line += part
+	if width >= 60 && m.overlay == overlayNone && m.host != "" && len([]rune(line))+len([]rune(fmt.Sprintf(" · host: %s · status: %s", m.host, m.statusText()))) <= width {
+		line += fmt.Sprintf(" · host: %s · status: %s", m.host, m.statusText())
 	}
 	if m.view == viewList && m.overlay == overlayNone && m.sortLabel() != "" {
 		line += " · " + m.sortLabel()

@@ -32,4 +32,4 @@ multicatui — Issue PRIV-1
 │                                                                                                                      │
 │                                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · c comment · R resolve · P pin · U restore · u edit · x del · e edit · a tabs · r refresh · Esc/b back · …
+↑/↓ j/k move · c comment · R resolve · P pin · U restore · u edit · x de · host: https://api.multica.ai · status: online

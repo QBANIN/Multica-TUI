@@ -15,7 +15,7 @@ multicatui — Usage
 │  USTAWIENIA                │                                                 │
 │   9  Config · Token i usta…│                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-1-9/Tab switch · b/B back/fwd · ? help · q quit · host: https://api.multica.ai …
+1-9/Tab switch · b/B back/fwd ·  · host: https://api.multica.ai · status: online
 
 
 

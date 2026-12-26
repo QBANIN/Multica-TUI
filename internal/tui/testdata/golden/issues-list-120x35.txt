@@ -32,4 +32,4 @@ multicatui — Issues
 │                                    │                                                                                 │
 │                                    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q · host: https://api.multica.ai · status: onl…
+↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · · host: https://api.multica.ai · status: online

@@ -21,4 +21,4 @@ multicatui — Issues
 │                            │                                                 │
 │                            │                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q · ho…
+↑/↓ move · f filter · s sort · ] · host: https://api.multica.ai · status: online
