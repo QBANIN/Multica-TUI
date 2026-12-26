@@ -1404,7 +1404,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m.handleDetailKey(msg)
 				}
 				switch msg.String() {
-				case "c", "e", "a", "v", "o", "d", "r", "esc", "b", "R", "P", "U":
+				case "c", "e", "a", "v", "o", "d", "r", "esc", "b", "R", "P", "U", "h", "l", "left", "right":
 					return m.handleDetailKey(msg)
 				}
 			}
@@ -1601,6 +1601,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
+	case matches(Keys.Left, key):
+		return m.switchRelative(-1)
+	case matches(Keys.Right, key):
+		return m.switchRelative(1)
 	case m.exExportConfirm:
 		switch key {
 		case "y":
@@ -1924,12 +1928,12 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 				m.overlay = overlayNone
 			case matches(Keys.Enter, key):
 				m.wsStatusFilter, m.overlay, m.wsCursor, m.wsOffset = m.wsFilterDraft, overlayNone, 0, 0
-			case matches(Keys.Up, key):
+			case matches(Keys.Left, key) || matches(Keys.Up, key):
 				if m.filterCursor > 0 {
 					m.filterCursor--
 				}
 				m.wsFilterDraft = vals[m.filterCursor]
-			case matches(Keys.Down, key):
+			case matches(Keys.Right, key) || matches(Keys.Down, key):
 				if m.filterCursor < len(vals)-1 {
 					m.filterCursor++
 				}
@@ -2010,6 +2014,12 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 			m.filterCursor = m.filterCursorForDim(m.filterDim)
 		case key == "shift+tab":
 			m.filterDim = (m.filterDim + 2) % 3
+			m.filterCursor = m.filterCursorForDim(m.filterDim)
+		case matches(Keys.Left, key):
+			m.filterDim = (m.filterDim + 2) % 3
+			m.filterCursor = m.filterCursorForDim(m.filterDim)
+		case matches(Keys.Right, key):
+			m.filterDim = (m.filterDim + 1) % 3
 			m.filterCursor = m.filterCursorForDim(m.filterDim)
 		case key == " ":
 			m.draftFilters.toggle(m.filterDim, vals[m.filterCursor])

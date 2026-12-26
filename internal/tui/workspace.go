@@ -1108,6 +1108,18 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
+	case matches(Keys.Left, key):
+		if m.wsMode == wsAgentDetail || m.wsMode == wsSquadDetail {
+			m.wsTab, m.wsCursor, m.wsScroll = 1-m.wsTab, 0, 0
+		} else {
+			return m.switchRelative(-1)
+		}
+	case matches(Keys.Right, key):
+		if m.wsMode == wsAgentDetail || m.wsMode == wsSquadDetail {
+			m.wsTab, m.wsCursor, m.wsScroll = 1-m.wsTab, 0, 0
+		} else {
+			return m.switchRelative(1)
+		}
 	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
 		return m.switchByNumber(int(key[0] - '0'))
 	case matches(Keys.Close, key) || matches(Keys.Back, key):

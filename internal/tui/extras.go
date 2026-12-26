@@ -629,7 +629,7 @@ func (m Model) extrasDetailKey(key string) (Model, tea.Cmd, bool) {
 			m2, cmd := m.openExtras(exSubscribers)
 			return m2, cmd, true
 		}
-		return m, nil, true
+		return m, nil, false // no subscribers fn: l falls through to Keys.Right (tab)
 	case "L":
 		if item, ok := m.selectedFeedItem(); ok && item.kind == feedComment && m.exListCommentReacts != nil {
 			m.exCommentID = m.comments[item.comment].ID

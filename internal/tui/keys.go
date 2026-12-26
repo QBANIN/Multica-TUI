@@ -10,6 +10,8 @@ import (
 type KeyMap struct {
 	Up             []string
 	Down           []string
+	Left           []string
+	Right          []string
 	Top            []string
 	Bottom         []string
 	PageUp         []string
@@ -48,6 +50,8 @@ type KeyMap struct {
 var Keys = KeyMap{
 	Up:             []string{"up", "k"},
 	Down:           []string{"down", "j"},
+	Left:           []string{"left", "h"},
+	Right:          []string{"right", "l"},
 	Top:            []string{"g", "home"},
 	Bottom:         []string{"G", "end"},
 	PageUp:         []string{"pgup", "ctrl+u"},
@@ -202,8 +206,6 @@ func (m Model) helpLines() []string {
 		"  " + keyLabel(",", Keys.OpenConfig) + "                            open config (save writes the config file only; flags/env still win)",
 		"  Ctrl+K                          global search (issues / projects / docs)",
 		"  Ctrl+N                          global actions: new issue / new project / search",
-		"  Ctrl+K                          global search (issues / projects / docs)",
-		"  Ctrl+N                          global actions: new issue / new project / search",
 	}
 	if m.view == viewPlan {
 		lines = append(lines,
@@ -245,6 +247,7 @@ func (m Model) helpLines() []string {
 	if m.view == viewDetail {
 		lines = append(lines,
 			"Issue detail:",
+			"  ←/→ h/l                   previous / next tab (lists: previous / next screen; filter: dimension; picker: enter dir; preview: attachment)",
 			"  c                              write a comment",
 			"  a                              toggle comments / activity",
 			"  Ctrl+S / Ctrl+Enter            send comment",
