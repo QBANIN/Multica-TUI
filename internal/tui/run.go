@@ -122,6 +122,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)
 	}, client.ListSquads, client.ListSquadMembers
 	m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage
+	m = m.WithMembers(client.ListMembers, client.CreateMember, client.UpdateMember, client.SetMemberProjects, client.DeleteMember, client.LeaveCurrentWorkspace, client.ListWorkspaceInvitations, client.RevokeInvitation, client.ListMyInvitations, client.GetInvitation, client.AcceptInvitation, client.DeclineInvitation, client.CreateShareLink, client.ListShareLinks, client.RevokeShareLink)
 	m = m.WithRuntimes(client.ListRuntimes, client.GetRuntime, client.UpdateRuntime, client.DeleteRuntime, client.UnbindAgentsAndDeleteRuntime, client.GetRuntimeUsage, client.GetRuntimeUsageByAgent, client.GetRuntimeRateLimits)
 	m = m.WithProjects(func(ctx context.Context) ([]api.Project, error) { return client.ListProjects(ctx, true) }, client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject, client.ArchiveProject, client.RestoreProject, func(ctx context.Context, id string) ([]api.Issue, error) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)

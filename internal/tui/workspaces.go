@@ -178,7 +178,7 @@ func (m Model) WithWorkspaces(list WorkspacesFunc, update UpdateWorkspaceFunc, d
 }
 
 const (
-	wsWSForm wsMode = 500 + iota
+	wsWSForm wsMode = 600 + iota
 	wsWSConfirm
 )
 

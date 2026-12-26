@@ -54,26 +54,30 @@ func (c *Client) GetListJSON(ctx context.Context, path, key string, out any) err
 	if err := c.GetJSON(ctx, path, &raw); err != nil {
 		return err
 	}
+	return decodeList(raw, key, out)
+}
+
+func decodeList(raw json.RawMessage, key string, out any) error {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || string(trimmed) == "null" {
 		return json.Unmarshal([]byte("[]"), out)
 	}
 	if trimmed[0] == '[' {
 		if err := json.Unmarshal(trimmed, out); err != nil {
-			return fmt.Errorf("decode %s response: %w", path, err)
+			return fmt.Errorf("decode list response: %w", err)
 		}
 		return nil
 	}
 	env := map[string]json.RawMessage{}
 	if err := json.Unmarshal(trimmed, &env); err != nil {
-		return fmt.Errorf("decode %s response: %w", path, err)
+		return fmt.Errorf("decode list response: %w", err)
 	}
 	arr, ok := env[key]
 	if !ok {
-		return fmt.Errorf("decode %s response: no %q field", path, key)
+		return fmt.Errorf("decode list response: no %q field", key)
 	}
 	if err := json.Unmarshal(arr, out); err != nil {
-		return fmt.Errorf("decode %s response: %w", path, err)
+		return fmt.Errorf("decode list response: %w", err)
 	}
 	return nil
 }
