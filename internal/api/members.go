@@ -140,7 +140,7 @@ func (c *Client) DeleteMember(ctx context.Context, memberID string) error {
 }
 
 // LeaveWorkspace leaves the workspace (upstream leaveWorkspace).
-func (c *Client) LeaveWorkspace(ctx context.Context) error {
+func (c *Client) LeaveCurrentWorkspace(ctx context.Context) error {
 	return c.PostJSON(ctx, c.wsPath("leave"), nil, nil)
 }
 

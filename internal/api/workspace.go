@@ -306,10 +306,27 @@ func (c *Client) ListChatSessions(ctx context.Context) ([]ChatSession, error) {
 
 // ChatMessage is one row of GET /api/chat/sessions/{id}/messages.
 type ChatMessage struct {
-	ID        string `json:"id"`
-	Role      string `json:"role"`
-	Content   string `json:"content"`
-	CreatedAt string `json:"created_at"`
+	ID           string            `json:"id"`
+	Role         string            `json:"role"`
+	Content      string            `json:"content"`
+	CreatedAt    string            `json:"created_at"`
+	QuickActions []ChatQuickAction `json:"quick_actions"`
+}
+
+// ChatQuickAction is one follow-up suggestion on an assistant message
+// (upstream ChatQuickAction): Label is shown, Prompt is sent verbatim.
+type ChatQuickAction struct {
+	Label   string `json:"label"`
+	Prompt  string `json:"prompt"`
+	Primary bool   `json:"primary"`
+}
+
+// RegenerateChatQuickActions refreshes the quick-action suggestions for
+// the session's latest assistant turn (POST .../quick-actions/regenerate,
+// {"message_id": …}). Fire-and-forget upstream: refreshed pills arrive
+// via realtime, so the TUI reloads history when the call returns.
+func (c *Client) RegenerateChatQuickActions(ctx context.Context, sessionID, messageID string) error {
+	return c.PostJSON(ctx, "/api/chat/sessions/"+url.PathEscape(sessionID)+"/quick-actions/regenerate", map[string]string{"message_id": messageID}, nil)
 }
 
 // ListChatMessages fetches a session's history.

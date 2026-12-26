@@ -21,7 +21,7 @@ type CreateMemberFunc func(ctx context.Context, req api.CreateMemberRequest) (ap
 type UpdateMemberFunc func(ctx context.Context, id string, req api.UpdateMemberRequest) (api.Member, error)
 type SetMemberProjectsFunc func(ctx context.Context, id string, projectIDs []string) (api.Member, error)
 type DeleteMemberFunc func(ctx context.Context, id string) error
-type LeaveWorkspaceFunc func(ctx context.Context) error
+type LeaveCurrentWorkspaceFunc func(ctx context.Context) error
 type WorkspaceInvitationsFunc func(ctx context.Context) ([]api.Invitation, error)
 type RevokeInvitationFunc func(ctx context.Context, id string) error
 type MyInvitationsFunc func(ctx context.Context) ([]api.Invitation, error)
@@ -32,7 +32,7 @@ type CreateShareLinkFunc func(ctx context.Context, role string) (api.ShareLink, 
 type ShareLinksFunc func(ctx context.Context) ([]api.ShareLink, error)
 type RevokeShareLinkFunc func(ctx context.Context, id string) error
 
-func (m Model) WithMembers(list MembersFunc, create CreateMemberFunc, update UpdateMemberFunc, setProjects SetMemberProjectsFunc, del DeleteMemberFunc, leave LeaveWorkspaceFunc, wsInvs WorkspaceInvitationsFunc, revokeInv RevokeInvitationFunc, myInvs MyInvitationsFunc, getInv GetInvitationFunc, accept AcceptInvitationFunc, decline DeclineInvitationFunc, createLink CreateShareLinkFunc, links ShareLinksFunc, revokeLink RevokeShareLinkFunc) Model {
+func (m Model) WithMembers(list MembersFunc, create CreateMemberFunc, update UpdateMemberFunc, setProjects SetMemberProjectsFunc, del DeleteMemberFunc, leave LeaveCurrentWorkspaceFunc, wsInvs WorkspaceInvitationsFunc, revokeInv RevokeInvitationFunc, myInvs MyInvitationsFunc, getInv GetInvitationFunc, accept AcceptInvitationFunc, decline DeclineInvitationFunc, createLink CreateShareLinkFunc, links ShareLinksFunc, revokeLink RevokeShareLinkFunc) Model {
 	m.memListFn, m.memCreateFn, m.memUpdateFn, m.memSetProjFn, m.memDeleteFn = list, create, update, setProjects, del
 	m.memLeaveFn, m.memWsInvFn, m.memRevokeInvFn, m.memMyInvFn = leave, wsInvs, revokeInv, myInvs
 	m.memGetInvFn, m.memAcceptFn, m.memDeclineFn = getInv, accept, decline

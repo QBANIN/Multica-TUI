@@ -35,6 +35,10 @@ type DetailFetchFunc func(ctx context.Context, issueID string) (Detail, error)
 // PostCommentFunc posts a comment and returns the created one.
 type PostCommentFunc func(ctx context.Context, issueID, body string, attachmentIDs []string) (api.Comment, error)
 
+// CommentActionFunc applies one state change to a comment and returns it.
+// action is "resolve", "unresolve", "pin", "unpin" or "restore".
+type CommentActionFunc func(ctx context.Context, id, action string) (api.Comment, error)
+
 // UploadFunc uploads one local file for an issue; injected for tests.
 type UploadFunc func(ctx context.Context, path, issueID string) (api.Attachment, error)
 
@@ -145,19 +149,21 @@ type Model struct {
 	now          func() time.Time
 	lastClick    clickMark
 
-	detailFetch  DetailFetchFunc
-	postComment  PostCommentFunc
-	createIssue  CreateIssueFunc
-	plan         planState
-	notifBackend notify.Backend
-	notifCfg     config.Notifications
-	lastAPIKey   string
-	lastAPITime  time.Time
-	config       configState
-	view         viewKind
-	themePicker  themePickerState
-	themeCfg     config.Config
-	themeSave    func(config.Config) error
+	detailFetch   DetailFetchFunc
+	postComment   PostCommentFunc
+	commentAction CommentActionFunc
+	commentBusy   bool
+	createIssue   CreateIssueFunc
+	plan          planState
+	notifBackend  notify.Backend
+	notifCfg      config.Notifications
+	lastAPIKey    string
+	lastAPITime   time.Time
+	config        configState
+	view          viewKind
+	themePicker   themePickerState
+	themeCfg      config.Config
+	themeSave     func(config.Config) error
 
 	detailID         string
 	detailIssue      api.Issue
@@ -205,15 +211,21 @@ type Model struct {
 	editSaving   bool
 	editErr      error
 	// M6 workspace screens (workspace.go).
-	wsAgentsFn    AgentsFunc
-	wsAgentRunsFn AgentRunsFunc
-	wsSquadsFn    SquadsFunc
-	wsMembersFn   SquadMembersFunc
-	wsRunsFn      RunsFunc
-	wsRunMsgsFn   RunMessagesFunc
-	wsSessionsFn  ChatSessionsFunc
-	wsMessagesFn  ChatMessagesFunc
-	wsSendFn      SendChatFunc
+	wsAgentsFn        AgentsFunc
+	wsAgentRunsFn     AgentRunsFunc
+	wsSquadsFn        SquadsFunc
+	wsMembersFn       SquadMembersFunc
+	wsRunsFn          RunsFunc
+	wsRunMsgsFn       RunMessagesFunc
+	wsSessionsFn      ChatSessionsFunc
+	wsMessagesFn      ChatMessagesFunc
+	wsSendFn          SendChatFunc
+	wsRegenFn         RegenerateQuickActionsFunc // PRIV-228
+	wsCreateSessionFn RestartChatSessionFunc     // PRIV-228 restart
+	wsVoiceFn         VoiceTranscribeFunc        // PRIV-228 voice
+	wsChatErr         error                      // PRIV-228 quick/voice/restart error
+	wsQuickBase       string                     // PRIV-228 signature before regenerate
+	wsQuickPoll       int                        // PRIV-228 remaining history re-polls
 	// Chat session CRUD (PRIV-218, chat.go).
 	chatCreateFn    CreateChatSessionFunc
 	chatDeleteFn    DeleteChatSessionFunc
@@ -265,38 +277,49 @@ type Model struct {
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
-	projListFn        ProjectsFunc
-	projGetFn         ProjectFunc
-	projCreateFn      CreateProjectFunc
-	projUpdateFn      UpdateProjectFunc
-	projDeleteFn      DeleteProjectFunc
-	projArchiveFn     ArchiveProjectFunc
-	projRestoreFn     RestoreProjectFunc
-	projIssuesFn      ProjectIssuesFunc
-	projSetIssueFn    SetIssueProjectFunc
-	wsProjects        []api.Project
-	wsProject         api.Project
-	wsProjectIssues   []api.Issue
-	projFormEdit      bool
-	projFormID        string
-	projTitle         textarea.Model
-	projDesc          textarea.Model
-	projFormFocus     int // 0 title, 1 description
-	projStatus        string
-	projPriority      string
-	projFormErr       error
-	projSaving        bool
-	projConfirm       string // delete, archive, restore
-	projConfirmDetail bool   // confirm opened from detail (cancel returns there)
-	projAddIssues     []api.Issue
-	projAddLoading    bool
+	projListFn     ProjectsFunc
+	projGetFn      ProjectFunc
+	projCreateFn   CreateProjectFunc
+	projUpdateFn   UpdateProjectFunc
+	projDeleteFn   DeleteProjectFunc
+	projArchiveFn  ArchiveProjectFunc
+	projRestoreFn  RestoreProjectFunc
+	projIssuesFn   ProjectIssuesFunc
+	projSetIssueFn SetIssueProjectFunc
+	// Apps (PRIV-231, apps.go).
+	appOverviewFn        AppsOverviewFunc
+	appCatalogFn         AppCatalogFunc
+	appConnectTeamFn     ConnectAppFunc
+	appConnectPersonalFn ConnectAppFunc
+	appDisconnectFn      DisconnectAppFunc
+	appRequestFn         RequestTeamAppFunc
+	appDismissFn         DismissTeamAppFunc
+	wsApps               api.AppsOverview
+	wsAppCatalog         []api.AppCatalogEntry
+	wsAppSlug            string
+	appErr               error
+	wsProjects           []api.Project
+	wsProject            api.Project
+	wsProjectIssues      []api.Issue
+	projFormEdit         bool
+	projFormID           string
+	projTitle            textarea.Model
+	projDesc             textarea.Model
+	projFormFocus        int // 0 title, 1 description
+	projStatus           string
+	projPriority         string
+	projFormErr          error
+	projSaving           bool
+	projConfirm          string // delete, archive, restore
+	projAddIssues        []api.Issue
+	projAddLoading       bool
 	// Members & invitations (PRIV-222, members.go).
 	memListFn       MembersFunc
 	memCreateFn     CreateMemberFunc
 	memUpdateFn     UpdateMemberFunc
 	memSetProjFn    SetMemberProjectsFunc
 	memDeleteFn     DeleteMemberFunc
-	memLeaveFn      LeaveWorkspaceFunc
+	memLeaveFn      LeaveCurrentWorkspaceFunc
 	memWsInvFn      WorkspaceInvitationsFunc
 	memRevokeInvFn  RevokeInvitationFunc
 	memMyInvFn      MyInvitationsFunc
@@ -323,6 +346,28 @@ type Model struct {
 	memConfirmID    string
 	memErr          error
 	memSaving       bool
+	// Workspaces (PRIV-221, workspaces.go).
+	wsListFn           WorkspacesFunc
+	wsUpdateFn         UpdateWorkspaceFunc
+	wsDeleteFn         DeleteWorkspaceFunc
+	wsLeaveFn          LeaveWorkspaceFunc
+	wsListSwitchFn     SwitchWorkspaceFunc
+	wsWorkspaces       []api.Workspace
+	currentWorkspaceID string
+	wsNeedSwitch       bool
+	wsEditID           string
+	wsEditFocus        int // 0 name, 1 description, 2 context, 3 prefix
+	wsName             textarea.Model
+	wsDesc             textarea.Model
+	wsCtx              textarea.Model
+	wsPrefix           textarea.Model
+	wsEditErr          error
+	wsEditSaving       bool
+	wsEditConfirm      string // delete, leave
+	wsCreateSwitchFn   SwitchWorkspaceFunc
+	wsCreateFocus      int // 0 name, 1 slug, 2 description
+	wsCreateErr        error
+	projConfirmDetail  bool // confirm opened from detail (cancel returns there)
 	// Agents CRUD (PRIV-215, agents.go).
 	agCreateFn       CreateAgentFunc
 	agUpdateFn       UpdateAgentFunc
@@ -364,7 +409,7 @@ type Model struct {
 	sqInstr          textarea.Model
 	sqFormFocus      int // 0 name, 1 description, 2 instructions
 	sqHandoff        string
-	sqLeaderIdx      int
+	sqLeaderIdx      int // -1 = target leader not yet resolved
 	sqLeaderIDTarget string
 	sqAgents         []api.Agent
 	sqFormErr        error
@@ -655,6 +700,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyDetailLoaded(msg)
 	case commentPostedMsg:
 		return m.applyCommentPosted(msg)
+	case commentActionMsg:
+		return m.applyCommentAction(msg)
 	case assigneesLoadedMsg:
 		return m.applyAssigneesLoaded(msg)
 	case issueUpdatedMsg:
@@ -671,6 +718,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginSent(msg)
 	case loginVerifiedMsg:
 		return m.applyLoginVerified(msg)
+	case loginFirstMsg:
+		return m.applyLoginFirst(msg)
+	case loginConfigMsg:
+		return m.applyLoginConfig(msg)
+	case loginPasskeyBeginMsg:
+		return m.applyLoginPasskeyBegin(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
 	case projDetailMsg:
@@ -683,6 +736,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyMemInv(msg)
 	case memActionMsg:
 		return m.applyMemAction(msg)
+	case wsActionMsg:
+		return m.applyWSAction(msg)
+	case appActionMsg:
+		return m.applyAppAction(msg)
 	case agRuntimesMsg:
 		if msg.err != nil {
 			m.agNewErr = msg.err
@@ -761,6 +818,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyWSDetail(msg)
 	case wsChatSentMsg:
 		return m.applyWSSent(msg)
+	case wsQuickMsg:
+		return m.applyWSQuick(msg)
+	case wsQuickTickMsg:
+		return m.wsQuickTick()
+	case wsRestartMsg:
+		return m.applyWSRestart(msg)
+	case wsVoiceMsg:
+		return m.applyWSVoice(msg)
 	case chatPickMsg:
 		return m.applyChatPick(msg)
 	case chatActionMsg:
@@ -847,7 +912,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m.handleDetailKey(msg)
 				}
 				switch msg.String() {
-				case "c", "e", "a", "v", "o", "d", "r", "esc", "b":
+				case "c", "e", "a", "v", "o", "d", "r", "esc", "b", "R", "P", "U":
 					return m.handleDetailKey(msg)
 				}
 			}
@@ -1024,6 +1089,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		if len(m.filtered()) > 0 {
 			m.pushOverlay(overlayConfirm)
 		}
+	case key == "W" && m.currentScreen == ScreenHome && m.overlay == overlayNone:
+		return m.gotoScreen(ScreenWorkspaces)
 	case matches(Keys.Filter, key):
 		if m.currentScreen == ScreenIssues {
 			m.draftFilters = m.filters.clone()
