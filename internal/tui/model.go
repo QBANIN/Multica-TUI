@@ -204,15 +204,30 @@ type Model struct {
 	editSaving   bool
 	editErr      error
 	// M6 workspace screens (workspace.go).
-	wsAgentsFn      AgentsFunc
-	wsAgentRunsFn   AgentRunsFunc
-	wsSquadsFn      SquadsFunc
-	wsMembersFn     SquadMembersFunc
-	wsRunsFn        RunsFunc
-	wsRunMsgsFn     RunMessagesFunc
-	wsSessionsFn    ChatSessionsFunc
-	wsMessagesFn    ChatMessagesFunc
-	wsSendFn        SendChatFunc
+	wsAgentsFn    AgentsFunc
+	wsAgentRunsFn AgentRunsFunc
+	wsSquadsFn    SquadsFunc
+	wsMembersFn   SquadMembersFunc
+	wsRunsFn      RunsFunc
+	wsRunMsgsFn   RunMessagesFunc
+	wsSessionsFn  ChatSessionsFunc
+	wsMessagesFn  ChatMessagesFunc
+	wsSendFn      SendChatFunc
+	// Chat session CRUD (PRIV-218, chat.go).
+	chatCreateFn    CreateChatSessionFunc
+	chatDeleteFn    DeleteChatSessionFunc
+	chatUpdateFn    UpdateChatSessionFunc
+	chatPinFn       SetChatPinnedFunc
+	chatArchiveFn   SetChatArchivedFunc
+	chatForm        textarea.Model
+	chatFormEdit    bool
+	chatFormID      string
+	chatFormAgent   string
+	chatSaving      bool
+	chatErr         error
+	chatDeleteID    string
+	chatPickAgents  []api.Agent
+	chatPickErr     error
 	wsAgents        []api.Agent
 	wsAgent         api.Agent
 	wsSquads        []api.Squad
@@ -536,6 +551,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyWSDetail(msg)
 	case wsChatSentMsg:
 		return m.applyWSSent(msg)
+	case chatPickMsg:
+		return m.applyChatPick(msg)
+	case chatActionMsg:
+		return m.applyChatAction(msg)
 	case runsTickMsg:
 		if m.currentScreen != ScreenRuns || m.wsMode != wsList {
 			return m, nil
