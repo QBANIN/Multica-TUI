@@ -21,10 +21,12 @@ func globalModel(t *testing.T) Model {
 	m = m.WithProjects(
 		func(context.Context) ([]api.Project, error) { return nil, nil },
 		func(context.Context, string) (api.Project, error) { return api.Project{ID: "p1", Title: "Alpha"}, nil },
-		func(_ context.Context, req api.CreateProjectRequest) (api.Project, error) { return api.Project{ID: "p2", Title: req.Title}, nil },
+		func(_ context.Context, req api.CreateProjectRequest) (api.Project, error) {
+			return api.Project{ID: "p2", Title: req.Title}, nil
+		},
 		nil, nil, nil, nil,
 		func(context.Context, string) ([]api.Issue, error) { return nil, nil },
-		nil)
+		nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	return m
 }
 

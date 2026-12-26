@@ -142,10 +142,34 @@ type Comment struct {
 	AuthorID    string       `json:"author_id"`
 	Author      string       `json:"author"`
 	Body        string       `json:"body"`
+	Content     string       `json:"content"`
+	ResolvedAt  *string      `json:"resolved_at"`
+	PinnedAt    *string      `json:"pinned_at"`
 	UpdatedAt   string       `json:"updated_at"`
 	CreatedAt   string       `json:"created_at"`
 	Attachments []Attachment `json:"attachments"`
 }
+
+// UnmarshalJSON fills Body from the server's "content" field when the
+// payload carries no "body" (upstream CommentResponse).
+func (cm *Comment) UnmarshalJSON(data []byte) error {
+	type Alias Comment
+	var a Alias
+	if err := json.Unmarshal(data, &a); err != nil {
+		return err
+	}
+	if a.Body == "" && a.Content != "" {
+		a.Body = a.Content
+	}
+	*cm = Comment(a)
+	return nil
+}
+
+// Resolved reports whether the server marked the comment resolved.
+func (cm Comment) Resolved() bool { return cm.ResolvedAt != nil && *cm.ResolvedAt != "" }
+
+// Pinned reports whether the server marked the comment pinned.
+func (cm Comment) Pinned() bool { return cm.PinnedAt != nil && *cm.PinnedAt != "" }
 
 // AuthorDisplay returns the author identifier the API gave, preferring
 // author_id over author.
@@ -215,6 +239,58 @@ func (c *Client) PostComment(ctx context.Context, issueID, body string) (Comment
 		return Comment{}, fmt.Errorf("decode post comment response: %w", err)
 	}
 	return cm, nil
+}
+
+// SetCommentResolved resolves (true) or unresolves (false) a comment:
+// POST/DELETE /api/comments/{id}/resolve (upstream client.ts resolveComment).
+func (c *Client) SetCommentResolved(ctx context.Context, id string, resolved bool) (Comment, error) {
+	path := "/api/comments/" + url.PathEscape(id) + "/resolve"
+	var raw json.RawMessage
+	var err error
+	if resolved {
+		err = c.PostJSON(ctx, path, nil, &raw)
+	} else {
+		err = c.DeleteJSON(ctx, path, &raw)
+	}
+	if err != nil {
+		return Comment{}, err
+	}
+	var cm Comment
+	if err := json.Unmarshal(raw, &cm); err != nil {
+		return Comment{}, fmt.Errorf("decode resolve comment response: %w", err)
+	}
+	return cm, nil
+}
+
+// SetCommentPinned pins (true) or unpins (false) a comment:
+// POST/DELETE /api/comments/{id}/pin (upstream client.ts pinComment).
+func (c *Client) SetCommentPinned(ctx context.Context, id string, pinned bool) (Comment, error) {
+	path := "/api/comments/" + url.PathEscape(id) + "/pin"
+	var raw json.RawMessage
+	var err error
+	if pinned {
+		err = c.PostJSON(ctx, path, nil, &raw)
+	} else {
+		err = c.DeleteJSON(ctx, path, &raw)
+	}
+	if err != nil {
+		return Comment{}, err
+	}
+	var cm Comment
+	if err := json.Unmarshal(raw, &cm); err != nil {
+		return Comment{}, fmt.Errorf("decode pin comment response: %w", err)
+	}
+	return cm, nil
+}
+
+// RestoreComment returns a comment to its open, unpinned state by
+// unresolving then unpinning it (both server calls are idempotent).
+// There is no single restore endpoint upstream.
+func (c *Client) RestoreComment(ctx context.Context, id string) (Comment, error) {
+	if _, err := c.SetCommentResolved(ctx, id, false); err != nil {
+		return Comment{}, err
+	}
+	return c.SetCommentPinned(ctx, id, false)
 }
 
 // ActivityEntry is one entry of the issue activity feed. Only fields the
@@ -388,9 +464,19 @@ func (c *Client) ListAssignees(ctx context.Context) ([]Assignee, error) {
 
 // User is the current authenticated user (GET /api/me).
 type User struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
+	ID                 string  `json:"id"`
+	Name               string  `json:"name"`
+	Email              string  `json:"email"`
+	AvatarURL          *string `json:"avatar_url"`
+	ProfileDescription string  `json:"profile_description"`
+	Timezone           *string `json:"timezone"`
+	Language           *string `json:"language"`
+	GitHubLogin        *string `json:"github_login"`
+	GitHubNoreplyEmail *string `json:"github_noreply_email"`
+	GitName            *string `json:"git_name"`
+	GitEmail           *string `json:"git_email"`
+	CreatedAt          string  `json:"created_at"`
+	UpdatedAt          string  `json:"updated_at"`
 }
 
 func (c *Client) GetMe(ctx context.Context) (User, error) {

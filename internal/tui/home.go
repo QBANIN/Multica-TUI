@@ -98,13 +98,7 @@ func (m Model) wsActiveRunsForAgent(id string) int {
 	return n
 }
 
-func isSimpleScreen(id ScreenID) bool {
-	switch id {
-	case ScreenRuntimes:
-		return true
-	}
-	return false
-}
+func isSimpleScreen(id ScreenID) bool { return false }
 
 // simpleBodyLines: Projects groups issues by priority (no project API),
 // Runtimes lists distinct runtime IDs from agents, Autopilots is an
