@@ -425,7 +425,11 @@ func TestScreensRegistry(t *testing.T) {
 		t.Fatalf("registry = %v", got)
 	}
 	for _, s := range got[3 : len(got)-3] { // exclude implemented Home/Issues/Detail, Plan, Settings and Config
+<<<<<<< HEAD
 		if s.ID == ScreenMyIssues || s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns || s.ID == ScreenProjects || s.ID == ScreenSkills || s.ID == ScreenRuntimes || s.ID == ScreenAutopilots || s.ID == ScreenApps || s.ID == ScreenWorkspaces || s.ID == ScreenMembers || s.ID == ScreenCode {
+=======
+		if s.ID == ScreenMyIssues || s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns || s.ID == ScreenProjects || s.ID == ScreenRuntimes || s.ID == ScreenAutopilots || s.ID == ScreenApps || s.ID == ScreenWorkspaces || s.ID == ScreenMembers || s.ID == ScreenCode || s.ID == ScreenUsage {
+>>>>>>> origin/main
 
 			if s.Milestone != "" {
 				t.Errorf("M6 screen %q should have no milestone", s.ID)

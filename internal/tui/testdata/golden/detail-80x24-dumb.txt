@@ -1,5 +1,9 @@
 multicatui — Issue PRIV-1 · host: https://api.multica.ai · status: online
+<<<<<<< HEAD
 Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects│Skills│Runtimes
+=======
+Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots
+>>>>>>> origin/main
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ PRIV-1 First issue                                                           │
 │ [in_progress] · high · user-1 · 2026-12-23                                   │
