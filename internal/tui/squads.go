@@ -71,6 +71,7 @@ func (m Model) sqFormCmd(edit bool, s api.Squad) (Model, tea.Cmd) {
 		m.sqHandoff = "leader"
 	}
 	m.sqAgents = m.wsAgents
+	m.sqLeaderIDTarget = s.LeaderID
 	m.sqLeaderIdx = -1
 	for i, a := range m.sqAgents {
 		if a.ID == s.LeaderID {
@@ -327,11 +328,11 @@ func (m Model) handleSquadKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		case "esc":
 			m2, c := m.wsOpenSquad(m.wsDetailID)
 			return m2, c, true
-		case "up":
+		case "up", "k":
 			if m.sqPickCursor > 0 {
 				m.sqPickCursor--
 			}
-		case "down":
+		case "down", "j":
 			if m.sqPickCursor < len(pick)-1 {
 				m.sqPickCursor++
 			}
