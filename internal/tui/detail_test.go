@@ -39,7 +39,7 @@ func detailModel(t *testing.T, d Detail, err error) Model {
 func TestDetailRendersMetaDescriptionAndComments(t *testing.T) {
 	m := detailModel(t, sampleDetail(), nil)
 	v := m.View()
-	for _, want := range []string{"multicatui — Issue PRIV-1", "[in_progress] PRIV-1  First issue", "high", "user-1", "2026-12-23", "Long description here.", "first comment", "second comment", "u-1", "u-2", "c comment · e edit · a activity", "Showing"} {
+	for _, want := range []string{"multicatui — Issue PRIV-1", "[in_progress] PRIV-1  First issue", "high", "user-1", "2026-12-23", "Long description here.", "first comment", "second comment", "u-1", "u-2", "c comment · u edit · x del · e edit · a activity", "Showing"} {
 		if want == "Showing" {
 			continue
 		}
@@ -47,7 +47,7 @@ func TestDetailRendersMetaDescriptionAndComments(t *testing.T) {
 			t.Errorf("detail view missing %q\n%s", want, v)
 		}
 	}
-	if !strings.Contains(v, "↑/↓ j/k move · c comment · e edit · a activity · r refresh · Esc/b back · ? help · q quit") {
+	if !strings.Contains(v, "↑/↓ move · c comment · u edit · x del · e edit · a activity · r refresh · Esc back · ? help · q") {
 		t.Errorf("detail footer wrong:\n%s", v)
 	}
 }

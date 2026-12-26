@@ -80,6 +80,7 @@ const (
 	overlaySearch
 	overlayConfirm   // destructive y/n (PRIV-200 §2)
 	overlayWorkspace // Ctrl+W workspace switcher (PRIV-200 §5.9)
+	overlayQuick     // quick-create prompt (PRIV-212)
 )
 
 type issuesLoadedMsg struct {
@@ -330,37 +331,52 @@ type Model struct {
 
 	autoTriggerCursor int
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn    SquadCreateFunc
-	sqUpdateFn    SquadUpdateFunc
-	sqDeleteFn    SquadDeleteFunc
-	sqAddMemFn    SquadAddMemberFunc
-	sqRemMemFn    SquadRemoveMemberFunc
-	sqRoleFn      SquadMemberRoleFunc
-	sqFormEdit    bool
-	sqFormID      string
-	sqName        textarea.Model
-	sqDesc        textarea.Model
-	sqInstr       textarea.Model
-	sqFormFocus   int // 0 name, 1 description, 2 instructions
-	sqHandoff     string
-	sqLeaderIdx   int
-	sqAgents      []api.Agent
-	sqFormErr     error
-	sqSaving      bool
-	sqConfirm     string // delete, remove-member
-	sqPick        []api.Assignee
-	sqPickCursor  int
-	sqPickLoad    bool
-	sqRole        textarea.Model
-	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice      string
-	wsAtBottom    bool
-	wsWasAtBottom bool
-	homeCursor    int
-	deleteIssue   DeleteIssueFunc
-	wsCursor2     int // workspace-switcher cursor
+	sqCreateFn        SquadCreateFunc
+	sqUpdateFn        SquadUpdateFunc
+	sqDeleteFn        SquadDeleteFunc
+	sqAddMemFn        SquadAddMemberFunc
+	sqRemMemFn        SquadRemoveMemberFunc
+	sqRoleFn          SquadMemberRoleFunc
+	sqFormEdit        bool
+	sqFormID          string
+	sqName            textarea.Model
+	sqDesc            textarea.Model
+	sqInstr           textarea.Model
+	sqFormFocus       int // 0 name, 1 description, 2 instructions
+	sqHandoff         string
+	sqLeaderIdx       int
+	sqAgents          []api.Agent
+	sqFormErr         error
+	sqSaving          bool
+	sqConfirm         string // delete, remove-member
+	sqPick            []api.Assignee
+	sqPickCursor      int
+	sqPickLoad        bool
+	sqRole            textarea.Model
+	sqRoleIsAdd       bool // role form: true = add member, false = edit member role
+	sqPending         api.Assignee
+	sqPendingMem      api.SquadMember
+	wsNotice          string
+	wsAtBottom        bool
+	wsWasAtBottom     bool
+	homeCursor        int
+	deleteIssue       DeleteIssueFunc
+	fetchQuery        FetchQueryFunc
+	moveIssue         MoveIssueFunc
+	batchDelete       BatchDeleteFunc
+	quickCreate       QuickCreateFunc
+	updateCommentFn   UpdateCommentFunc
+	deleteCommentFn   DeleteCommentFunc
+	meFn              MeFunc
+	listSort, listDir string
+	listOffset        int
+	selected          map[string]bool
+	batchPending      bool
+	myScope           string // assigned|created|agents|all
+	quickPrompt       string
+	quickMode         bool
+	editingComment    string // comment id edited in composer, "" = new
+	wsCursor2         int    // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -572,10 +588,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projAddIssues = msg.issues
 		}
 		return m, nil
-	case wsDetailLoadedMsg:
-		return m.applyWSDetail(msg)
-	case wsChatSentMsg:
-		return m.applyWSSent(msg)
 	case sqActionMsg:
 		return m.applySqAction(msg)
 	case sqPickMsg:
@@ -586,6 +598,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sqPick = msg.assignees
 		}
 		return m, nil
+	case wsDetailLoadedMsg:
+		return m.applyWSDetail(msg)
+	case wsChatSentMsg:
+		return m.applyWSSent(msg)
 	case chatPickMsg:
 		return m.applyChatPick(msg)
 	case chatActionMsg:
@@ -598,6 +614,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m2, tea.Batch(cmd, tea.Tick(5*time.Second, func(time.Time) tea.Msg { return runsTickMsg{} }))
 	case deletedMsg:
 		return m.applyDeleted(msg)
+	case batchDeletedMsg:
+		return m.applyBatchDeleted(msg)
+	case movedMsg:
+		return m.applyMoved(msg)
+	case quickCreatedMsg:
+		return m.applyQuickCreated(msg)
+	case meLoadedMsg:
+		return m.applyMeLoaded(msg)
+	case commentEditedMsg:
+		return m.applyCommentEdited(msg)
+	case commentDeletedMsg:
+		return m.applyCommentDeleted(msg)
 	case notifyDoneMsg:
 		if msg.err != nil {
 			m.notice = "Notification failed: " + msg.err.Error()
@@ -808,6 +836,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
 	}
+	if m2, cmd, ok := m.handleIssueCoreKey(key); ok {
+		return m2, cmd
+	}
 	switch {
 	case matches(Keys.Quit, key):
 		return m, tea.Quit
@@ -947,6 +978,15 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
 		return m, nil
+	case ScreenMyIssues:
+		m.currentScreen, m.view = id, viewList
+		if m.myScope == "" {
+			m.myScope = "assigned"
+		}
+		if m.meFn != nil && m.meID == "" {
+			return m, m.meCmd()
+		}
+		return m, m.fetchQueryCmd()
 	case ScreenRuntimes:
 		m.currentScreen, m.view = id, viewList
 		if m.wsAgentsFn != nil {
@@ -1061,6 +1101,15 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 	case overlayConfirm:
 		switch key {
 		case "y":
+			if m.batchPending && m.batchDelete != nil && len(m.selected) > 0 {
+				ids := make([]string, 0, len(m.selected))
+				for id := range m.selected {
+					ids = append(ids, id)
+				}
+				fn := m.batchDelete
+				m.overlay, m.batchPending = overlayNone, false
+				return m, func() tea.Msg { _, err := fn(context.Background(), ids); return batchDeletedMsg{ids: ids, err: err} }
+			}
 			if f := m.filtered(); len(f) > 0 && m.cursor < len(f) && m.deleteIssue != nil {
 				id := f[m.cursor].ID
 				fn := m.deleteIssue
@@ -1072,9 +1121,11 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 				m.notice = "No delete function"
 			}
 		case "n", "esc", "enter":
-			m.overlay = overlayNone
+			m.overlay, m.batchPending = overlayNone, false
 		}
 		return m, nil
+	case overlayQuick:
+		return m.handleQuickKey(key)
 	case overlayWorkspace:
 		switch key {
 		case "esc":
@@ -1857,6 +1908,8 @@ func (m Model) renderFooter(width int) string {
 			line = "Refreshing… · " + footerText()
 		case m.notice != "":
 			line = m.notice
+		case m.currentScreen == ScreenMyIssues:
+			line = fmt.Sprintf("My issues: %s · 1 assigned · 2 created · 3 agents · 4 all · %s", m.myScope, footerText())
 		case m.currentScreen != ScreenIssues:
 			line = placeholderFooterText()
 		default:
@@ -1867,6 +1920,9 @@ func (m Model) renderFooter(width int) string {
 		if active := m.activeFilterText(); active != "" {
 			line += fmt.Sprintf(" · Filter: %s · %d issues", active, len(m.filtered()))
 		}
+	}
+	if m.view == viewList && m.overlay == overlayNone && m.sortLabel() != "" {
+		line += " · " + m.sortLabel()
 	}
 	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone && len(m.issues) >= api.DefaultIssueLimit {
 		line += fmt.Sprintf(" · Showing first %d issues", api.DefaultIssueLimit)
@@ -1915,6 +1971,10 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.confirmLines(width)
 	case m.overlay == overlayWorkspace:
 		lines = m.workspaceLines(width)
+	case m.currentScreen == ScreenMyIssues && m.overlay == overlayNone:
+		return m.loomListBody(width, height)
+	case m.overlay == overlayQuick:
+		lines = []string{"Quick-create — prompt for an agent (Enter dispatch · Esc cancel)", "> " + m.quickPrompt + cursorIcon()}
 	case m.currentScreen == ScreenHome:
 		lines = m.homeBodyLines(width, height)
 	case isSimpleScreen(m.currentScreen):

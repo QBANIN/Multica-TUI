@@ -101,6 +101,8 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m.updateIssue, m.assigneesFn = client.UpdateIssue, client.ListAssignees
 	m.upload, m.deleteAttachment = upload, del
 	m.deleteIssue = client.DeleteIssue
+	m.fetchQuery, m.moveIssue, m.batchDelete, m.quickCreate = client.ListIssuesQuery, client.MoveIssue, client.BatchDeleteIssues, client.QuickCreateIssue
+	m.updateCommentFn, m.deleteCommentFn, m.meFn = client.UpdateComment, client.DeleteComment, client.GetMe
 	m.download, m.openFn, m.saveFn = download, OpenExternal, SaveDownload
 	m.wsAgentsFn, m.wsAgentRunsFn, m.wsSquadsFn, m.wsMembersFn = client.ListAgents, func(ctx context.Context, id string) ([]api.Run, error) {
 		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)

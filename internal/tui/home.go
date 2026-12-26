@@ -157,6 +157,13 @@ func (m Model) confirmLines(width int) []string {
 	if f := m.filtered(); len(f) > 0 && m.cursor < len(f) {
 		ident = f[m.cursor].Identifier
 	}
+	if m.batchPending {
+		return []string{
+			"> Delete issues?",
+			fmt.Sprintf("Usunąć %d zaznaczonych? [y] tak [n] nie", len(m.selected)),
+			"Enter does not confirm. Deletion needs y.",
+		}
+	}
 	return []string{
 		"> Delete issue?",
 		fmt.Sprintf("Usunąć %s? [y] tak [n] nie", ident),
