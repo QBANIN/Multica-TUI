@@ -2,7 +2,5 @@
 *.out
 bin/
 dist/
-
 .codebase-index/
-
-.codebase-index/
+multicatui
