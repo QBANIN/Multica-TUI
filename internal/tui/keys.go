@@ -130,7 +130,7 @@ func sendLabel() string {
 // footerText is the normal-mode footer. The key names mirror Keys above;
 // footer and help both live in keys.go as the single keybinding source.
 func footerText() string {
-	return "↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q"
+	return "↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q"
 }
 
 // placeholderFooterText is the footer for not-yet-available screens.
@@ -139,7 +139,7 @@ func placeholderFooterText() string {
 }
 
 func detailFooterText() string {
-	return "↑/↓ j/k move · c comment · R resolve · P pin · U restore · e edit · a activity · r refresh · Esc/b back · ? help · q quit"
+	return "↑/↓ j/k move · c comment · R resolve · P pin · U restore · u edit · x del · e edit · a tabs · r refresh · Esc/b back · ? help · q quit"
 }
 
 func configFooterText(width int, m Model) string {
