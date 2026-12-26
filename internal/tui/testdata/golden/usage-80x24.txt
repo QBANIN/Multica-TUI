@@ -1,4 +1,4 @@
-multicatui — Usage
+multicatui — Usage · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                     │ > Usage · last 30 days                          │
 │   1  Home · Start i statys…│ > Daily     Agents     Squads     Storage & ap… │
@@ -15,7 +15,7 @@ multicatui — Usage
 │  USTAWIENIA                │                                                 │
 │   9  Config · Token i usta…│                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-1-9/Tab switch · b/B back/fwd ·  · host: https://api.multica.ai · status: online
+1-9/Tab switch · b/B back/fwd · ? help · q quit
 
 
 

@@ -1,4 +1,4 @@
-multicatui — Issues
+multicatui — Issues · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Help                                                                         │
 │ Keys: ↑/↓ j/k move · g/G first/last · PgUp/PgDn page · Enter open            │

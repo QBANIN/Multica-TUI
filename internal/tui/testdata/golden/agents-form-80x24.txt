@@ -1,4 +1,4 @@
-multicatui — Agents
+multicatui — Agents · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                     │ New agent                                       │
 │   1  Home · Start i statys…│ > name:                                         │

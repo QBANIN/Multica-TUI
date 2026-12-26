@@ -1,4 +1,4 @@
-multicatui — Issues
+multicatui — Issues · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                     │ > ISSUES · 3                                    │
 │   1  Home · Start i statys…│ ▌  PRIV-1  First issue              [todo] todo │
@@ -21,4 +21,4 @@ multicatui — Issues
 │                            │                                                 │
 │                            │                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-↑/↓ move · f filter · s sort · ] · host: https://api.multica.ai · status: online
+↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q

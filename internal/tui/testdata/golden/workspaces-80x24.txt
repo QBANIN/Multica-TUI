@@ -1,4 +1,4 @@
-multicatui — Workspaces
+multicatui — Workspaces · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                     │ > WORKSPACES · 2                                │
 │   1  Home · Start i statys…│ ▌  W Acme  ● current                            │

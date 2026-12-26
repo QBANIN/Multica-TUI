@@ -1,4 +1,4 @@
-multicatui — Runs
+multicatui — Runs · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                             │ > RUNS · 2                                                                      │
 │   1  Home · Start: statystyki, naj…│ ▌  > r1  a1                                                        [ip] running │

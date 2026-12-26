@@ -1,4 +1,4 @@
-multicatui — Agents
+multicatui — Agents · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                     │ Confirm archive agent "a1"? (y/n)               │
 │   1  Home · Start i statys…│ y: yes · n/esc: cancel                          │

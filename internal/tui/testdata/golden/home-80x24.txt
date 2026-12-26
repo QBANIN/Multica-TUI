@@ -1,4 +1,4 @@
-multicatui — Home
+multicatui — Home · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                     │ > Home · https://api.multica.ai                 │
 │ ▸ 1  Home · Start i statys…│ Start workspace'u                               │

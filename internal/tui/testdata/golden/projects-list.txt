@@ -1,4 +1,4 @@
-multicatui — Projects
+multicatui — Projects · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                             │ > # PROJECTS · 1                                                                │
 │   1  Home · Start: statystyki, naj…│ ▌  # Alpha  1 issues                                                            │

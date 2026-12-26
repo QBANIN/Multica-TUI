@@ -1,4 +1,4 @@
-multicatui — Auth
+multicatui — Auth · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                     │ Auth — j/k select · Enter run · Tab switch scr… │
 │   1  Home · Start i statys…│ > Refresh session — POST /api/auth/refresh (re… │
@@ -15,7 +15,7 @@ multicatui — Auth
 │  USTAWIENIA                │                                                 │
 │   9  Config · Token i usta…│                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-1-9/Tab switch · b/B back/fwd · · host: https://api.multica.ai · status: loading
+1-9/Tab switch · b/B back/fwd · ? help · q quit
 
 
 

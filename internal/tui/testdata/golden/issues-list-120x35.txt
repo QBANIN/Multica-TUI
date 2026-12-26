@@ -1,4 +1,4 @@
-multicatui — Issues
+multicatui — Issues · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                             │ > ISSUES · 3                                                                    │
 │   1  Home · Start: statystyki, naj…│ ▌  PRIV-1  First issue                                      [todo] todo  ^ high │
@@ -32,4 +32,4 @@ multicatui — Issues
 │                                    │                                                                                 │
 │                                    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · · host: https://api.multica.ai · status: online
+↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q

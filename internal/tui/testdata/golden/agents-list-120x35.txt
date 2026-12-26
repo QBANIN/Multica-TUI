@@ -1,4 +1,4 @@
-multicatui — Agents
+multicatui — Agents · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                             │ > AGENTS · 2                                                                    │
 │   1  Home · Start: statystyki, naj…│ ▌  A Alpha  ● [online]  1 active runs                                           │
