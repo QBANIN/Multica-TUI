@@ -274,37 +274,38 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	sqCreateFn       SquadCreateFunc
+	sqUpdateFn       SquadUpdateFunc
+	sqDeleteFn       SquadDeleteFunc
+	sqAddMemFn       SquadAddMemberFunc
+	sqRemMemFn       SquadRemoveMemberFunc
+	sqRoleFn         SquadMemberRoleFunc
+	sqFormEdit       bool
+	sqFormID         string
+	sqName           textarea.Model
+	sqDesc           textarea.Model
+	sqInstr          textarea.Model
+	sqFormFocus      int // 0 name, 1 description, 2 instructions
+	sqHandoff        string
+	sqLeaderIdx      int
+	sqLeaderIDTarget string
+	sqAgents         []api.Agent
+	sqFormErr        error
+	sqSaving         bool
+	sqConfirm        string // delete, remove-member
+	sqPick           []api.Assignee
+	sqPickCursor     int
+	sqPickLoad       bool
+	sqRole           textarea.Model
+	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
+	sqPending        api.Assignee
+	sqPendingMem     api.SquadMember
+	wsNotice         string
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -750,6 +751,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
+	case matches(Keys.Left, key):
+		return m.switchRelative(-1)
+	case matches(Keys.Right, key):
+		return m.switchRelative(1)
 	case key == "ctrl+w":
 		m.wsCursor2 = 0
 		m.pushOverlay(overlayWorkspace)
@@ -1105,6 +1110,12 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 			m.filterCursor = m.filterCursorForDim(m.filterDim)
 		case key == "shift+tab":
 			m.filterDim = (m.filterDim + 2) % 3
+			m.filterCursor = m.filterCursorForDim(m.filterDim)
+		case matches(Keys.Left, key):
+			m.filterDim = (m.filterDim + 2) % 3
+			m.filterCursor = m.filterCursorForDim(m.filterDim)
+		case matches(Keys.Right, key):
+			m.filterDim = (m.filterDim + 1) % 3
 			m.filterCursor = m.filterCursorForDim(m.filterDim)
 		case key == " ":
 			m.draftFilters.toggle(m.filterDim, vals[m.filterCursor])

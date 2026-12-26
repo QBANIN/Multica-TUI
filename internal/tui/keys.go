@@ -10,6 +10,8 @@ import (
 type KeyMap struct {
 	Up         []string
 	Down       []string
+	Left       []string
+	Right      []string
 	Top        []string
 	Bottom     []string
 	PageUp     []string
@@ -43,6 +45,8 @@ type KeyMap struct {
 var Keys = KeyMap{
 	Up:         []string{"up", "k"},
 	Down:       []string{"down", "j"},
+	Left:       []string{"left", "h"},
+	Right:      []string{"right", "l"},
 	Top:        []string{"g", "home"},
 	Bottom:     []string{"G", "end"},
 	PageUp:     []string{"pgup", "ctrl+u"},
@@ -176,6 +180,7 @@ func (m Model) helpLines() []string {
 		"",
 		"Keys:",
 		"  " + keyLabel("↑/↓", Keys.Up) + "              move one row",
+		"  ←/→ h/l                     previous / next screen (list), tab (detail)",
 		"  " + keyLabel("g", Keys.Top) + " / G / End      first / last row",
 		"  " + keyLabel("PgUp", Keys.PageUp) + " / PgDn     page by viewport",
 		"  Enter                          open issue detail",

@@ -5,6 +5,7 @@ Work│Issues│Detail│My issues│Inbox│Chat
 │                                      │
 │ Keys:                                │
 │   ↑/↓ / up k              move one … │
+│   ←/→ h/l                     previ… │
 │   g / home / G / End      first / l… │
 │   PgUp / pgup ctrl+u / PgDn     pag… │
 │   Enter                          op… │
@@ -15,6 +16,5 @@ Work│Issues│Detail│My issues│Inbox│Chat
 │   Tab / Shift+Tab                cy… │
 │   c                              cl… │
 │   b / B                          ba… │
-│   ?                              to… │
 ╰──────────────────────────────────────╯
 Esc / ? / q close

@@ -232,6 +232,10 @@ func (m Model) handlePickerKey(key string) (Model, tea.Cmd) {
 		if parent := filepath.Dir(m.pickerDir); parent != m.pickerDir {
 			return m.openPickerAt(parent)
 		}
+	case "l", "right":
+		if m.pickerCursor >= 0 && m.pickerCursor < len(m.pickerEntries) && m.pickerEntries[m.pickerCursor].IsDir {
+			return m.openPickerAt(m.pickerEntries[m.pickerCursor].Path)
+		}
 	case "enter":
 		if m.pickerCursor < 0 || m.pickerCursor >= len(m.pickerEntries) {
 			return m, nil
@@ -361,6 +365,10 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 				m.attach.Move(m.attach.ChipCursor, -1)
 			case "alt+right":
 				m.attach.Move(m.attach.ChipCursor, 1)
+			case "left", "h":
+				m.attach.Move(m.attach.ChipCursor, -1)
+			case "right", "l":
+				m.attach.Move(m.attach.ChipCursor, 1)
 			default:
 				m.chipFocus = false
 			}
@@ -444,6 +452,9 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.EditIssue, key):
 		return m.openEdit()
 	case matches(Keys.ToggleFeed, key):
+		m.detailTab = 1 - m.detailTab
+		m.detailCursor, m.detailOffset = 0, 0
+	case matches(Keys.Left, key), matches(Keys.Right, key):
 		m.detailTab = 1 - m.detailTab
 		m.detailCursor, m.detailOffset = 0, 0
 	case matches(Keys.Refresh, key):

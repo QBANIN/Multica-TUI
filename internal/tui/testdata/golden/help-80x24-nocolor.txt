@@ -5,6 +5,7 @@ Work│Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Pro
 │                                                                              │
 │ Keys:                                                                        │
 │   ↑/↓ / up k              move one row                                       │
+│   ←/→ h/l                     previous / next screen (list), tab (detail)    │
 │   g / home / G / End      first / last row                                   │
 │   PgUp / pgup ctrl+u / PgDn     page by viewport                             │
 │   Enter                          open issue detail                           │
@@ -19,6 +20,5 @@ Work│Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Pro
 │   q / ctrl+c                     quit                                        │
 │   Esc                            back (or close overlay)                     │
 │   ,                            open config (save writes the config file onl… │
-│ Windows / split:                                                             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 Esc / ? / q close

@@ -338,12 +338,12 @@ func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 				m2, c := m.projOpen(m.wsDetailID)
 				return m2, c, true
 			}
-		case "up":
+		case "up", "k":
 			if m.wsCursor > 0 {
 				m.wsCursor--
 			}
 			return m, nil, true
-		case "down":
+		case "down", "j":
 			if m.wsCursor < len(m.projAddIssues)-1 {
 				m.wsCursor++
 			}
