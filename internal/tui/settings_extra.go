@@ -99,8 +99,10 @@ type extrasState struct {
 }
 
 type extrasLoadedMsg struct {
-	tab int
-	err error
+	tab       int
+	eeSection int
+	status    string
+	err       error
 	// payload, only fields relevant to tab are set
 	channels    []api.ChannelInstallation
 	quick       []api.QuickAction
@@ -134,7 +136,7 @@ func (m Model) extrasLoadCmd() tea.Cmd {
 		status = "open"
 	}
 	return func() tea.Msg {
-		msg := extrasLoadedMsg{tab: tab}
+		msg := extrasLoadedMsg{tab: tab, eeSection: eeSection, status: status}
 		if fn.Channels == nil && tab == 0 {
 			msg.err = fmt.Errorf("no channels function")
 			return msg
@@ -147,11 +149,11 @@ func (m Model) extrasLoadCmd() tea.Cmd {
 					break
 				}
 				inst, err := fn.Channels(ctx, fn.WorkspaceID, p)
-				if err == nil {
-					msg.channels = append(msg.channels, inst...)
+				if err != nil && msg.err == nil {
+					msg.err = err
 				}
+				msg.channels = append(msg.channels, inst...)
 			}
-			msg.channels = append([]api.ChannelInstallation(nil), msg.channels...)
 		case 1:
 			if fn.QuickActions != nil {
 				msg.quick, msg.err = fn.QuickActions(ctx)
@@ -161,13 +163,31 @@ func (m Model) extrasLoadCmd() tea.Cmd {
 				msg.plugins, msg.err = fn.Plugins(ctx, fn.WorkspaceID)
 			}
 			if fn.McpServers != nil {
-				msg.mcpServers, _ = fn.McpServers(ctx, fn.WorkspaceID)
+				if v, err := fn.McpServers(ctx, fn.WorkspaceID); err != nil {
+					if msg.err == nil {
+						msg.err = err
+					}
+				} else {
+					msg.mcpServers = v
+				}
 			}
 			if fn.Grants != nil {
-				msg.grants, _ = fn.Grants(ctx)
+				if v, err := fn.Grants(ctx); err != nil {
+					if msg.err == nil {
+						msg.err = err
+					}
+				} else {
+					msg.grants = v
+				}
 			}
 			if fn.McpLogs != nil {
-				msg.mcpLogs, _ = fn.McpLogs(ctx)
+				if v, err := fn.McpLogs(ctx); err != nil {
+					if msg.err == nil {
+						msg.err = err
+					}
+				} else {
+					msg.mcpLogs = v
+				}
 			}
 		case 3:
 			if fn.Tokens != nil {
@@ -178,7 +198,13 @@ func (m Model) extrasLoadCmd() tea.Cmd {
 				msg.summary, msg.err = fn.Summary(ctx)
 			}
 			if fn.Balance != nil {
-				msg.balance, _ = fn.Balance(ctx)
+				if v, err := fn.Balance(ctx); err != nil {
+					if msg.err == nil {
+						msg.err = err
+					}
+				} else {
+					msg.balance = v
+				}
 			}
 		case 5:
 			if eeSection == 1 {
@@ -187,10 +213,22 @@ func (m Model) extrasLoadCmd() tea.Cmd {
 				}
 			} else {
 				if fn.ScanSettings != nil {
-					msg.scan, msg.err = fn.ScanSettings(ctx)
+					if v, err := fn.ScanSettings(ctx); err != nil {
+						if msg.err == nil {
+							msg.err = err
+						}
+					} else {
+						msg.scan = v
+					}
 				}
 				if fn.Findings != nil {
-					msg.findings, msg.err = fn.Findings(ctx, status)
+					if v, err := fn.Findings(ctx, status); err != nil {
+						if msg.err == nil {
+							msg.err = err
+						}
+					} else {
+						msg.findings = v
+					}
 				}
 			}
 		}
@@ -199,10 +237,10 @@ func (m Model) extrasLoadCmd() tea.Cmd {
 }
 
 func (m Model) applyExtrasLoaded(msg extrasLoadedMsg) (Model, tea.Cmd) {
-	m.extras.loading = false
-	if msg.tab != m.extras.tab {
-		return m, nil
+	if msg.tab != m.extras.tab || (msg.tab == 5 && msg.eeSection != m.extras.eeSection) || (msg.tab == 5 && msg.eeSection == 0 && msg.status != m.extras.scanStatus && m.extras.scanStatus != "") {
+		return m, nil // stale: a newer load owns the screen
 	}
+	m.extras.loading = false
 	if msg.err != nil {
 		m.extras.err = msg.err
 		return m, nil
@@ -214,22 +252,25 @@ func (m Model) applyExtrasLoaded(msg extrasLoadedMsg) (Model, tea.Cmd) {
 	case 1:
 		m.extras.quick = msg.quick
 	case 2:
-		m.extras.plugins, m.extras.mcpServers, m.extras.grants, m.extras.mcpLogs = msg.plugins, msg.mcpServers, msg.grants, msg.mcpLogs
 		if msg.pluginInv != nil {
 			m.extras.pluginInv, m.extras.pluginInvID = msg.pluginInv, msg.pluginInvID
+		} else {
+			m.extras.plugins, m.extras.mcpServers, m.extras.grants, m.extras.mcpLogs = msg.plugins, msg.mcpServers, msg.grants, msg.mcpLogs
 		}
 	case 3:
 		m.extras.tokens = msg.tokens
 	case 4:
 		m.extras.summary, m.extras.balance = msg.summary, msg.balance
 	case 5:
-		if m.extras.eeSection == 1 {
+		if msg.eeSection == 1 {
 			m.extras.folders = msg.folders
 		} else {
 			m.extras.scan, m.extras.findings = msg.scan, msg.findings
 		}
 	}
-	m.extras.cursor = 0
+	if msg.pluginInv == nil {
+		m.extras.cursor = 0
+	}
 	return m, nil
 }
 
@@ -414,18 +455,14 @@ func (m Model) extrasKey(key string) (Model, tea.Cmd) {
 		}
 	case "f":
 		if m.extras.tab == 5 && m.extras.eeSection == 0 {
-			for _, st := range []string{"open", "redacted", "dismissed"} {
-				if st == m.extras.scanStatus {
-					idx := 0
-					for i, v := range []string{"open", "redacted", "dismissed"} {
-						if v == st {
-							idx = i
-						}
-					}
-					m.extras.scanStatus = []string{"open", "redacted", "dismissed"}[(idx+1)%3]
-					break
+			vals := []string{"open", "redacted", "dismissed"}
+			idx := 0
+			for i, v := range vals {
+				if v == m.extras.scanStatus {
+					idx = i
 				}
 			}
+			m.extras.scanStatus = vals[(idx+1)%len(vals)]
 			m.extras.loading = true
 			return m, m.extrasLoadCmd()
 		}
@@ -456,7 +493,7 @@ func (m Model) extrasVoiceKey(key string) (Model, tea.Cmd) {
 	case "ctrl+c":
 		return m, tea.Quit
 	default:
-		if len(key) == 1 {
+		if len([]rune(key)) == 1 {
 			m.extras.voiceText += key
 		}
 	}
@@ -510,7 +547,7 @@ func (m Model) extrasFormKey(key string) (Model, tea.Cmd) {
 	case "ctrl+c":
 		return m, tea.Quit
 	default:
-		if len(key) == 1 {
+		if len([]rune(key)) == 1 {
 			f.values[f.focus] += key
 		}
 	}
@@ -542,6 +579,13 @@ func (m Model) extrasSubmitForm() (Model, tea.Cmd) {
 		}
 		m.notice = "Provider " + v(0) + " installs via OAuth/QR in the browser; TUI lists/deletes it (n supports slack|dingtalk BYO)"
 		return m, nil
+	case "quick-run":
+		if fn.RunQuick != nil {
+			return m, func() tea.Msg {
+				cm, err := fn.RunQuick(context.Background(), v(0), f.id)
+				return extrasActionMsg{err: err, notice: "Quick action ran: " + cm.Body}
+			}
+		}
 	case "quick":
 		if fn.CreateQuick != nil {
 			return m, func() tea.Msg {
@@ -662,14 +706,10 @@ func (m Model) extrasRun() (Model, tea.Cmd) {
 	row := rows[m.extras.cursor]
 	switch row.kind {
 	case "quick":
-		if fn.RunQuick != nil && len(m.issues) > 0 {
-			issueID := m.issues[0].ID
-			return m, func() tea.Msg {
-				cm, err := fn.RunQuick(context.Background(), issueID, row.id)
-				return extrasActionMsg{err: err, notice: "Quick action ran on first issue: " + cm.Body}
-			}
+		if fn.RunQuick != nil {
+			m.extras.form = &extrasForm{kind: "quick-run", fields: []string{"issue_id"}, values: []string{""}, id: row.id}
+			return m, nil
 		}
-		m.notice = "Load Issues first (quick actions run on an issue)"
 	case "finding":
 		if fn.Redact != nil {
 			return m, func() tea.Msg {
@@ -679,7 +719,6 @@ func (m Model) extrasRun() (Model, tea.Cmd) {
 	}
 	return m, nil
 }
-
 func (m Model) extrasEnter() (Model, tea.Cmd) {
 	rows, fn := m.extrasRows(), m.extrasFn
 	if m.extras.cursor >= len(rows) {

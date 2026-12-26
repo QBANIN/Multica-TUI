@@ -889,6 +889,9 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		return m, nil
 	case ScreenSettingsExtras:
 		m.currentScreen, m.view = id, viewList
+		if m.extras.scanStatus == "" {
+			m.extras.scanStatus = "open"
+		}
 		m.extras.loading = true
 		return m, m.extrasLoadCmd()
 	default:

@@ -142,7 +142,7 @@ func TestExtrasTokensBillingEE(t *testing.T) {
 	if m.extras.tab != 3 {
 		t.Fatalf("tab=%d", m.extras.tab)
 	}
-	m = apply(m, m.extrasLoadCmd())
+	m = apply(m, m.extrasLoadCmd()())
 	m2, cmd := m.extrasKey("d")
 	if cmd != nil {
 		m2 = apply(m2, cmd())
@@ -152,18 +152,85 @@ func TestExtrasTokensBillingEE(t *testing.T) {
 	}
 	// Billing
 	m = key(m, "l")
-	m = apply(m, m.extrasLoadCmd())
+	m = apply(m, m.extrasLoadCmd()())
 	if !strings.Contains(m.View(), "pro") || !strings.Contains(m.View(), "3.00 usd") {
 		t.Fatalf("billing view missing: %s", m.View())
 	}
 	// EE findings
 	m = key(m, "l")
-	m = apply(m, m.extrasLoadCmd())
+	m = apply(m, m.extrasLoadCmd()())
 	m2, cmd = m.extrasKey("x")
 	if cmd != nil {
 		m2 = apply(m2, cmd())
 	}
 	if redacted != "f1" {
 		t.Fatalf("redacted=%q", redacted)
+	}
+}
+
+func TestExtrasEnterPluginKeepsLists(t *testing.T) {
+	m := extrasModel(t, SettingsExtraFuncs{
+		Channels: func(ctx context.Context, ws, provider string) ([]api.ChannelInstallation, error) { return nil, nil },
+		Plugins: func(ctx context.Context, ws string) ([]api.PluginInstallation, error) {
+			return []api.PluginInstallation{{ID: "p1", Name: "Plug"}}, nil
+		},
+		PluginInvocations: func(ctx context.Context, ws, id string) ([]api.PluginInvocation, error) {
+			return []api.PluginInvocation{{ID: "inv1", Status: "ok"}}, nil
+		},
+	})
+	m.extras.tab = 2
+	m = apply(m, m.extrasLoadCmd()())
+	if len(m.extras.plugins) != 1 {
+		t.Fatalf("plugins=%v", m.extras.plugins)
+	}
+	m2, cmd := m.extrasKey("enter")
+	if cmd != nil {
+		m2 = apply(m2, cmd())
+	}
+	if len(m2.extras.plugins) != 1 || len(m2.extras.pluginInv) != 1 {
+		t.Fatalf("after Enter plugins=%v inv=%v", m2.extras.plugins, m2.extras.pluginInv)
+	}
+}
+
+func TestExtrasStaleEELoadDropped(t *testing.T) {
+	m := extrasModel(t, SettingsExtraFuncs{
+		ScanSettings: func(ctx context.Context) (api.SecretScanSettings, error) { return api.SecretScanSettings{Mode: "notify"}, nil },
+		Findings:     func(ctx context.Context, status string) (api.SecretFindings, error) { return api.SecretFindings{}, nil },
+		Folders:      func(ctx context.Context) (api.ProjectFolderList, error) { return api.ProjectFolderList{Folders: []api.ProjectFolder{{ID: "f1", Name: "Core"}}}, nil },
+	})
+	m.extras.tab, m.extras.eeSection, m.extras.scanStatus = 5, 1, "open"
+	m = apply(m, extrasLoadedMsg{tab: 5, eeSection: 0, status: "open", findings: api.SecretFindings{Findings: []api.SecretFinding{{ID: "stale"}}}})
+	if len(m.extras.folders.Folders) != 0 || len(m.extras.findings.Findings) != 0 {
+		t.Fatalf("stale EE load applied: %+v %+v", m.extras.folders, m.extras.findings)
+	}
+}
+
+func TestExtrasRunQuickAsksIssueID(t *testing.T) {
+	m := extrasModel(t, SettingsExtraFuncs{
+		QuickActions: func(ctx context.Context) ([]api.QuickAction, error) {
+			return []api.QuickAction{{ID: "q1", Name: "Ship"}}, nil
+		},
+		RunQuick: func(ctx context.Context, issueID, qaID string) (api.Comment, error) {
+			if issueID != "iss-9" {
+				t.Errorf("issueID=%q", issueID)
+			}
+			return api.Comment{ID: "c1", Body: "ran"}, nil
+		},
+	})
+	m.extras.tab = 1
+	m = apply(m, m.extrasLoadCmd()())
+	m2, _ := m.extrasKey("x")
+	if m2.extras.form == nil || m2.extras.form.kind != "quick-run" {
+		t.Fatalf("form=%+v", m2.extras.form)
+	}
+	for _, r := range "iss-9" {
+		m2 = key(m2, string(r))
+	}
+	m2, cmd := m2.extrasKey("enter")
+	if cmd != nil {
+		m2 = apply(m2, cmd())
+	}
+	if m2.notice != "Quick action ran: ran" {
+		t.Fatalf("notice=%q", m2.notice)
 	}
 }

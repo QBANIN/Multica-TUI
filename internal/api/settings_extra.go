@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"time"
 )
 
 // Settings extras (PRIV-239, matrix rows 89, 92–97). Endpoints verified
@@ -456,7 +457,7 @@ type SubscriptionCheckout struct {
 // CreateWorkspaceSubscriptionCheckout starts a checkout session.
 func (c *Client) CreateWorkspaceSubscriptionCheckout(ctx context.Context, plan, interval string) (SubscriptionCheckout, error) {
 	var out SubscriptionCheckout
-	body := map[string]any{"plan": plan, "interval": interval, "idempotency_key": fmt.Sprintf("tui-%s-%s", plan, interval)}
+	body := map[string]any{"plan": plan, "interval": interval, "idempotency_key": fmt.Sprintf("tui-%d-%s-%s", time.Now().UnixNano(), plan, interval)}
 	if err := c.PostJSON(ctx, "/api/cloud-subscriptions/checkout-sessions", body, &out); err != nil {
 		return SubscriptionCheckout{}, err
 	}
