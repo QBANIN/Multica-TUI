@@ -84,6 +84,20 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	post := func(ctx context.Context, id, body string, ids []string) (api.Comment, error) {
 		return client.PostCommentWithAttachments(ctx, id, body, ids)
 	}
+	commentAction := func(ctx context.Context, id, action string) (api.Comment, error) {
+		switch action {
+		case "resolve":
+			return client.SetCommentResolved(ctx, id, true)
+		case "unresolve":
+			return client.SetCommentResolved(ctx, id, false)
+		case "pin":
+			return client.SetCommentPinned(ctx, id, true)
+		case "unpin":
+			return client.SetCommentPinned(ctx, id, false)
+		default: // "restore"
+			return client.RestoreComment(ctx, id)
+		}
+	}
 	upload := func(ctx context.Context, path, id string) (api.Attachment, error) {
 		return client.UploadFile(ctx, path, api.UploadOptions{IssueID: id})
 	}
@@ -97,10 +111,12 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 		}
 		return client.DownloadAttachment(ctx, att)
 	}
-	m.fetch, m.detailFetch, m.postComment, m.createIssue = fetch, detail, post, create
+	m.fetch, m.detailFetch, m.postComment, m.createIssue, m.commentAction = fetch, detail, post, create, commentAction
 	m.updateIssue, m.assigneesFn = client.UpdateIssue, client.ListAssignees
 	m.upload, m.deleteAttachment = upload, del
 	m.deleteIssue = client.DeleteIssue
+	m.fetchQuery, m.moveIssue, m.batchDelete, m.quickCreate = client.ListIssuesQuery, client.MoveIssue, client.BatchDeleteIssues, client.QuickCreateIssue
+	m.updateCommentFn, m.deleteCommentFn, m.meFn = client.UpdateComment, client.DeleteComment, client.GetMe
 	m.download, m.openFn, m.saveFn = download, OpenExternal, SaveDownload
 	m.wsAgentsFn, m.wsAgentRunsFn, m.wsSquadsFn, m.wsMembersFn = client.ListAgents, func(ctx context.Context, id string) ([]api.Run, error) {
 		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)
@@ -109,9 +125,37 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m = m.WithProjects(func(ctx context.Context) ([]api.Project, error) { return client.ListProjects(ctx, true) }, client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject, client.ArchiveProject, client.RestoreProject, func(ctx context.Context, id string) ([]api.Issue, error) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 	}, client.SetIssueProject)
-	m = m.WithChatExtras(client.RegenerateChatQuickActions, client.CreateChatSession, TranscribeVoice)
-	// PRIV-216 squads.go was restored from its branch (baseline lost it).
+	m = m.WithWorkspaces(client.ListWorkspaces, client.UpdateWorkspace, client.DeleteWorkspace, client.LeaveWorkspace, func(m Model, id string) (Model, tea.Cmd) {
+		c := cfg
+		c.WorkspaceID = id
+		if m.config.save != nil {
+			_ = m.config.save(c)
+		}
+		m.currentWorkspaceID = id
+		return m.applyClient(c)
+	})
+	m.currentWorkspaceID = cfg.WorkspaceID
+	m = m.WithRelations(client.ListChildIssues, client.ListIssueDuplicates, client.SetParent, client.AddBlocker, client.RemoveBlocker, client.AddBlocking, client.RemoveBlocking, client.MarkDuplicate)
+	m = m.WithTasks(client.ListIssueTasks, client.RerunIssue, client.CancelTask)
+	m = m.WithWakeups(client.ListIssueWakeups, client.ListIssueSystemWakeups, client.CreateIssueWakeup, client.EnableIssueWakeup, func(ctx context.Context, id, w string, _ int) error { return client.DisableIssueWakeup(ctx, id, w) }, client.RestoreIssueWakeup, func(ctx context.Context, id, w string, _ int) error { return client.TriggerIssueWakeup(ctx, id, w) }, func(ctx context.Context, id, w string, _ int) error { return client.DeleteIssueWakeup(ctx, id, w) }, client.EditIssueWakeupInstruction, client.UpdateIssueSystemWakeup)
+	m = m.WithAgents(client.CreateAgent, client.UpdateAgent, client.ArchiveAgent, client.RestoreAgent, client.CancelAgentTasks, client.ListRuntimes, client.CreateAgentBuilderSession)
 	m = m.WithSquads(client.CreateSquad, client.UpdateSquad, client.DeleteSquad, client.AddSquadMember, client.RemoveSquadMember, client.UpdateSquadMemberRole)
+	m = m.WithChat(client.CreateChatSession, client.DeleteChatSession, client.UpdateChatSession, client.SetChatSessionPinned, client.SetChatSessionArchived)
+	m = m.WithWorkspaceCreate(client.CreateWorkspace, func(m Model, id string) (Model, tea.Cmd) {
+		c := cfg
+		c.WorkspaceID = id
+		if m.config.save != nil {
+			_ = m.config.save(c)
+		}
+		m.currentWorkspaceID = id
+		return m.applyClient(c)
+	})
+	m = m.WithAutopilots(func(ctx context.Context, status string) ([]api.Autopilot, error) {
+		return client.ListAutopilots(ctx, status)
+	}, client.GetAutopilot, client.CreateAutopilot, client.UpdateAutopilot, client.DeleteAutopilot, client.CreateAutopilotTrigger, client.DeleteAutopilotTrigger, client.ListAutopilotRuns, client.GetAutopilotRun, client.TriggerAutopilot, client.ListWorkspaceSystemWakeups)
+	m = m.WithChatExtras(client.RegenerateChatQuickActions, func(ctx context.Context, agentID string) (api.ChatSession, error) {
+		return client.CreateChatSession(ctx, agentID, "")
+	}, TranscribeVoice)
 	m.host = cfg.ServerURL
 	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()

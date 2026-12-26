@@ -18,18 +18,23 @@ import (
 // upstream value; RuntimeAvailability is the coarse liveness projection
 // ("online"/"offline") when the runtime row itself is hidden.
 type Agent struct {
-	ID                  string `json:"id"`
-	WorkspaceID         string `json:"workspace_id"`
-	RuntimeID           string `json:"runtime_id"`
-	RuntimeBound        bool   `json:"runtime_bound"`
-	RuntimeAvailability string `json:"runtime_availability"`
-	Name                string `json:"name"`
-	Description         string `json:"description"`
-	RuntimeMode         string `json:"runtime_mode"`
-	Status              string `json:"status"`
-	Model               string `json:"model"`
-	CreatedAt           string `json:"created_at"`
-	UpdatedAt           string `json:"updated_at"`
+	ID                  string  `json:"id"`
+	WorkspaceID         string  `json:"workspace_id"`
+	RuntimeID           string  `json:"runtime_id"`
+	RuntimeBound        bool    `json:"runtime_bound"`
+	RuntimeAvailability string  `json:"runtime_availability"`
+	Name                string  `json:"name"`
+	Description         string  `json:"description"`
+	Instructions        string  `json:"instructions"`
+	Status              string  `json:"status"`
+	Model               string  `json:"model"`
+	RuntimeMode         string  `json:"runtime_mode"`
+	Visibility          string  `json:"visibility"`
+	PermissionMode      string  `json:"permission_mode"`
+	MaxConcurrentTasks  int     `json:"max_concurrent_tasks"`
+	ArchivedAt          *string `json:"archived_at"`
+	CreatedAt           string  `json:"created_at"`
+	UpdatedAt           string  `json:"updated_at"`
 }
 
 // StatusText prefers runtime availability, then the raw status.
@@ -39,6 +44,9 @@ func (a Agent) StatusText() string {
 	}
 	return a.Status
 }
+
+// Archived reports whether the agent is archived (upstream archived_at).
+func (a Agent) Archived() bool { return a.ArchivedAt != nil && *a.ArchivedAt != "" }
 
 // GetListJSON decodes a bare JSON array or an envelope {"<key>":[...]}.
 func (c *Client) GetListJSON(ctx context.Context, path, key string, out any) error {
@@ -73,9 +81,10 @@ func (c *Client) GetListJSON(ctx context.Context, path, key string, out any) err
 // ListAgents fetches agents (bare array upstream). Workspace is passed
 // as a query param only when the client has one.
 func (c *Client) ListAgents(ctx context.Context) ([]Agent, error) {
-	path := "/api/agents"
+	// include_archived so archived agents can be restored from the list.
+	path := "/api/agents?include_archived=true"
 	if c.WorkspaceID != "" {
-		path += "?workspace_id=" + url.QueryEscape(c.WorkspaceID)
+		path += "&workspace_id=" + url.QueryEscape(c.WorkspaceID)
 	}
 	var agents []Agent
 	if err := c.GetListJSON(ctx, path, "agents", &agents); err != nil {
@@ -264,6 +273,7 @@ type ChatSession struct {
 	AgentID     string       `json:"agent_id"`
 	Title       string       `json:"title"`
 	Status      string       `json:"status"`
+	Pinned      bool         `json:"pinned"`
 	HasUnread   bool         `json:"has_unread"`
 	UnreadCount int          `json:"unread_count"`
 	LastMessage *ChatLastMsg `json:"last_message"`
@@ -307,18 +317,6 @@ type ChatQuickAction struct {
 	Primary bool   `json:"primary"`
 }
 
-// CreateChatSession starts a fresh session for an agent
-// (POST /api/chat/sessions, {"agent_id": …}). Restarting a session
-// (PRIV-228) is this: upstream has no restart endpoint, a new session
-// bound to the same agent is the fresh transcript.
-func (c *Client) CreateChatSession(ctx context.Context, agentID string) (ChatSession, error) {
-	var s ChatSession
-	if err := c.PostJSON(ctx, "/api/chat/sessions", map[string]string{"agent_id": agentID}, &s); err != nil {
-		return ChatSession{}, err
-	}
-	return s, nil
-}
-
 // RegenerateChatQuickActions refreshes the quick-action suggestions for
 // the session's latest assistant turn (POST .../quick-actions/regenerate,
 // {"message_id": …}). Fire-and-forget upstream: refreshed pills arrive
@@ -342,4 +340,42 @@ func (c *Client) ListChatMessages(ctx context.Context, sessionID string) ([]Chat
 // SendChatMessage posts one message (POST .../messages, {"content": …}).
 func (c *Client) SendChatMessage(ctx context.Context, sessionID, content string) error {
 	return c.PostJSON(ctx, "/api/chat/sessions/"+url.PathEscape(sessionID)+"/messages", map[string]string{"content": content}, nil)
+}
+
+// CreateChatSession creates a session for an agent (POST /api/chat/sessions).
+// Title is optional upstream; empty leaves the server default.
+func (c *Client) CreateChatSession(ctx context.Context, agentID, title string) (ChatSession, error) {
+	var s ChatSession
+	body := map[string]string{"agent_id": agentID}
+	if title != "" {
+		body["title"] = title
+	}
+	err := c.PostJSON(ctx, "/api/chat/sessions", body, &s)
+	return s, err
+}
+
+// DeleteChatSession deletes a session (DELETE /api/chat/sessions/{id}).
+func (c *Client) DeleteChatSession(ctx context.Context, id string) error {
+	return c.DeleteJSON(ctx, "/api/chat/sessions/"+url.PathEscape(id), nil)
+}
+
+// UpdateChatSession renames a session (PATCH /api/chat/sessions/{id}).
+func (c *Client) UpdateChatSession(ctx context.Context, id, title string) (ChatSession, error) {
+	var s ChatSession
+	err := c.PatchJSON(ctx, "/api/chat/sessions/"+url.PathEscape(id), map[string]string{"title": title}, &s)
+	return s, err
+}
+
+// SetChatSessionPinned pins/unpins a session (PATCH .../pin).
+func (c *Client) SetChatSessionPinned(ctx context.Context, id string, pinned bool) (ChatSession, error) {
+	var s ChatSession
+	err := c.PatchJSON(ctx, "/api/chat/sessions/"+url.PathEscape(id)+"/pin", map[string]bool{"pinned": pinned}, &s)
+	return s, err
+}
+
+// SetChatSessionArchived archives/unarchives a session (PATCH .../archive).
+func (c *Client) SetChatSessionArchived(ctx context.Context, id string, archived bool) (ChatSession, error) {
+	var s ChatSession
+	err := c.PatchJSON(ctx, "/api/chat/sessions/"+url.PathEscape(id)+"/archive", map[string]bool{"archived": archived}, &s)
+	return s, err
 }

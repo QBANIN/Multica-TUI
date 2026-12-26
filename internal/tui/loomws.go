@@ -33,9 +33,21 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, r := range m.wsFilteredRuns() {
 			rows = append(rows, runLoomRow(r, width))
 		}
+	case ScreenAutopilots:
+		for _, a := range m.wsFilteredAutopilots() {
+			rows = append(rows, autopilotLoomRow(a, width))
+		}
 	case ScreenProjects:
 		for _, p := range m.wsFilteredProjects() {
 			rows = append(rows, projectLoomRow(p, width))
+		}
+	case ScreenWorkspaces:
+		for _, w := range m.wsFilteredWorkspaces() {
+			rows = append(rows, workspaceLoomRow(m, w, width))
+		}
+	case ScreenApps:
+		for _, e := range m.wsFilteredApps() {
+			rows = append(rows, appLoomRow(m, e, width))
 		}
 	case ScreenChat:
 		for _, s := range m.wsFilteredSessions() {
@@ -68,6 +80,8 @@ func (m Model) wsLoomHeader(n int) string {
 		kind = "runtime"
 	case ScreenAutopilots:
 		kind = "autopilot"
+	case ScreenApps:
+		kind = "app"
 	}
 	header := strings.ToUpper(wsScreenName(m.currentScreen)) + " · " + fmt.Sprint(n)
 	if kind != "" {
@@ -169,6 +183,12 @@ func sessionLoomRow(s api.ChatSession, width int) loomRow {
 	if title == "" {
 		title = s.ID
 	}
+	if s.Pinned {
+		title = "★ " + title
+	}
+	if s.Status == "archived" {
+		title += " (archived)"
+	}
 	cells := []loomCell{{text: title, role: "fg", fill: true}}
 	if width < 68 { // narrow: title only
 		return loomRow{cells: cells}
@@ -183,6 +203,28 @@ func sessionLoomRow(s api.ChatSession, width int) loomRow {
 		if s.UpdatedAt != "" {
 			cells = append(cells, loomCell{text: formatUpdated(s.UpdatedAt), role: "mute"})
 		}
+	}
+	return loomRow{cells: cells}
+}
+
+func autopilotLoomRow(a api.Autopilot, width int) loomRow {
+	name := a.Title
+	if name == "" {
+		name = a.ID
+	}
+	cells := []loomCell{{text: typeIcon("autopilot") + " " + name, role: typeRole("autopilot")}}
+	if width < 68 {
+		return loomRow{cells: append(cells, loomCell{text: "[" + a.Status + "]", role: wsStatusRole(a.Status), badge: true})}
+	}
+	if a.ExecutionMode != "" {
+		cells = append(cells, loomCell{text: a.ExecutionMode, role: "dim"})
+	}
+	if len(a.TriggerKinds) > 0 {
+		cells = append(cells, loomCell{text: strings.Join(a.TriggerKinds, ","), role: "info"})
+	}
+	cells = append(cells, loomCell{text: "[" + a.Status + "]", role: wsStatusRole(a.Status), badge: true})
+	if a.NextRunAt != nil && *a.NextRunAt != "" {
+		cells = append(cells, loomCell{text: "next " + formatUpdated(*a.NextRunAt), role: "mute"})
 	}
 	return loomRow{cells: cells}
 }
@@ -274,5 +316,43 @@ func projectLoomRow(p api.Project, width int) loomRow {
 	if width >= 116 && p.UpdatedAt != "" {
 		cells = append(cells, loomCell{text: formatUpdated(p.UpdatedAt), role: "mute"})
 	}
+	return loomRow{cells: cells}
+}
+
+func workspaceLoomRow(m Model, w api.Workspace, width int) loomRow {
+	name := w.Name
+	if name == "" {
+		name = w.ID
+	}
+	cells := []loomCell{{text: typeIcon("workspace") + " " + name, role: typeRole("workspace")}}
+	if width < 68 {
+		if w.ID == m.currentWorkspaceID {
+			return loomRow{cells: append(cells, loomCell{text: "● current", role: "accent", badge: true})}
+		}
+		return loomRow{cells: cells}
+	}
+	if w.Slug != "" {
+		cells = append(cells, loomCell{text: w.Slug, role: "dim"})
+	}
+	if w.IssuePrefix != "" {
+		cells = append(cells, loomCell{text: "[" + w.IssuePrefix + "]", role: "dim", badge: true})
+	}
+	if w.ID == m.currentWorkspaceID {
+		cells = append(cells, loomCell{text: "● current", role: "accent", badge: true})
+	}
+	return loomRow{cells: cells}
+}
+func appLoomRow(m Model, e api.AppCatalogEntry, width int) loomRow {
+	name := e.Name
+	if name == "" {
+		name = e.Slug
+	}
+	cells := []loomCell{{text: typeIcon("app") + " " + name, role: typeRole("app")}}
+	if width >= 68 {
+		if e.Category != "" {
+			cells = append(cells, loomCell{text: e.Category, role: "dim"})
+		}
+	}
+	cells = append(cells, loomCell{text: m.appState(e.Slug), role: "dim", badge: true})
 	return loomRow{cells: cells}
 }
