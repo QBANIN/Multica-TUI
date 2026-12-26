@@ -29,14 +29,14 @@ func (c *Client) UpdateMe(ctx context.Context, req UpdateMeRequest) (User, error
 	return u, err
 }
 
-// GitHubConnectResponse is GET /api/me/github/connect.
-type GitHubConnectResponse struct {
+// MeGitHubConnectResponse is GET /api/me/github/connect.
+type MeGitHubConnectResponse struct {
 	URL        string `json:"url"`
 	Configured bool   `json:"configured"`
 }
 
-func (c *Client) GitHubConnectURL(ctx context.Context) (GitHubConnectResponse, error) {
-	var r GitHubConnectResponse
+func (c *Client) MeGitHubConnectURL(ctx context.Context) (MeGitHubConnectResponse, error) {
+	var r MeGitHubConnectResponse
 	err := c.GetJSON(ctx, "/api/me/github/connect", &r)
 	return r, err
 }

@@ -277,6 +277,7 @@ type Model struct {
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
+
 	projListFn         ProjectsFunc
 	projGetFn          ProjectFunc
 	projCreateFn       CreateProjectFunc
@@ -417,6 +418,7 @@ type Model struct {
 	wsCreateSwitchFn   SwitchWorkspaceFunc
 	wsCreateFocus      int // 0 name, 1 slug, 2 description
 	wsCreateErr        error
+
 	// Agents CRUD (PRIV-215, agents.go).
 	agCreateFn       CreateAgentFunc
 	agUpdateFn       UpdateAgentFunc
@@ -477,11 +479,36 @@ type Model struct {
 	homeCursor       int
 	deleteIssue      DeleteIssueFunc
 	wsCursor2        int // workspace-switcher cursor
+	// Code settings (PRIV-234, code.go).
+	codeWsFn         CurrentWorkspaceFunc
+	codeUpdFn        UpdateWorkspaceFunc
+	codeGHListFn     GHInstallationsFunc
+	codeGHConnectFn  GHConnectURLFunc
+	codeGHDelFn      GHDeleteFunc
+	codeGHReposFn    GHReposFunc
+	codeVCSListFn    VCSListFunc
+	codeVCSConnectFn VCSConnectFunc
+	codeVCSDelFn     VCSDeleteFunc
+	codeVCSRotateFn  VCSRotateFunc
+	codePluginsFn    PluginsFunc
+	wsWorkspace      api.Workspace
+	codeGH           api.GitHubInstallationsResponse
+	codeVCS          api.VCSConnectionsResponse
+	codePlugins      []api.PluginInstallation
+	codeErr          error
+	codeFormKind     string
+	codeFormFocus    int
+	codeProvider     api.VCSProvider
+	codeF0, codeF1   textarea.Model
+	codeConfirm      string
+	codeConfirmID    string
+	codePickRepos    []api.GitHubRepository
+	codePickSel      map[int64]bool
 	// Settings (PRIV-233).
 	workspaceID         string
 	stGetMe             func(ctx context.Context) (api.User, error)
 	stUpdateMe          func(ctx context.Context, req api.UpdateMeRequest) (api.User, error)
-	stGHConnect         func(ctx context.Context) (api.GitHubConnectResponse, error)
+	stGHConnect         func(ctx context.Context) (api.MeGitHubConnectResponse, error)
 	stGHDisc            func(ctx context.Context) (api.User, error)
 	stDeleteAcct        func(ctx context.Context, email, code string, workspaceIDs []string) error
 	stTFStatus          func(ctx context.Context) (api.TwoFactorStatus, error)
@@ -535,15 +562,16 @@ type Model struct {
 	settingsCode        textarea.Model
 	settingsTaxName     textarea.Model
 	settingsTaxDesc     textarea.Model
-	wsCreateFn          CreateWorkspaceFunc
-	wsSwitchFn          SwitchWorkspaceFunc
-	wsFormOpen          bool
-	wsFormName          textarea.Model
-	wsFormSlug          textarea.Model
-	wsFormDesc          textarea.Model
-	wsFormFocus         int // 0 name, 1 slug, 2 description
-	wsFormErr           error
-	wsCreating          bool
+
+	wsCreateFn  CreateWorkspaceFunc
+	wsSwitchFn  SwitchWorkspaceFunc
+	wsFormOpen  bool
+	wsFormName  textarea.Model
+	wsFormSlug  textarea.Model
+	wsFormDesc  textarea.Model
+	wsFormFocus int // 0 name, 1 slug, 2 description
+	wsFormErr   error
+	wsCreating  bool
 	// Autopilots (PRIV-217, autopilots.go).
 	autoListFn                                          AutopilotsFunc
 	autoGetFn                                           AutopilotFunc
@@ -658,6 +686,9 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 	ta.SetHeight(3)
 	ta.ShowLineNumbers = false
 	return Model{
+		settingsName: textarea.New(), settingsDesc: textarea.New(), settingsTimezone: textarea.New(),
+		settingsLanguage: textarea.New(), settingsGitName: textarea.New(), settingsGitEmail: textarea.New(),
+		settingsCode: textarea.New(), settingsTaxName: textarea.New(), settingsTaxDesc: textarea.New(),
 		fetch:          fetch,
 		detailFetch:    detail,
 		postComment:    post,
@@ -693,10 +724,7 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 			wc.ShowLineNumbers = false
 			return wc
 		}(),
-		clipboard:    ClipboardImagePath,
-		settingsName: textarea.New(), settingsDesc: textarea.New(), settingsTimezone: textarea.New(),
-		settingsLanguage: textarea.New(), settingsGitName: textarea.New(), settingsGitEmail: textarea.New(),
-		settingsCode: textarea.New(), settingsTaxName: textarea.New(), settingsTaxDesc: textarea.New(),
+		clipboard: ClipboardImagePath,
 	}
 }
 
@@ -836,6 +864,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginPasskeyBegin(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
+	case codeLoadedMsg:
+		return m.applyCodeLoaded(msg)
+	case codeActionMsg:
+		return m.applyCodeAction(msg)
+	case codePickerMsg:
+		m.wsMode, m.codePickRepos, m.codePickSel, m.wsCursor = wsCodePicker, msg.repos, map[int64]bool{}, 0
+		return m, nil
 	case projDetailMsg:
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
@@ -899,6 +934,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projAddIssues = msg.issues
 		}
 		return m, nil
+
 	case projMembersMsg:
 		m.projMembersLoading = false
 		if msg.err != nil {
@@ -931,6 +967,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyRtDetailMsg(msg)
 	case rtActionMsg:
 		return m.applyRtAction(msg)
+
 	case sqActionMsg:
 		return m.applySqAction(msg)
 	case sqPickMsg:
@@ -1337,9 +1374,6 @@ func (m *Model) restoreState() {
 // currently selected issue; with no selection it shows the placeholder.
 func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 	m.multi = nil // a screen switch discards window state
-	if m.windows != nil {
-		m.windows.tabsScreen = "" // tab window is anchored on the new screen
-	}
 	switch id {
 	case ScreenIssueDetail:
 		if filtered := m.filtered(); len(filtered) > 0 {

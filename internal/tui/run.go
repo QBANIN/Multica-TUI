@@ -126,7 +126,9 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m = m.WithRuntimes(client.ListRuntimes, client.GetRuntime, client.UpdateRuntime, client.DeleteRuntime, client.UnbindAgentsAndDeleteRuntime, client.GetRuntimeUsage, client.GetRuntimeUsageByAgent, client.GetRuntimeRateLimits)
 	m = m.WithProjects(func(ctx context.Context) ([]api.Project, error) { return client.ListProjects(ctx, true) }, client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject, client.ArchiveProject, client.RestoreProject, func(ctx context.Context, id string) ([]api.Issue, error) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
+
 	}, client.SetIssueProject, client.ListProjectMembers, client.AddProjectMembers, client.RemoveProjectMember, client.ListWorkspaceMembers, client.ListProjectResources, client.CreateProjectResource, client.UpdateProjectResource, client.DeleteProjectResource)
+	m = m.WithCode(client.CurrentWorkspace, client.UpdateWorkspace, client.ListGitHubInstallations, client.GitHubConnectURL, client.DeleteGitHubInstallation, client.ListGitHubInstallationRepositories, client.ListVCSConnections, client.ConnectVCS, client.DeleteVCSConnection, client.RotateVCSWebhook, client.ListPlugins)
 	m = m.WithWorkspaces(client.ListWorkspaces, client.UpdateWorkspace, client.DeleteWorkspace, client.LeaveWorkspace, func(m Model, id string) (Model, tea.Cmd) {
 		c := cfg
 		c.WorkspaceID = id
@@ -137,6 +139,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 		return m.applyClient(c)
 	})
 	m.currentWorkspaceID = cfg.WorkspaceID
+
 	m = m.WithRelations(client.ListChildIssues, client.ListIssueDuplicates, client.SetParent, client.AddBlocker, client.RemoveBlocker, client.AddBlocking, client.RemoveBlocking, client.MarkDuplicate)
 	m = m.WithTasks(client.ListIssueTasks, client.RerunIssue, client.CancelTask)
 	m = m.WithWakeups(client.ListIssueWakeups, client.ListIssueSystemWakeups, client.CreateIssueWakeup, client.EnableIssueWakeup, func(ctx context.Context, id, w string, _ int) error { return client.DisableIssueWakeup(ctx, id, w) }, client.RestoreIssueWakeup, func(ctx context.Context, id, w string, _ int) error { return client.TriggerIssueWakeup(ctx, id, w) }, func(ctx context.Context, id, w string, _ int) error { return client.DeleteIssueWakeup(ctx, id, w) }, client.EditIssueWakeupInstruction, client.UpdateIssueSystemWakeup)
@@ -161,7 +164,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m.host = cfg.ServerURL
 	m.workspaceID = cfg.WorkspaceID
 	m.stGetMe, m.stUpdateMe = client.GetMe, client.UpdateMe
-	m.stGHConnect, m.stGHDisc, m.stDeleteAcct = client.GitHubConnectURL, client.DisconnectGitHub, client.DeleteAccount
+	m.stGHConnect, m.stGHDisc, m.stDeleteAcct = client.MeGitHubConnectURL, client.DisconnectGitHub, client.DeleteAccount
 	m.stTFStatus, m.stTFSetup, m.stTFConfirm, m.stTFDisable = client.GetTwoFactorStatus, client.SetupTotp, client.ConfirmTotp, client.DisableTotp
 	m.stNotifGet, m.stNotifSet = client.GetNotificationPreferences, client.UpdateNotificationPreferences
 	m.stLabels = func(ctx context.Context) ([]api.Label, error) { return client.ListLabels(ctx, "issue") }

@@ -20,8 +20,8 @@ func settingsModel(t *testing.T) Model {
 	m.stUpdateMe = func(_ context.Context, req api.UpdateMeRequest) (api.User, error) {
 		return api.User{ID: "u1", Name: req.Name, Email: "q@e"}, nil
 	}
-	m.stGHConnect = func(context.Context) (api.GitHubConnectResponse, error) {
-		return api.GitHubConnectResponse{URL: "https://gh/cb", Configured: true}, nil
+	m.stGHConnect = func(context.Context) (api.MeGitHubConnectResponse, error) {
+		return api.MeGitHubConnectResponse{URL: "https://gh/cb", Configured: true}, nil
 	}
 	m.stGHDisc = func(context.Context) (api.User, error) { return api.User{ID: "u1", Name: "Qba"}, nil }
 	m.stTFStatus = func(context.Context) (api.TwoFactorStatus, error) {
