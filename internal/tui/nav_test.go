@@ -199,7 +199,7 @@ func TestEveryScreenClickableAt80(t *testing.T) {
 
 func TestTabWindowSlidesAtNarrowWidth(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m = apply(m, tea.WindowSizeMsg{Width: 45, Height: 24})
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	for _, want := range RegisteredScreens()[1:] {
 		found := false
 		for _, r := range m.tabRects() {

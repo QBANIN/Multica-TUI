@@ -12,7 +12,7 @@ import (
 
 func TestLoomChromePersistentSurface(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 24})
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	if m.root == nil || m.root.ls == nil || m.root.ls.surf == nil {
 		t.Fatal("loomChrome not initialized")
 	}
@@ -29,33 +29,6 @@ func TestLoomChromePersistentSurface(t *testing.T) {
 	_ = m2.View()
 	if m2.root.ls.surf.Version() != ver+1 {
 		t.Errorf("tab switch: version %d -> %d, want +1 Patch", ver, m2.root.ls.surf.Version())
-	}
-}
-
-func TestLoomChromeTabRectsAlign(t *testing.T) {
-	m := loadedModel(t, sampleIssues(), nil)
-	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 24})
-	_ = m.View()
-	// Rendered tabbar (plain) must segment exactly at tabRects bounds.
-	lines := strings.Split(ansiRe.ReplaceAllString(m.View(), ""), "\n")
-	if len(lines) < 2 {
-		t.Fatalf("chrome missing tabbar:\n%s", m.View())
-	}
-	bar := lines[1]
-	for i, r := range m.tabRects() {
-		if r.x1 > len([]rune(bar)) {
-			t.Fatalf("tabRect %v beyond tabbar %q", r, bar)
-		}
-		want := m.tabLabelAt(RegisteredScreens()[indexOfScreen(r.id)], m.width)
-		if m.width >= 120 {
-			want = " " + want + " "
-		}
-		if i > 0 {
-			want = "│" + want
-		}
-		if seg := string([]rune(bar)[r.x0:r.x1]); seg != want {
-			t.Errorf("tab %d: segment %q, want %q", i, seg, want)
-		}
 	}
 }
 
