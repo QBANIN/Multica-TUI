@@ -60,6 +60,7 @@ const (
 	viewDetail
 	viewPlan
 	viewConfig
+	viewExtras
 )
 
 type detailMode int
@@ -274,37 +275,66 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	sqCreateFn       SquadCreateFunc
+	sqUpdateFn       SquadUpdateFunc
+	sqDeleteFn       SquadDeleteFunc
+	sqAddMemFn       SquadAddMemberFunc
+	sqRemMemFn       SquadRemoveMemberFunc
+	sqRoleFn         SquadMemberRoleFunc
+	sqFormEdit       bool
+	sqFormID         string
+	sqName           textarea.Model
+	sqDesc           textarea.Model
+	sqInstr          textarea.Model
+	sqFormFocus      int // 0 name, 1 description, 2 instructions
+	sqHandoff        string
+	sqLeaderIdx      int
+	sqAgents         []api.Agent
+	sqFormErr        error
+	sqSaving         bool
+	sqConfirm        string // delete, remove-member
+	sqPick           []api.Assignee
+	sqPickCursor     int
+	sqPickLoad       bool
+	sqRole           textarea.Model
+	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
+	sqPending        api.Assignee
+	sqPendingMem     api.SquadMember
+	sqLeaderIDTarget string
+	wsNotice         string
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
+	// Issue extras (PRIV-237, extras.go).
+	exMarkRead          MarkReadFunc
+	exMarkUnread        MarkUnreadFunc
+	exSubscribe         SubscribeFunc
+	exUnsubscribe       UnsubscribeFunc
+	exAddIssueReac      AddIssueReactionFunc
+	exAddCommentReac    AddCommentReactionFunc
+	exRemoveIssueReac   RemoveIssueReactionFunc
+	exRemoveCommentReac RemoveCommentReactionFunc
+	exListViews         ListIssueViewsFunc
+	exCreateView        CreateIssueViewFunc
+	exUpdateView        UpdateIssueViewFunc
+	exDeleteView        DeleteIssueViewFunc
+	exListWorkflows     ListWorkflowsFunc
+	exCreateWorkflow    CreateWorkflowFunc
+	exDeleteWorkflow    DeleteWorkflowFunc
+	exSetHandoff        SetHandoffFunc
+	exPreviewHandoff    PreviewHandoffFunc
+	exKind, exCursor    int
+	exViews             []api.IssueView
+	exWorkflows         []api.IssueWorkflow
+	exWorkflow          api.IssueWorkflow
+	exForm              bool
+	exFormPrompt        string
+	exFormTA            textarea.Model
+	exConfirm, exNotice string
+	exErr               error
+	exReacIdx           int // reaction emoji cycle index (detail)
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -512,6 +542,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case sqActionMsg:
 		return m.applySqAction(msg)
+	case sqAgentsMsg:
+		m.sqAgents = msg.agents
+		m.sqLeaderIdx = -1
+		for i, a := range m.sqAgents {
+			if a.ID == m.sqLeaderIDTarget {
+				m.sqLeaderIdx = i
+				break
+			}
+		}
+		if msg.err != nil {
+			m.sqFormErr = msg.err
+		}
+		return m, nil
 	case sqPickMsg:
 		m.sqPickLoad = false
 		if msg.err != nil {
@@ -520,6 +563,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sqPick = msg.assignees
 		}
 		return m, nil
+	case extrasLoadedMsg:
+		return m.applyExtrasLoaded(msg)
+	case extrasActionMsg:
+		return m.applyExtrasAction(msg)
 	case wsDetailLoadedMsg:
 		return m.applyWSDetail(msg)
 	case wsChatSentMsg:
@@ -612,6 +659,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewConfig {
 			return m.handleConfigKey(msg)
+		}
+		if m.view == viewExtras {
+			return m.handleExtrasKey(msg)
 		}
 		if m.view == viewPlan {
 			return m.handlePlanKey(msg)
@@ -750,6 +800,12 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
+	case key == "x" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		return m.exportIssuesCSV()
+	case key == "V" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		return m.openExtras(exViews)
+	case key == "W" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		return m.openExtras(exWorkflows)
 	case key == "ctrl+w":
 		m.wsCursor2 = 0
 		m.pushOverlay(overlayWorkspace)
@@ -1804,6 +1860,8 @@ func (m Model) renderBody(width, height int) string {
 		return m.loomHelpBody(width, height)
 	case m.view == viewConfig:
 		return m.loomConfigBody(width, height)
+	case m.view == viewExtras:
+		return m.extrasBody(width, height)
 	case m.view == viewPlan && m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
 	case m.view == viewPlan:

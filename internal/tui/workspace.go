@@ -120,6 +120,9 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 		case ScreenSquads:
 			msg.squads, msg.err = callSquads(squads)
 			if msg.err == nil {
+				msg.agents, _ = callAgents(agents)
+			}
+			if msg.err == nil {
 				msg.runs, msg.err = callRuns(runs)
 			}
 		case ScreenRuns:
@@ -192,7 +195,7 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 	case ScreenAgents:
 		m.wsAgents, m.wsRuns = msg.agents, msg.runs
 	case ScreenSquads:
-		m.wsSquads, m.wsRuns = msg.squads, msg.runs
+		m.wsSquads, m.wsRuns, m.wsAgents = msg.squads, msg.runs, msg.agents
 	case ScreenRuns:
 		m.wsRuns = msg.runs
 	case ScreenChat:
@@ -734,6 +737,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m2, cmd
 		}
 	}
+	if m.currentScreen == ScreenSquads {
+		if m2, cmd, ok := m.handleSquadKey(msg); ok {
+			return m2, cmd
+		}
+	}
 	if m.wsMode == wsChatHistory && (key == "tab" || key == "shift+tab") {
 		dir := 1
 		if key == "shift+tab" {
@@ -979,6 +987,14 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsAgentDetailLines(width, height)
 	case wsSquadDetail:
 		return m.wsSquadDetailLines(width, height)
+	case wsSquadForm:
+		return m.sqFormLines()
+	case wsSquadConfirm:
+		return m.sqConfirmLines()
+	case wsSquadAddMember:
+		return m.sqAddMemberLines()
+	case wsSquadRoleForm:
+		return m.sqRoleFormLines()
 	case wsRunDetail:
 		return m.wsRunDetailLines(width, height)
 	case wsChatHistory, wsChatComposer, wsChatConfirm, wsChatDiscard:

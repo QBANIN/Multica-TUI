@@ -17,17 +17,20 @@ const DefaultIssueLimit = 100
 // fields the M3 list needs are decoded; the rest of the server payload is
 // ignored. Status is the raw API value (todo, in_progress, …) — no mapping.
 type Issue struct {
-	ID           string       `json:"id"`
-	Identifier   string       `json:"identifier"`
-	Title        string       `json:"title"`
-	Description  string       `json:"description"`
-	Status       string       `json:"status"`
-	Priority     string       `json:"priority"`
-	AssigneeID   *string      `json:"assignee_id"`
-	AssigneeType string       `json:"assignee_type"`
-	UpdatedAt    string       `json:"updated_at"`
-	Attachments  []Attachment `json:"attachments"`
-	ProjectID    *string      `json:"project_id"`
+	ID           string          `json:"id"`
+	Identifier   string          `json:"identifier"`
+	Title        string          `json:"title"`
+	Description  string          `json:"description"`
+	Status       string          `json:"status"`
+	Priority     string          `json:"priority"`
+	AssigneeID   *string         `json:"assignee_id"`
+	AssigneeType string          `json:"assignee_type"`
+	UpdatedAt    string          `json:"updated_at"`
+	Read         bool            `json:"read"`
+	Subscribed   bool            `json:"subscribed"`
+	Reactions    []IssueReaction `json:"reactions"`
+	Attachments  []Attachment    `json:"attachments"`
+	ProjectID    *string         `json:"project_id"`
 }
 
 // ListIssues fetches the first page of workspace issues. limit <= 0 uses
@@ -103,6 +106,7 @@ type Comment struct {
 	Body        string       `json:"body"`
 	UpdatedAt   string       `json:"updated_at"`
 	CreatedAt   string       `json:"created_at"`
+	Reactions   []Reaction   `json:"reactions"`
 	Attachments []Attachment `json:"attachments"`
 }
 
