@@ -230,6 +230,8 @@ func (m Model) helpLines() []string {
 			lines = append(lines, "Runs:", "  f filter by status · / search by id, issue or agent")
 		case ScreenChat:
 			lines = append(lines, "Chat:", "  c write · "+sendLabel()+" send · Esc cancel", "  "+sendLabel()+" asks \"Send and start a run?\" y/n — every send enqueues a run")
+		case ScreenWorkspaces:
+			lines = append(lines, "Workspaces:", "  Enter/s switch · e edit · d delete · l leave (y/n confirm) · form: Tab fields · Ctrl+S save")
 		}
 	}
 	if m.view == viewDetail {

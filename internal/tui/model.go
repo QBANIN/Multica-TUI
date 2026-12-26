@@ -307,7 +307,28 @@ type Model struct {
 	projConfirm          string // delete, archive, restore
 	projAddIssues        []api.Issue
 	projAddLoading       bool
-	projConfirmDetail    bool // confirm opened from detail (cancel returns there)
+	// Workspaces (PRIV-221, workspaces.go).
+	wsListFn           WorkspacesFunc
+	wsUpdateFn         UpdateWorkspaceFunc
+	wsDeleteFn         DeleteWorkspaceFunc
+	wsLeaveFn          LeaveWorkspaceFunc
+	wsListSwitchFn     SwitchWorkspaceFunc
+	wsWorkspaces       []api.Workspace
+	currentWorkspaceID string
+	wsNeedSwitch       bool
+	wsEditID           string
+	wsEditFocus        int // 0 name, 1 description, 2 context, 3 prefix
+	wsName             textarea.Model
+	wsDesc             textarea.Model
+	wsCtx              textarea.Model
+	wsPrefix           textarea.Model
+	wsEditErr          error
+	wsEditSaving       bool
+	wsEditConfirm      string // delete, leave
+	wsCreateSwitchFn   SwitchWorkspaceFunc
+	wsCreateFocus      int // 0 name, 1 slug, 2 description
+	wsCreateErr        error
+	projConfirmDetail  bool // confirm opened from detail (cancel returns there)
 	// Agents CRUD (PRIV-215, agents.go).
 	agCreateFn       CreateAgentFunc
 	agUpdateFn       UpdateAgentFunc
@@ -670,6 +691,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
+	case wsActionMsg:
+		return m.applyWSAction(msg)
 	case appActionMsg:
 		return m.applyAppAction(msg)
 	case agRuntimesMsg:
@@ -1013,6 +1036,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		if len(m.filtered()) > 0 {
 			m.pushOverlay(overlayConfirm)
 		}
+	case key == "W" && m.currentScreen == ScreenHome && m.overlay == overlayNone:
+		return m.gotoScreen(ScreenWorkspaces)
 	case matches(Keys.Filter, key):
 		if m.currentScreen == ScreenIssues {
 			m.draftFilters = m.filters.clone()

@@ -52,6 +52,7 @@ type wsLoadedMsg struct {
 	runs       []api.Run
 	sessions   []api.ChatSession
 	projects   []api.Project
+	workspaces []api.Workspace
 	apps       api.AppsOverview
 	catalog    []api.AppCatalogEntry
 	err        error
@@ -76,7 +77,7 @@ type wsChatSentMsg struct{ err error }
 
 func isWorkspaceScreen(id ScreenID) bool {
 	switch id {
-	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenAutopilots, ScreenApps:
+	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenAutopilots, ScreenApps, ScreenWorkspaces:
 		return true
 	}
 	return false
@@ -98,6 +99,8 @@ func wsScreenName(id ScreenID) string {
 		return "apps"
 	case ScreenAutopilots:
 		return "autopilots"
+	case ScreenWorkspaces:
+		return "workspaces"
 	}
 	return string(id)
 }
@@ -143,6 +146,8 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 			if msg.err == nil && m.appCatalogFn != nil {
 				msg.catalog, msg.err = m.appCatalogFn(context.Background(), msg.apps.CanManage)
 			}
+		case ScreenWorkspaces:
+			msg.workspaces, msg.err = callWorkspaces(m.wsListFn)
 		case ScreenAutopilots:
 			if m.autoListFn == nil {
 				msg.err = fmt.Errorf("no autopilots function")
@@ -175,6 +180,13 @@ func callRuns(f RunsFunc) ([]api.Run, error) {
 func callProjects(f ProjectsFunc) ([]api.Project, error) {
 	if f == nil {
 		return nil, fmt.Errorf("no projects function")
+	}
+	return f(context.Background())
+}
+
+func callWorkspaces(f WorkspacesFunc) ([]api.Workspace, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no workspaces function")
 	}
 	return f(context.Background())
 }
@@ -232,6 +244,12 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		m.wsProjects = msg.projects
 	case ScreenApps:
 		m.wsApps, m.wsAppCatalog = msg.apps, msg.catalog
+	case ScreenWorkspaces:
+		m.wsWorkspaces = msg.workspaces
+		if m.wsNeedSwitch && m.wsListSwitchFn != nil {
+			m.wsNeedSwitch = false
+			return m.applyWSSwitched(msg)
+		}
 	case ScreenAutopilots:
 		m.wsAutopilots = msg.autopilots
 	}
@@ -506,6 +524,8 @@ func (m Model) wsListCount() int {
 		return len(m.wsFilteredSessions())
 	case ScreenProjects:
 		return len(m.wsFilteredProjects())
+	case ScreenWorkspaces:
+		return len(m.wsFilteredWorkspaces())
 	case ScreenApps:
 		return len(m.wsFilteredApps())
 	case ScreenAutopilots:
@@ -806,6 +826,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m2, cmd
 		}
 	}
+	if m.currentScreen == ScreenWorkspaces {
+		if m2, cmd, ok := m.handleWorkspacesKey(msg); ok {
+			return m2, cmd
+		}
+	}
 	if m.currentScreen == ScreenAgents {
 		if m2, cmd, ok := m.handleAgentKey(msg); ok {
 			return m2, cmd
@@ -977,6 +1002,10 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 			if f := m.wsFilteredProjects(); len(f) > 0 && m.wsCursor < len(f) {
 				return m.projOpen(f[m.wsCursor].ID)
 			}
+		case ScreenWorkspaces:
+			if m2, cmd, ok := m.handleWorkspacesKey(tea.KeyMsg{Type: tea.KeyEnter}); ok {
+				return m2, cmd
+			}
 		case ScreenApps:
 			if f := m.wsFilteredApps(); len(f) > 0 && m.wsCursor < len(f) {
 				return m.appOpen(f[m.wsCursor].Slug), nil
@@ -1038,6 +1067,8 @@ func wsLoadingText(id ScreenID) string {
 		return "Loading projects…"
 	case ScreenApps:
 		return "Loading apps…"
+	case ScreenWorkspaces:
+		return "Loading workspaces…"
 	case ScreenAutopilots:
 		return "Loading autopilots…"
 	}
@@ -1058,6 +1089,8 @@ func wsEmptyText(id ScreenID) string {
 		return "No projects yet."
 	case ScreenApps:
 		return "No apps yet."
+	case ScreenWorkspaces:
+		return "No workspaces yet."
 	case ScreenAutopilots:
 		return "No autopilots yet."
 	}
@@ -1084,6 +1117,10 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return []string{"Unavailable — press r to retry."}
 	}
 	switch m.wsMode {
+	case wsWSForm:
+		return m.wsWSFormLines()
+	case wsWSConfirm:
+		return m.wsWSConfirmLines()
 	case wsAppDetail:
 		return m.wsAppDetailLines(width, height)
 	case wsAppConfirm:
@@ -1206,6 +1243,17 @@ func (m Model) wsListLines(width, height int) []string {
 		if len(rows) == 0 {
 			return []string{"No projects match.", "Press c to clear."}
 		}
+	case ScreenWorkspaces:
+		if len(m.wsWorkspaces) == 0 {
+			return []string{"No workspaces yet."}
+		}
+		for _, w := range m.wsFilteredWorkspaces() {
+			rows = append(rows, m.wsWorkspaceRow(w, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No workspaces match.", "Press c to clear."}
+		}
+		rows = append(rows, "enter/s: switch · e: edit · d: delete · l: leave")
 	case ScreenApps:
 		for _, e := range m.wsFilteredApps() {
 			rows = append(rows, m.appRow(e, width))

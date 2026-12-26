@@ -41,6 +41,10 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, p := range m.wsFilteredProjects() {
 			rows = append(rows, projectLoomRow(p, width))
 		}
+	case ScreenWorkspaces:
+		for _, w := range m.wsFilteredWorkspaces() {
+			rows = append(rows, workspaceLoomRow(m, w, width))
+		}
 	case ScreenApps:
 		for _, e := range m.wsFilteredApps() {
 			rows = append(rows, appLoomRow(m, e, width))
@@ -315,6 +319,29 @@ func projectLoomRow(p api.Project, width int) loomRow {
 	return loomRow{cells: cells}
 }
 
+func workspaceLoomRow(m Model, w api.Workspace, width int) loomRow {
+	name := w.Name
+	if name == "" {
+		name = w.ID
+	}
+	cells := []loomCell{{text: typeIcon("workspace") + " " + name, role: typeRole("workspace")}}
+	if width < 68 {
+		if w.ID == m.currentWorkspaceID {
+			return loomRow{cells: append(cells, loomCell{text: "● current", role: "accent", badge: true})}
+		}
+		return loomRow{cells: cells}
+	}
+	if w.Slug != "" {
+		cells = append(cells, loomCell{text: w.Slug, role: "dim"})
+	}
+	if w.IssuePrefix != "" {
+		cells = append(cells, loomCell{text: "[" + w.IssuePrefix + "]", role: "dim", badge: true})
+	}
+	if w.ID == m.currentWorkspaceID {
+		cells = append(cells, loomCell{text: "● current", role: "accent", badge: true})
+	}
+	return loomRow{cells: cells}
+}
 func appLoomRow(m Model, e api.AppCatalogEntry, width int) loomRow {
 	name := e.Name
 	if name == "" {
