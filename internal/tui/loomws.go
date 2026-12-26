@@ -37,6 +37,10 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, a := range m.wsFilteredAutopilots() {
 			rows = append(rows, autopilotLoomRow(a, width))
 		}
+	case ScreenDocs:
+		for _, r := range m.docRows() {
+			rows = append(rows, docLoomRow(r, width))
+		}
 	case ScreenProjects:
 		for _, p := range m.wsFilteredProjects() {
 			rows = append(rows, projectLoomRow(p, width))
@@ -68,6 +72,8 @@ func (m Model) wsLoomHeader(n int) string {
 	switch m.currentScreen {
 	case ScreenProjects:
 		kind = "project"
+	case ScreenDocs:
+		kind = "doc"
 	case ScreenRuntimes:
 		kind = "runtime"
 	case ScreenAutopilots:
