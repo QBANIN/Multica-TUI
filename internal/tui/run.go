@@ -111,7 +111,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m = m.WithProjects(func(ctx context.Context) ([]api.Project, error) { return client.ListProjects(ctx, true) }, client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject, client.ArchiveProject, client.RestoreProject, func(ctx context.Context, id string) ([]api.Issue, error) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 	}, client.SetIssueProject)
-
+	m = m.WithSquads(client.CreateSquad, client.UpdateSquad, client.DeleteSquad, client.AddSquadMember, client.RemoveSquadMember, client.UpdateSquadMemberRole)
 	m = m.WithChat(client.CreateChatSession, client.DeleteChatSession, client.UpdateChatSession, client.SetChatSessionPinned, client.SetChatSessionArchived)
 	m = m.WithWorkspaceCreate(client.CreateWorkspace, func(m Model, id string) (Model, tea.Cmd) {
 		c := cfg

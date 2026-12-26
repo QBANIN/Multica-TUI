@@ -265,7 +265,6 @@ type Model struct {
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
-
 	projListFn        ProjectsFunc
 	projGetFn         ProjectFunc
 	projCreateFn      CreateProjectFunc
@@ -291,6 +290,39 @@ type Model struct {
 	projConfirmDetail bool   // confirm opened from detail (cancel returns there)
 	projAddIssues     []api.Issue
 	projAddLoading    bool
+	// Squads CRUD + members (PRIV-216, squads.go).
+	sqCreateFn       SquadCreateFunc
+	sqUpdateFn       SquadUpdateFunc
+	sqDeleteFn       SquadDeleteFunc
+	sqAddMemFn       SquadAddMemberFunc
+	sqRemMemFn       SquadRemoveMemberFunc
+	sqRoleFn         SquadMemberRoleFunc
+	sqFormEdit       bool
+	sqFormID         string
+	sqName           textarea.Model
+	sqDesc           textarea.Model
+	sqInstr          textarea.Model
+	sqFormFocus      int // 0 name, 1 description, 2 instructions
+	sqHandoff        string
+	sqLeaderIdx      int // -1 = target leader not yet resolved
+	sqLeaderIDTarget string
+	sqAgents         []api.Agent
+	sqFormErr        error
+	sqSaving         bool
+	sqConfirm        string // delete, remove-member
+	sqPick           []api.Assignee
+	sqPickCursor     int
+	sqPickLoad       bool
+	sqRole           textarea.Model
+	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
+	sqPending        api.Assignee
+	sqPendingMem     api.SquadMember
+	wsNotice         string
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
 	// Workspaces: create (PRIV-219, workspaces.go).
 	wsCreateFn  CreateWorkspaceFunc
 	wsSwitchFn  SwitchWorkspaceFunc
@@ -330,37 +362,6 @@ type Model struct {
 	autoWebhookErr                                      error
 
 	autoTriggerCursor int
-	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn        SquadCreateFunc
-	sqUpdateFn        SquadUpdateFunc
-	sqDeleteFn        SquadDeleteFunc
-	sqAddMemFn        SquadAddMemberFunc
-	sqRemMemFn        SquadRemoveMemberFunc
-	sqRoleFn          SquadMemberRoleFunc
-	sqFormEdit        bool
-	sqFormID          string
-	sqName            textarea.Model
-	sqDesc            textarea.Model
-	sqInstr           textarea.Model
-	sqFormFocus       int // 0 name, 1 description, 2 instructions
-	sqHandoff         string
-	sqLeaderIdx       int
-	sqAgents          []api.Agent
-	sqFormErr         error
-	sqSaving          bool
-	sqConfirm         string // delete, remove-member
-	sqPick            []api.Assignee
-	sqPickCursor      int
-	sqPickLoad        bool
-	sqRole            textarea.Model
-	sqRoleIsAdd       bool // role form: true = add member, false = edit member role
-	sqPending         api.Assignee
-	sqPendingMem      api.SquadMember
-	wsNotice          string
-	wsAtBottom        bool
-	wsWasAtBottom     bool
-	homeCursor        int
-	deleteIssue       DeleteIssueFunc
 	fetchQuery        FetchQueryFunc
 	moveIssue         MoveIssueFunc
 	batchDelete       BatchDeleteFunc
@@ -376,7 +377,6 @@ type Model struct {
 	quickPrompt       string
 	quickMode         bool
 	editingComment    string // comment id edited in composer, "" = new
-	wsCursor2         int    // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -596,6 +596,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sqFormErr = msg.err
 		} else {
 			m.sqPick = msg.assignees
+		}
+		return m, nil
+	case sqAgentsMsg:
+		if msg.err == nil {
+			m.sqAgents = msg.agents
+			m.sqLeaderIdx = -1
+			for i, a := range m.sqAgents {
+				if a.ID == m.sqLeaderIDTarget {
+					m.sqLeaderIdx = i
+					break
+				}
+			}
+			if m.sqLeaderIdx < 0 && !m.sqFormEdit && len(m.sqAgents) > 0 {
+				m.sqLeaderIdx = 0
+			}
 		}
 		return m, nil
 	case wsDetailLoadedMsg:
