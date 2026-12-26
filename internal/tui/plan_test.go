@@ -209,7 +209,7 @@ func TestPlanNarrowWidthsNoOverflow(t *testing.T) {
 			t.Errorf("width %d clipped fields:\n%s", w, m.View())
 		}
 	}
-	if w := planModel(t, nil, 30, newStyles(false), false).View(); !strings.Contains(w, "Ctrl+S/Ctrl+Enter create") {
+	if w := planModel(t, nil, 30, newStyles(false), false).View(); !strings.Contains(w, "Ctrl+S create") {
 		t.Errorf("narrow footer:\n%s", w)
 	}
 }

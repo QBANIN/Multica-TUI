@@ -11,10 +11,10 @@ multicatui — Issues (2/9)
 │   n                              cr… │
 │   r                              re… │
 │   1-9                            ju… │
+│   Ctrl+← / Ctrl+→                ne… │
 │   Tab / Shift+Tab                cy… │
+│   m / u / p                      My… │
+│   n                              cr… │
 │   c                              cl… │
-│   b / B                          ba… │
-│   ?                              to… │
-│   q / ctrl+c                     qu… │
 ╰──────────────────────────────────────╯
 Esc / ? / q close

@@ -431,6 +431,12 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	// Editing.
+	if matches(Keys.ScreenNext, key) {
+		return m.switchRelative(1)
+	}
+	if matches(Keys.ScreenPrev, key) {
+		return m.switchRelative(-1)
+	}
 	if m.config.focus == configLogin {
 		switch {
 		case matches(Keys.Enter, key):

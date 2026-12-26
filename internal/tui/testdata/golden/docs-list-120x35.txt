@@ -32,4 +32,4 @@ multicatui — Docs · host: https://api.multica.ai · status: loading
 │                                    │                                                                                 │
 │                                    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-1-9/Tab switch · b/B back/fwd · ? help · q quit
+1-9 rail · Ctrl+←/→ all screens · m/u/p · b/B back/fwd · ? help · q quit

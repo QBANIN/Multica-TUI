@@ -158,6 +158,7 @@ type Model struct {
 	commentBusy   bool
 	createIssue   CreateIssueFunc
 	plan          planState
+	planReturn    ScreenID // screen Plan was opened from (Esc returns here)
 	notifBackend  notify.Backend
 	notifCfg      config.Notifications
 	lastAPIKey    string
@@ -1585,6 +1586,16 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m2, cmd
 	}
 	switch {
+	case matches(Keys.ScreenNext, key):
+		return m.switchRelative(1)
+	case matches(Keys.ScreenPrev, key):
+		return m.switchRelative(-1)
+	case key == "m":
+		return m.gotoScreen(ScreenMyIssues)
+	case key == "u":
+		return m.gotoScreen(ScreenRuntimes)
+	case key == "p":
+		return m.gotoScreen(ScreenAutopilots)
 	case matches(Keys.Quit, key):
 		return m, tea.Quit
 	case matches(Keys.Help, key):
@@ -1657,7 +1668,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.OpenConfig, key):
 		return m.openConfig()
 	case matches(Keys.NewPlan, key):
-		if m.currentScreen == ScreenIssues {
+		if m.view == viewList {
 			return m.openPlan()
 		}
 	case matches(Keys.Enter, key):
@@ -1880,6 +1891,14 @@ func (m *Model) popOverlay() {
 }
 
 func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
+	if m.overlay == overlayHelp && matches(Keys.ScreenNext, key) {
+		m.popOverlay()
+		return m.switchRelative(1)
+	}
+	if m.overlay == overlayHelp && matches(Keys.ScreenPrev, key) {
+		m.popOverlay()
+		return m.switchRelative(-1)
+	}
 	switch m.overlay {
 	case overlayConfirm:
 		switch key {
@@ -2622,9 +2641,6 @@ func (m Model) renderHeader(width int) string {
 		if width < 40 {
 			return m.st.header.Render(truncateRunes("multicatui — Issue "+ident, width))
 		}
-		if m.host != "" {
-			return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · host: %s · status: %s", ident, m.host, m.statusText()), width))
-		}
 		return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · status: %s", ident, m.statusText()), width))
 	}
 	var line string
@@ -2701,7 +2717,7 @@ func (m Model) renderFooter(width int) string {
 		case m.currentScreen == ScreenSettingsExtras:
 			line = "h/l tab · j/k move · n new · d delete · r refresh · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):
-			line = "1–9 rail · r refresh · ? help · q quit"
+			line = "Ctrl+←/→ screens · m/u/p · r refresh · ? help · q quit"
 		case width < 40 && m.overlay == overlayNone:
 			line = "? help · q quit"
 		case m.overlay == overlayHelp:

@@ -32,4 +32,4 @@ multicatui — New plan · status: online
 │                                                                                                                      │
 │                                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-Tab next field · Ctrl+S/Ctrl+Enter/Ctrl+J create · esc cancel · ? help
+Tab next field · Ctrl+S/Ctrl+Enter/Ctrl+J create · Ctrl+←/→ screens · esc cancel · ? help

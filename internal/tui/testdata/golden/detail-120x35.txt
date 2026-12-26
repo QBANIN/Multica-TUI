@@ -1,4 +1,4 @@
-multicatui — Issue PRIV-1 · host: https://api.multica.ai · status: online
+multicatui — Issue PRIV-1 · status: online
  Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Docs │ Skills │ Runtimes │ Autopilots
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ [in_progress] PRIV-1  First issue                                                       Status: in_progress          │

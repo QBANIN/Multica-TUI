@@ -1094,6 +1094,18 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.exOpen("skills")
 	}
 	switch {
+	case matches(Keys.ScreenNext, key):
+		return m.switchRelative(1)
+	case matches(Keys.ScreenPrev, key):
+		return m.switchRelative(-1)
+	case key == "m":
+		return m.gotoScreen(ScreenMyIssues)
+	case key == "u":
+		return m.gotoScreen(ScreenRuntimes)
+	case key == "p":
+		return m.gotoScreen(ScreenAutopilots)
+	case matches(Keys.NewPlan, key):
+		return m.openPlan()
 	case matches(Keys.Quit, key) && key == "ctrl+c":
 		return m, tea.Quit
 	case matches(Keys.Quit, key):

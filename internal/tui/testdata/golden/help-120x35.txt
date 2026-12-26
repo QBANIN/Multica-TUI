@@ -11,8 +11,11 @@ multicatui — Issues · host: https://api.multica.ai · status: online
 │   f                              filter by status/assignee/priority                                                  │
 │   n                              create new plan (issue)                                                             │
 │   r                              refresh issue list                                                                  │
-│   1-9                            jump to numbered screen below                                                       │
-│   Tab / Shift+Tab                cycle all screens                                                                   │
+│   1-9                            jump to numbered rail screen below                                                  │
+│   Ctrl+← / Ctrl+→                next / previous screen (all 14, any view)                                           │
+│   Tab / Shift+Tab                cycle window focus, then screens at tabbar                                          │
+│   m / u / p                      My issues / Runtimes / Autopilots                                                   │
+│   n                              create new plan (any list)                                                          │
 │   c                              clear filters and search (Issues list)                                              │
 │   b / B                          back / forward in history                                                           │
 │   ?                              toggle this help                                                                    │
@@ -28,8 +31,5 @@ multicatui — Issues · host: https://api.multica.ai · status: online
 │   Alt+1..9                   jump to visible window                                                                  │
 │   x                          close focused window/pane                                                               │
 │   z                          maximize/restore or collapse split                                                      │
-│   m / Shift+M                minimize / restore floating window                                                      │
-│   Ctrl+←/→                   resize split by 2 columns                                                               │
-│   Alt+←/→/↑/↓                move floating window by 2                                                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 Esc / ? / q close

@@ -108,6 +108,8 @@ func (m Model) handleAuthKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.auth.busy {
 		return m, nil
 	}
+	if matches(Keys.ScreenNext, key) { return m.switchRelative(1) }
+	if matches(Keys.ScreenPrev, key) { return m.switchRelative(-1) }
 	// Tab cycles focus / switches screens, as on workspace lists.
 	if key == "tab" || key == "shift+tab" {
 		dir := 1

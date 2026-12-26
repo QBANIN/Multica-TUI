@@ -2,7 +2,7 @@ multicatui — Runtimes
 ╭──────────────────────────────────────╮
 │ > ● mac · [online] · claude / local… │
 ╰──────────────────────────────────────╯
-1-9/Tab switch · b/B back/fwd · ? help …
+1-9 rail · Ctrl+←/→ all screens · m/u/p…
 
 
 
