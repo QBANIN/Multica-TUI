@@ -1,5 +1,5 @@
 multicatui — Usage · host: https://api.…
-Autopilots│Usage│New plan│Config
+Usage│Code│Members│Apps│Workspaces
 ╭──────────────────────────────────────╮
 │ > Usage · last 30 days               │
 │ > Daily     Agents     Squads     S… │

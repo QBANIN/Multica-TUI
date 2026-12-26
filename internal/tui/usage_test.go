@@ -27,7 +27,6 @@ func usageSample() UsageFunc {
 	}
 }
 
-func strPtr(s string) *string { return &s }
 
 func TestUsageScreen(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())

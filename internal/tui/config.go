@@ -2,8 +2,10 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -31,8 +33,14 @@ type loginPhase int
 
 const (
 	loginIdle loginPhase = iota
+	loginMethod
 	loginEmail
 	loginCode
+	loginGoogle
+	loginPasskey
+	loginPasskeyCredential
+	loginTwoFactor
+	loginTwoFactorCredential
 )
 
 type loginSentMsg struct{ err error }
@@ -41,8 +49,29 @@ type loginVerifiedMsg struct {
 	err   error
 }
 
+type loginFirstMsg struct { // first factor done: token, or 2FA challenge
+	token string
+	chal  *api.TwoFactorChallenge
+	err   error
+}
+
+type loginConfigMsg struct{ avail bool }
+
+type loginPasskeyBeginMsg struct {
+	ceremony  api.PasskeyCeremony
+	twoFactor bool
+	err       error
+}
+
 type SendCodeFunc func(ctx context.Context, baseURL, email string) error
 type VerifyCodeFunc func(ctx context.Context, baseURL, email, code string) (string, error)
+type VerifyCodeChallengeFunc func(ctx context.Context, baseURL, email, code string) (string, *api.TwoFactorChallenge, error)
+type GoogleLoginFunc func(ctx context.Context, baseURL string) (string, *api.TwoFactorChallenge, error)
+type PasskeyBeginFunc func(ctx context.Context, baseURL string) (api.PasskeyCeremony, error)
+type PasskeyFinishFunc func(ctx context.Context, baseURL, ceremony string, credential string) (string, error)
+type TwoFactorPasskeyBeginFunc func(ctx context.Context, baseURL, challenge string) (api.PasskeyCeremony, error)
+type ServerConfigFunc func(ctx context.Context, baseURL string) (api.ServerConfig, error)
+type TwoFactorCompleteFunc func(ctx context.Context, baseURL, challenge, method, code, ceremony, credential string) (string, error)
 
 type configMode int
 
@@ -78,19 +107,35 @@ type configState struct {
 	appURL       string // preserved from the loaded config on save
 	effective    config.Config
 	// Email login (api.SendCode/VerifyCode, same config.Save on success).
-	loginPhase   loginPhase
-	loginEmail   string
-	loginCode    string
-	loginCursor  int
-	loginErr     string
-	loginBusy    bool
-	notif        config.Notifications
-	notifSnap    config.Notifications
-	notifStatus  string
-	notifBackend notify.Backend
-	notifDesktop string
-	sendCode     SendCodeFunc
-	verifyCode   VerifyCodeFunc
+	loginPhase            loginPhase
+	loginEmail            string
+	loginCode             string
+	loginCursor           int
+	loginErr              string
+	loginBusy             bool
+	notif                 config.Notifications
+	notifSnap             config.Notifications
+	notifStatus           string
+	notifBackend          notify.Backend
+	notifDesktop          string
+	sendCode              SendCodeFunc
+	verifyCode            VerifyCodeFunc
+	verifyCodeCh          VerifyCodeChallengeFunc
+	googleLogin           GoogleLoginFunc
+	passkeyBegin          PasskeyBeginFunc
+	passkeyFinish         PasskeyFinishFunc
+	twoFactorBeginPasskey TwoFactorPasskeyBeginFunc
+	twoFactorComplete     TwoFactorCompleteFunc
+	// Google/passkey/2FA state.
+	loginMethodIdx  int
+	loginChallenge  *api.TwoFactorChallenge
+	loginTFMethod   string
+	loginCeremony   api.PasskeyCeremony
+	loginCredential string
+	loginErrPhase   loginPhase // return phase on loginVerifiedMsg error
+	passkeyAvail    bool
+	passkeyAvailSet bool
+	serverConfig    ServerConfigFunc
 }
 
 var configLabels = [3]string{"Server URL", "Token", "Workspace ID (optional)"}
@@ -100,17 +145,43 @@ var configLabels = [3]string{"Server URL", "Token", "Workspace ID (optional)"}
 // start empty (URL at the default) and the error is shown as the warning.
 func (m Model) WithConfig(cfg config.Config, origins []config.FieldOrigin, savePath string, loadErr error, save func(config.Config) error, reload func() (config.Config, []config.FieldOrigin, error), apply configApplyFunc, gate bool) Model {
 	c := configState{
-		fieldErr:   map[configField]string{},
-		savePath:   savePath,
-		save:       save,
-		reload:     reload,
-		apply:      apply,
-		gate:       gate,
-		appURL:     cfg.AppURL,
-		effective:  cfg,
-		notif:      cfg.Notifications,
-		sendCode:   api.SendCode,
-		verifyCode: api.VerifyCode,
+		fieldErr:     map[configField]string{},
+		savePath:     savePath,
+		save:         save,
+		reload:       reload,
+		apply:        apply,
+		gate:         gate,
+		appURL:       cfg.AppURL,
+		effective:    cfg,
+		notif:        cfg.Notifications,
+		sendCode:     api.SendCode,
+		verifyCode:   api.VerifyCode,
+		verifyCodeCh: api.VerifyCodeChallenge,
+		serverConfig: api.FetchServerConfig,
+		googleLogin: func(ctx context.Context, base string) (string, *api.TwoFactorChallenge, error) {
+			cfg, err := api.FetchServerConfig(ctx, base)
+			if err != nil {
+				return "", nil, err
+			}
+			if cfg.GoogleClientID == "" {
+				return "", nil, errGoogleNotConfigured
+			}
+			ct, cancel := context.WithTimeout(ctx, 5*time.Minute)
+			defer cancel()
+			return api.GoogleLoginFlow(ct, base, cfg.GoogleClientID, api.DefaultOpenURL)
+		},
+		passkeyBegin: api.BeginPasskeySignIn,
+		passkeyFinish: func(ctx context.Context, base, ceremony, credential string) (string, error) {
+			return api.CompletePasskeySignIn(ctx, base, ceremony, []byte(credential))
+		},
+		twoFactorBeginPasskey: api.BeginTwoFactorPasskey,
+		twoFactorComplete: func(ctx context.Context, base, challenge, method, code, ceremony, credential string) (string, error) {
+			var cred []byte
+			if credential != "" {
+				cred = []byte(credential)
+			}
+			return api.CompleteTwoFactor(ctx, base, challenge, method, code, ceremony, cred)
+		},
 	}
 	if loadErr != nil {
 		c.values = [3]string{config.DefaultServerURL, "", ""}
@@ -363,7 +434,7 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.config.focus == configLogin {
 		switch {
 		case matches(Keys.Enter, key):
-			return m.configOpenLogin(), nil
+			return m.configOpenLogin()
 		case matches(Keys.Close, key) || matches(Keys.Quit, key):
 			if m.config.dirty() {
 				m.config.mode = configDiscard
@@ -495,21 +566,47 @@ func (m Model) configSave() Model {
 	return m
 }
 
-// Email sign-in: configOpenLogin validates the Server URL, then
-// Ctrl+S sends the code (loginEmail) and verifies it (loginCode).
-func (m Model) configOpenLogin() Model {
+var errGoogleNotConfigured = errors.New("Google login is not configured on this server (no google_client_id)")
+
+// Sign-in: configOpenLogin validates the Server URL, then shows the
+// method menu (email / Google / passkey); email uses Ctrl+S
+// (loginEmail/loginCode), Google a loopback browser flow, passkey a
+// browser ceremony whose credential JSON is pasted back.
+func (m Model) configOpenLogin() (Model, tea.Cmd) {
 	if !config.ValidServerURL(strings.TrimSpace(m.config.values[configServer])) {
 		m.config.fieldErr[configServer] = "Server URL must be an absolute http(s) URL (e.g. https://api.multica.ai)."
 		m.config.focus = configServer
-		return m
+		return m, nil
 	}
-	m.config.loginPhase, m.config.loginEmail, m.config.loginCode = loginEmail, "", ""
+	m.config.loginPhase, m.config.loginMethodIdx, m.config.loginEmail, m.config.loginCode = loginMethod, 0, "", ""
 	m.config.loginCursor, m.config.loginErr, m.config.loginBusy = 0, "", false
-	return m
+	m.config.loginChallenge, m.config.loginCredential = nil, ""
+	m.config.passkeyAvail, m.config.passkeyAvailSet = true, false
+	if m.config.serverConfig == nil {
+		return m, nil
+	}
+	fn, base := m.config.serverConfig, strings.TrimSpace(m.config.values[configServer])
+	return m, func() tea.Msg {
+		cfg, err := fn(context.Background(), base)
+		if err != nil {
+			return loginConfigMsg{avail: true} // unknown: keep passkey offered
+		}
+		return loginConfigMsg{avail: cfg.PasskeySignInAvailable}
+	}
 }
 
 func (m Model) handleLoginKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	switch m.config.loginPhase {
+	case loginMethod:
+		return m.handleLoginMethodKey(key)
+	case loginGoogle, loginPasskey:
+		return m.handleLoginActionKey(msg, key)
+	case loginTwoFactor:
+		if key == "tab" || key == "left" || key == "right" || matches(Keys.Enter, key) || matches(Keys.Close, key) || matches(Keys.Quit, key) {
+			return m.handleLoginActionKey(msg, key)
+		}
+	}
 	if m.config.loginBusy {
 		return m, nil
 	}
@@ -517,9 +614,14 @@ func (m Model) handleLoginKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.Send, key):
 		return m.configLoginSubmit()
 	case matches(Keys.Close, key) || matches(Keys.Quit, key):
-		if m.config.loginPhase == loginCode {
+		switch m.config.loginPhase {
+		case loginCode:
 			m.config.loginPhase, m.config.loginCode, m.config.loginErr = loginEmail, "", ""
-		} else {
+		case loginPasskeyCredential:
+			m.config.loginPhase, m.config.loginCredential = loginPasskey, ""
+		case loginTwoFactorCredential:
+			m.config.loginPhase, m.config.loginCredential = loginTwoFactor, ""
+		default:
 			m.config.loginPhase, m.config.loginErr = loginIdle, ""
 		}
 	case matches(Keys.Help, key):
@@ -553,8 +655,11 @@ func (m Model) handleLoginKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 }
 
 func (m Model) configLoginValue() string {
-	if m.config.loginPhase == loginCode {
+	switch m.config.loginPhase {
+	case loginCode, loginTwoFactor:
 		return m.config.loginCode
+	case loginPasskeyCredential, loginTwoFactorCredential:
+		return m.config.loginCredential
 	}
 	return m.config.loginEmail
 }
@@ -566,9 +671,12 @@ func (m *Model) configLoginInsert(r rune) {
 		cur = len(runes)
 	}
 	v := string(runes[:cur]) + string(r) + string(runes[cur:])
-	if m.config.loginPhase == loginCode {
+	switch m.config.loginPhase {
+	case loginCode, loginTwoFactor:
 		m.config.loginCode = v
-	} else {
+	case loginPasskeyCredential, loginTwoFactorCredential:
+		m.config.loginCredential = v
+	default:
 		m.config.loginEmail = v
 	}
 	m.config.loginCursor, m.config.loginErr = cur+1, ""
@@ -589,18 +697,24 @@ func (m *Model) configLoginEdit(before bool) {
 		}
 		runes = append(runes[:cur], runes[cur+1:]...)
 	}
-	if m.config.loginPhase == loginCode {
+	switch m.config.loginPhase {
+	case loginCode, loginTwoFactor:
 		m.config.loginCode = string(runes)
-	} else {
+	case loginPasskeyCredential, loginTwoFactorCredential:
+		m.config.loginCredential = string(runes)
+	default:
 		m.config.loginEmail = string(runes)
 	}
 	m.config.loginErr = ""
 }
 
 func (m *Model) configLoginClear() {
-	if m.config.loginPhase == loginCode {
+	switch m.config.loginPhase {
+	case loginCode, loginTwoFactor:
 		m.config.loginCode = ""
-	} else {
+	case loginPasskeyCredential, loginTwoFactorCredential:
+		m.config.loginCredential = ""
+	default:
 		m.config.loginEmail = ""
 	}
 	m.config.loginCursor, m.config.loginErr = 0, ""
@@ -609,6 +723,44 @@ func (m *Model) configLoginClear() {
 func (m Model) configLoginSubmit() (Model, tea.Cmd) {
 	c := &m.config
 	base := strings.TrimSpace(c.values[configServer])
+	if m.config.loginPhase == loginPasskeyCredential || m.config.loginPhase == loginTwoFactorCredential {
+		c.loginErrPhase = m.config.loginPhase
+		cred := strings.TrimSpace(c.loginCredential)
+		if cred == "" {
+			c.loginErr = "Paste the credential JSON from the browser."
+			return m, nil
+		}
+		c.loginCredential, c.loginCursor, c.loginBusy, c.loginErr = cred, len([]rune(cred)), true, ""
+		if m.config.loginPhase == loginPasskeyCredential {
+			fn, ceremony := c.passkeyFinish, c.loginCeremony.Ceremony
+			return m, func() tea.Msg {
+				tok, err := fn(context.Background(), base, ceremony, cred)
+				return loginVerifiedMsg{token: tok, err: err}
+			}
+		}
+		fn, chal, ceremony := c.twoFactorComplete, c.loginChallenge.Challenge, c.loginCeremony.Ceremony
+		return m, func() tea.Msg {
+			tok, err := fn(context.Background(), base, chal, "passkey", "", ceremony, cred)
+			return loginVerifiedMsg{token: tok, err: err}
+		}
+	}
+	if m.config.loginPhase == loginTwoFactor && c.loginTFMethod == "passkey" {
+		return m, m.configStartPasskey(true)
+	}
+	if m.config.loginPhase == loginTwoFactor {
+		c.loginErrPhase = loginTwoFactor
+		code := strings.TrimSpace(c.loginCode)
+		if code == "" {
+			c.loginErr = "Code is required."
+			return m, nil
+		}
+		c.loginCode, c.loginCursor, c.loginBusy, c.loginErr = code, len([]rune(code)), true, ""
+		fn, chal, method := c.twoFactorComplete, c.loginChallenge.Challenge, c.loginTFMethod
+		return m, func() tea.Msg {
+			tok, err := fn(context.Background(), base, chal, method, code, "", "")
+			return loginVerifiedMsg{token: tok, err: err}
+		}
+	}
 	if c.loginPhase == loginEmail {
 		email := strings.TrimSpace(c.loginEmail)
 		if email == "" {
@@ -638,12 +790,190 @@ func (m Model) configLoginSubmit() (Model, tea.Cmd) {
 		return m, nil
 	}
 	c.loginCode, c.loginCursor, c.loginBusy, c.loginErr = code, len([]rune(code)), true, ""
-	verify := c.verifyCode
+	verify, verifyCh := c.verifyCode, c.verifyCodeCh
 	email := c.loginEmail
 	return m, func() tea.Msg {
+		if verifyCh != nil {
+			token, chal, err := verifyCh(context.Background(), base, email, code)
+			return loginFirstMsg{token: token, chal: chal, err: err}
+		}
 		token, err := verify(context.Background(), base, email, code)
 		return loginVerifiedMsg{token: token, err: err}
 	}
+}
+
+func (m Model) loginMethodNames() []string {
+	names := []string{"Email code", "Google"}
+	if !m.config.passkeyAvailSet || m.config.passkeyAvail {
+		names = append(names, "Passkey")
+	}
+	return names
+}
+
+func (m Model) handleLoginMethodKey(key string) (Model, tea.Cmd) {
+	switch {
+	case matches(Keys.Close, key) || matches(Keys.Quit, key):
+		m.config.loginPhase = loginIdle
+	case key == "up" || key == "k":
+		m.config.loginMethodIdx = max(0, m.config.loginMethodIdx-1)
+	case key == "down" || key == "j":
+		m.config.loginMethodIdx = min(len(m.loginMethodNames())-1, m.config.loginMethodIdx+1)
+	case matches(Keys.Enter, key):
+		if m.config.loginMethodIdx >= len(m.loginMethodNames()) {
+			m.config.loginMethodIdx = 0
+		}
+		switch m.config.loginMethodIdx {
+		case 1:
+			m.config.loginPhase, m.config.loginErr, m.config.loginBusy = loginGoogle, "", true
+			return m, m.configStartGoogle()
+		case 2:
+			m.config.loginPhase, m.config.loginErr, m.config.loginBusy = loginPasskey, "", true
+			return m, m.configStartPasskey(false)
+		default:
+			m.config.loginPhase, m.config.loginEmail, m.config.loginCode = loginEmail, "", ""
+			m.config.loginCursor, m.config.loginErr, m.config.loginBusy = 0, "", false
+		}
+	}
+	return m, nil
+}
+
+func (m Model) configStartGoogle() tea.Cmd {
+	if m.config.googleLogin == nil {
+		m.config.loginErr = "no google login function"
+		return nil
+	}
+	m.config.loginBusy = true
+	base := strings.TrimSpace(m.config.values[configServer])
+	fn := m.config.googleLogin
+	return func() tea.Msg {
+		tok, chal, err := fn(context.Background(), base)
+		return loginFirstMsg{token: tok, chal: chal, err: err}
+	}
+}
+
+func (m Model) configStartPasskey(twoFactor bool) tea.Cmd {
+	m.config.loginBusy = true
+	base := strings.TrimSpace(m.config.values[configServer])
+	if twoFactor {
+		if m.config.twoFactorBeginPasskey == nil || m.config.loginChallenge == nil {
+			m.config.loginErr = "no two-factor passkey function"
+			return nil
+		}
+		fn, chal := m.config.twoFactorBeginPasskey, m.config.loginChallenge.Challenge
+		return func() tea.Msg {
+			c, err := fn(context.Background(), base, chal)
+			return loginPasskeyBeginMsg{ceremony: c, twoFactor: true, err: err}
+		}
+	}
+	if m.config.passkeyBegin == nil {
+		m.config.loginErr = "no passkey function"
+		return nil
+	}
+	fn := m.config.passkeyBegin
+	return func() tea.Msg {
+		c, err := fn(context.Background(), base)
+		return loginPasskeyBeginMsg{ceremony: c, err: err}
+	}
+}
+
+func (m Model) handleLoginActionKey(msg tea.KeyMsg, key string) (Model, tea.Cmd) {
+	if m.config.loginBusy {
+		return m, nil
+	}
+	switch m.config.loginPhase {
+	case loginGoogle:
+		if matches(Keys.Close, key) || matches(Keys.Quit, key) {
+			m.config.loginPhase = loginMethod
+		}
+		if matches(Keys.Enter, key) {
+			m.config.loginBusy = true
+			return m, m.configStartGoogle()
+		}
+		return m, nil
+	case loginPasskey:
+		if matches(Keys.Close, key) || matches(Keys.Quit, key) {
+			m.config.loginPhase = loginMethod
+			return m, nil
+		}
+		if matches(Keys.Enter, key) {
+			m.config.loginBusy = true
+			return m, m.configStartPasskey(false)
+		}
+	case loginTwoFactor:
+		if m.config.loginChallenge == nil {
+			m.config.loginPhase = loginMethod
+			return m, nil
+		}
+		if matches(Keys.Close, key) || matches(Keys.Quit, key) {
+			m.config.loginPhase = loginMethod
+			return m, nil
+		}
+		if key == "tab" || key == "right" || key == "left" {
+			methods := m.config.loginChallenge.Methods
+			if len(methods) == 0 {
+				return m, nil
+			}
+			idx := 0
+			for i, mm := range methods {
+				if mm == m.config.loginTFMethod {
+					idx = i
+				}
+			}
+			if key == "tab" || key == "right" {
+				idx = (idx + 1) % len(methods)
+			} else {
+				idx = (idx - 1 + len(methods)) % len(methods)
+			}
+			m.config.loginTFMethod, m.config.loginCode = methods[idx], ""
+			return m, nil
+		}
+		if matches(Keys.Enter, key) && m.config.loginTFMethod == "passkey" {
+			m.config.loginBusy = true
+			return m, m.configStartPasskey(true)
+		}
+		return m, nil
+	}
+	return m, nil
+}
+
+func (m Model) applyLoginFirst(msg loginFirstMsg) (Model, tea.Cmd) {
+	m.config.loginBusy = false
+	if msg.err != nil {
+		m.config.loginPhase, m.config.loginErr = loginMethod, msg.err.Error()
+		return m, nil
+	}
+	if msg.chal != nil {
+		if len(msg.chal.Methods) == 0 {
+			msg.chal.Methods = []string{"recovery_code"}
+		}
+		m.config.loginChallenge, m.config.loginTFMethod = msg.chal, msg.chal.Methods[0]
+		m.config.loginPhase, m.config.loginCode, m.config.loginErr = loginTwoFactor, "", ""
+		return m, nil
+	}
+	return m.applyLoginVerified(loginVerifiedMsg{token: msg.token})
+}
+
+func (m Model) applyLoginPasskeyBegin(msg loginPasskeyBeginMsg) (Model, tea.Cmd) {
+	m.config.loginBusy = false
+	if msg.err != nil {
+		m.config.loginPhase, m.config.loginErr = loginMethod, msg.err.Error()
+		return m, nil
+	}
+	m.config.loginCeremony, m.config.loginCredential, m.config.loginCursor, m.config.loginErr = msg.ceremony, "", 0, ""
+	if msg.twoFactor {
+		m.config.loginPhase = loginTwoFactorCredential
+	} else {
+		m.config.loginPhase = loginPasskeyCredential
+	}
+	return m, nil
+}
+
+func (m Model) applyLoginConfig(msg loginConfigMsg) (Model, tea.Cmd) {
+	m.config.passkeyAvail, m.config.passkeyAvailSet = msg.avail, true
+	if m.config.loginMethodIdx >= len(m.loginMethodNames()) {
+		m.config.loginMethodIdx = 0
+	}
+	return m, nil
 }
 
 func (m Model) applyLoginSent(msg loginSentMsg) (Model, tea.Cmd) {
@@ -659,9 +989,14 @@ func (m Model) applyLoginSent(msg loginSentMsg) (Model, tea.Cmd) {
 func (m Model) applyLoginVerified(msg loginVerifiedMsg) (Model, tea.Cmd) {
 	m.config.loginBusy = false
 	if msg.err != nil {
-		m.config.loginPhase, m.config.loginErr = loginCode, msg.err.Error()
+		phase := m.config.loginErrPhase
+		if phase == loginIdle {
+			phase = loginCode
+		}
+		m.config.loginPhase, m.config.loginErr = phase, msg.err.Error()
 		return m, nil
 	}
+	m.config.loginErrPhase = loginIdle
 	// Same save path as a manual token: file only, then re-resolve.
 	m.config.values[configServer] = strings.TrimSpace(m.config.values[configServer])
 	m.config.values[configWorkspace] = strings.TrimSpace(m.config.values[configWorkspace])
