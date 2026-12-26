@@ -222,6 +222,8 @@ func (m Model) helpLines() []string {
 			lines = append(lines, "Squads:", "  n new · e edit · d delete · Enter open · / search by name · detail: + add member · r role · x remove member")
 		case ScreenRuns:
 			lines = append(lines, "Runs:", "  f filter by status · / search by id, issue or agent")
+		case ScreenApps:
+			lines = append(lines, "Apps:", "  c connect personal · C connect team (admin) · d disconnect team (admin)", "  r request team · x withdraw/decline request · Enter details")
 		case ScreenChat:
 			lines = append(lines, "Chat:", "  c write · "+sendLabel()+" send · Esc cancel", "  "+sendLabel()+" asks \"Send and start a run?\" y/n — every send enqueues a run")
 		}

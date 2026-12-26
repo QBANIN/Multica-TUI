@@ -265,31 +265,43 @@ type Model struct {
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
-	projListFn        ProjectsFunc
-	projGetFn         ProjectFunc
-	projCreateFn      CreateProjectFunc
-	projUpdateFn      UpdateProjectFunc
-	projDeleteFn      DeleteProjectFunc
-	projArchiveFn     ArchiveProjectFunc
-	projRestoreFn     RestoreProjectFunc
-	projIssuesFn      ProjectIssuesFunc
-	projSetIssueFn    SetIssueProjectFunc
-	wsProjects        []api.Project
-	wsProject         api.Project
-	wsProjectIssues   []api.Issue
-	projFormEdit      bool
-	projFormID        string
-	projTitle         textarea.Model
-	projDesc          textarea.Model
-	projFormFocus     int // 0 title, 1 description
-	projStatus        string
-	projPriority      string
-	projFormErr       error
-	projSaving        bool
-	projConfirm       string // delete, archive, restore
-	projConfirmDetail bool   // confirm opened from detail (cancel returns there)
-	projAddIssues     []api.Issue
-	projAddLoading    bool
+	projListFn     ProjectsFunc
+	projGetFn      ProjectFunc
+	projCreateFn   CreateProjectFunc
+	projUpdateFn   UpdateProjectFunc
+	projDeleteFn   DeleteProjectFunc
+	projArchiveFn  ArchiveProjectFunc
+	projRestoreFn  RestoreProjectFunc
+	projIssuesFn   ProjectIssuesFunc
+	projSetIssueFn SetIssueProjectFunc
+	// Apps (PRIV-231, apps.go).
+	appOverviewFn        AppsOverviewFunc
+	appCatalogFn         AppCatalogFunc
+	appConnectTeamFn     ConnectAppFunc
+	appConnectPersonalFn ConnectAppFunc
+	appDisconnectFn      DisconnectAppFunc
+	appRequestFn         RequestTeamAppFunc
+	appDismissFn         DismissTeamAppFunc
+	wsApps               api.AppsOverview
+	wsAppCatalog         []api.AppCatalogEntry
+	wsAppSlug            string
+	appErr               error
+	wsProjects           []api.Project
+	wsProject            api.Project
+	wsProjectIssues      []api.Issue
+	projFormEdit         bool
+	projFormID           string
+	projTitle            textarea.Model
+	projDesc             textarea.Model
+	projFormFocus        int // 0 title, 1 description
+	projStatus           string
+	projPriority         string
+	projFormErr          error
+	projSaving           bool
+	projConfirm          string // delete, archive, restore
+	projAddIssues        []api.Issue
+	projAddLoading       bool
+	projConfirmDetail    bool // confirm opened from detail (cancel returns there)
 	// Agents CRUD (PRIV-215, agents.go).
 	agCreateFn       CreateAgentFunc
 	agUpdateFn       UpdateAgentFunc
@@ -644,6 +656,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
+	case appActionMsg:
+		return m.applyAppAction(msg)
 	case agRuntimesMsg:
 		if msg.err != nil {
 			m.agNewErr = msg.err
