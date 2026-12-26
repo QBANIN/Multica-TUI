@@ -363,21 +363,6 @@ type Model struct {
 	wsAppCatalog         []api.AppCatalogEntry
 	wsAppSlug            string
 	appErr               error
-	wsProjects           []api.Project
-	wsProject            api.Project
-	wsProjectIssues      []api.Issue
-	projFormEdit         bool
-	projFormID           string
-	projTitle            textarea.Model
-	projDesc             textarea.Model
-	projFormFocus        int // 0 title, 1 description
-	projStatus           string
-	projPriority         string
-	projFormErr          error
-	projSaving           bool
-	projConfirm          string // delete, archive, restore
-	projAddIssues        []api.Issue
-	projAddLoading       bool
 	// Members & invitations (PRIV-222, members.go).
 	memListFn       MembersFunc
 	memCreateFn     CreateMemberFunc

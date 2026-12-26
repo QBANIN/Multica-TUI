@@ -60,7 +60,7 @@ func memModel(t *testing.T) Model {
 	m = m.WithProjects(
 		func(context.Context) ([]api.Project, error) {
 			return []api.Project{{ID: "p1", Title: "Alpha", Status: "planned"}}, nil
-		}, nil, nil, nil, nil, nil, nil, nil, nil,
+		}, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 	)
 	m2, cmd := m.gotoScreen(ScreenMembers)
 	m = drain(t, m2, cmd)
