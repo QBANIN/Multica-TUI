@@ -600,8 +600,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case projActionMsg:
 		return m.applyProjAction(msg)
 	case agRuntimesMsg:
-		if msg.err == nil {
-			m.agRuntimes = msg.runtimes
+		if msg.err != nil {
+			m.agNewErr = msg.err
+			return m, nil
+		}
+		m.agRuntimes = msg.runtimes
+		if m.agRuntime == "" && len(m.agRuntimes) > 0 {
+			m.agRuntime = m.agRuntimes[0].ID
 		}
 		return m, nil
 	case agActionMsg:

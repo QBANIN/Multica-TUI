@@ -1359,7 +1359,7 @@ func (m Model) wsAgentDetailLines(width, height int) []string {
 	if a.Archived() {
 		lines = append(lines, "ARCHIVED")
 	}
-	lines = append(lines, "n new · e edit · A archive/restore · x cancel tasks · t Runs/Activity · esc back")
+	lines = append(lines, "e edit · A archive/restore · x cancel tasks · tab Runs/Activity · esc back")
 	tab := "Runs"
 	if m.wsTab == 1 {
 		tab = "Activity"

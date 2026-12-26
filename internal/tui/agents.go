@@ -91,9 +91,7 @@ func (m Model) agFormCmd(edit bool, a api.Agent, template string) Model {
 		if a.PermissionMode != "" {
 			m.agPermission = a.PermissionMode
 		}
-		if a.MaxConcurrentTasks > 0 {
-			m.agMaxConc = a.MaxConcurrentTasks
-		}
+		m.agMaxConc = a.MaxConcurrentTasks
 		m.agRuntime = a.RuntimeID
 	} else if len(m.agRuntimes) > 0 {
 		m.agRuntime = m.agRuntimes[0].ID
@@ -175,17 +173,19 @@ func (m Model) agDoConfirm() (Model, tea.Cmd) {
 	return m, func() tea.Msg {
 		switch action {
 		case "archive":
-			if arch != nil {
-				if _, err := arch(context.Background(), id); err != nil {
-					return agActionMsg{err: err}
-				}
+			if arch == nil {
+				return agActionMsg{err: fmt.Errorf("no archive function")}
+			}
+			if _, err := arch(context.Background(), id); err != nil {
+				return agActionMsg{err: err}
 			}
 			return agActionMsg{notice: "Agent archived", refresh: m.agFromDetail}
 		case "restore":
-			if rest != nil {
-				if _, err := rest(context.Background(), id); err != nil {
-					return agActionMsg{err: err}
-				}
+			if rest == nil {
+				return agActionMsg{err: fmt.Errorf("no restore function")}
+			}
+			if _, err := rest(context.Background(), id); err != nil {
+				return agActionMsg{err: err}
 			}
 			return agActionMsg{notice: "Agent restored", refresh: m.agFromDetail}
 		case "cancel-tasks":
@@ -234,19 +234,24 @@ func (m Model) handleAgentKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 					m.agRuntime = m.agRuntimes[0].ID
 				}
 				if m.agRuntime == "" {
+					if m.agRuntimesFn != nil {
+						m.agNewErr = fmt.Errorf("runtimes loading — enter again")
+						return m, m.agRuntimesCmd(), true
+					}
 					m.agNewErr = fmt.Errorf("no runtime available")
 					return m, nil, true
 				}
-				rt, model, f := m.agRuntime, strings.TrimSpace(m.agModel.Value()), m.agBuilderFn
+				rt, f := m.agRuntime, m.agBuilderFn
 				return m, func() tea.Msg {
 					if f == nil {
 						return agBuilderMsg{err: fmt.Errorf("no builder function")}
 					}
-					s, err := f(context.Background(), rt, model)
+					s, err := f(context.Background(), rt, "")
 					return agBuilderMsg{session: s, err: err}
 				}, true
 			case 2:
-				return m.agFormCmd(false, api.Agent{}, ""), nil, true
+				fm := m.agFormCmd(false, api.Agent{}, "")
+				return fm.agFormTemplate(0), nil, true
 			}
 		case "esc":
 			m.wsMode = wsList
@@ -452,7 +457,7 @@ func (m Model) wsAgentFormLines() []string {
 	if !m.agFormEdit {
 		lines = append(lines, fmt.Sprintf("  template: %s (T cycles ready-made)", m.agTemplateOrNone()))
 	}
-	lines = append(lines, "  tab: switch field · ctrl+s: save · esc: back")
+	lines = append(lines, "  tab: switch field · ctrl+s: save · esc: back · R/V/P/+/- / T: name focus only")
 	if m.agFormErr != nil {
 		lines = append(lines, "  "+m.agFormErr.Error())
 	}
