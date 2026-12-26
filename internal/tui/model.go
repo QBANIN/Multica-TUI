@@ -473,12 +473,35 @@ type Model struct {
 	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
 	sqPending        api.Assignee
 	sqPendingMem     api.SquadMember
-	wsNotice         string
-	wsAtBottom       bool
-	wsWasAtBottom    bool
-	homeCursor       int
-	deleteIssue      DeleteIssueFunc
-	wsCursor2        int // workspace-switcher cursor
+	// Agent details (PRIV-226, agentdetail.go).
+	adGetFn       AgentDetailFunc
+	adUpdFn       AgentUpdateFunc
+	adEnvGetFn    AgentEnvGetFunc
+	adEnvPutFn    AgentEnvPutFunc
+	adSkillsFn    AgentSkillsFunc
+	adCatalogFn   AgentCatalogFunc
+	adSetFn       AgentSkillsSetFunc
+	adAddFn       AgentSkillsAddFunc
+	adToggleFn    AgentSkillToggleFunc
+	adRemoveFn    AgentSkillRemoveFunc
+	adAppsGetFn   AgentAppsGetFunc
+	adAppsPutFn   AgentAppsPutFunc
+	wsEnv         api.AgentEnv
+	wsAgentSkills []api.AgentSkillSummary
+	wsAgentApps   []api.AgentApp
+	adEditor      textarea.Model
+	adPick        []api.AgentSkillSummary
+	adPickSet     bool
+	adPickSel     map[string]bool
+	adPickLoading bool
+	adSaving      bool
+	adErr         error
+	wsNotice      string
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
 	// Code settings (PRIV-234, code.go).
 	codeWsFn         CurrentWorkspaceFunc
 	codeUpdFn        UpdateWorkspaceFunc
@@ -999,6 +1022,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case wsDetailLoadedMsg:
 		return m.applyWSDetail(msg)
+	case adLoadedMsg:
+		return m.applyADLoaded(msg)
+	case adActionMsg:
+		if len(msg.apps) > 0 {
+			m.wsAgentApps = msg.apps
+		}
+		return m.applyADAction(msg)
+	case adCatalogMsg:
+		m.adPickLoading = false
+		if msg.err != nil {
+			m.adErr = msg.err
+		} else {
+			m.adPick = msg.skills
+		}
+		return m, nil
 	case wsChatSentMsg:
 		return m.applyWSSent(msg)
 	case wsQuickMsg:

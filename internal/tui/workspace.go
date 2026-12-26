@@ -315,10 +315,7 @@ func (m Model) wsRefresh() (Model, tea.Cmd) {
 		return m.rtOpen(m.wsDetailID)
 	case wsAgentDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
-		tab := m.wsTab
-		m2, cmd := m.wsOpenAgent(m.wsDetailID)
-		m2.wsTab = tab
-		return m2, cmd
+		return m.adReload()
 	case wsSquadDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
 		tab := m.wsTab
@@ -341,29 +338,8 @@ func (m Model) wsRefresh() (Model, tea.Cmd) {
 }
 
 func (m Model) wsOpenAgent(id string) (Model, tea.Cmd) {
-	m.wsMode, m.wsDetailID, m.wsTab, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsAgentDetail, id, 0, 0, 0, true
-	agents, agentRuns := m.wsAgentsFn, m.wsAgentRunsFn
-	return m, func() tea.Msg {
-		var msg wsDetailLoadedMsg
-		msg.kind, msg.id = "agent", id
-		if agents != nil {
-			msg.agents, msg.err = agents(context.Background())
-			for _, a := range msg.agents {
-				if a.ID == id {
-					msg.agent = a
-				}
-			}
-		}
-		if msg.err == nil && agentRuns != nil {
-			msg.runs, msg.err = agentRuns(context.Background(), id)
-		}
-		if msg.err == nil && msg.agent.ID == "" {
-			msg.err = fmt.Errorf("agent not found")
-		}
-		return msg
-	}
+	return m.adOpen(id)
 }
-
 func (m Model) wsOpenSquad(id string) (Model, tea.Cmd) {
 	m.wsMode, m.wsDetailID, m.wsTab, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsSquadDetail, id, 0, 0, 0, true
 	squads, members, agents, runs := m.wsSquadsFn, m.wsMembersFn, m.wsAgentsFn, m.wsRunsFn
@@ -594,7 +570,15 @@ func (m Model) wsListCount() int {
 func (m Model) wsDetailCount() int {
 	switch m.wsMode {
 	case wsAgentDetail:
-		return len(m.wsAgentRuns)
+		switch m.wsTab {
+		case 3:
+			return len(m.wsAgentSkills)
+		case 8:
+			return len(m.wsAgentApps)
+		case 9:
+			return len(m.wsAgentRuns)
+		}
+		return 0
 	case wsSquadDetail:
 		if m.wsTab == 0 {
 			return len(m.wsMembers)
@@ -793,6 +777,9 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
 		return m, nil
+	case wsAgentEdit, wsAgentPickSkill:
+		m.wsMode, m.wsCursor = wsAgentDetail, 0
+		return m, nil
 	case wsAgentDetail, wsSquadDetail, wsRunDetail:
 		m.wsMode, m.wsTab, m.wsScroll = wsList, 0, 0
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
@@ -934,6 +921,15 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m2, cmd
 		}
 	}
+	if m.wsMode == wsAgentEdit || m.wsMode == wsAgentPickSkill || m.wsMode == wsAgentDetail {
+		if m2, cmd, ok := m.adKey(msg); ok {
+			return m2, cmd
+		}
+		if key == "a" && m.wsMode == wsAgentDetail {
+			m.wsTab, m.wsCursor, m.wsScroll = (m.wsTab+1)%len(agentTabs), 0, 0
+			return m, nil
+		}
+	}
 	if m.currentScreen == ScreenAgents {
 		if m2, cmd, ok := m.handleAgentKey(msg); ok {
 			return m2, cmd
@@ -1073,7 +1069,7 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.PageDown, key):
 		m.wsMove(m.pageSize())
 	case matches(Keys.ToggleFeed, key):
-		if m.wsMode == wsAgentDetail || m.wsMode == wsSquadDetail {
+		if m.wsMode == wsSquadDetail {
 			m.wsTab, m.wsCursor, m.wsScroll = 1-m.wsTab, 0, 0
 		}
 	}
@@ -1137,7 +1133,10 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 			return m.autoOpenRun(m.wsAutoRuns[m.wsCursor].ID)
 		}
 	case wsAgentDetail:
-		if m.wsCursor < len(m.wsAgentRuns) {
+		if m2, cmd, ok := m.adEnter(); ok {
+			return m2, cmd
+		}
+		if m.wsTab == 9 && m.wsCursor < len(m.wsAgentRuns) {
 			return m.wsOpenRun(m.wsAgentRuns[m.wsCursor].ID)
 		}
 	case wsSquadDetail:
@@ -1300,6 +1299,10 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsAgentBuilderLines()
 	case wsAgentDetail:
 		return m.wsAgentDetailLines(width, height)
+	case wsAgentEdit:
+		return m.wsAgentEditLines()
+	case wsAgentPickSkill:
+		return m.wsAgentPickLines()
 	case wsSquadForm:
 		return m.sqFormLines()
 	case wsSquadConfirm:
@@ -1632,77 +1635,6 @@ func (m Model) wsSessionRow(s api.ChatSession, width int) string {
 		line += " · " + formatUpdated(s.UpdatedAt)
 	}
 	return truncateRunes(line, width-2)
-}
-
-func (m Model) wsAgentDetailLines(width, height int) []string {
-	a := m.wsAgent
-	lines := []string{}
-	name := a.Name
-	if name == "" {
-		name = a.ID
-	}
-	head := name
-	if st := a.StatusText(); st != "" {
-		head += " · [" + st + "]"
-	}
-	lines = append(lines, truncateRunes(head, width))
-	for _, kv := range []struct{ k, v string }{
-		{"runtime", a.RuntimeID}, {"model", a.Model}, {"visibility", a.Visibility},
-		{"permission", a.PermissionMode}, {"workspace", a.WorkspaceID},
-		{"created", formatUpdated(a.CreatedAt)}, {"updated", formatUpdated(a.UpdatedAt)},
-	} {
-		if kv.v != "" {
-			lines = append(lines, truncateRunes(kv.k+": "+kv.v, width))
-		}
-	}
-	if a.Description != "" {
-		lines = append(lines, truncateRunes("description: "+a.Description, width))
-	}
-	if a.Instructions != "" {
-		lines = append(lines, truncateRunes("instructions: "+a.Instructions, width))
-	}
-	if a.Archived() {
-		lines = append(lines, "ARCHIVED")
-	}
-	lines = append(lines, "e edit · A archive/restore · x cancel tasks · tab Runs/Activity · esc back")
-	tab := "Runs"
-	if m.wsTab == 1 {
-		tab = "Activity"
-	}
-	lines = append(lines, "— "+tab+" (a to switch) —")
-	avail := height - len(lines)
-	if avail <= 0 {
-		return lines[:min(height, len(lines))]
-	}
-	if len(m.wsAgentRuns) == 0 {
-		return append(lines, "No runs yet.")
-	}
-	end := min(len(m.wsAgentRuns), m.wsOffset+avail)
-	if m.wsOffset > len(m.wsAgentRuns) {
-		m.wsOffset = 0
-		end = min(len(m.wsAgentRuns), avail)
-	}
-	for i := m.wsOffset; i < end; i++ {
-		r := m.wsAgentRuns[i]
-		var row string
-		if m.wsTab == 1 {
-			row = runStart(r)
-			if r.Status != "" {
-				row += " · [" + r.Status + "]"
-			}
-			if r.IssueIdentifier != "" {
-				row += " · " + r.IssueIdentifier
-			}
-		} else {
-			row = m.wsRunRow(r, width)
-		}
-		prefix := "  "
-		if i == m.wsCursor {
-			prefix = "> "
-		}
-		lines = append(lines, truncateRunes(prefix+row, width))
-	}
-	return lines
 }
 
 func (m Model) wsSquadDetailLines(width, height int) []string {
