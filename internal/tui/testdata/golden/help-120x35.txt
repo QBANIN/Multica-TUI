@@ -19,6 +19,8 @@ multicatui — Issues · host: https://api.multica.ai · status: online
 │   q / ctrl+c                     quit                                                                                │
 │   Esc                            back (or close overlay)                                                             │
 │   ,                            open config (save writes the config file only; flags/env still win)                   │
+│   Ctrl+K                          global search (issues / projects / docs)                                           │
+│   Ctrl+N                          global actions: new issue / new project / search                                   │
 │ Windows / split:                                                                                                     │
 │   Enter (list)               open detail as floating window                                                          │
 │   \                          toggle split (≥80 columns)                                                              │
@@ -29,7 +31,5 @@ multicatui — Issues · host: https://api.multica.ai · status: online
 │   m / Shift+M                minimize / restore floating window                                                      │
 │   Ctrl+←/→                   resize split by 2 columns                                                               │
 │   Alt+←/→/↑/↓                move floating window by 2                                                               │
-│   q                          close topmost window, then quit                                                         │
-│                                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 Esc / ? / q close

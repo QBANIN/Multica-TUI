@@ -8,36 +8,38 @@ import (
 // KeyMap is the single source of truth for keybindings. The footer and the
 // help overlay are generated from it, so they cannot drift from Update.
 type KeyMap struct {
-	Up         []string
-	Down       []string
-	Top        []string
-	Bottom     []string
-	PageUp     []string
-	PageDown   []string
-	Enter      []string
-	Filter     []string
-	Search     []string
-	Refresh    []string
-	Help       []string
-	Quit       []string
-	Close      []string // overlay close (Esc); help/filter add their own keys
-	Back       []string // history back (b; Esc also; detail: return to list)
-	Forward    []string // history forward
-	Next       []string // next registered screen
-	Prev       []string // previous registered screen
-	Comment    []string // detail: open composer (c)
-	ToggleFeed []string // detail: comments <-> activity (a)
-	Send       []string // composer/form: send (Ctrl+S)
-	EditIssue  []string // detail: open edit bar (e)
-	FormNext   []string // form/edit: next field (Tab)
-	FormPrev   []string // form/edit: previous field (Shift+Tab)
-	NewPlan    []string // list: open plan-setup screen (n)
-	PlanSubmit []string // plan: submit (reuse Send)
-	PlanCancel []string // plan: cancel (reuse Close)
-	Preview    []string // detail: preview selected attachment (v; Enter too)
-	Open       []string // detail/preview: open attachment externally (o)
-	Download   []string // detail/preview: download attachment (d)
-	OpenConfig []string // any screen: open config editor (,)
+	Up            []string
+	Down          []string
+	Top           []string
+	Bottom        []string
+	PageUp        []string
+	PageDown      []string
+	Enter         []string
+	Filter        []string
+	Search        []string
+	Refresh       []string
+	Help          []string
+	Quit          []string
+	Close         []string // overlay close (Esc); help/filter add their own keys
+	Back          []string // history back (b; Esc also; detail: return to list)
+	Forward       []string // history forward
+	Next          []string // next registered screen
+	Prev          []string // previous registered screen
+	Comment       []string // detail: open composer (c)
+	ToggleFeed    []string // detail: comments <-> activity (a)
+	Send          []string // composer/form: send (Ctrl+S)
+	EditIssue     []string // detail: open edit bar (e)
+	FormNext      []string // form/edit: next field (Tab)
+	FormPrev      []string // form/edit: previous field (Shift+Tab)
+	NewPlan       []string // list: open plan-setup screen (n)
+	PlanSubmit    []string // plan: submit (reuse Send)
+	PlanCancel    []string // plan: cancel (reuse Close)
+	Preview       []string // detail: preview selected attachment (v; Enter too)
+	Open          []string // detail/preview: open attachment externally (o)
+	Download      []string // detail/preview: download attachment (d)
+	OpenConfig    []string // any screen: open config editor (,)
+	GlobalSearch  []string // any screen: global search (Ctrl+K)
+	GlobalActions []string // any screen: global actions menu (Ctrl+N)
 }
 
 var Keys = KeyMap{
@@ -190,6 +192,8 @@ func (m Model) helpLines() []string {
 		"  " + keyLabel("q", Keys.Quit) + "                     quit",
 		"  Esc                            back (or close overlay)",
 		"  " + keyLabel(",", Keys.OpenConfig) + "                            open config (save writes the config file only; flags/env still win)",
+		"  Ctrl+K                          global search (issues / projects / docs)",
+		"  Ctrl+N                          global actions: new issue / new project / search",
 	}
 	if m.view == viewPlan {
 		lines = append(lines,

@@ -734,6 +734,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m2, cmd
 		}
 	}
+	if m.currentScreen == ScreenSquads {
+		if m2, cmd, ok := m.handleSquadKey(msg); ok {
+			return m2, cmd
+		}
+	}
 	if m.wsMode == wsChatHistory && (key == "tab" || key == "shift+tab") {
 		dir := 1
 		if key == "shift+tab" {
@@ -977,6 +982,14 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsProjectAddLines()
 	case wsAgentDetail:
 		return m.wsAgentDetailLines(width, height)
+	case wsSquadForm:
+		return m.sqFormLines()
+	case wsSquadConfirm:
+		return m.sqConfirmLines()
+	case wsSquadAddMember:
+		return m.sqAddMemberLines()
+	case wsSquadRoleForm:
+		return m.sqRoleFormLines()
 	case wsSquadDetail:
 		return m.wsSquadDetailLines(width, height)
 	case wsRunDetail:
@@ -1005,7 +1018,7 @@ func (m Model) wsListLines(width, height int) []string {
 		}
 	case ScreenSquads:
 		if len(m.wsSquads) == 0 {
-			return []string{"No squads yet."}
+			return []string{"No squads yet. Press n to create one."}
 		}
 		for _, s := range m.wsFilteredSquads() {
 			rows = append(rows, m.wsSquadRow(s, width))
@@ -1323,6 +1336,7 @@ func (m Model) wsSquadDetailLines(width, height int) []string {
 			}
 			lines = append(lines, truncateRunes(prefix+row, width))
 		}
+		lines = append(lines, "  + add member · r role · x remove · e edit · d delete")
 		return lines
 	}
 	runs := m.wsSquadRuns()

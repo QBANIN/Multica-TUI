@@ -80,6 +80,8 @@ const (
 	overlaySearch
 	overlayConfirm   // destructive y/n (PRIV-200 §2)
 	overlayWorkspace // Ctrl+W workspace switcher (PRIV-200 §5.9)
+	overlayGlobalActions
+	overlayGlobalSearch
 )
 
 type issuesLoadedMsg struct {
@@ -274,37 +276,48 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
+	sqCreateFn    SquadCreateFunc
+	sqUpdateFn    SquadUpdateFunc
+	sqDeleteFn    SquadDeleteFunc
+	sqAddMemFn    SquadAddMemberFunc
+	sqRemMemFn    SquadRemoveMemberFunc
+	sqRoleFn      SquadMemberRoleFunc
+	sqFormEdit    bool
+	sqFormID      string
+	sqName        textarea.Model
+	sqDesc        textarea.Model
+	sqInstr       textarea.Model
+	sqFormFocus   int // 0 name, 1 description, 2 instructions
+	sqHandoff     string
+	sqLeaderIdx   int
+	sqAgents      []api.Agent
+	sqFormErr     error
+	sqSaving      bool
+	sqConfirm     string // delete, remove-member
+	sqPick        []api.Assignee
+	sqPickCursor  int
+	sqPickLoad    bool
+	sqRole        textarea.Model
+	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
 	sqPending     api.Assignee
 	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	wsNotice      string
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
+	// Global actions + search (PRIV-223).
+	globalSearchFn SearchFunc
+	gsQuery        string
+	gsSeq          int
+	gsCursor       int
+	gsLoading      bool
+	gsErr          error
+	gsIssues       []api.SearchIssueResult
+	gsProjects     []api.SearchProjectResult
+	gsDocs         []api.SearchDocResult
+	gaCursor       int
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -494,6 +507,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginSent(msg)
 	case loginVerifiedMsg:
 		return m.applyLoginVerified(msg)
+	case globalSearchMsg:
+		return m.applyGlobalSearch(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
 	case projLoadedMsg:
@@ -518,6 +533,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sqFormErr = msg.err
 		} else {
 			m.sqPick = msg.assignees
+		}
+		return m, nil
+	case sqAgentsMsg:
+		if msg.err == nil {
+			m.sqAgents = msg.agents
+			if m.sqLeaderIdx >= len(m.sqAgents) {
+				m.sqLeaderIdx = 0
+			}
 		}
 		return m, nil
 	case wsDetailLoadedMsg:
@@ -565,6 +588,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		if m.overlay == overlayTheme {
 			return m.handleThemeKey(msg.String())
+		}
+		if m.overlay == overlayGlobalActions || m.overlay == overlayGlobalSearch {
+			return m.globalKey(msg)
+		}
+		if m.overlay == overlayNone && m.globalTriggerable() {
+			switch msg.String() {
+			case "ctrl+k":
+				return m.openGlobalSearch()
+			case "ctrl+n":
+				m.gaCursor = 0
+				m.pushOverlay(overlayGlobalActions)
+				return m, nil
+			}
 		}
 		if msg.String() == "t" && !themeEditing(m) {
 			m.openThemePicker()
@@ -1745,7 +1781,11 @@ func (m Model) renderFooter(width int) string {
 		line = m.st.footer.Render(truncateRunes(planFooterText(width, m), width))
 		return line
 	} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
-		if m.overlay == overlayHelp {
+		if m.overlay == overlayGlobalActions {
+			line = "↑/↓ move · Enter select · Esc close"
+		} else if m.overlay == overlayGlobalSearch {
+			line = "Type to search · ↑/↓ move · Enter open · Esc close"
+		} else if m.overlay == overlayHelp {
 			line = "Esc / ? / q close"
 		} else if m.overlay == overlayFilter {
 			line = "↑/↓ move · Enter apply · Esc cancel · c clear"
@@ -1760,6 +1800,10 @@ func (m Model) renderFooter(width int) string {
 		line = m.detailFooter(width)
 	} else {
 		switch {
+		case m.overlay == overlayGlobalActions:
+			line = "↑/↓ move · Enter select · Esc close"
+		case m.overlay == overlayGlobalSearch:
+			line = "Type to search · ↑/↓ move · Enter open · Esc close"
 		case m.overlay == overlayConfirm:
 			line = "[y] tak · [n] nie · Enter does not confirm"
 		case m.overlay == overlayWorkspace:
@@ -1814,6 +1858,10 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.detailBodyLines(width, height) // viewBody re-renders with composer height; skip loom Patch
 	case m.view == viewDetail:
 		return m.loomDetailBody(width, height)
+	case m.overlay == overlayGlobalActions:
+		lines = m.globalActionsLines(width)
+	case m.overlay == overlayGlobalSearch:
+		lines = m.globalSearchLines(width, height)
 	case m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone && m.wsMode == wsList:
