@@ -120,16 +120,20 @@ func TestSettingsAccountEditAndTotp(t *testing.T) {
 		t.Fatalf("mode=%v", m.settingsMode)
 	}
 	m = wsGo(t, m, "ctrl+s")
-	if m.settingsNotice != "Profile saved" {
-		t.Errorf("notice=%q err=%v", m.settingsNotice, m.settingsErr)
+	if m.settingsNotice != "Profile saved" || m.settingsMe.Name != "Qba" {
+		t.Errorf("notice=%q me=%+v err=%v", m.settingsNotice, m.settingsMe, m.settingsErr)
 	}
 	m = wsGo(t, m, "f")
 	if m.settingsMode != stTotpSetup {
 		t.Fatalf("mode=%v", m.settingsMode)
 	}
-	m = wsGo(t, m, "enter")
-	if m.settingsMode != stTotpConfirm || m.settingsTotp.Secret != "SECRET" {
-		t.Fatalf("mode=%v setup=%+v", m.settingsMode, m.settingsTotp)
+	m = wsGo(t, m, "enter") // setup
+	if m.settingsMode != stTotpSetup || m.settingsTotp.Secret != "SECRET" || !strings.Contains(m.View(), "Secret: SECRET") {
+		t.Fatalf("after setup mode=%v setup=%+v view missing secret", m.settingsMode, m.settingsTotp)
+	}
+	m = wsGo(t, m, "enter") // -> confirm, code cleared
+	if m.settingsMode != stTotpConfirm || m.settingsCode.Value() != "" {
+		t.Fatalf("mode=%v code=%q", m.settingsMode, m.settingsCode.Value())
 	}
 	m = wsGo(t, m, "enter")
 	if len(m.settingsRecovery) != 1 || m.settingsRecovery[0] != "rc1" {
@@ -145,9 +149,39 @@ func TestSettingsTaxonomyCreate(t *testing.T) {
 		t.Fatalf("mode=%v", m.settingsMode)
 	}
 	// type the name via textarea
-	m.settingsTaxName.SetValue("NewLabel")
+	m.settingsTaxName.SetValue("Security") // c/y must type
 	m = wsGo(t, m, "ctrl+s")
 	if m.settingsNotice != "Label created" || !m.settingsFetched {
 		t.Errorf("notice=%q fetched=%v err=%v", m.settingsNotice, m.settingsFetched, m.settingsErr)
+	}
+}
+
+func TestSettingsBrowseUnhandledKeysAndDeleteConfirm(t *testing.T) {
+	deleted := false
+	m := settingsModel(t)
+	m.stDeleteAcct = func(context.Context, string, string, []string) error { deleted = true; return nil }
+	// q/?/, must fall through (ok=false) so global quit/help/config work.
+	if _, _, ok := m.handleSettingsKey(keyMsg("q")); ok {
+		t.Error("q handled locally")
+	}
+	if _, _, ok := m.handleSettingsKey(keyMsg("?")); ok {
+		t.Error("? handled locally")
+	}
+	if _, _, ok := m.handleSettingsKey(keyMsg(",")); ok {
+		t.Error(", handled locally")
+	}
+	m.settingsMe.GitHubLogin = nil
+	m = wsGo(t, m, "g")
+	if m.settingsGHURL != "https://gh/cb" {
+		t.Errorf("ghURL=%q", m.settingsGHURL)
+	}
+	m = wsGo(t, m, "d")
+	m = wsGo(t, m, "enter")
+	if deleted || m.settingsMode != stDeleteConfirm {
+		t.Fatalf("deleted=%v mode=%v", deleted, m.settingsMode)
+	}
+	m = wsGo(t, m, "y")
+	if !deleted {
+		t.Error("delete not sent after y")
 	}
 }

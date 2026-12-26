@@ -33,6 +33,7 @@ const (
 	stDeleteForm
 	stTaxForm
 	stTaxConfirm
+	stDeleteConfirm
 )
 
 type settingsLoadedMsg struct {
@@ -57,6 +58,7 @@ type settingsActionMsg struct {
 	notice   string
 	err      error
 	refresh  bool
+	ghURL    string
 }
 
 func (m Model) settingsEnterCmd() tea.Cmd {
@@ -125,6 +127,12 @@ func (m Model) applySettingsAction(msg settingsActionMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.settingsErr = nil
+	if msg.me.ID != "" {
+		m.settingsMe = msg.me
+	}
+	if msg.ghURL != "" {
+		m.settingsGHURL = msg.ghURL
+	}
 	if msg.notice != "" {
 		m.settingsNotice = msg.notice
 	}
@@ -188,6 +196,15 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m.settingsCodeKey(msg)
 	case stTaxForm:
 		return m.settingsTaxFormKey(msg)
+	case stDeleteConfirm:
+		switch key {
+		case "y":
+			m2, c := m.settingsDeleteDo()
+			return m2, c, true
+		case "n", "esc":
+			m.settingsMode = stBrowse
+		}
+		return m, nil, true
 	case stTaxConfirm:
 		switch key {
 		case "y":
@@ -204,18 +221,25 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case key == "tab":
 		m.settingsTab = (m.settingsTab + 1) % 4
 		m.settingsCursor = 0
+		return m, nil, true
 	case key == "shift+tab":
 		m.settingsTab = (m.settingsTab + 3) % 4
 		m.settingsCursor = 0
+		return m, nil, true
 	case len(key) == 1 && key >= "1" && key <= "4":
 		m.settingsTab = int(key[0] - '1')
 		m.settingsCursor = 0
+		return m, nil, true
 	case key == "up" || key == "k":
 		if m.settingsCursor > 0 {
 			m.settingsCursor--
 		}
+		return m, nil, true
 	case key == "down" || key == "j":
-		m.settingsCursor++
+		if max := m.settingsCursorMax(); m.settingsCursor < max {
+			m.settingsCursor++
+		}
+		return m, nil, true
 	case key == "r":
 		m.settingsLoading = true
 		return m, m.settingsEnterCmd(), true
@@ -228,7 +252,19 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case settingsTabTaxonomy:
 		return m.settingsTaxKey(key)
 	}
-	return m, nil, true
+	return m, nil, false
+}
+
+func (m Model) settingsCursorMax() int {
+	switch m.settingsTab {
+	case settingsTabNotifications:
+		return len(api.NotificationGroups) - 1
+	case settingsTabTaxonomy:
+		if n := m.settingsTaxCount(); n > 0 {
+			return n - 1
+		}
+	}
+	return 0
 }
 
 func (m Model) settingsAccountKey(key string) (Model, tea.Cmd, bool) {
@@ -259,8 +295,7 @@ func (m Model) settingsAccountKey(key string) (Model, tea.Cmd, bool) {
 				if err != nil {
 					return settingsActionMsg{}, err
 				}
-				m.settingsGHURL = r.URL
-				return settingsActionMsg{notice: "GitHub connect URL: " + r.URL}, nil
+				return settingsActionMsg{ghURL: r.URL, notice: "GitHub connect URL: " + r.URL}, nil
 			}), true
 		}
 	case "f":
@@ -280,7 +315,7 @@ func (m Model) settingsAccountKey(key string) (Model, tea.Cmd, bool) {
 		m.settingsCode.Focus()
 		return m, nil, true
 	}
-	return m, nil, true
+	return m, nil, false
 }
 
 func (m Model) settingsAccountFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
@@ -334,32 +369,35 @@ func (m Model) settingsCodeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m, nil, true
 	case "ctrl+s", "enter":
 		code := m.settingsCode.Value()
-		m.settingsLoading = true
 		switch m.settingsMode {
 		case stTotpSetup:
-			m.settingsMode = stTotpConfirm
+			if m.settingsTotp.Secret != "" {
+				// Secret shown above: second Enter confirms with a fresh code.
+				m.settingsMode = stTotpConfirm
+				m.settingsCode.SetValue("")
+				m.settingsCode.Focus()
+				return m, nil, true
+			}
+			m.settingsLoading = true
 			return m, m.settingsActionCmd(func() (settingsActionMsg, error) {
 				s, err := m.stTFSetup(context.Background(), code)
-				return settingsActionMsg{setup: s, notice: "Scan secret with your authenticator, then enter the 6-digit code"}, err
+				return settingsActionMsg{setup: s, notice: "Scan secret with your authenticator, then press Enter and enter the 6-digit code"}, err
 			}), true
 		case stTotpConfirm:
-			m.settingsMode = stBrowse
+			m.settingsLoading, m.settingsMode = true, stBrowse
 			return m, m.settingsActionCmd(func() (settingsActionMsg, error) {
 				rc, err := m.stTFConfirm(context.Background(), code)
 				return settingsActionMsg{recovery: rc, notice: "TOTP enabled"}, err
 			}), true
 		case stTotpDisable:
-			m.settingsMode = stBrowse
+			m.settingsLoading, m.settingsMode = true, stBrowse
 			return m, m.settingsActionCmd(func() (settingsActionMsg, error) {
 				s, err := m.stTFDisable(context.Background(), code)
 				return settingsActionMsg{tf: s, notice: "TOTP disabled"}, err
 			}), true
 		case stDeleteForm:
-			m.settingsMode = stBrowse
-			return m, m.settingsActionCmd(func() (settingsActionMsg, error) {
-				err := m.stDeleteAcct(context.Background(), m.settingsMe.Email, code, []string{m.hostWorkspaceID()})
-				return settingsActionMsg{notice: "Account deleted"}, err
-			}), true
+			m.settingsMode = stDeleteConfirm
+			return m, nil, true
 		}
 	case "up", "down":
 		return m, nil, true
@@ -370,6 +408,14 @@ func (m Model) settingsCodeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 }
 
 func (m Model) hostWorkspaceID() string { return m.workspaceID }
+func (m Model) settingsDeleteDo() (Model, tea.Cmd) {
+	code := m.settingsCode.Value()
+	m.settingsLoading, m.settingsMode = true, stBrowse
+	return m, m.settingsActionCmd(func() (settingsActionMsg, error) {
+		err := m.stDeleteAcct(context.Background(), m.settingsMe.Email, code, []string{m.hostWorkspaceID()})
+		return settingsActionMsg{notice: "Account deleted"}, err
+	})
+}
 
 // Notification groups: space toggles draft, o cycles others_issues,
 // Ctrl+S saves.
@@ -404,7 +450,7 @@ func (m Model) settingsNotifKey(key string) (Model, tea.Cmd, bool) {
 			return settingsActionMsg{notif: p, notice: "Notification preferences saved"}, err
 		}), true
 	}
-	return m, nil, true
+	return m, nil, false
 }
 
 func (m Model) settingsTaxCount() int {
@@ -423,12 +469,15 @@ func (m Model) settingsTaxKey(key string) (Model, tea.Cmd, bool) {
 	case "l", "L":
 		m.settingsTaxKind = 0
 		m.settingsCursor = 0
+		return m, nil, true
 	case "s", "S":
 		m.settingsTaxKind = 1
 		m.settingsCursor = 0
+		return m, nil, true
 	case "p", "P":
 		m.settingsTaxKind = 2
 		m.settingsCursor = 0
+		return m, nil, true
 	case "n":
 		m.settingsTaxEdit, m.settingsTaxID = false, ""
 		m.settingsTaxName.SetValue("")
@@ -472,7 +521,7 @@ func (m Model) settingsTaxKey(key string) (Model, tea.Cmd, bool) {
 		}
 		return m, nil, true
 	}
-	return m, nil, true
+	return m, nil, false
 }
 
 func (m Model) settingsTaxFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
@@ -492,10 +541,10 @@ func (m Model) settingsTaxFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 		([]*textarea.Model{&m.settingsTaxName, &m.settingsTaxDesc})[m.settingsTaxFocus].Focus()
 		return m, nil, true
-	case "c":
+	case "C":
 		m.settingsTaxColor = cycle([]string{"#6b7280", "#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7"}, m.settingsTaxColor, 1)
 		return m, nil, true
-	case "y":
+	case "Y":
 		if m.settingsTaxKind == 1 {
 			m.settingsTaxCategory = cycle(api.IssueStatusCategories, m.settingsTaxCategory, 1)
 		} else if m.settingsTaxKind == 2 {
@@ -515,7 +564,7 @@ func (m Model) settingsTaxFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 					_ = l
 					return settingsActionMsg{notice: "Label updated", refresh: true}, err
 				}
-				_, err := m.stLabelCreate(context.Background(), api.CreateLabelRequest{Name: name, Description: desc, Color: color})
+				_, err := m.stLabelCreate(context.Background(), api.CreateLabelRequest{ResourceType: "issue", Name: name, Description: desc, Color: color})
 				return settingsActionMsg{notice: "Label created", refresh: true}, err
 			case 1:
 				if edit {
@@ -589,13 +638,16 @@ func (m Model) settingsLines(width, height int) []string {
 		lines = append(lines, "Name: "+m.settingsTaxName.Value(), "Description: "+m.settingsTaxDesc.Value())
 		switch m.settingsTaxKind {
 		case 0:
-			lines = append(lines, "Color: "+m.settingsTaxColor+" (c to cycle)")
+			lines = append(lines, "Color: "+m.settingsTaxColor+" (C to cycle)")
 		case 1:
-			lines = append(lines, "Color: "+m.settingsTaxColor+" (c) · Category: "+m.settingsTaxCategory+" (y)")
+			lines = append(lines, "Color: "+m.settingsTaxColor+" (C) · Category: "+m.settingsTaxCategory+" (Y)")
 		default:
-			lines = append(lines, "Type: "+m.settingsTaxType+" (y to cycle)")
+			lines = append(lines, "Type: "+m.settingsTaxType+" (Y to cycle)")
 		}
 		return append(lines, "Tab next field · Ctrl+S save · Esc cancel")
+	}
+	if m.settingsMode == stDeleteConfirm {
+		return []string{"> Delete account permanently?", "[y] confirm · [n] cancel"}
 	}
 	if m.settingsMode == stTaxConfirm {
 		return []string{"> Delete/archive this entry?", "[y] confirm · [n] cancel"}
@@ -603,7 +655,7 @@ func (m Model) settingsLines(width, height int) []string {
 	if m.settingsMode == stTotpSetup || m.settingsMode == stTotpConfirm || m.settingsMode == stTotpDisable || m.settingsMode == stDeleteForm {
 		title := map[int]string{stTotpSetup: "> 2FA setup: enter email code", stTotpConfirm: "> 2FA confirm: enter 6-digit code", stTotpDisable: "> 2FA disable: enter 6-digit code", stDeleteForm: "> Delete account: enter email code"}[m.settingsMode]
 		lines := []string{title, "Code: " + m.settingsCode.Value()}
-		if m.settingsMode == stTotpSetup && m.settingsTotp.Secret != "" {
+		if m.settingsTotp.Secret != "" {
 			lines = append(lines, "Secret: "+m.settingsTotp.Secret, "otpauth: "+m.settingsTotp.OtpAuthURL)
 		}
 		return append(lines, "Enter/Ctrl+S continue · Esc cancel")
@@ -667,21 +719,22 @@ func (m Model) settingsLines(width, height int) []string {
 		)
 	case settingsTabNotifications:
 		lines := append(header, "Server notification preferences (PATCH /api/notification-preferences)")
-		if m.settingsNotifDraft == nil {
-			m.settingsNotifDraft = clonePrefs(m.settingsNotif)
+		draft := m.settingsNotifDraft
+		if draft == nil {
+			draft = m.settingsNotif
 		}
 		for i, k := range api.NotificationGroups {
 			mark := " "
 			if i == m.settingsCursor {
 				mark = ">"
 			}
-			v := m.settingsNotifDraft[k]
+			v := draft[k]
 			if v == "" {
 				v = "all"
 			}
 			lines = append(lines, fmt.Sprintf("%s %s: %s", mark, k, v))
 		}
-		lines = append(lines, fmt.Sprintf("others_issues: %s (o to cycle)", emptyOr(m.settingsNotifDraft["others_issues"], "key_updates")))
+		lines = append(lines, fmt.Sprintf("others_issues: %s (o to cycle)", emptyOr(draft["others_issues"], "key_updates")))
 		return append(lines, "space toggle all/muted · o others_issues · Ctrl+S save · r reload")
 	case settingsTabTaxonomy:
 		names := []string{"labels", "statuses", "properties"}

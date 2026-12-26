@@ -1166,7 +1166,7 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		return m.openPlan()
 	case ScreenSettings:
 		m.currentScreen, m.view = id, viewList
-		m.settingsLoading, m.settingsMode = true, stBrowse
+		m.settingsLoading, m.settingsMode, m.settingsTab, m.settingsCursor = true, stBrowse, 0, 0
 		return m, m.settingsEnterCmd()
 	case ScreenHome:
 		m.currentScreen, m.view = id, viewList
