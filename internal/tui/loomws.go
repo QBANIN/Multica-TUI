@@ -169,6 +169,12 @@ func sessionLoomRow(s api.ChatSession, width int) loomRow {
 	if title == "" {
 		title = s.ID
 	}
+	if s.Pinned {
+		title = "★ " + title
+	}
+	if s.Status == "archived" {
+		title += " (archived)"
+	}
 	cells := []loomCell{{text: title, role: "fg", fill: true}}
 	if width < 68 { // narrow: title only
 		return loomRow{cells: cells}

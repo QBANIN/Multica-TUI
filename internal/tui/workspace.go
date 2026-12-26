@@ -659,6 +659,16 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 	case wsChatHistory:
 		m.wsMode = wsList
 		return m, nil
+	case wsChatPickAgent, wsChatDelete:
+		m.wsMode = wsList
+		return m, nil
+	case wsChatForm:
+		if m.chatFormEdit {
+			m.wsMode = wsList
+		} else {
+			m.wsMode = wsChatPickAgent
+		}
+		return m, nil
 	case wsChatComposer:
 		if strings.TrimSpace(m.wsComposer.Value()) == "" {
 			m.wsMode = wsChatHistory
@@ -731,6 +741,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m.currentScreen == ScreenProjects {
 		if m2, cmd, ok := m.handleProjectKey(msg); ok {
+			return m2, cmd
+		}
+	}
+	if m.currentScreen == ScreenChat {
+		if m2, cmd, ok := m.handleChatKey(msg); ok {
 			return m2, cmd
 		}
 	}
@@ -983,6 +998,12 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsRunDetailLines(width, height)
 	case wsChatHistory, wsChatComposer, wsChatConfirm, wsChatDiscard:
 		return m.wsChatLinesView(width, height)
+	case wsChatPickAgent:
+		return m.chatPickLines()
+	case wsChatForm:
+		return m.chatFormLines()
+	case wsChatDelete:
+		return m.chatDeleteLines()
 	}
 	return m.wsListLines(width, height)
 }
@@ -1202,6 +1223,12 @@ func (m Model) wsSessionRow(s api.ChatSession, width int) string {
 		title = s.ID
 	}
 	line := title
+	if s.Pinned {
+		line = "★ " + line
+	}
+	if s.Status == "archived" {
+		line += " (archived)"
+	}
 	if s.LastMessage != nil && s.LastMessage.Content != "" {
 		line += " · " + strings.ReplaceAll(s.LastMessage.Content, "\n", " ")
 	}
@@ -1518,6 +1545,8 @@ func (m Model) wsFooter(width int) string {
 		return "y send and start run · n cancel"
 	case wsChatDiscard:
 		return "Discard draft? y/n"
+	case wsChatPickAgent, wsChatForm, wsChatDelete:
+		return m.chatFooter(width)
 	case wsChatHistory:
 		if m.wsSending {
 			return "Sending…"
@@ -1525,7 +1554,7 @@ func (m Model) wsFooter(width int) string {
 		if width < 40 {
 			return "c write · r refresh · Esc back · ? help · q quit"
 		}
-		return "↑/↓ scroll · c write · r refresh · Esc/b back · ? help · q quit"
+		return m.chatFooter(width)
 	case wsAgentDetail, wsSquadDetail, wsRunDetail:
 		if m.wsDetailLoading {
 			return "Loading…"
@@ -1560,7 +1589,7 @@ func (m Model) wsListFooter(width int) string {
 	case ScreenRuns:
 		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q"
 	case ScreenChat:
-		return "↑/↓ j/k move · Enter open · / search · r refresh · ? help · q"
+		return m.chatFooter(width)
 	}
 	return placeholderFooterText()
 }
