@@ -504,15 +504,74 @@ type Model struct {
 	codeConfirmID    string
 	codePickRepos    []api.GitHubRepository
 	codePickSel      map[int64]bool
-	wsCreateFn       CreateWorkspaceFunc
-	wsSwitchFn       SwitchWorkspaceFunc
-	wsFormOpen       bool
-	wsFormName       textarea.Model
-	wsFormSlug       textarea.Model
-	wsFormDesc       textarea.Model
-	wsFormFocus      int // 0 name, 1 slug, 2 description
-	wsFormErr        error
-	wsCreating       bool
+	// Settings (PRIV-233).
+	workspaceID         string
+	stGetMe             func(ctx context.Context) (api.User, error)
+	stUpdateMe          func(ctx context.Context, req api.UpdateMeRequest) (api.User, error)
+	stGHConnect         func(ctx context.Context) (api.MeGitHubConnectResponse, error)
+	stGHDisc            func(ctx context.Context) (api.User, error)
+	stDeleteAcct        func(ctx context.Context, email, code string, workspaceIDs []string) error
+	stTFStatus          func(ctx context.Context) (api.TwoFactorStatus, error)
+	stTFSetup           func(ctx context.Context, emailCode string) (api.TotpSetup, error)
+	stTFConfirm         func(ctx context.Context, code string) ([]string, error)
+	stTFDisable         func(ctx context.Context, code string) (api.TwoFactorStatus, error)
+	stNotifGet          func(ctx context.Context) (api.NotificationPreferences, error)
+	stNotifSet          func(ctx context.Context, prefs map[string]string) (api.NotificationPreferences, error)
+	stLabels            func(ctx context.Context) ([]api.Label, error)
+	stLabelCreate       func(ctx context.Context, req api.CreateLabelRequest) (api.Label, error)
+	stLabelUpdate       func(ctx context.Context, id string, req api.UpdateLabelRequest) (api.Label, error)
+	stLabelDel          func(ctx context.Context, id string) error
+	stStatuses          func(ctx context.Context) ([]api.IssueStatusEntry, error)
+	stStatusCreate      func(ctx context.Context, req api.CreateIssueStatusRequest) (api.IssueStatusEntry, error)
+	stStatusUpdate      func(ctx context.Context, id string, req api.UpdateIssueStatusRequest) (api.IssueStatusEntry, error)
+	stStatusArch        func(ctx context.Context, id string) (api.IssueStatusEntry, error)
+	stProps             func(ctx context.Context) ([]api.IssueProperty, error)
+	stPropCreate        func(ctx context.Context, req api.CreatePropertyRequest) (api.IssueProperty, error)
+	stPropUpdate        func(ctx context.Context, id string, req api.UpdatePropertyRequest) (api.IssueProperty, error)
+	settingsTab         int
+	settingsMode        int
+	settingsCursor      int
+	settingsLoading     bool
+	settingsFetched     bool
+	settingsErr         error
+	settingsNotice      string
+	settingsMe          api.User
+	settingsTF          api.TwoFactorStatus
+	settingsTotp        api.TotpSetup
+	settingsGHURL       string
+	settingsRecovery    []string
+	settingsNotif       map[string]string
+	settingsNotifDraft  map[string]string
+	settingsLabels      []api.Label
+	settingsStatuses    []api.IssueStatusEntry
+	settingsProps       []api.IssueProperty
+	settingsFormFocus   int
+	settingsTaxKind     int
+	settingsTaxEdit     bool
+	settingsTaxID       string
+	settingsTaxFocus    int
+	settingsTaxColor    string
+	settingsTaxCategory string
+	settingsTaxType     string
+	settingsName        textarea.Model
+	settingsDesc        textarea.Model
+	settingsTimezone    textarea.Model
+	settingsLanguage    textarea.Model
+	settingsGitName     textarea.Model
+	settingsGitEmail    textarea.Model
+	settingsCode        textarea.Model
+	settingsTaxName     textarea.Model
+	settingsTaxDesc     textarea.Model
+
+	wsCreateFn  CreateWorkspaceFunc
+	wsSwitchFn  SwitchWorkspaceFunc
+	wsFormOpen  bool
+	wsFormName  textarea.Model
+	wsFormSlug  textarea.Model
+	wsFormDesc  textarea.Model
+	wsFormFocus int // 0 name, 1 slug, 2 description
+	wsFormErr   error
+	wsCreating  bool
 	// Autopilots (PRIV-217, autopilots.go).
 	autoListFn                                          AutopilotsFunc
 	autoGetFn                                           AutopilotFunc
@@ -627,6 +686,9 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 	ta.SetHeight(3)
 	ta.ShowLineNumbers = false
 	return Model{
+		settingsName: textarea.New(), settingsDesc: textarea.New(), settingsTimezone: textarea.New(),
+		settingsLanguage: textarea.New(), settingsGitName: textarea.New(), settingsGitEmail: textarea.New(),
+		settingsCode: textarea.New(), settingsTaxName: textarea.New(), settingsTaxDesc: textarea.New(),
 		fetch:          fetch,
 		detailFetch:    detail,
 		postComment:    post,
@@ -916,6 +978,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sqPick = msg.assignees
 		}
 		return m, nil
+	case settingsLoadedMsg:
+		return m.applySettingsLoaded(msg)
+	case settingsActionMsg:
+		return m.applySettingsAction(msg)
 	case sqAgentsMsg:
 		if msg.err == nil {
 			m.sqAgents = msg.agents
@@ -1062,6 +1128,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
+		}
+		if m.currentScreen == ScreenSettings && m.view == viewList {
+			if m2, cmd, ok := m.handleSettingsKey(msg); ok {
+				return m2, cmd
+			}
 		}
 		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 			if m.overlay != overlayNone {
@@ -1314,6 +1385,10 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		return m.openConfig()
 	case ScreenPlan:
 		return m.openPlan()
+	case ScreenSettings:
+		m.currentScreen, m.view = id, viewList
+		m.settingsLoading, m.settingsMode, m.settingsTab, m.settingsCursor = true, stBrowse, 0, 0
+		return m, m.settingsEnterCmd()
 	case ScreenHome:
 		m.currentScreen, m.view = id, viewList
 		return m.homeEnter()
@@ -2210,6 +2285,8 @@ func (m Model) renderFooter(width int) string {
 	} else if m.view == viewPlan {
 		line = m.st.footer.Render(truncateRunes(planFooterText(width, m), width))
 		return line
+	} else if m.currentScreen == ScreenSettings && m.view == viewList {
+		return m.st.footer.Render(truncateRunes("1-4/tab tabs · ↑/↓ move · r refresh · esc back · q quit", width))
 	} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 		if m.overlay == overlayHelp {
 			line = "Esc / ? / q close"
@@ -2279,6 +2356,8 @@ func (m Model) renderBody(width, height int) string {
 		return m.loomConfigBody(width, height)
 	case m.view == viewPlan && m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
+	case m.currentScreen == ScreenSettings && m.view == viewList:
+		return m.settingsBody(width, height)
 	case m.view == viewPlan:
 		return m.loomPlanBody(width, height)
 	case m.view == viewDetail && m.overlay == overlayHelp:

@@ -1,5 +1,5 @@
 multicatui — Workspaces · host: https:/…
-Members│Apps│Workspaces│New plan│Config
+Apps│Workspaces│New plan│Settings│Config
 ╭──────────────────────────────────────╮
 │ > WORKSPACES · 2                     │
 │ ▌  W Acme  ● current                 │
