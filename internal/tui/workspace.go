@@ -792,7 +792,7 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.Refresh, key):
 		return m.wsRefresh()
 	case matches(Keys.Filter, key):
-		if m.currentScreen == ScreenAgents || m.currentScreen == ScreenRuns {
+		if m.currentScreen == ScreenAgents || m.currentScreen == ScreenRuns || m.currentScreen == ScreenProjects {
 			m.wsFilterDraft = m.wsStatusFilter
 			m.filterCursor = m.wsFilterCursor()
 			m.overlay = overlayFilter

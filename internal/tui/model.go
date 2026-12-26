@@ -249,62 +249,37 @@ type Model struct {
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
-	projListFn      ProjectsFunc
-	projGetFn       ProjectFunc
-	projCreateFn    CreateProjectFunc
-	projUpdateFn    UpdateProjectFunc
-	projDeleteFn    DeleteProjectFunc
-	projArchiveFn   ArchiveProjectFunc
-	projRestoreFn   RestoreProjectFunc
-	projIssuesFn    ProjectIssuesFunc
-	projSetIssueFn  SetIssueProjectFunc
-	wsProjects      []api.Project
-	wsProject       api.Project
-	wsProjectIssues []api.Issue
-	projFormEdit    bool
-	projFormID      string
-	projTitle       textarea.Model
-	projDesc        textarea.Model
-	projFormFocus   int // 0 title, 1 description
-	projStatus      string
-	projPriority    string
-	projFormErr     error
-	projSaving      bool
-	projConfirm     string // delete, archive, restore
-	projAddIssues   []api.Issue
-	projAddLoading  bool
-	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	projListFn        ProjectsFunc
+	projGetFn         ProjectFunc
+	projCreateFn      CreateProjectFunc
+	projUpdateFn      UpdateProjectFunc
+	projDeleteFn      DeleteProjectFunc
+	projArchiveFn     ArchiveProjectFunc
+	projRestoreFn     RestoreProjectFunc
+	projIssuesFn      ProjectIssuesFunc
+	projSetIssueFn    SetIssueProjectFunc
+	wsProjects        []api.Project
+	wsProject         api.Project
+	wsProjectIssues   []api.Issue
+	projFormEdit      bool
+	projFormID        string
+	projTitle         textarea.Model
+	projDesc          textarea.Model
+	projFormFocus     int // 0 title, 1 description
+	projStatus        string
+	projPriority      string
+	projFormErr       error
+	projSaving        bool
+	projConfirm       string // delete, archive, restore
+	projConfirmDetail bool   // confirm opened from detail (cancel returns there)
+	projAddIssues     []api.Issue
+	projAddLoading    bool
+	wsNotice          string
+	wsAtBottom        bool
+	wsWasAtBottom     bool
+	homeCursor        int
+	deleteIssue       DeleteIssueFunc
+	wsCursor2         int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -496,8 +471,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginVerified(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
-	case projLoadedMsg:
-		return m.applyProjLoaded(msg)
 	case projDetailMsg:
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
@@ -508,16 +481,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projFormErr = msg.err
 		} else {
 			m.projAddIssues = msg.issues
-		}
-		return m, nil
-	case sqActionMsg:
-		return m.applySqAction(msg)
-	case sqPickMsg:
-		m.sqPickLoad = false
-		if msg.err != nil {
-			m.sqFormErr = msg.err
-		} else {
-			m.sqPick = msg.assignees
 		}
 		return m, nil
 	case wsDetailLoadedMsg:
