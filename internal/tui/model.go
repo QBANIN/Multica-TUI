@@ -147,6 +147,7 @@ type Model struct {
 	detailFetch  DetailFetchFunc
 	postComment  PostCommentFunc
 	createIssue  CreateIssueFunc
+	planReturn   ScreenID // screen Plan was opened from (Esc returns here)
 	plan         planState
 	notifBackend notify.Backend
 	notifCfg     config.Notifications
@@ -274,37 +275,38 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	sqCreateFn       SquadCreateFunc
+	sqUpdateFn       SquadUpdateFunc
+	sqDeleteFn       SquadDeleteFunc
+	sqAddMemFn       SquadAddMemberFunc
+	sqRemMemFn       SquadRemoveMemberFunc
+	sqRoleFn         SquadMemberRoleFunc
+	sqFormEdit       bool
+	sqFormID         string
+	sqName           textarea.Model
+	sqDesc           textarea.Model
+	sqInstr          textarea.Model
+	sqFormFocus      int // 0 name, 1 description, 2 instructions
+	sqHandoff        string
+	sqLeaderIdx      int
+	sqLeaderIDTarget string
+	sqAgents         []api.Agent
+	sqFormErr        error
+	sqSaving         bool
+	sqConfirm        string // delete, remove-member
+	sqPick           []api.Assignee
+	sqPickCursor     int
+	sqPickLoad       bool
+	sqRole           textarea.Model
+	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
+	sqPending        api.Assignee
+	sqPendingMem     api.SquadMember
+	wsNotice         string
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -734,6 +736,16 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.handleOverlayKey(key)
 	}
 	switch {
+	case matches(Keys.ScreenNext, key):
+		return m.switchRelative(1)
+	case matches(Keys.ScreenPrev, key):
+		return m.switchRelative(-1)
+	case key == "m":
+		return m.gotoScreen(ScreenMyIssues)
+	case key == "u":
+		return m.gotoScreen(ScreenRuntimes)
+	case key == "p":
+		return m.gotoScreen(ScreenAutopilots)
 	case matches(Keys.Quit, key):
 		return m, tea.Quit
 	case matches(Keys.Help, key):
@@ -784,7 +796,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.OpenConfig, key):
 		return m.openConfig()
 	case matches(Keys.NewPlan, key):
-		if m.currentScreen == ScreenIssues {
+		if m.view == viewList {
 			return m.openPlan()
 		}
 	case matches(Keys.Enter, key):
@@ -982,6 +994,14 @@ func (m *Model) popOverlay() {
 }
 
 func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
+	if m.overlay == overlayHelp && matches(Keys.ScreenNext, key) {
+		m.popOverlay()
+		return m.switchRelative(1)
+	}
+	if m.overlay == overlayHelp && matches(Keys.ScreenPrev, key) {
+		m.popOverlay()
+		return m.switchRelative(-1)
+	}
 	switch m.overlay {
 	case overlayConfirm:
 		switch key {
@@ -1317,7 +1337,11 @@ func (m Model) bodyTop() int {
 }
 
 // showTabBar: hidden below 40 cols; from 40 the tabbar shows (PRIV-168).
-func (m Model) showTabBar() bool { return m.view != viewConfig && m.width >= 40 }
+func (m Model) showTabBar() bool {
+	// Hidden below 40 and during help (modal, no navigation row).
+	// At >=80 the rail replaces it (rootView: rw != 0).
+	return m.view != viewConfig && m.overlay != overlayHelp && m.width >= 40
+}
 
 func (m Model) tabLabel(s screen) string { return m.tabLabelAt(s, m.width) }
 
@@ -1703,16 +1727,11 @@ func (m Model) renderHeader(width int) string {
 		if width < 40 {
 			return m.st.header.Render(truncateRunes("multicatui — Issue "+ident, width))
 		}
-		if m.host != "" {
-			return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · host: %s · status: %s", ident, m.host, m.statusText()), width))
-		}
 		return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · status: %s", ident, m.statusText()), width))
 	}
 	var line string
 	if width < 40 {
 		line = "multicatui — " + screenTitle(m.currentScreen)
-	} else if m.host != "" {
-		line = fmt.Sprintf("multicatui — %s · host: %s · status: %s", screenTitle(m.currentScreen), m.host, m.statusText())
 	} else {
 		line = fmt.Sprintf("multicatui — %s · status: %s", screenTitle(m.currentScreen), m.statusText())
 	}
@@ -1765,9 +1784,9 @@ func (m Model) renderFooter(width int) string {
 		case m.overlay == overlayWorkspace:
 			line = "Enter select · Esc close · Ctrl+W workspaces"
 		case m.currentScreen == ScreenHome:
-			line = "1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit"
+			line = "Ctrl+←/→ screens · m/u/p · Enter Issues · Ctrl+W workspace · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):
-			line = "1–9 rail · r refresh · ? help · q quit"
+			line = "Ctrl+←/→ screens · m/u/p · r refresh · ? help · q quit"
 		case width < 40 && m.overlay == overlayNone:
 			line = "? help · q quit"
 		case m.overlay == overlayHelp:

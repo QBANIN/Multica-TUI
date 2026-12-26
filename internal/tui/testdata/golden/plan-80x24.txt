@@ -21,4 +21,4 @@ Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots│New p
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-Tab next field · Ctrl+S/Ctrl+Enter/Ctrl+J create · esc cancel · ? help
+Tab next field · Ctrl+S/Ctrl+Enter/Ctrl+J create · Ctrl+←/→ screens · esc cance…

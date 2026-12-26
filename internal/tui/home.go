@@ -61,6 +61,9 @@ func (m Model) homeBodyLines(width, height int) []string {
 			lines = append(lines, fmt.Sprintf("%s%s %s [%s]", mark, iss.Identifier, truncateRunes(iss.Title, max(10, width-30)), iss.Status))
 		}
 	}
+	if len(m.issues) > 3 {
+		lines = append(lines, fmt.Sprintf("  … and %d more — Enter opens Issues", len(m.issues)-3))
+	}
 	lines = append(lines, "", "> Agents", "")
 	if total == 0 && m.wsFetched {
 		lines = append(lines, "No agents yet. [r] retry")

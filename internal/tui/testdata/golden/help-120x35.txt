@@ -1,5 +1,4 @@
-multicatui — Issues · host: https://api.multica.ai · status: online
- Home │ Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots
+multicatui — Issues · status: online
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Help                                                                                                                 │
 │                                                                                                                      │
@@ -11,8 +10,11 @@ multicatui — Issues · host: https://api.multica.ai · status: online
 │   f                              filter by status/assignee/priority                                                  │
 │   n                              create new plan (issue)                                                             │
 │   r                              refresh issue list                                                                  │
-│   1-9                            jump to numbered screen below                                                       │
-│   Tab / Shift+Tab                cycle all screens                                                                   │
+│   1-9                            jump to numbered rail screen below                                                  │
+│   Ctrl+← / Ctrl+→                next / previous screen (all 14, any view)                                           │
+│   Tab / Shift+Tab                cycle window focus, then screens at tabbar                                          │
+│   m / u / p                      My issues / Runtimes / Autopilots                                                   │
+│   n                              create new plan (any list)                                                          │
 │   c                              clear filters and search (Issues list)                                              │
 │   b / B                          back / forward in history                                                           │
 │   ?                              toggle this help                                                                    │
@@ -29,7 +31,5 @@ multicatui — Issues · host: https://api.multica.ai · status: online
 │   m / Shift+M                minimize / restore floating window                                                      │
 │   Ctrl+←/→                   resize split by 2 columns                                                               │
 │   Alt+←/→/↑/↓                move floating window by 2                                                               │
-│   q                          close topmost window, then quit                                                         │
-│                                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 Esc / ? / q close

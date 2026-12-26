@@ -1,4 +1,4 @@
-multicatui — Chat · host: https://api.m…
+multicatui — Chat · status: loading
 Inbox│Chat│Agents│Squads│Runs│Projects
 ╭──────────────────────────────────────╮
 │ > CHAT · 2                           │

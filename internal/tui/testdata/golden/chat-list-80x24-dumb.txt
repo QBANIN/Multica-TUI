@@ -1,4 +1,4 @@
-multicatui — Chat · host: https://api.multica.ai · status: loading
+multicatui — Chat · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │  Ho│ > CHAT · 2                                                              │
 │  Is│ ▌  Run chat                                                             │

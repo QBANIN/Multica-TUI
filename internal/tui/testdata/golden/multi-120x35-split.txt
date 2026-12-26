@@ -31,5 +31,5 @@ multicatui — Issues · status: online
 │ │                                                       │││                                                        │ │
 │ ╰───────────────────────────────────────────────────────╯│╰────────────────────────────────────────────────────────╯ │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q · PRIV-1 Detal · w next · \ split · x close · z max
-· m min · Ctrl+←/→ resize · ▁ □ ✕ title bar
+↑/↓ j/k move · f filter · / search · r refresh · Ctrl+←/→ screens · ? help · q · PRIV-1 Detal · w next · \ split · x
+close · z max · m min · Ctrl+←/→ resize · ▁ □ ✕ title bar

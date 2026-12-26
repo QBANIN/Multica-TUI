@@ -119,10 +119,10 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	v := m.View()
 	for _, want := range []string{
-		"multicatui — Issues · host: https://api.multica.ai · status: online",
+		"multicatui — Issues · status: online",
 		"PRIV-1", "First issue", "high", "todo", // rail narrows body: assignee column drops
 		"PRIV-2", "in_progress", "PRIV-3", "done",
-		"↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q",
+		"↑/↓ j/k move · f filter · / search · r refresh · Ctrl+←/→ screens · ? help · q",
 		"▌",
 	} {
 		if !strings.Contains(v, want) {
@@ -222,7 +222,7 @@ func TestHelpOverlay(t *testing.T) {
 	}
 	lines := m.helpLines()
 	joined := strings.Join(lines, "\n")
-	for _, want := range []string{"CLI commands", "multicatui version", "multicatui help [command]", "multicatui completion <shell>", "Screens", "1 Home", "2 Issues", "Runtimes (Tab only)", "New plan (Tab only)", "clear filters and search"} {
+	for _, want := range []string{"CLI commands", "multicatui version", "multicatui help [command]", "multicatui completion <shell>", "Screens", "1 Home", "2 Issues", "u Runtimes", "n New plan", "clear filters and search"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("help overlay missing %q:\n%s", want, joined)
 		}

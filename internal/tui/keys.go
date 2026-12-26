@@ -23,8 +23,10 @@ type KeyMap struct {
 	Close      []string // overlay close (Esc); help/filter add their own keys
 	Back       []string // history back (b; Esc also; detail: return to list)
 	Forward    []string // history forward
-	Next       []string // next registered screen
+	Next       []string // next registered screen (Tab, via tabbar focus)
 	Prev       []string // previous registered screen
+	ScreenNext []string // Ctrl+Right: next screen from any view
+	ScreenPrev []string // Ctrl+Left: previous screen from any view
 	Comment    []string // detail: open composer (c)
 	ToggleFeed []string // detail: comments <-> activity (a)
 	Send       []string // composer/form: send (Ctrl+S)
@@ -58,6 +60,8 @@ var Keys = KeyMap{
 	Forward:    []string{"B"},
 	Next:       []string{"tab"},
 	Prev:       []string{"shift+tab"},
+	ScreenNext: []string{"ctrl+right"},
+	ScreenPrev: []string{"ctrl+left"},
 	Comment:    []string{"c"},
 	ToggleFeed: []string{"a"},
 	Send:       []string{"ctrl+s", "ctrl+enter", "ctrl+j"}, // ctrl+j = LF, what real terminals send for Ctrl+Enter
@@ -124,12 +128,12 @@ func sendLabel() string {
 // footerText is the normal-mode footer. The key names mirror Keys above;
 // footer and help both live in keys.go as the single keybinding source.
 func footerText() string {
-	return "↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q"
+	return "↑/↓ j/k move · f filter · / search · r refresh · Ctrl+←/→ screens · ? help · q"
 }
 
 // placeholderFooterText is the footer for not-yet-available screens.
 func placeholderFooterText() string {
-	return "1-9/Tab switch · b/B back/fwd · ? help · q quit"
+	return "1-9 rail · Ctrl+←/→ all screens · m/u/p · b/B back/fwd · ? help · q quit"
 }
 
 func detailFooterText() string {
@@ -154,14 +158,14 @@ func configFooterText(width int, m Model) string {
 	}
 	if m.config.focus >= configNotifMaster && m.config.focus <= configNotifTest {
 		if width < 40 {
-			return "Space toggle · Tab next · Ctrl+S save · Esc · ? help · q quit"
+			return "Space toggle · Tab next · Ctrl+S save · Ctrl+←/→ screens · Esc · ? help · q quit"
 		}
-		return "Space / Enter toggle · ←/→ priority · Tab next · Ctrl+S save · Esc back · ? help · q quit"
+		return "Space / Enter toggle · ←/→ priority · Tab next · Ctrl+S save · Ctrl+←/→ screens · Esc back · ? help · q quit"
 	}
 	if width < 40 {
-		return "Tab next · Ctrl+S save · Esc back · ? help · q quit"
+		return "Tab next · Ctrl+S save · Ctrl+←/→ screens · Esc back · ? help · q quit"
 	}
-	return "Tab / Shift+Tab field · Enter next · Ctrl+S save · Esc back · ? help · q quit"
+	return "Tab / Shift+Tab field · Enter next · Ctrl+S save · Ctrl+←/→ screens · Esc back · ? help · q quit"
 }
 
 func composerFooterText() string {
@@ -182,8 +186,11 @@ func (m Model) helpLines() []string {
 		"  f                              filter by status/assignee/priority",
 		"  n                              create new plan (issue)",
 		"  r                              refresh issue list",
-		"  1-9                            jump to numbered screen below",
-		"  Tab / Shift+Tab                cycle all screens",
+		"  1-9                            jump to numbered rail screen below",
+		"  Ctrl+← / Ctrl+→                next / previous screen (all 14, any view)",
+		"  Tab / Shift+Tab                cycle window focus, then screens at tabbar",
+		"  m / u / p                      My issues / Runtimes / Autopilots",
+		"  n                              create new plan (any list)",
 		"  c                              clear filters and search (Issues list)",
 		"  " + keyLabel("b", Keys.Back) + " / B                          back / forward in history",
 		"  " + keyLabel("?", Keys.Help) + "                              toggle this help",
@@ -277,20 +284,17 @@ func (m Model) helpLines() []string {
 		"  multicatui completion <shell>  generate shell completion",
 		"  --server-url / --token / --workspace  override config (env: MULTICA_*)",
 		"",
-		"Screens (Tab / Shift+Tab cycle all; digits jump to 1-9 only):",
+		"Screens (Ctrl+←/→ cycles all 14 from any view; digits jump to rail screens):",
 	)
 	for i, id := range railScreens {
 		lines = append(lines, "  "+keyLabel(fmt.Sprint(i+1), nil)+" "+screenTitle(id))
 	}
+	jump := map[ScreenID]string{ScreenMyIssues: "m", ScreenRuntimes: "u", ScreenAutopilots: "p", ScreenPlan: "n"}
 	for _, s := range RegisteredScreens() {
-		inRail := false
-		for _, id := range railScreens {
-			if s.ID == id {
-				inRail = true
-			}
-		}
-		if !inRail {
-			lines = append(lines, "  "+keyLabel("", nil)+" "+s.Title+" (Tab only)")
+		if k, ok := jump[s.ID]; ok {
+			lines = append(lines, "  "+keyLabel(k, nil)+" "+s.Title)
+		} else if s.ID == ScreenIssueDetail {
+			lines = append(lines, "  Enter  "+s.Title+" (from Issues list)")
 		}
 	}
 	lines = append(lines, "")

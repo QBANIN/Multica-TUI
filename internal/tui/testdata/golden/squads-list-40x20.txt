@@ -1,4 +1,4 @@
-multicatui — Squads · host: https://api…
+multicatui — Squads · status: loading
 Squads│Runs│Projects│Runtimes│Autopilots
 ╭──────────────────────────────────────╮
 │ > SQUADS · 1                         │

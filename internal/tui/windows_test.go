@@ -67,7 +67,7 @@ func TestWindowRectHitTest(t *testing.T) {
 }
 
 func TestWindowFocusCycle(t *testing.T) {
-	m := windowedModel(t, 40, 24)
+	m := windowedModel(t, 80, 24)
 	if m.winFocus != WinBody {
 		t.Fatalf("default focus %q, want body", m.winFocus)
 	}

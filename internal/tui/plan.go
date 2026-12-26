@@ -110,6 +110,9 @@ func (p *planState) validateTitle() bool {
 }
 
 func (m Model) openPlan() (Model, tea.Cmd) {
+	if m.view == viewList {
+		m.planReturn = m.currentScreen // only `n` sets the origin; Ctrl+arrows keep it
+	}
 	m.resetPlan()
 	m.view, m.currentScreen = viewPlan, ScreenPlan
 	m.overlay, m.notice = overlayNone, ""
@@ -117,7 +120,11 @@ func (m Model) openPlan() (Model, tea.Cmd) {
 }
 
 func (m Model) planBack() (Model, tea.Cmd) {
-	m.view, m.currentScreen = viewList, ScreenIssues
+	target := m.planReturn
+	if target == "" || target == ScreenPlan {
+		target = ScreenIssues
+	}
+	m.view, m.currentScreen = viewList, target
 	m.restoreState()
 	return m, nil
 }
@@ -212,6 +219,10 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	// Editing.
 	switch {
+	case matches(Keys.ScreenNext, key):
+		return m.switchRelative(1)
+	case matches(Keys.ScreenPrev, key):
+		return m.switchRelative(-1)
 	case matches(Keys.PlanSubmit, key):
 		if !m.plan.validateTitle() {
 			m.plan.focus = planTitle
@@ -327,9 +338,9 @@ func planFooterText(width int, m Model) string {
 		return "Enter open detail · Esc back to list"
 	}
 	if width < 40 {
-		return "Ctrl+S/Ctrl+Enter create"
+		return "Ctrl+S create · Ctrl+←/→ screens"
 	}
-	return "Tab next field · " + sendLabel() + " create · " + Keys.Close[0] + " cancel · " + Keys.Help[0] + " help"
+	return "Tab next field · " + sendLabel() + " create · Ctrl+←/→ screens · " + Keys.Close[0] + " cancel · " + Keys.Help[0] + " help"
 }
 
 func (m Model) planBodyLines(width, height int) []string {

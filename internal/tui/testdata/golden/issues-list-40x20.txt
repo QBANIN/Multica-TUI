@@ -1,4 +1,4 @@
-multicatui — Issues · host: https://api…
+multicatui — Issues · status: online
 Work│Issues│Detail│My issues│Inbox│Chat
 ╭──────────────────────────────────────╮
 │ > ISSUES · 3                         │
@@ -17,4 +17,4 @@ Work│Issues│Detail│My issues│Inbox│Chat
 │                                      │
 │                                      │
 ╰──────────────────────────────────────╯
-↑/↓ j/k move · Enter · f filter · / sea…
+↑/↓ j/k move · f filter · / search · r …

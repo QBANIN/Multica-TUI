@@ -21,4 +21,4 @@ multicatui — Config
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-Tab / Shift+Tab field · Enter next · Ctrl+S save · Esc back · ? help · q quit
+Tab / Shift+Tab field · Enter next · Ctrl+S save · Ctrl+←/→ screens · Esc back …

@@ -1,4 +1,4 @@
-multicatui — Runs · host: https://api.multica.ai · status: loading
+multicatui — Runs · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │   Home│ > RUNS · 2                                                                                                   │
 │   Issues│ ▌  > r1  a1                                                                              [ip] running      │

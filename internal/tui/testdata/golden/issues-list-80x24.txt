@@ -1,4 +1,4 @@
-multicatui — Issues · host: https://api.multica.ai · status: online
+multicatui — Issues · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │  Ho│ > ISSUES · 3                                                            │
 │ ▸Is│ ▌  PRIV-1  First issue                                      [todo] todo │
@@ -21,4 +21,4 @@ multicatui — Issues · host: https://api.multica.ai · status: online
 │     │                                                                        │
 │     │                                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q
+↑/↓ j/k move · f filter · / search · r refresh · Ctrl+←/→ screens · ? help · q

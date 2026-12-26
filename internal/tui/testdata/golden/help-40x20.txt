@@ -1,5 +1,4 @@
-multicatui — Issues · host: https://api…
-Work│Issues│Detail│My issues│Inbox│Chat
+multicatui — Issues · status: online
 ╭──────────────────────────────────────╮
 │ Help                                 │
 │                                      │
@@ -12,9 +11,10 @@ Work│Issues│Detail│My issues│Inbox│Chat
 │   n                              cr… │
 │   r                              re… │
 │   1-9                            ju… │
+│   Ctrl+← / Ctrl+→                ne… │
 │   Tab / Shift+Tab                cy… │
+│   m / u / p                      My… │
+│   n                              cr… │
 │   c                              cl… │
-│   b / B                          ba… │
-│   ?                              to… │
 ╰──────────────────────────────────────╯
 Esc / ? / q close

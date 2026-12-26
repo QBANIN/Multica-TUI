@@ -414,6 +414,16 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 	}
 	switch {
+	case matches(Keys.ScreenNext, key):
+		return m.switchRelative(1)
+	case matches(Keys.ScreenPrev, key):
+		return m.switchRelative(-1)
+	case key == "m":
+		return m.gotoScreen(ScreenMyIssues)
+	case key == "u":
+		return m.gotoScreen(ScreenRuntimes)
+	case key == "p":
+		return m.gotoScreen(ScreenAutopilots)
 	case matches(Keys.OpenConfig, key):
 		return m.openConfig()
 	case matches(Keys.Forward, key):
@@ -698,7 +708,7 @@ func (m Model) detailBodyLines(width, height int) []string {
 	}
 	railW := 0
 	if width >= 120 && m.detailFetched && m.detailMode != detailEdit {
-		railW = min(36, width/4)
+		railW = min(24, width/5) // cap: rail must stay narrower than content
 	}
 	effW := width - railW
 	if railW > 0 {
