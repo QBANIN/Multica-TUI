@@ -219,7 +219,7 @@ func (m Model) helpLines() []string {
 		case ScreenAgents:
 			lines = append(lines, "Agents:", "  f filter by status · / search by name")
 		case ScreenSquads:
-			lines = append(lines, "Squads:", "  / search by name · Enter member -> agent")
+			lines = append(lines, "Squads:", "  n new · e edit · d delete · Enter open · / search by name · detail: + add member · r role · x remove member")
 		case ScreenRuns:
 			lines = append(lines, "Runs:", "  f filter by status · / search by id, issue or agent")
 		case ScreenChat:
