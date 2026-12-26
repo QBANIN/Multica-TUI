@@ -644,6 +644,9 @@ func (m Model) wsFilterValues() []string {
 
 func (m Model) wsBack() (Model, tea.Cmd) {
 	switch m.wsMode {
+	case wsProjectMembers, wsProjectAddMember, wsProjectResources, wsProjectResourceForm:
+		// Sub-screens handled by handleProjectKey; fall back to detail.
+		return m.projOpen(m.wsDetailID)
 	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue:
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
@@ -975,6 +978,14 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsProjectConfirmLines()
 	case wsProjectAddIssue:
 		return m.wsProjectAddLines()
+	case wsProjectMembers:
+		return m.wsProjectMembersLines()
+	case wsProjectAddMember:
+		return m.wsProjectAddMemberLines()
+	case wsProjectResources:
+		return m.wsProjectResourcesLines()
+	case wsProjectResourceForm:
+		return m.wsProjectResourceFormLines()
 	case wsAgentDetail:
 		return m.wsAgentDetailLines(width, height)
 	case wsSquadDetail:

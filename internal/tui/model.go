@@ -249,62 +249,85 @@ type Model struct {
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
-	projListFn      ProjectsFunc
-	projGetFn       ProjectFunc
-	projCreateFn    CreateProjectFunc
-	projUpdateFn    UpdateProjectFunc
-	projDeleteFn    DeleteProjectFunc
-	projArchiveFn   ArchiveProjectFunc
-	projRestoreFn   RestoreProjectFunc
-	projIssuesFn    ProjectIssuesFunc
-	projSetIssueFn  SetIssueProjectFunc
-	wsProjects      []api.Project
-	wsProject       api.Project
-	wsProjectIssues []api.Issue
-	projFormEdit    bool
-	projFormID      string
-	projTitle       textarea.Model
-	projDesc        textarea.Model
-	projFormFocus   int // 0 title, 1 description
-	projStatus      string
-	projPriority    string
-	projFormErr     error
-	projSaving      bool
-	projConfirm     string // delete, archive, restore
-	projAddIssues   []api.Issue
-	projAddLoading  bool
+	projListFn         ProjectsFunc
+	projGetFn          ProjectFunc
+	projCreateFn       CreateProjectFunc
+	projUpdateFn       UpdateProjectFunc
+	projDeleteFn       DeleteProjectFunc
+	projArchiveFn      ArchiveProjectFunc
+	projRestoreFn      RestoreProjectFunc
+	projIssuesFn       ProjectIssuesFunc
+	projSetIssueFn     SetIssueProjectFunc
+	projMembersFn      ProjectMembersFunc
+	projAddMembersFn   AddProjectMembersFunc
+	projRemoveMemberFn RemoveProjectMemberFunc
+	projWSMembersFn    WorkspaceMembersFunc
+	projResourcesFn    ProjectResourcesFunc
+	projCreateResFn    CreateProjectResourceFunc
+	projUpdateResFn    UpdateProjectResourceFunc
+	projDeleteResFn    DeleteProjectResourceFunc
+	wsProjects         []api.Project
+	wsProject          api.Project
+	wsProjectIssues    []api.Issue
+	wsProjectMembers   []api.ProjectMember
+	wsProjectResources []api.ProjectResource
+	projFormEdit       bool
+	projFormID         string
+	projTitle          textarea.Model
+	projDesc           textarea.Model
+	projFormFocus      int // 0 title, 1 description
+	projStatus         string
+	projPriority       string
+	projFormErr        error
+	projSaving         bool
+	projConfirm        string // delete, archive, restore, remove-member, delete-resource
+	projConfirmTarget  string // member user_id or resource id for confirm
+	projAddIssues      []api.Issue
+	projAddLoading     bool
+	// Project members/resources (PRIV-225).
+	projMembersLoading bool
+	projResLoading     bool
+	projWSLoading      bool
+	projWSMembers      []api.WorkspaceMember
+	projResFormEdit    bool
+	projResFormID      string
+	projResType        string         // github_repo | local_directory
+	projResValue       textarea.Model // url or local_path
+	projResRef         textarea.Model // branch ref or daemon_id
+	projResLabel       textarea.Model
+	projResFocus       int // 0 value, 1 ref, 2 label
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
+	sqCreateFn    SquadCreateFunc
+	sqUpdateFn    SquadUpdateFunc
+	sqDeleteFn    SquadDeleteFunc
+	sqAddMemFn    SquadAddMemberFunc
+	sqRemMemFn    SquadRemoveMemberFunc
+	sqRoleFn      SquadMemberRoleFunc
+	sqFormEdit    bool
+	sqFormID      string
+	sqName        textarea.Model
+	sqDesc        textarea.Model
+	sqInstr       textarea.Model
+	sqFormFocus   int // 0 name, 1 description, 2 instructions
+	sqHandoff     string
+	sqLeaderIdx   int
+	sqAgents      []api.Agent
+	sqFormErr     error
+	sqSaving      bool
+	sqConfirm     string // delete, remove-member
+	sqPick        []api.Assignee
+	sqPickCursor  int
+	sqPickLoad    bool
+	sqRole        textarea.Model
+	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
 	sqPending     api.Assignee
 	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	wsNotice      string
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -508,6 +531,32 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projFormErr = msg.err
 		} else {
 			m.projAddIssues = msg.issues
+		}
+		return m, nil
+	case projMembersMsg:
+		m.projMembersLoading = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.wsProjectMembers = msg.members
+			m.wsCursor = 0
+		}
+		return m, nil
+	case projWSMembersMsg:
+		m.projWSLoading = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.projWSMembers = msg.members
+		}
+		return m, nil
+	case projResourcesMsg:
+		m.projResLoading = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.wsProjectResources = msg.resources
+			m.wsCursor = 0
 		}
 		return m, nil
 	case sqActionMsg:
