@@ -43,7 +43,11 @@ func agentsModel(t *testing.T) Model {
 func typeText(t *testing.T, m Model, s string) Model {
 	t.Helper()
 	for _, r := range s {
-		m = wsGo(t, m, string(r))
+		// send, not wsGo: textarea Update returns a blink cmd whose
+		// drain would block ~500ms per rune.
+		var cmd tea.Cmd
+		m, cmd = send(t, m, string(r))
+		_ = cmd
 	}
 	return m
 }
