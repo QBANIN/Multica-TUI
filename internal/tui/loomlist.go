@@ -36,6 +36,9 @@ func (m Model) loomListBody(width, height int) string {
 		}
 	}
 	header := "ISSUES · " + fmt.Sprint(len(filtered))
+	if m.currentScreen == ScreenMyIssues {
+		header = "MY ISSUES (" + m.myScope + ") · " + fmt.Sprint(len(filtered))
+	}
 	if m.winFocus == WinBody {
 		header = cursorIcon() + " " + header
 	}
