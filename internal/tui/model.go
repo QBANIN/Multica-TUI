@@ -204,50 +204,54 @@ type Model struct {
 	editSaving   bool
 	editErr      error
 	// M6 workspace screens (workspace.go).
-	wsAgentsFn      AgentsFunc
-	wsAgentRunsFn   AgentRunsFunc
-	wsSquadsFn      SquadsFunc
-	wsMembersFn     SquadMembersFunc
-	wsRunsFn        RunsFunc
-	wsRunMsgsFn     RunMessagesFunc
-	wsSessionsFn    ChatSessionsFunc
-	wsMessagesFn    ChatMessagesFunc
-	wsSendFn        SendChatFunc
-	wsAgents        []api.Agent
-	wsAgent         api.Agent
-	wsSquads        []api.Squad
-	wsSquad         api.Squad
-	wsMembers       []api.SquadMember
-	wsRuns          []api.Run
-	wsAgentRuns     []api.Run
-	wsSentBody      string
-	wsSavedCursor   int
-	wsSavedOffset   int
-	wsRun           api.Run
-	wsRunMsgs       []api.RunMessage
-	wsSessions      []api.ChatSession
-	wsMessages      []api.ChatMessage
-	wsLoading       bool
-	wsRefreshing    bool
-	wsFetched       bool
-	wsListScreen    ScreenID
-	wsErr           error
-	wsDetailLoading bool
-	wsDetailErr     error
-	wsMode          wsMode
-	wsDetailID      string
-	wsRunID         string
-	wsChatID        string
-	wsTab           int
-	wsCursor        int
-	wsOffset        int
-	wsScroll        int
-	wsStatusFilter  string
-	wsFilterDraft   string
-	wsSearch        string
-	wsComposer      textarea.Model
-	wsSending       bool
-	wsSendErr       error
+	wsAgentsFn        AgentsFunc
+	wsAgentRunsFn     AgentRunsFunc
+	wsSquadsFn        SquadsFunc
+	wsMembersFn       SquadMembersFunc
+	wsRunsFn          RunsFunc
+	wsRunMsgsFn       RunMessagesFunc
+	wsSessionsFn      ChatSessionsFunc
+	wsMessagesFn      ChatMessagesFunc
+	wsSendFn          SendChatFunc
+	wsRegenFn         RegenerateQuickActionsFunc // PRIV-228
+	wsCreateSessionFn CreateChatSessionFunc      // PRIV-228 restart
+	wsVoiceFn         VoiceTranscribeFunc        // PRIV-228 voice
+	wsChatErr         error                      // PRIV-228 quick/voice/restart error
+	wsAgents          []api.Agent
+	wsAgent           api.Agent
+	wsSquads          []api.Squad
+	wsSquad           api.Squad
+	wsMembers         []api.SquadMember
+	wsRuns            []api.Run
+	wsAgentRuns       []api.Run
+	wsSentBody        string
+	wsSavedCursor     int
+	wsSavedOffset     int
+	wsRun             api.Run
+	wsRunMsgs         []api.RunMessage
+	wsSessions        []api.ChatSession
+	wsMessages        []api.ChatMessage
+	wsLoading         bool
+	wsRefreshing      bool
+	wsFetched         bool
+	wsListScreen      ScreenID
+	wsErr             error
+	wsDetailLoading   bool
+	wsDetailErr       error
+	wsMode            wsMode
+	wsDetailID        string
+	wsRunID           string
+	wsChatID          string
+	wsTab             int
+	wsCursor          int
+	wsOffset          int
+	wsScroll          int
+	wsStatusFilter    string
+	wsFilterDraft     string
+	wsSearch          string
+	wsComposer        textarea.Model
+	wsSending         bool
+	wsSendErr         error
 	// Projects (PRIV-214, projects.go).
 	projListFn      ProjectsFunc
 	projGetFn       ProjectFunc
@@ -274,37 +278,38 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	sqCreateFn       SquadCreateFunc
+	sqUpdateFn       SquadUpdateFunc
+	sqDeleteFn       SquadDeleteFunc
+	sqAddMemFn       SquadAddMemberFunc
+	sqRemMemFn       SquadRemoveMemberFunc
+	sqRoleFn         SquadMemberRoleFunc
+	sqFormEdit       bool
+	sqFormID         string
+	sqName           textarea.Model
+	sqDesc           textarea.Model
+	sqInstr          textarea.Model
+	sqFormFocus      int // 0 name, 1 description, 2 instructions
+	sqHandoff        string
+	sqLeaderIdx      int // -1 = target leader not yet resolved
+	sqLeaderIDTarget string
+	sqAgents         []api.Agent
+	sqFormErr        error
+	sqSaving         bool
+	sqConfirm        string // delete, remove-member
+	sqPick           []api.Assignee
+	sqPickCursor     int
+	sqPickLoad       bool
+	sqRole           textarea.Model
+	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
+	sqPending        api.Assignee
+	sqPendingMem     api.SquadMember
+	wsNotice         string
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -524,6 +529,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyWSDetail(msg)
 	case wsChatSentMsg:
 		return m.applyWSSent(msg)
+	case wsQuickMsg:
+		return m.applyWSQuick(msg)
+	case wsRestartMsg:
+		return m.applyWSRestart(msg)
+	case wsVoiceMsg:
+		return m.applyWSVoice(msg)
 	case runsTickMsg:
 		if m.currentScreen != ScreenRuns || m.wsMode != wsList {
 			return m, nil

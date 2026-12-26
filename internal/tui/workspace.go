@@ -670,6 +670,9 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 	case wsChatConfirm:
 		m.wsMode = wsChatComposer
 		return m, nil
+	case wsChatRestartConfirm:
+		m.wsMode = wsChatHistory
+		return m, nil
 	case wsChatDiscard:
 		m.wsMode = wsChatComposer
 		return m, nil
@@ -713,6 +716,35 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.wsMode = wsChatComposer
 		}
 		return m, nil
+	}
+	if m.wsMode == wsChatRestartConfirm {
+		switch key {
+		case "y":
+			return m.wsRestartChat()
+		case "n", "esc":
+		default:
+			return m, nil
+		}
+		m.wsMode = wsChatHistory
+		return m, nil
+	}
+	// PRIV-228 chat-history actions, before the generic digit/screen
+	// switch below: 1-9 pick a quick action, g refreshes them,
+	// v dictates into the composer, n restarts (new session, same agent).
+	if m.wsMode == wsChatHistory {
+		switch {
+		case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
+			if len(m.wsQuickActions()) > 0 {
+				return m.wsPickQuickAction(int(key[0] - '1'))
+			}
+		case key == "g":
+			return m.wsRegenerateQuickActions()
+		case key == "v":
+			return m.wsDictate()
+		case key == "n":
+			m.wsMode = wsChatRestartConfirm
+			return m, nil
+		}
 	}
 	if m.wsMode == wsChatDiscard {
 		switch key {
@@ -1415,7 +1447,13 @@ func (m Model) wsChatLines(width int) []string {
 		return []string{"No messages yet. Press c to write the first one."}
 	}
 	var out []string
-	for _, msg := range m.wsMessages {
+	lastIdx := -1
+	for i := range m.wsMessages {
+		if m.wsMessages[i].Role == "assistant" {
+			lastIdx = i
+		}
+	}
+	for idx, msg := range m.wsMessages {
 		head := msg.Role
 		if msg.CreatedAt != "" {
 			if head != "" {
@@ -1427,6 +1465,21 @@ func (m Model) wsChatLines(width int) []string {
 			out = append(out, truncateRunes(head, width))
 		}
 		out = append(out, wrapText(msg.Content, width)...)
+		// PRIV-228: quick actions only on the latest assistant turn,
+		// numbered for 1-9 picking in wsChatHistory.
+		if msg.Role == "assistant" && idx == lastIdx && len(msg.QuickActions) > 0 {
+			out = append(out, "Quick actions:")
+			for i, a := range msg.QuickActions {
+				if i > 8 {
+					break
+				}
+				label := a.Label
+				if label == "" {
+					label = a.Prompt
+				}
+				out = append(out, truncateRunes(fmt.Sprintf("  %d. %s", i+1, label), width))
+			}
+		}
 	}
 	return out
 }
@@ -1495,6 +1548,9 @@ func (m Model) wsChatHistoryPanel(width, height int) []string {
 	if m.wsMode == wsChatConfirm {
 		return append(lines[start:end], "Send and start a run? y/n")
 	}
+	if m.wsMode == wsChatRestartConfirm {
+		return append(lines[start:end], "Restart session (new chat, same agent)? y/n")
+	}
 	if m.wsMode == wsChatDiscard {
 		return append(lines[start:end], "Discard draft? y/n")
 	}
@@ -1516,16 +1572,21 @@ func (m Model) wsFooter(width int) string {
 		return composerFooterText()
 	case wsChatConfirm:
 		return "y send and start run · n cancel"
+	case wsChatRestartConfirm:
+		return "Restart session (new chat, same agent)? y/n"
 	case wsChatDiscard:
 		return "Discard draft? y/n"
 	case wsChatHistory:
 		if m.wsSending {
 			return "Sending…"
 		}
+		if m.wsChatErr != nil {
+			return "! " + m.wsChatErr.Error()
+		}
 		if width < 40 {
 			return "c write · r refresh · Esc back · ? help · q quit"
 		}
-		return "↑/↓ scroll · c write · r refresh · Esc/b back · ? help · q quit"
+		return "↑/↓ scroll · c write · 1-9 quick action · g refresh actions · v voice · n restart · ? help · q quit"
 	case wsAgentDetail, wsSquadDetail, wsRunDetail:
 		if m.wsDetailLoading {
 			return "Loading…"

@@ -83,3 +83,45 @@ func TestWorkspaceEndpoints(t *testing.T) {
 		}
 	}
 }
+
+// PRIV-228: regenerate quick actions, create session (restart), decode
+// quick_actions on messages.
+func TestChatQuickActionsAndCreate(t *testing.T) {
+	var bodies []string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/api/chat/sessions/c1/quick-actions/regenerate":
+			b, _ := readBody(r)
+			bodies = append(bodies, string(b))
+			w.WriteHeader(http.StatusAccepted)
+		case r.URL.Path == "/api/chat/sessions" && r.Method == http.MethodPost:
+			b, _ := readBody(r)
+			bodies = append(bodies, string(b))
+			_, _ = w.Write([]byte(`{"id":"c2","agent_id":"a1","status":"active"}`))
+		case strings.HasSuffix(r.URL.Path, "/messages"):
+			_, _ = w.Write([]byte(`[{"id":"m1","role":"assistant","content":"done","quick_actions":[{"label":"Next","prompt":"do next","primary":true}]}]`))
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}, config.Config{Token: "tok", WorkspaceID: "ws-9"})
+
+	ctx := context.Background()
+	if err := c.RegenerateChatQuickActions(ctx, "c1", "m1"); err != nil {
+		t.Fatalf("regenerate: %v", err)
+	}
+	s, err := c.CreateChatSession(ctx, "a1")
+	if err != nil || s.ID != "c2" {
+		t.Fatalf("create = %+v err=%v", s, err)
+	}
+	msgs, err := c.ListChatMessages(ctx, "c1")
+	if err != nil || len(msgs) != 1 || len(msgs[0].QuickActions) != 1 || msgs[0].QuickActions[0].Prompt != "do next" {
+		t.Fatalf("messages = %+v err=%v", msgs, err)
+	}
+	for _, want := range []string{`"message_id":"m1"`, `"agent_id":"a1"`} {
+		if !strings.Contains(strings.Join(bodies, " "), want) {
+			t.Errorf("bodies missing %s: %v", want, bodies)
+		}
+	}
+}

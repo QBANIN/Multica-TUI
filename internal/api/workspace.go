@@ -100,17 +100,17 @@ func (c *Client) GetAgent(ctx context.Context, id string) (Agent, error) {
 // MemberPreview are upstream fields; active-run counts are not, so the
 // UI derives them from the task snapshot instead of inventing a field.
 type Squad struct {
-	ID           string `json:"id"`
-	WorkspaceID  string `json:"workspace_id"`
-	Name         string `json:"name"`
-	Description  string `json:"description"`
-	Instructions string `json:"instructions"`
+	ID           string  `json:"id"`
+	WorkspaceID  string  `json:"workspace_id"`
+	Name         string  `json:"name"`
+	Description  string  `json:"description"`
+	Instructions string  `json:"instructions"`
 	AvatarURL    *string `json:"avatar_url"`
-	LeaderID     string `json:"leader_id"`
-	MemberCount  int    `json:"member_count"`
-	HandoffMode  string `json:"handoff_mode"`
-	CreatedAt    string `json:"created_at"`
-	UpdatedAt    string `json:"updated_at"`
+	LeaderID     string  `json:"leader_id"`
+	MemberCount  int     `json:"member_count"`
+	HandoffMode  string  `json:"handoff_mode"`
+	CreatedAt    string  `json:"created_at"`
+	UpdatedAt    string  `json:"updated_at"`
 }
 
 // ListSquads fetches squads. Upstream requires workspace_id as a URL
@@ -292,10 +292,39 @@ func (c *Client) ListChatSessions(ctx context.Context) ([]ChatSession, error) {
 
 // ChatMessage is one row of GET /api/chat/sessions/{id}/messages.
 type ChatMessage struct {
-	ID        string `json:"id"`
-	Role      string `json:"role"`
-	Content   string `json:"content"`
-	CreatedAt string `json:"created_at"`
+	ID           string            `json:"id"`
+	Role         string            `json:"role"`
+	Content      string            `json:"content"`
+	CreatedAt    string            `json:"created_at"`
+	QuickActions []ChatQuickAction `json:"quick_actions"`
+}
+
+// ChatQuickAction is one follow-up suggestion on an assistant message
+// (upstream ChatQuickAction): Label is shown, Prompt is sent verbatim.
+type ChatQuickAction struct {
+	Label   string `json:"label"`
+	Prompt  string `json:"prompt"`
+	Primary bool   `json:"primary"`
+}
+
+// CreateChatSession starts a fresh session for an agent
+// (POST /api/chat/sessions, {"agent_id": …}). Restarting a session
+// (PRIV-228) is this: upstream has no restart endpoint, a new session
+// bound to the same agent is the fresh transcript.
+func (c *Client) CreateChatSession(ctx context.Context, agentID string) (ChatSession, error) {
+	var s ChatSession
+	if err := c.PostJSON(ctx, "/api/chat/sessions", map[string]string{"agent_id": agentID}, &s); err != nil {
+		return ChatSession{}, err
+	}
+	return s, nil
+}
+
+// RegenerateChatQuickActions refreshes the quick-action suggestions for
+// the session's latest assistant turn (POST .../quick-actions/regenerate,
+// {"message_id": …}). Fire-and-forget upstream: refreshed pills arrive
+// via realtime, so the TUI reloads history when the call returns.
+func (c *Client) RegenerateChatQuickActions(ctx context.Context, sessionID, messageID string) error {
+	return c.PostJSON(ctx, "/api/chat/sessions/"+url.PathEscape(sessionID)+"/quick-actions/regenerate", map[string]string{"message_id": messageID}, nil)
 }
 
 // ListChatMessages fetches a session's history.
