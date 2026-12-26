@@ -446,6 +446,19 @@ type Model struct {
 	agFromDetail     bool
 	agNewErr         error
 	agBuilderSession api.AgentBuilderSession
+	// Usage dashboard (PRIV-232, usage.go).
+	usageFn       UsageFunc
+	usageDaily    []api.UsageDaily
+	usageByAgent  []api.UsageByAgent
+	usageBySquad  []api.UsageBySquad
+	usageStorage  api.StorageUsage
+	usageAppCalls api.AppCallUsage
+	usageTab      int
+	usageDays     int
+	usageLoading  bool
+	usageSeq      int // generation counter; stale usageLoadedMsg is dropped
+	usageFetched  bool
+	usageErr      error
 	// Squads CRUD + members (PRIV-216, squads.go).
 	sqCreateFn       SquadCreateFunc
 	sqUpdateFn       SquadUpdateFunc
@@ -887,6 +900,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginPasskeyBegin(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
+	case usageLoadedMsg:
+		return m.applyUsageLoaded(msg)
 	case codeLoadedMsg:
 		return m.applyCodeLoaded(msg)
 	case codeActionMsg:
@@ -1286,6 +1301,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
 	}
+	if m.currentScreen == ScreenUsage {
+		if m2, cmd, ok := m.handleUsageKey(key); ok {
+			return m2, cmd
+		}
+	}
 	if m2, cmd, ok := m.handleIssueCoreKey(key); ok {
 		return m2, cmd
 	}
@@ -1434,6 +1454,14 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
 		return m, nil
+	case ScreenUsage:
+		m.currentScreen, m.view = id, viewList
+		if m.usageDays == 0 {
+			m.usageDays = 30
+		}
+		m.usageLoading = true
+		m, cmd := m.usageCmd()
+		return m, cmd
 	case ScreenMyIssues:
 		m.currentScreen, m.view = id, viewList
 		if m.myScope == "" {
@@ -2428,6 +2456,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.confirmLines(width)
 	case m.overlay == overlayWorkspace:
 		lines = m.workspaceLines(width)
+	case m.currentScreen == ScreenUsage:
+		lines = m.usageBodyLines(width, height)
 	case m.currentScreen == ScreenMyIssues && m.overlay == overlayNone:
 		return m.loomListBody(width, height)
 	case m.overlay == overlayQuick:
