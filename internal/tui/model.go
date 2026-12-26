@@ -362,7 +362,6 @@ type Model struct {
 	homeCursor       int
 	deleteIssue      DeleteIssueFunc
 	wsCursor2        int // workspace-switcher cursor
-<<<<<<< HEAD
 	wsCreateFn       CreateWorkspaceFunc
 	wsSwitchFn       SwitchWorkspaceFunc
 	wsFormOpen       bool
@@ -458,8 +457,6 @@ type Model struct {
 	wakeEditID          string
 	wakeEditExpected    string
 	wakeEditRevision    int
-=======
->>>>>>> 8cec6b1 (feat(tui): Google, passkey and 2FA sign-in (PRIV-220))
 }
 
 // NewModel builds a model using the process environment for color/TERM.

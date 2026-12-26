@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,7 +10,6 @@ import (
 	"testing"
 )
 
-func readAll(r *http.Request) ([]byte, error) { return io.ReadAll(r.Body) }
 func jsonDecode(r *http.Request, v any) { json.NewDecoder(r.Body).Decode(v) }
 
 func TestSendAndVerifyCode(t *testing.T) {
