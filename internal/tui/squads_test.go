@@ -111,3 +111,39 @@ func TestSquadsEditDeleteAndMembers(t *testing.T) {
 		t.Errorf("view after delete:\n%s", m.View())
 	}
 }
+
+func TestSquadsEditFromListResolvesLeader(t *testing.T) {
+	m := sqModel(t)
+	var gotLeader string
+	m.wsAgents = nil // list never loads agents
+	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) {
+		return []api.Agent{{ID: "a1", Name: "Alpha"}, {ID: "a2", Name: "Beta"}}, nil
+	}
+	// wsFakes squad s1 has LeaderID a1; use a2-leader squad via update capture:
+	m.wsSquads = []api.Squad{{ID: "s1", Name: "Squad One", LeaderID: "a2"}}
+	m.sqUpdateFn = func(_ context.Context, _ string, req api.UpdateSquadRequest) (api.Squad, error) {
+		gotLeader = *req.LeaderID
+		return api.Squad{ID: "s1", Name: "Squad One", LeaderID: *req.LeaderID}, nil
+	}
+	m = wsGo(t, m, "e")
+	if m.wsMode != wsSquadForm || m.sqLeaderIdx != 1 {
+		t.Fatalf("form mode=%v leaderIdx=%d agents=%v", m.wsMode, m.sqLeaderIdx, m.sqAgents)
+	}
+	m = wsGo(t, m, "ctrl+s")
+	if gotLeader != "a2" {
+		t.Fatalf("UpdateSquad LeaderID = %q, want a2", gotLeader)
+	}
+}
+
+func TestSquadsConfirmShowsDeleteError(t *testing.T) {
+	m := sqModel(t)
+	m.sqDeleteFn = func(context.Context, string) error { return context.DeadlineExceeded }
+	m = wsGo(t, m, "d")
+	m = wsGo(t, m, "y")
+	if m.wsMode != wsSquadConfirm || m.sqFormErr == nil {
+		t.Fatalf("mode=%v err=%v", m.wsMode, m.sqFormErr)
+	}
+	if !strings.Contains(m.View(), "context deadline exceeded") {
+		t.Fatalf("confirm view missing error:\n%s", m.View())
+	}
+}

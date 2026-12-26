@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/QBANIN/multicatui/internal/config"
@@ -59,5 +60,8 @@ func TestSquadsEndpoints(t *testing.T) {
 	}
 	if len(got) != 6 {
 		t.Fatalf("calls = %v bodies=%v", got, bodies)
+	}
+	if len(bodies) != 6 || !strings.Contains(bodies[0], `"leader_id":"a1"`) || !strings.Contains(bodies[5], `"role":"lead"`) {
+		t.Fatalf("bodies = %v", bodies)
 	}
 }

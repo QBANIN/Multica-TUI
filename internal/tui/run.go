@@ -110,6 +110,13 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 	}, client.SetIssueProject)
 	m = m.WithSquads(client.CreateSquad, client.UpdateSquad, client.DeleteSquad, client.AddSquadMember, client.RemoveSquadMember, client.UpdateSquadMemberRole)
+	m = m.WithChat(client.CreateChatSession, client.DeleteChatSession, client.UpdateChatSession, client.SetChatSessionPinned, client.SetChatSessionArchived)
+	m = m.WithWorkspaceCreate(client.CreateWorkspace, func(m Model, id string) (Model, tea.Cmd) {
+		c := cfg
+		c.WorkspaceID = id
+		_ = config.Save(config.SavePath(config.Flags{}), c)
+		return m.applyClient(c)
+	})
 	m.host = cfg.ServerURL
 	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()

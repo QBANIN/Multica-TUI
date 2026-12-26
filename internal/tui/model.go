@@ -204,15 +204,30 @@ type Model struct {
 	editSaving   bool
 	editErr      error
 	// M6 workspace screens (workspace.go).
-	wsAgentsFn      AgentsFunc
-	wsAgentRunsFn   AgentRunsFunc
-	wsSquadsFn      SquadsFunc
-	wsMembersFn     SquadMembersFunc
-	wsRunsFn        RunsFunc
-	wsRunMsgsFn     RunMessagesFunc
-	wsSessionsFn    ChatSessionsFunc
-	wsMessagesFn    ChatMessagesFunc
-	wsSendFn        SendChatFunc
+	wsAgentsFn    AgentsFunc
+	wsAgentRunsFn AgentRunsFunc
+	wsSquadsFn    SquadsFunc
+	wsMembersFn   SquadMembersFunc
+	wsRunsFn      RunsFunc
+	wsRunMsgsFn   RunMessagesFunc
+	wsSessionsFn  ChatSessionsFunc
+	wsMessagesFn  ChatMessagesFunc
+	wsSendFn      SendChatFunc
+	// Chat session CRUD (PRIV-218, chat.go).
+	chatCreateFn    CreateChatSessionFunc
+	chatDeleteFn    DeleteChatSessionFunc
+	chatUpdateFn    UpdateChatSessionFunc
+	chatPinFn       SetChatPinnedFunc
+	chatArchiveFn   SetChatArchivedFunc
+	chatForm        textarea.Model
+	chatFormEdit    bool
+	chatFormID      string
+	chatFormAgent   string
+	chatSaving      bool
+	chatErr         error
+	chatDeleteID    string
+	chatPickAgents  []api.Agent
+	chatPickErr     error
 	wsAgents        []api.Agent
 	wsAgent         api.Agent
 	wsSquads        []api.Squad
@@ -274,37 +289,48 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	sqCreateFn       SquadCreateFunc
+	sqUpdateFn       SquadUpdateFunc
+	sqDeleteFn       SquadDeleteFunc
+	sqAddMemFn       SquadAddMemberFunc
+	sqRemMemFn       SquadRemoveMemberFunc
+	sqRoleFn         SquadMemberRoleFunc
+	sqFormEdit       bool
+	sqFormID         string
+	sqName           textarea.Model
+	sqDesc           textarea.Model
+	sqInstr          textarea.Model
+	sqFormFocus      int // 0 name, 1 description, 2 instructions
+	sqHandoff        string
+	sqLeaderIdx      int // -1 = target leader not yet resolved
+	sqLeaderIDTarget string
+	sqAgents         []api.Agent
+	sqFormErr        error
+	sqSaving         bool
+	sqConfirm        string // delete, remove-member
+	sqPick           []api.Assignee
+	sqPickCursor     int
+	sqPickLoad       bool
+	sqRole           textarea.Model
+	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
+	sqPending        api.Assignee
+	sqPendingMem     api.SquadMember
+	wsNotice         string
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
+	// Workspaces: create (PRIV-219, workspaces.go).
+	wsCreateFn  CreateWorkspaceFunc
+	wsSwitchFn  SwitchWorkspaceFunc
+	wsFormOpen  bool
+	wsFormName  textarea.Model
+	wsFormSlug  textarea.Model
+	wsFormDesc  textarea.Model
+	wsFormFocus int // 0 name, 1 slug, 2 description
+	wsFormErr   error
+	wsCreating  bool
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -502,6 +528,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
+	case wsCreatedMsg:
+		return m.applyWSCreated(msg)
 	case projIssuesMsg:
 		m.projAddLoading = false
 		if msg.err != nil {
@@ -523,7 +551,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case sqAgentsMsg:
 		if msg.err == nil {
 			m.sqAgents = msg.agents
-			if m.sqLeaderIdx >= len(m.sqAgents) {
+			m.sqLeaderIdx = -1
+			for i, a := range m.sqAgents {
+				if a.ID == m.sqLeaderIDTarget {
+					m.sqLeaderIdx = i
+					break
+				}
+			}
+			if m.sqLeaderIdx < 0 && !m.sqFormEdit && len(m.sqAgents) > 0 {
 				m.sqLeaderIdx = 0
 			}
 		}
@@ -532,6 +567,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyWSDetail(msg)
 	case wsChatSentMsg:
 		return m.applyWSSent(msg)
+	case chatPickMsg:
+		return m.applyChatPick(msg)
+	case chatActionMsg:
+		return m.applyChatAction(msg)
 	case runsTickMsg:
 		if m.currentScreen != ScreenRuns || m.wsMode != wsList {
 			return m, nil
@@ -617,6 +656,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.preview.open {
 			return m.handlePreviewKey(msg)
+		}
+		if m.currentScreen == ScreenHome && m.view == viewList && m.overlay == overlayNone {
+			if m.wsFormOpen {
+				if m2, cmd, ok := m.handleWSCreateKey(msg); ok {
+					return m2, cmd
+				}
+			} else if msg.String() == "w" {
+				return m.wsCreateFormCmd(), nil
+			}
 		}
 		if m.view == viewConfig {
 			return m.handleConfigKey(msg)
@@ -1773,7 +1821,10 @@ func (m Model) renderFooter(width int) string {
 		case m.overlay == overlayWorkspace:
 			line = "Enter select · Esc close · Ctrl+W workspaces"
 		case m.currentScreen == ScreenHome:
-			line = "1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit"
+		case m.currentScreen == ScreenHome && m.wsFormOpen:
+			line = "tab switch field · ctrl+s create · esc back"
+		case m.currentScreen == ScreenHome:
+			line = "1–9 rail · Enter Issues · w new workspace · Ctrl+W workspace · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):
 			line = "1–9 rail · r refresh · ? help · q quit"
 		case width < 40 && m.overlay == overlayNone:
@@ -1846,6 +1897,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.confirmLines(width)
 	case m.overlay == overlayWorkspace:
 		lines = m.workspaceLines(width)
+	case m.currentScreen == ScreenHome && m.wsFormOpen:
+		lines = m.wsCreateFormLines()
 	case m.currentScreen == ScreenHome:
 		lines = m.homeBodyLines(width, height)
 	case isSimpleScreen(m.currentScreen):

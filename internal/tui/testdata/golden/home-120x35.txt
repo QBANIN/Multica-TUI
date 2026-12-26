@@ -1,6 +1,6 @@
 multicatui — Home · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ▸ Home│ > Home · https://api.multica.ai                                                                              │
+│ ▸ Home│ > Home · https://api.multica.ai  [w] New workspace                                                           │
 │   Issues│ My issues: 3 · Agents online: 0/0 · Active runs: 0                                                         │
 │   Inbox│                                                                                                             │
 │   Chat│ > My issues                                                                                                  │
@@ -12,7 +12,7 @@ multicatui — Home · host: https://api.multica.ai · status: online
 │               │                                                                                                      │
 │               │ Agents: loading…                                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit
+
 
 
 

@@ -41,8 +41,12 @@ func (m Model) homeBodyLines(width, height int) []string {
 			active++
 		}
 	}
-	lines := []string{
-		"> Home · " + m.host,
+	first := "> Home"
+	if width >= 50 {
+		first += " · " + m.host
+	}
+	first += "  [w] New workspace"
+	lines := []string{first,
 		fmt.Sprintf("My issues: %d · Agents online: %d/%d · Active runs: %d", len(m.issues), online, total, active),
 		"",
 		"> My issues",
