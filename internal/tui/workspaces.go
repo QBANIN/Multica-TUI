@@ -54,7 +54,7 @@ func (m Model) wsCreateFormCmd() Model {
 	m.wsFormOpen, m.wsCreateFocus, m.wsCreateErr, m.wsCreating = true, 0, nil, false
 	nt, st, dt := textarea.New(), textarea.New(), textarea.New()
 	nt.Placeholder, st.Placeholder, dt.Placeholder = "Workspace name", "Slug (e.g. acme)", "Description (optional)"
-	m.wsFormName, m.wsFormSlug, m.wsFormDesc = nt, st, dt
+	m.wsFormName, m.wsFormSlug, m.wsFormDesc = &nt, &st, &dt
 	m.wsFormName.Focus()
 	return m
 }
@@ -137,11 +137,11 @@ func (m Model) handleWSCreateKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	var cmd tea.Cmd
 	switch m.wsCreateFocus {
 	case 0:
-		m.wsFormName, cmd = m.wsFormName.Update(msg)
+		m.wsFormName, cmd = updTA(m.wsFormName, msg)
 	case 1:
-		m.wsFormSlug, cmd = m.wsFormSlug.Update(msg)
+		m.wsFormSlug, cmd = updTA(m.wsFormSlug, msg)
 	default:
-		m.wsFormDesc, cmd = m.wsFormDesc.Update(msg)
+		m.wsFormDesc, cmd = updTA(m.wsFormDesc, msg)
 	}
 	return m, cmd, true
 }
@@ -216,11 +216,11 @@ func (m Model) wsWSListCmd() tea.Cmd {
 }
 func (m Model) wsWSFormCmd(w api.Workspace) Model {
 	m.wsMode, m.wsEditID, m.wsEditFocus, m.wsEditErr = wsWSForm, w.ID, 0, nil
-	mk := func(ph, val string) textarea.Model {
+	mk := func(ph, val string) *textarea.Model {
 		t := textarea.New()
 		t.Placeholder = ph
 		t.SetValue(val)
-		return t
+		return &t
 	}
 	desc, ctxv := "", ""
 	if w.Description != nil {
@@ -376,13 +376,13 @@ func (m Model) handleWorkspacesKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		var cmd tea.Cmd
 		switch m.wsEditFocus {
 		case 0:
-			m.wsName, cmd = m.wsName.Update(msg)
+			m.wsName, cmd = updTA(m.wsName, msg)
 		case 1:
-			m.wsDesc, cmd = m.wsDesc.Update(msg)
+			m.wsDesc, cmd = updTA(m.wsDesc, msg)
 		case 2:
-			m.wsCtx, cmd = m.wsCtx.Update(msg)
+			m.wsCtx, cmd = updTA(m.wsCtx, msg)
 		default:
-			m.wsPrefix, cmd = m.wsPrefix.Update(msg)
+			m.wsPrefix, cmd = updTA(m.wsPrefix, msg)
 		}
 		return m, cmd, true
 	case wsWSConfirm:

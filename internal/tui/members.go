@@ -205,10 +205,10 @@ func (m Model) memOpenInv(id string, mine bool) (Model, tea.Cmd) {
 func (m Model) memInviteForm() Model {
 	nt := textarea.New()
 	nt.Placeholder = "Invitee email"
-	m.memEmail, m.memRole, m.memPick, m.memPickCursor = nt, "member", nil, 0
+	m.memEmail, m.memRole, m.memPick, m.memPickCursor = &nt, "member", nil, 0
 	nt.Focus()
 	m.memErr, m.wsMode = nil, wsMemberForm
-	m.memEmail = nt
+	m.memEmail = &nt
 	return m
 }
 
@@ -428,7 +428,7 @@ func (m Model) handleMemberKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		var cmd tea.Cmd
-		m.memEmail, cmd = m.memEmail.Update(msg)
+		m.memEmail, cmd = updTA(m.memEmail, msg)
 		return m, cmd, true
 	case wsMemberRole:
 		if m.memSaving {

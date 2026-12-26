@@ -312,7 +312,7 @@ func (m Model) docFormCmd(edit bool, d api.Doc, folderID *string) Model {
 	nd := textarea.New()
 	nd.Placeholder = "Markdown content"
 	nd.SetValue(d.Content)
-	m.docTitle, m.docContent = nt, nd
+	m.docTitle, m.docContent = &nt, &nd
 	m.docTitle.Focus()
 	return m
 }
@@ -352,7 +352,7 @@ func (m Model) docFolderFormCmd(edit bool, parentID *string, f api.DocFolder) Mo
 	nt := textarea.New()
 	nt.Placeholder = "Folder title"
 	nt.SetValue(f.Title)
-	m.docFolderTitle = nt
+	m.docFolderTitle = &nt
 	m.docFolderTitle.Focus()
 	return m
 }
@@ -575,11 +575,11 @@ func (m Model) handleDocKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 		if m.docFormFocus == 0 {
 			var cmd tea.Cmd
-			m.docTitle, cmd = m.docTitle.Update(msg)
+			m.docTitle, cmd = updTA(m.docTitle, msg)
 			return m, cmd, true
 		}
 		var cmd tea.Cmd
-		m.docContent, cmd = m.docContent.Update(msg)
+		m.docContent, cmd = updTA(m.docContent, msg)
 		return m, cmd, true
 	case wsDocFolderForm:
 		if m.docSaving {
@@ -598,7 +598,7 @@ func (m Model) handleDocKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		var cmd tea.Cmd
-		m.docFolderTitle, cmd = m.docFolderTitle.Update(msg)
+		m.docFolderTitle, cmd = updTA(m.docFolderTitle, msg)
 		return m, cmd, true
 	case wsDocConfirm:
 		switch key {
@@ -628,7 +628,7 @@ func (m Model) handleDocKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		case "n":
 			nt := textarea.New()
 			nt.Placeholder = "Comment…"
-			m.docCommentBody = nt
+			m.docCommentBody = &nt
 			m.docCommentBody.Focus()
 			m.wsMode = wsDocCommentForm
 		case "x":
@@ -676,7 +676,7 @@ func (m Model) handleDocKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		var cmd tea.Cmd
-		m.docCommentBody, cmd = m.docCommentBody.Update(msg)
+		m.docCommentBody, cmd = updTA(m.docCommentBody, msg)
 		return m, cmd, true
 	case wsDocHistory:
 		switch key {

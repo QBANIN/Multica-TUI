@@ -343,7 +343,7 @@ func (m Model) chatOpenForm(edit bool, s api.ChatSession) Model {
 	nt.Placeholder = "Session title (optional)"
 	nt.SetValue(s.Title)
 	nt.Focus()
-	m.chatForm = nt
+	m.chatForm = &nt
 	return m
 }
 
@@ -475,7 +475,7 @@ func (m Model) handleChatKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			}
 		default:
 			var cmd tea.Cmd
-			m.chatForm, cmd = m.chatForm.Update(msg)
+			m.chatForm, cmd = updTA(m.chatForm, msg)
 			return m, cmd, true
 		}
 		return m, nil, true

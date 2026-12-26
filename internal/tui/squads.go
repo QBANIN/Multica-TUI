@@ -91,7 +91,7 @@ func (m Model) sqFormCmd(edit bool, s api.Squad) (Model, tea.Cmd) {
 	ni := textarea.New()
 	ni.Placeholder = "Instructions (optional)"
 	ni.SetValue(s.Instructions)
-	m.sqName, m.sqDesc, m.sqInstr = nt, nd, ni
+	m.sqName, m.sqDesc, m.sqInstr = &nt, &nd, &ni
 	m.sqName.Focus()
 	// Fetch agents when the target leader is not among the (possibly
 	// stale/empty) cached ones, so edit never silently picks agent[0].
@@ -202,7 +202,7 @@ func (m Model) sqOpenRoleForm(isAdd bool, a api.Assignee, mb api.SquadMember) Mo
 	} else {
 		nt.SetValue(mb.Role)
 	}
-	m.sqRole = nt
+	m.sqRole = &nt
 	m.sqRole.Focus()
 	return m
 }
@@ -299,11 +299,11 @@ func (m Model) handleSquadKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		var cmd tea.Cmd
 		switch m.sqFormFocus {
 		case 0:
-			m.sqName, cmd = m.sqName.Update(msg)
+			m.sqName, cmd = updTA(m.sqName, msg)
 		case 1:
-			m.sqDesc, cmd = m.sqDesc.Update(msg)
+			m.sqDesc, cmd = updTA(m.sqDesc, msg)
 		case 2:
-			m.sqInstr, cmd = m.sqInstr.Update(msg)
+			m.sqInstr, cmd = updTA(m.sqInstr, msg)
 		}
 		return m, cmd, true
 	case wsSquadConfirm:
@@ -352,7 +352,7 @@ func (m Model) handleSquadKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			return m2, c, true
 		}
 		var cmd tea.Cmd
-		m.sqRole, cmd = m.sqRole.Update(msg)
+		m.sqRole, cmd = updTA(m.sqRole, msg)
 		return m, cmd, true
 	}
 	// List / detail actions.

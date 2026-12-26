@@ -915,7 +915,7 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m.wsBack()
 		default:
 			var cmd tea.Cmd
-			m.wsComposer, cmd = m.wsComposer.Update(msg)
+			m.wsComposer, cmd = updTA(m.wsComposer, msg)
 			return m, cmd
 		}
 	}

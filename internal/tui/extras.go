@@ -80,7 +80,7 @@ func (m Model) WithExtras(markRead MarkReadFunc, markUnread MarkUnreadFunc, sub 
 func (m Model) openExtras(kind int) (Model, tea.Cmd) {
 	m.exReturnDetail = m.view == viewDetail
 	m.view, m.exKind, m.exCursor, m.exForm, m.exConfirm, m.exNotice, m.exErr = viewExtras, kind, 0, false, "", "", nil
-	m.exFormTA = textarea.New()
+	m.exFormTA = newTA()
 	m.exFormTA.Placeholder = "Name…"
 	m.exFormTA.SetHeight(1)
 	if kind == exDeliverables {
@@ -389,7 +389,7 @@ func (m Model) handleExtrasKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.exFormTA.Blur()
 		default:
 			var cmd tea.Cmd
-			m.exFormTA, cmd = m.exFormTA.Update(msg)
+			m.exFormTA, cmd = updTA(m.exFormTA, msg)
 			return m, cmd
 		}
 		return m, nil
@@ -765,13 +765,13 @@ type PendingTasksFunc func(ctx context.Context) ([]api.PendingChatTaskItem, erro
 
 type ClearPendingFunc func(ctx context.Context, sessionID string) error
 
-func newExTA() textarea.Model {
+func newExTA() *textarea.Model {
 	ta := textarea.New()
 	ta.Placeholder = ""
 	ta.SetHeight(1)
 	ta.ShowLineNumbers = false
 	ta.Focus()
-	return ta
+	return &ta
 }
 
 type exLoadedMsg struct{ err error }
@@ -991,7 +991,7 @@ func (m Model) exQoderKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		var cmd tea.Cmd
-		m.exQForm[m.exQFocus], cmd = m.exQForm[m.exQFocus].Update(msg)
+		m.exQForm[m.exQFocus], cmd = updTA(m.exQForm[m.exQFocus], msg)
 		return m, cmd
 	}
 	switch key {
@@ -1055,7 +1055,7 @@ func (m Model) exQoderKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.exOpen("qoder")
 	}
 	var cmd tea.Cmd
-	m.exQForm[m.exQFocus], cmd = m.exQForm[m.exQFocus].Update(msg)
+	m.exQForm[m.exQFocus], cmd = updTA(m.exQForm[m.exQFocus], msg)
 	return m, cmd
 }
 
@@ -1205,7 +1205,7 @@ func (m Model) exImportKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m.exImpFocus < len(m.exImp) {
 		var cmd tea.Cmd
-		m.exImp[m.exImpFocus], cmd = m.exImp[m.exImpFocus].Update(msg)
+		m.exImp[m.exImpFocus], cmd = updTA(m.exImp[m.exImpFocus], msg)
 		return m, cmd
 	}
 	return m, nil

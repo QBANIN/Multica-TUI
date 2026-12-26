@@ -6,7 +6,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/QBANIN/multicatui/internal/api"
@@ -181,7 +180,7 @@ func (m Model) handlePinsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case wsFeedback:
 		switch {
 		case key == "esc", key == "ctrl+c":
-			m.wsMode, m.wsComposer = wsList, textarea.New()
+			m.wsMode, m.wsComposer = wsList, newTA()
 		case key == "ctrl+enter":
 			m.wsMode = wsList
 			return m, m.feedbackCmd(), true
@@ -195,7 +194,7 @@ func (m Model) handlePinsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			}
 		default:
 			var cmd tea.Cmd
-			m.wsComposer, cmd = m.wsComposer.Update(msg)
+			m.wsComposer, cmd = updTA(m.wsComposer, msg)
 			return m, cmd, true
 		}
 		return m, nil, true
@@ -246,7 +245,7 @@ func (m Model) handlePinsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		m.wsPins = full
 		return m, m.pinReorderCmd(full), true
 	case "f":
-		m.wsComposer = textarea.New()
+		m.wsComposer = newTA()
 		m.wsComposer.Focus()
 		m.feedbackKind = "general"
 		m.wsMode = wsFeedback

@@ -45,7 +45,7 @@ type planState struct {
 	mode        planMode
 	focus       planField
 	title       string
-	desc        textarea.Model
+	desc        *textarea.Model
 	statusIdx   int // into Statuses, default todo
 	prioIdx     int // into planPriorities, default none
 	fieldErr    map[planField]string
@@ -61,7 +61,7 @@ func newPlanState() planState {
 	ta.ShowLineNumbers = false
 	ta.Prompt = ""
 	return planState{
-		desc:      ta,
+		desc:      &ta,
 		statusIdx: indexOf(Statuses, "todo"),
 		prioIdx:   indexOf(planPriorities, "none"),
 		fieldErr:  map[planField]string{},
@@ -266,7 +266,7 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.planMoveFocus(-1)
 	case m.plan.focus == planDesc:
 		var cmd tea.Cmd
-		m.plan.desc, cmd = m.plan.desc.Update(msg)
+		m.plan.desc, cmd = updTA(m.plan.desc, msg)
 		return m, cmd
 	case m.plan.focus == planTitle:
 		return m.planTitleKey(msg), nil
