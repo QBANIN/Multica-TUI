@@ -15,8 +15,8 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 	if m.currentScreen != ScreenMyIssues {
 		t.Fatalf("gotoScreen My issues = %q", m.currentScreen)
 	}
-	if !strings.Contains(m.View(), "Not yet available: My issues") {
-		t.Errorf("placeholder view missing:\n%s", m.View())
+	if !strings.Contains(m.View(), "My issues") {
+		t.Errorf("my-issues view missing:\n%s", m.View())
 	}
 	// Tab cycles window focus first; the tabbar Tab switches screens.
 	for range 3 {
@@ -36,6 +36,18 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 		t.Fatalf("key 8 screen = %q", m.currentScreen)
 	}
 	for range 3 { // focus cycle, then tabbar Tab switches
+		m, _ = send(t, m, "tab")
+	}
+	if m.currentScreen != ScreenDocs {
+		t.Fatalf("Tab to docs = %q", m.currentScreen)
+	}
+	for range 3 {
+		m, _ = send(t, m, "tab")
+	}
+	if m.currentScreen != ScreenSkills {
+		t.Fatalf("Tab to skills = %q", m.currentScreen)
+	}
+	for range 3 {
 		m, _ = send(t, m, "tab")
 	}
 	if m.currentScreen != ScreenRuntimes {
@@ -147,15 +159,19 @@ func TestMouseNonActionableNoOp(t *testing.T) {
 	}
 }
 
-func TestTabBarAbsentAt39PresentAt40(t *testing.T) {
+func TestTabBarAbsentBelow80PresentAt80(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 39, Height: 24})
 	if v := m.View(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
 		t.Errorf("39-col view should have no tab bar:\n%s", v)
 	}
-	m = apply(m, tea.WindowSizeMsg{Width: 41, Height: 24})
-	if !strings.Contains(stripANSIForTest(m.View()), "Issues│Detail") {
-		t.Errorf("41-col view should have a tab bar:\n%s", m.View())
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24})
+	if v := m.View(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
+		t.Errorf("79-col view should have no tab bar:\n%s", v)
+	}
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	if v := m.View(); !strings.Contains(stripANSIForTest(v), "▸") || strings.Contains(stripANSIForTest(v), "Issues│Detail") {
+		t.Errorf("80-col view should have rail, not tab bar:\n%s", v)
 	}
 }
 

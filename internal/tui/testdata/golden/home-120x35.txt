@@ -1,35 +1,35 @@
 multicatui — Home · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                             │ > Home · https://api.multica.ai                                                 │
-│ ▸ 1  Home                          │ Start workspace'u                                                               │
-│      Start: statystyki, najnowsze  │ My issues               │ Agents online           │ Active runs                 │
-│      issue i agenci w jednym…      │ 3                       │ 0/0                     │ 0                           │
-│   2  Issues                        │                                                                                 │
-│      Wszystkie issue workspace'u:  │ ── My issues ────────────────────────────────────────────────────────────────── │
-│      lista, filtrowanie i…         │ [n] New issue · Enter otwiera zaznaczony                                        │
-│  WSPÓŁPRACA                        │ ▌ PRIV-1 First issue [todo]                                                     │
-│   3  Inbox                         │   PRIV-2 Second issue [in_progress]                                             │
-│      Wiadomości i powiadomienia    │   PRIV-3 Third issue [done]                                                     │
-│      skierowane do Ciebie.         │                                                                                 │
-│   4  Chat                          │ ── Agents ───────────────────────────────────────────────────────────────────── │
-│      Rozmowy z agentami i zespołem │ Agents: loading…                                                                │
-│      w czasie rzeczywistym.        │                                                                                 │
-│  EKIPA I PRACE                     │                                                                                 │
-│   5  Agents                        │                                                                                 │
-│      Agenci: kto jest online,      │                                                                                 │
-│      status i aktywne przebiegi.   │                                                                                 │
-│   6  Squads                        │                                                                                 │
-│      Zespoły agentów: skład i      │                                                                                 │
-│      przydzielone zadania.         │                                                                                 │
-│   7  Runs                          │                                                                                 │
-│      Przebiegi agentów: trwające, w│                                                                                 │
-│      kolejce i historia.           │                                                                                 │
+│ ▸ 1  Home · Start: statystyki, naj…│ Start workspace'u                                                               │
+│   2  Issues · Wszystkie issue work…│ My issues               │ Agents online           │ Active runs                 │
+│  WSPÓŁPRACA                        │ 3                       │ 0/0                     │ 0                           │
+│   3  Inbox · Wiadomości i powiadom…│                                                                                 │
+│   4  Chat · Rozmowy z agentami i z…│ ── My issues ────────────────────────────────────────────────────────────────── │
+│  EKIPA I PRACE                     │ [n] New issue · Enter otwiera zaznaczony                                        │
+│   5  Agents · Agenci: kto jest onl…│ ▌ PRIV-1 First issue [todo]                                                     │
+│   6  Squads · Zespoły agentów: skł…│   PRIV-2 Second issue [in_progress]                                             │
+│   7  Runs · Przebiegi agentów: trw…│   PRIV-3 Third issue [done]                                                     │
 │  ORGANIZACJA                       │                                                                                 │
-│   8  Projects                      │                                                                                 │
-│      Projekty workspace'u i ich    │                                                                                 │
-│      powiązane issue.              │                                                                                 │
-│  USTAWIENIA                        │                                                                                 │
-│   9  Config                        │                                                                                 │
-│      Ustawienia klienta: token,    │                                                                                 │
+│   8  Projects · Projekty workspace…│ ── Agents ───────────────────────────────────────────────────────────────────── │
+│  USTAWIENIA                        │ Agents: loading…                                                                │
+│   9  Config · Ustawienia klienta: …│                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter otwórz · [n] nowe issue · [w] następne okno · r odśwież · ? pomoc · q
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

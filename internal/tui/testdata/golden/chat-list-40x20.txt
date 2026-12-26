@@ -1,5 +1,4 @@
 multicatui — Chat (4/9)
-Inbox│Chat│Agents│Squads│Runs│Projects
 ╭──────────────────────────────────────╮
 │ > CHAT · 2                           │
 │ ▌  Run chat                          │
@@ -16,5 +15,6 @@ Inbox│Chat│Agents│Squads│Runs│Projects
 │                                      │
 │                                      │
 │                                      │
+│                                      │
 ╰──────────────────────────────────────╯
-↑/↓ j/k move · Enter open · / search · …
+n new · e edit · p pin · a archive · d …

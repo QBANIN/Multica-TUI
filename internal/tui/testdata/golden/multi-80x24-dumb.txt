@@ -3,7 +3,7 @@ multicatui — Issues · status: online
 │ ╭─ Issues──────────────────────────────────────────────────────────────────╮ │
 │ │ ╦═ > PRIV-1 Detal════════════════════════════════ - + x ╦                │ │
 │ │ │ PRIV-1 First issue                                    │                │ │
-│ │ │ [in_progress] · high · user-1 · 2026-12-23            │                │ │
+│ │ │ [in_progress] · unread · high · user-1 · 2026-12-23   │                │ │
 │ │ │ Long description here.                                │                │ │
 │ │ │ > u-1 · 2026-12-23                                    │                │ │
 │ │ │ first comment                                         │                │ │
@@ -20,5 +20,5 @@ multicatui — Issues · status: online
 │ │ ╰───────────────────────────────────────────────────────╯                │ │
 │ ╰──────────────────────────────────────────────────────────────────────────╯ │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q · PRIV-1
-Detal · w next · \ split · x close · z max · m min · Ctrl+←/→ resize · - + x…
+↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q ·
+PRIV-1 Detal · w next · \ split · x close · z max · m min · Ctrl+←/→ resize · -…

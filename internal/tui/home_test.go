@@ -2,6 +2,8 @@ package tui
 
 import (
 	"context"
+
+	"github.com/QBANIN/multicatui/internal/api"
 	"os"
 	"strings"
 	"testing"
@@ -200,6 +202,18 @@ func TestHomeSectionErrorStates(t *testing.T) {
 	joined := strings.Join(lines, "\n")
 	if !strings.Contains(joined, "! Błąd wczytywania issue · r retry") || !strings.Contains(joined, "! Błąd wczytywania agentów · r retry") {
 		t.Errorf("section error states missing:\n%s", joined)
+	}
+}
+
+func TestHomeStaleDataWithErrors(t *testing.T) {
+	m := wsModel(t, 80)
+	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	m.issues[0].UpdatedAt = "2026-12-26T10:00:00Z"
+	m.err, m.wsErr = context.DeadlineExceeded, context.DeadlineExceeded
+	m.wsAgents = []api.Agent{{ID: "a1", Name: "Muse", RuntimeAvailability: "online"}}
+	joined := strings.Join(m.homeBodyLines(79, 35), "\n")
+	if !strings.Contains(joined, "· stare dane z 2026-12-26") || !strings.Contains(joined, "· stale") {
+		t.Errorf("stale markers missing:\n%s", joined)
 	}
 }
 

@@ -18,7 +18,7 @@ multicatui — Home · host: https://api.multica.ai · status: online
 │                            │ ── Agents ───────────────────────────────────── │
 │                            │ Agents: loading…                                │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter otwórz · [n] nowe issue · [w] następne okno · r odśwież · …
+
 
 
 

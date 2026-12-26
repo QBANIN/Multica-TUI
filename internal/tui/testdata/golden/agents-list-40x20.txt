@@ -1,9 +1,9 @@
 multicatui — Agents (5/9)
-Agents│Squads│Runs│Projects│Runtimes
 ╭──────────────────────────────────────╮
 │ > AGENTS · 2                         │
 │ ▌  A Alpha  [online]                 │
 │   A Beta  [offline]                  │
+│                                      │
 │                                      │
 │                                      │
 │                                      │

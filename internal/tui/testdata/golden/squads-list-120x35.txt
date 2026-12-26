@@ -1,35 +1,35 @@
 multicatui — Squads · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                             │ > SQUADS · 1                                                                    │
-│   1  Home                          │ ▌  S Squad One  desc  1 members                                                 │
-│      Start: statystyki, najnowsze  │                                                                                 │
-│      issue i agenci w jednym…      │                                                                                 │
-│   2  Issues                        │                                                                                 │
-│      Wszystkie issue workspace'u:  │                                                                                 │
-│      lista, filtrowanie i…         │                                                                                 │
+│   1  Home · Start: statystyki, naj…│ ▌  S Squad One  desc  1 members                                                 │
+│   2  Issues · Wszystkie issue work…│                                                                                 │
 │  WSPÓŁPRACA                        │                                                                                 │
-│   3  Inbox                         │                                                                                 │
-│      Wiadomości i powiadomienia    │                                                                                 │
-│      skierowane do Ciebie.         │                                                                                 │
-│   4  Chat                          │                                                                                 │
-│      Rozmowy z agentami i zespołem │                                                                                 │
-│      w czasie rzeczywistym.        │                                                                                 │
+│   3  Inbox · Wiadomości i powiadom…│                                                                                 │
+│   4  Chat · Rozmowy z agentami i z…│                                                                                 │
 │  EKIPA I PRACE                     │                                                                                 │
-│   5  Agents                        │                                                                                 │
-│      Agenci: kto jest online,      │                                                                                 │
-│      status i aktywne przebiegi.   │                                                                                 │
-│ ▸ 6  Squads                        │                                                                                 │
-│      Zespoły agentów: skład i      │                                                                                 │
-│      przydzielone zadania.         │                                                                                 │
-│   7  Runs                          │                                                                                 │
-│      Przebiegi agentów: trwające, w│                                                                                 │
-│      kolejce i historia.           │                                                                                 │
+│   5  Agents · Agenci: kto jest onl…│                                                                                 │
+│ ▸ 6  Squads · Zespoły agentów: skł…│                                                                                 │
+│   7  Runs · Przebiegi agentów: trw…│                                                                                 │
 │  ORGANIZACJA                       │                                                                                 │
-│   8  Projects                      │                                                                                 │
-│      Projekty workspace'u i ich    │                                                                                 │
-│      powiązane issue.              │                                                                                 │
+│   8  Projects · Projekty workspace…│                                                                                 │
 │  USTAWIENIA                        │                                                                                 │
-│   9  Config                        │                                                                                 │
-│      Ustawienia klienta: token,    │                                                                                 │
+│   9  Config · Ustawienia klienta: …│                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ j/k move · Enter open · / search · r refresh · ? help · q

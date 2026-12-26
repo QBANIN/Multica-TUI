@@ -53,7 +53,7 @@ func (m Model) homeBodyLines(width, height int) []string {
 	lines := []string{head, "Start workspace'u"}
 	labels := []string{"My issues", "Agents online", "Active runs"}
 	values := []string{fmt.Sprintf("%d", len(m.issues)), fmt.Sprintf("%d/%d", online, total), fmt.Sprintf("%d", active)}
-	if width >= 60 {
+	if width >= 75 {
 		colW := max(10, (width-8)/3)
 		var lab, val strings.Builder
 		for i := range labels {
@@ -89,13 +89,20 @@ func (m Model) homeBodyLines(width, height int) []string {
 			if i == m.homeCursor {
 				mark = "▌ "
 			}
-			if width < 60 {
+			if width < 75 {
 				lines = append(lines, mark+iss.Identifier)
 				lines = append(lines, "  "+truncateRunes(iss.Title+" ["+iss.Status+"]", width-2))
 				continue
 			}
 			lines = append(lines, fmt.Sprintf("%s%s %s [%s]", mark, iss.Identifier, truncateRunes(iss.Title, max(10, width-30)), iss.Status))
 		}
+	}
+	if m.err != nil && len(m.issues) > 0 {
+		stale := "· stare dane"
+		if m.issues[0].UpdatedAt != "" {
+			stale += " z " + formatUpdated(m.issues[0].UpdatedAt)
+		}
+		lines = append(lines, truncateRunes(stale, width))
 	}
 	lines = append(lines, "", sectionHeader("Agents", width))
 	switch {
@@ -116,6 +123,9 @@ func (m Model) homeBodyLines(width, height int) []string {
 			}
 			lines = append(lines, fmt.Sprintf(" %s %s [%s] · %d active runs", g, a.Name, a.StatusText(), m.wsActiveRunsForAgent(a.ID)))
 		}
+	}
+	if m.wsErr != nil && total > 0 {
+		lines = append(lines, truncateRunes("· stale", width))
 	}
 	if len(lines) > height {
 		lines = lines[:height]
@@ -300,66 +310,9 @@ func railLines(m Model, width, bodyH int) []string {
 		lines = build(false, true)
 	}
 	if bodyH > 0 && len(lines) > bodyH {
-		lines = trimDescLines(m, w, bodyH)
-	}
-	if bodyH > 0 && len(lines) > bodyH {
+		// Single-line items (title · description, truncated) rather
+		// than cutting a wrapped description mid-way (PRIV-249 spec).
 		lines = build(false, false)
-	}
-	return lines
-}
-
-// trimDescLines builds the no-separator multi-line rail, capping each
-// description at 2 lines and dropping bottom description lines until
-// the rail fits bodyH (so >=120 goldens keep wrapped, uncut descs
-// except for the last items when height is tight).
-func trimDescLines(m Model, w, bodyH int) []string {
-	type item struct {
-		title string
-		desc  []string
-	}
-	var lines []string
-	n := 0
-	for _, g := range railGroups {
-		lines = append(lines, railCell(" "+g.title, w))
-		for _, e := range g.entries {
-			n++
-			s, _ := screenByID(e.id)
-			prefix := "  "
-			if m.currentScreen == e.id {
-				prefix = "▸ "
-			}
-			lines = append(lines, railCell(fmt.Sprintf("%s%d  %s", prefix, n, s.Title), w))
-			desc := e.desc
-			if w < 36 {
-				desc = e.short
-			}
-			dl := wrapCells(desc, w-6)
-			if len(dl) > 2 {
-				dl = dl[:2]
-				dl[1] += "…"
-			}
-			for _, d := range dl {
-				lines = append(lines, railCell("     "+d, w))
-			}
-		}
-	}
-	// Drop last desc lines (bottom items first, keep >=1 per item
-	// while possible) until the rail fits.
-	for len(lines) > bodyH {
-		dropped := false
-		for i := len(lines) - 1; i > 0; i-- {
-			if strings.HasPrefix(lines[i], "     ") && !strings.HasPrefix(lines[i-1], "     ") {
-				continue // first desc line of an item
-			}
-			if strings.HasPrefix(lines[i], "     ") {
-				lines = append(lines[:i], lines[i+1:]...)
-				dropped = true
-				break
-			}
-		}
-		if !dropped {
-			break
-		}
 	}
 	return lines
 }
