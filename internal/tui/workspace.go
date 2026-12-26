@@ -57,6 +57,7 @@ type wsLoadedMsg struct {
 	catalog    []api.AppCatalogEntry
 	err        error
 	autopilots []api.Autopilot
+	runtimes []api.Runtime
 }
 
 type wsDetailLoadedMsg struct {
@@ -153,6 +154,10 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 				msg.err = fmt.Errorf("no autopilots function")
 			} else {
 				msg.autopilots, msg.err = m.autoListFn(context.Background(), m.wsStatusFilter)
+		case ScreenRuntimes:
+			if f := m.rtListFn; f != nil {
+				msg.runtimes, msg.err = f(context.Background())
+				msg.err = fmt.Errorf("no runtimes function")
 			}
 		}
 		return msg
@@ -252,6 +257,11 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		}
 	case ScreenAutopilots:
 		m.wsAutopilots = msg.autopilots
+	case ScreenRuntimes:
+		m.wsRuntimes = msg.runtimes
+		if m.wsRuntimes == nil {
+			m.wsRuntimes = []api.Runtime{}
+		}
 	}
 	m.wsErr = nil
 	if first {
@@ -271,6 +281,8 @@ func (m Model) wsRefresh() (Model, tea.Cmd) {
 	case wsAutoDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
 		return m.autoOpen(m.wsDetailID)
+	case wsRuntimeDetail:
+		return m.rtOpen(m.wsDetailID)
 	case wsAgentDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
 		tab := m.wsTab
@@ -730,6 +742,7 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
 		return m, nil
 	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue:
+	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue, wsRuntimeDetail, wsRuntimeForm, wsRuntimeConfirm:
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
 		return m, nil
@@ -887,6 +900,8 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m.currentScreen == ScreenAutopilots {
 		if m2, cmd, ok := m.handleAutoKey(msg); ok {
+	if m.currentScreen == ScreenRuntimes {
+		if m2, cmd, ok := m.handleRuntimeKey(msg); ok {
 			return m2, cmd
 		}
 	}
@@ -1052,6 +1067,10 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 	case wsAutoDetail:
 		if m.wsCursor < len(m.wsAutoRuns) {
 			return m.autoOpenRun(m.wsAutoRuns[m.wsCursor].ID)
+		case ScreenRuntimes:
+			if f := m.wsFilteredRuntimes(); len(f) > 0 && m.wsCursor < len(f) {
+				return m.rtOpen(f[m.wsCursor].ID)
+			}
 		}
 	case wsAgentDetail:
 		if m.wsCursor < len(m.wsAgentRuns) {
@@ -1266,6 +1285,14 @@ func (m Model) wsListLines(width, height int) []string {
 		}
 		if len(rows) == 0 {
 			return []string{"No autopilots match.", "Press c to clear."}
+	case ScreenRuntimes:
+		if len(m.wsRuntimes) == 0 {
+			return []string{"No runtimes yet."}
+		}
+		for _, r := range m.wsFilteredRuntimes() {
+			rows = append(rows, m.wsRuntimeRow(r, width))
+		}
+			return []string{"No runtimes match.", "Press c to clear."}
 		}
 	case ScreenProjects:
 		if len(m.wsProjects) == 0 {

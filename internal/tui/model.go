@@ -490,6 +490,82 @@ type Model struct {
 	wakeEditID          string
 	wakeEditExpected    string
 	wakeEditRevision    int
+	projListFn          ProjectsFunc
+	projGetFn           ProjectFunc
+	projCreateFn        CreateProjectFunc
+	projUpdateFn        UpdateProjectFunc
+	projDeleteFn        DeleteProjectFunc
+	projArchiveFn       ArchiveProjectFunc
+	projRestoreFn       RestoreProjectFunc
+	projIssuesFn        ProjectIssuesFunc
+	projSetIssueFn      SetIssueProjectFunc
+	wsProjects          []api.Project
+	wsProject           api.Project
+	wsProjectIssues     []api.Issue
+	projFormEdit        bool
+	projFormID          string
+	projTitle           textarea.Model
+	projDesc            textarea.Model
+	projFormFocus       int // 0 title, 1 description
+	projStatus          string
+	projPriority        string
+	projFormErr         error
+	projSaving          bool
+	projConfirm         string // delete, archive, restore
+	projAddIssues       []api.Issue
+	projAddLoading      bool
+	// Runtimes (PRIV-227, runtimes.go).
+	rtListFn        RuntimesFunc
+	rtGetFn         RuntimeFunc
+	rtUpdateFn      UpdateRuntimeFunc
+	rtDeleteFn      DeleteRuntimeFunc
+	rtUnbindFn      UnbindRuntimeFunc
+	rtUsageFn       RuntimeUsageFunc
+	rtLimitsFn      RuntimeRateLimitsFunc
+	wsRuntimes      []api.Runtime
+	wsRuntime       api.Runtime
+	rtUsage         []api.RuntimeUsage
+	rtLimits        *api.RuntimeRateLimits
+	rtFormID        string
+	rtName, rtMax   textarea.Model
+	rtFormFocus     int // 0 name, 1 max
+	rtVisibility    string
+	rtFormErr       error
+	rtSaving        bool
+	rtConfirm       string // delete, unbind
+	rtConflictIDs   []string
+	rtConflictNames []string
+	sqCreateFn      SquadCreateFunc
+	sqUpdateFn      SquadUpdateFunc
+	sqDeleteFn      SquadDeleteFunc
+	sqAddMemFn      SquadAddMemberFunc
+	sqRemMemFn      SquadRemoveMemberFunc
+	sqRoleFn        SquadMemberRoleFunc
+	sqFormEdit      bool
+	sqFormID        string
+	sqName          textarea.Model
+	sqDesc          textarea.Model
+	sqInstr         textarea.Model
+	sqFormFocus     int // 0 name, 1 description, 2 instructions
+	sqHandoff       string
+	sqLeaderIdx     int
+	sqAgents        []api.Agent
+	sqFormErr       error
+	sqSaving        bool
+	sqConfirm       string // delete, remove-member
+	sqPick          []api.Assignee
+	sqPickCursor    int
+	sqPickLoad      bool
+	sqRole          textarea.Model
+	sqRoleIsAdd     bool // role form: true = add member, false = edit member role
+	sqPending       api.Assignee
+	sqPendingMem    api.SquadMember
+	wsNotice        string
+	wsAtBottom      bool
+	wsWasAtBottom   bool
+	homeCursor      int
+	deleteIssue     DeleteIssueFunc
+	wsCursor2       int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -750,6 +826,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projAddIssues = msg.issues
 		}
 		return m, nil
+	case rtLoadedMsg:
+		return m.applyRtLoaded(msg)
+	case rtDetailMsg:
+		return m.applyRtDetailMsg(msg)
+	case rtActionMsg:
+		return m.applyRtAction(msg)
 	case sqActionMsg:
 		return m.applySqAction(msg)
 	case sqPickMsg:
@@ -1176,10 +1258,7 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		return m, m.fetchQueryCmd()
 	case ScreenRuntimes:
 		m.currentScreen, m.view = id, viewList
-		if m.wsAgentsFn != nil {
-			return m, m.wsListCmd(ScreenAgents)
-		}
-		return m, nil
+		return m.wsEnterScreen()
 	default:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
