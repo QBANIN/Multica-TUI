@@ -2,17 +2,22 @@ package tui
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
 
-func rtModel(t *testing.T) Model {
+func rtModel(t *testing.T) Model { return rtModelW(t, 120) }
+
+func rtModelW(t *testing.T, width int) Model {
 	t.Helper()
 	r := api.Runtime{ID: "r1", Name: "mac", Provider: "claude", RuntimeMode: "local", Status: "online", Visibility: "private", DeviceInfo: "MacBook"}
 	conflict := &api.APIError{StatusCode: 409, Body: `{"code":"runtime_has_active_agents","active_agents":[{"id":"a1","name":"Alpha"},{"id":"a2","name":"Beta"}]}`}
-	m := wsModel(t, 120)
+	m := wsModel(t, width)
 	m = m.WithRuntimes(
 		func(context.Context) ([]api.Runtime, error) { return []api.Runtime{r}, nil },
 		func(context.Context, string) (api.Runtime, error) { return r, nil },
@@ -23,6 +28,9 @@ func rtModel(t *testing.T) Model {
 		},
 		func(context.Context, string, int) ([]api.RuntimeUsage, error) {
 			return []api.RuntimeUsage{{Date: "2026-12-25", InputTokens: 10, OutputTokens: 20}}, nil
+		},
+		func(context.Context, string, int) ([]api.RuntimeUsage, error) {
+			return []api.RuntimeUsage{{AgentID: "a1", TaskCount: 1}}, nil
 		},
 		func(context.Context, string) (*api.RuntimeRateLimits, error) {
 			return &api.RuntimeRateLimits{PlanType: "pro", Windows: []api.RuntimeRateLimitWindow{{Kind: "session", Status: "allowed"}}}, nil
@@ -72,7 +80,13 @@ func TestRuntimesEditForm(t *testing.T) {
 	if m.wsMode != wsRuntimeForm {
 		t.Fatalf("mode = %v", m.wsMode)
 	}
-	m = wsGo(t, m, "v")
+	for _, r := range "Dev" { // major: lowercase v must type, not cycle visibility
+		m = wsGo(t, m, string(r))
+	}
+	if m.rtName.Value() != "Dev" || m.rtVisibility != "private" {
+		t.Fatalf("typing v: name=%q visibility=%q", m.rtName.Value(), m.rtVisibility)
+	}
+	m = wsGo(t, m, "V")
 	if m.rtVisibility != "public" {
 		t.Fatalf("visibility = %q", m.rtVisibility)
 	}
@@ -83,5 +97,35 @@ func TestRuntimesEditForm(t *testing.T) {
 	m = wsGo(t, m, "ctrl+s")
 	if m.wsMode != wsRuntimeDetail {
 		t.Fatalf("after save mode=%v err=%v", m.wsMode, m.rtFormErr)
+	}
+}
+
+func TestRuntimesListGolden(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	for _, tc := range []struct {
+		name          string
+		width, height int
+	}{
+		{"120x35", 120, 35}, {"80x24", 80, 24}, {"40x20", 40, 20},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := rtModelW(t, tc.width)
+			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
+			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			path := "testdata/golden/runtimes-list-" + tc.name + ".txt"
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s: %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
 	}
 }

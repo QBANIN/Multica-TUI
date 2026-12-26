@@ -95,6 +95,7 @@ type DeleteRuntimeResult struct {
 // GET /api/runtimes/{id}/usage (upstream RuntimeUsage).
 type RuntimeUsage struct {
 	RuntimeID        string `json:"runtime_id"`
+	AgentID          string `json:"agent_id"`
 	Date             string `json:"date"`
 	Provider         string `json:"provider"`
 	Model            string `json:"model"`

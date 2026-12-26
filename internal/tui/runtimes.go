@@ -24,15 +24,16 @@ type DeleteRuntimeFunc func(ctx context.Context, id string) error
 type UnbindRuntimeFunc func(ctx context.Context, id string, expectedActiveAgentIDs []string) (api.DeleteRuntimeResult, error)
 type RuntimeUsageFunc func(ctx context.Context, id string, days int) ([]api.RuntimeUsage, error)
 type RuntimeRateLimitsFunc func(ctx context.Context, id string) (*api.RuntimeRateLimits, error)
+type RuntimeUsageByAgentFunc func(ctx context.Context, id string, days int) ([]api.RuntimeUsage, error)
 
-func (m Model) WithRuntimes(list RuntimesFunc, get RuntimeFunc, update UpdateRuntimeFunc, del DeleteRuntimeFunc, unbind UnbindRuntimeFunc, usage RuntimeUsageFunc, limits RuntimeRateLimitsFunc) Model {
+func (m Model) WithRuntimes(list RuntimesFunc, get RuntimeFunc, update UpdateRuntimeFunc, del DeleteRuntimeFunc, unbind UnbindRuntimeFunc, usage RuntimeUsageFunc, byAgent RuntimeUsageByAgentFunc, limits RuntimeRateLimitsFunc) Model {
 	m.rtListFn, m.rtGetFn, m.rtUpdateFn, m.rtDeleteFn, m.rtUnbindFn = list, get, update, del, unbind
-	m.rtUsageFn, m.rtLimitsFn = usage, limits
+	m.rtUsageFn, m.rtUsageByAgentFn, m.rtLimitsFn = usage, byAgent, limits
 	return m
 }
 
 const (
-	wsRuntimeDetail wsMode = 200 + iota
+	wsRuntimeDetail wsMode = 220 + iota
 	wsRuntimeForm
 	wsRuntimeConfirm
 )
@@ -42,10 +43,13 @@ type rtLoadedMsg struct {
 	err      error
 }
 type rtDetailMsg struct {
-	runtime api.Runtime
-	usage   []api.RuntimeUsage
-	limits  *api.RuntimeRateLimits
-	err     error
+	runtime      api.Runtime
+	usage        []api.RuntimeUsage
+	usageByAgent []api.RuntimeUsage
+	limits       *api.RuntimeRateLimits
+	usageErr     error
+	limitsErr    error
+	err          error
 }
 type rtActionMsg struct {
 	err           error
@@ -83,7 +87,7 @@ func (m Model) rtListCmd() tea.Cmd {
 
 func (m Model) rtOpen(id string) (Model, tea.Cmd) {
 	m.wsMode, m.wsDetailID, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsRuntimeDetail, id, 0, 0, true
-	get, usage, limits := m.rtGetFn, m.rtUsageFn, m.rtLimitsFn
+	get, usage, byAgent, limits := m.rtGetFn, m.rtUsageFn, m.rtUsageByAgentFn, m.rtLimitsFn
 	return m, func() tea.Msg {
 		var msg rtDetailMsg
 		if get == nil {
@@ -95,10 +99,13 @@ func (m Model) rtOpen(id string) (Model, tea.Cmd) {
 			return msg
 		}
 		if usage != nil {
-			msg.usage, _ = usage(context.Background(), id, 30)
+			msg.usage, msg.usageErr = usage(context.Background(), id, 30)
+		}
+		if byAgent != nil {
+			msg.usageByAgent, _ = byAgent(context.Background(), id, 30)
 		}
 		if limits != nil {
-			msg.limits, _ = limits(context.Background(), id)
+			msg.limits, msg.limitsErr = limits(context.Background(), id)
 		}
 		return msg
 	}
@@ -126,7 +133,7 @@ func (m Model) applyRtDetailMsg(msg rtDetailMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.wsDetailErr = nil
-	m.wsRuntime, m.rtUsage, m.rtLimits = msg.runtime, msg.usage, msg.limits
+	m.wsRuntime, m.rtUsage, m.rtUsageByAgent, m.rtLimits, m.rtUsageErr, m.rtLimitsErr = msg.runtime, msg.usage, msg.usageByAgent, msg.limits, msg.usageErr, msg.limitsErr
 	return m, nil
 }
 
@@ -179,7 +186,7 @@ func (m Model) rtFormCmd(r api.Runtime) Model {
 		mt.SetValue(strconv.Itoa(*r.MaxConcurrentTask))
 	}
 	m.rtName, m.rtMax = nt, mt
-	nt.Focus()
+	m.rtName.Focus()
 	return m
 }
 
@@ -266,7 +273,7 @@ func (m Model) handleRuntimeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		case "ctrl+s":
 			m2, c := m.rtSubmit()
 			return m2, c, true
-		case "v", "V":
+		case "V":
 			m.rtVisibility = cycle(api.RuntimeVisibilities, m.rtVisibility, 1)
 			return m, nil, true
 		case "esc":
@@ -372,8 +379,14 @@ func (m Model) wsRuntimeDetailLines(width, height int) []string {
 	if r.LastSeenAt != nil && *r.LastSeenAt != "" {
 		meta = append(meta, "last seen: "+formatUpdated(*r.LastSeenAt))
 	}
-	lines = append(lines, strings.Join(meta, " · "))
-	if len(m.rtUsage) > 0 {
+	if width > 2 {
+		lines = append(lines, truncateRunes(strings.Join(meta, " · "), width-2))
+	} else {
+		lines = append(lines, strings.Join(meta, " · "))
+	}
+	if m.rtUsageErr != nil {
+		lines = append(lines, "Usage (30 days): error: "+m.rtUsageErr.Error())
+	} else if len(m.rtUsage) > 0 {
 		var in, out, cache int
 		for _, u := range m.rtUsage {
 			in += u.InputTokens
@@ -384,7 +397,16 @@ func (m Model) wsRuntimeDetailLines(width, height int) []string {
 	} else {
 		lines = append(lines, "Usage (30 days): no data.")
 	}
-	if m.rtLimits != nil {
+	if len(m.rtUsageByAgent) > 0 {
+		tasks := 0
+		for _, u := range m.rtUsageByAgent {
+			tasks += u.TaskCount
+		}
+		lines = append(lines, fmt.Sprintf("By agent: %d agent(s) · %d tasks (30 days)", len(m.rtUsageByAgent), tasks))
+	}
+	if m.rtLimitsErr != nil {
+		lines = append(lines, "Rate limits: error: "+m.rtLimitsErr.Error())
+	} else if m.rtLimits != nil {
 		if m.rtLimits.PlanType != "" {
 			lines = append(lines, "Rate limits ("+m.rtLimits.PlanType+"):")
 		} else {
@@ -429,7 +451,7 @@ func (m Model) wsRuntimeFormLines() []string {
 	} else {
 		lines = append(lines, "  max concurrent: "+m.rtMax.Value())
 	}
-	lines = append(lines, fmt.Sprintf("  visibility: %s (v to cycle)", m.rtVisibility))
+	lines = append(lines, fmt.Sprintf("  visibility: %s (V to cycle)", m.rtVisibility))
 	lines = append(lines, "  tab: switch field · ctrl+s: save · esc: back")
 	if m.rtFormErr != nil {
 		lines = append(lines, "  "+m.rtFormErr.Error())
