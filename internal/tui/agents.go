@@ -189,13 +189,14 @@ func (m Model) agDoConfirm() (Model, tea.Cmd) {
 			}
 			return agActionMsg{notice: "Agent restored", refresh: m.agFromDetail}
 		case "cancel-tasks":
-			if canc != nil {
-				r, err := canc(context.Background(), id)
-				if err != nil {
-					return agActionMsg{err: err}
-				}
-				return agActionMsg{notice: fmt.Sprintf("%d tasks cancelled", r.Cancelled), refresh: m.agFromDetail}
+			if canc == nil {
+				return agActionMsg{err: fmt.Errorf("no cancel function")}
 			}
+			r, err := canc(context.Background(), id)
+			if err != nil {
+				return agActionMsg{err: err}
+			}
+			return agActionMsg{notice: fmt.Sprintf("%d tasks cancelled", r.Cancelled), refresh: m.agFromDetail}
 		}
 		return agActionMsg{notice: "Done", refresh: m.agFromDetail}
 	}

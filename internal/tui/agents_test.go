@@ -73,7 +73,7 @@ func TestAgentsCreateTemplate(t *testing.T) {
 	m := agentsModel(t)
 	m = wsGo(t, m, "n")
 	m = wsGo(t, m, "down")
-	m = wsGo(t, m, "down") // Ready-made template
+	m = wsGo(t, m, "down")  // Ready-made template
 	m = wsGo(t, m, "enter") // prefilled with first template
 	if m.agTemplate != "code-reviewer" || m.agName.Value() != "Code Reviewer" {
 		t.Fatalf("prefill template=%q name=%q", m.agTemplate, m.agName.Value())
@@ -145,6 +145,40 @@ func TestAgentsGoldenNewAndForm(t *testing.T) {
 	}{
 		{"agents-new", []string{"n"}},
 		{"agents-form", []string{"n", "enter"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := agentsModel(t)
+			for _, k := range tc.keys {
+				m = wsGo(t, m, k)
+			}
+			m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			path := "testdata/golden/" + tc.name + "-80x24.txt"
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
+	}
+}
+
+func TestAgentsGoldenConfirmAndBuilder(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	for _, tc := range []struct {
+		name string
+		keys []string
+	}{
+		{"agents-confirm", []string{"a"}},
+		{"agents-builder", []string{"n", "down", "enter"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := agentsModel(t)
