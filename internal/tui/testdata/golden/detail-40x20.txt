@@ -1,4 +1,4 @@
-multicatui — Issue PRIV-1 · host: https…
+multicatui — Issue PRIV-1
 ╭──────────────────────────────────────╮
 │ PRIV-1 First issue                   │
 │ Long description here.               │

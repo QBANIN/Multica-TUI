@@ -891,6 +891,11 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 // ---- key handling ----
 
 func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+	if m.overlay == overlayNone && m.wsMode == wsList {
+		if len(msg.String()) == 1 && ((msg.String()[0] >= '1' && msg.String()[0] <= '9') || msg.String()[0] == '0') {
+			return m.switchByNumber(int(msg.String()[0] - '0'))
+		}
+	}
 	key := msg.String()
 	if m.wsSending {
 		return m, nil
@@ -1092,6 +1097,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m.currentScreen == ScreenRuntimes && key == "s" {
 		return m.exOpen("skills")
+	}
+	if m.overlay == overlayNone && m.wsMode == wsList {
+		if m2, cmd, ok := m.gotoByKey(key); ok {
+			return m2, cmd
+		}
 	}
 	switch {
 	case matches(Keys.Quit, key) && key == "ctrl+c":

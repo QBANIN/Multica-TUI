@@ -15,7 +15,7 @@ multicatui — Home · host: https://api.multica.ai · status: online
 │  USTAWIENIA                        │ Agents: loading…                                                                │
 │   9  Config · Ustawienia klienta: …│                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-
+ · host: https://api.multica.ai · status: online
 
 
 

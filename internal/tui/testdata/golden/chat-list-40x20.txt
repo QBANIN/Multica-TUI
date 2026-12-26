@@ -1,4 +1,4 @@
-multicatui — Chat (4/9)
+multicatui — Chat
 ╭──────────────────────────────────────╮
 │ > CHAT · 2                           │
 │ ▌  Run chat                          │

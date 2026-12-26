@@ -1,4 +1,4 @@
-multicatui — Runs (7/9)
+multicatui — Runs
 ╭──────────────────────────────────────╮
 │ > RUNS · 2                           │
 │ ▌  > r1  [ip]                        │

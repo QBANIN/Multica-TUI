@@ -557,8 +557,12 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
-	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
+	case len(key) == 1 && ((key[0] >= '1' && key[0] <= '9') || key[0] == '0'):
 		return m.switchByNumber(int(key[0] - '0'))
+	case key == "m" || key == "u" || key == "p":
+		if m2, cmd, ok := m.gotoByKey(key); ok {
+			return m2, cmd
+		}
 	case matches(Keys.Quit, key):
 		return m, tea.Quit
 	case matches(Keys.Help, key):

@@ -9,12 +9,12 @@ multicatui — Usage
 │  2026-12-24  claude/opus  in 10 · o… │
 │                                      │
 │ h/l tabs · r reload · +/− period     │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
 ╰──────────────────────────────────────╯
 1-9/Tab switch · b/B back/fwd · ? help …
-
-
-
-
-
-
-

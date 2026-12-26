@@ -1,4 +1,4 @@
-multicatui — Chat (4/9)
+multicatui — Chat
 ╭──────────────────────────────────────╮
 │ user · 2026-12-23                    │
 │ hi there                             │

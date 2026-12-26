@@ -1,4 +1,4 @@
-multicatui — Agents (5/9)
+multicatui — Agents
 ╭──────────────────────────────────────╮
 │ > AGENTS · 2                         │
 │ ▌  A Alpha  [online]                 │

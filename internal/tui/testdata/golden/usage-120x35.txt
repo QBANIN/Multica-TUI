@@ -15,7 +15,7 @@ multicatui — Usage · host: https://api.multica.ai · status: online
 │  USTAWIENIA                        │                                                                                 │
 │   9  Config · Ustawienia klienta: …│                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-1-9/Tab switch · b/B back/fwd · ? help · q quit
+1-9/Tab switch · b/B back/fwd · ? help · q quit · host: https://api.multica.ai · status: online
 
 
 

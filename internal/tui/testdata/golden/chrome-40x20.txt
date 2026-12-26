@@ -1,2 +1,2 @@
-multicatui — Issues (2/9)
+multicatui — Issues
 ↑/↓ move · f filter · s sort · ]/[ page…

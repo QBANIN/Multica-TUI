@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -185,145 +184,29 @@ func composerFooterText() string {
 // helpLines returns the full help overlay body: every keybinding plus the
 // status legend. Generated from Keys so it stays in sync with Update.
 func (m Model) helpLines() []string {
-	lines := []string{
+	// Compact on purpose (PRIV-261): the whole help must fit the
+	// 80x24 viewport (and 120x35) with header/footer, no scrolling.
+	// One binding group per line, separated by " · ".
+	return []string{
 		"Help",
+		"Keys: ↑/↓ j/k move · g/G first/last · PgUp/PgDn page · Enter open",
+		"  f filter · / search · n new plan · r refresh · c clear filters (Issues)",
+		"  1-9/0 screens · m My issues · i Detail · u Autopilots · p Plan",
+		"  Tab / Shift+Tab cycle all 25 screens · b/B back/forward · ? help · q quit",
+		"  Esc back · , config · Ctrl+S save in forms · Ctrl+digit jump in forms",
+		"  Tab on a form's last field leaves the form to the next screen",
 		"",
-		"Keys:",
-		"  " + keyLabel("↑/↓", Keys.Up) + "              move one row",
-		"  " + keyLabel("g", Keys.Top) + " / G / End      first / last row",
-		"  " + keyLabel("PgUp", Keys.PageUp) + " / PgDn     page by viewport",
-		"  Enter                          open issue detail",
-		"  f                              filter by status/assignee/priority",
-		"  n                              create new plan (issue)",
-		"  r                              refresh issue list",
-		"  1-9                            jump to numbered screen below",
-		"  Tab / Shift+Tab                cycle all screens",
-		"  c                              clear filters and search (Issues list)",
-		"  " + keyLabel("b", Keys.Back) + " / B                          back / forward in history",
-		"  " + keyLabel("?", Keys.Help) + "                              toggle this help",
-		"  " + keyLabel("q", Keys.Quit) + "                     quit",
-		"  Esc                            back (or close overlay)",
-		"  " + keyLabel(",", Keys.OpenConfig) + "                            open config (save writes the config file only; flags/env still win)",
-		"  Ctrl+K                          global search (issues / projects / docs)",
-		"  Ctrl+N                          global actions: new issue / new project / search",
-	}
-	if m.view == viewPlan {
-		lines = append(lines,
-			"New plan:",
-			"  Tab / Shift+Tab           next / previous field",
-			"  "+sendLabel()+"         create plan",
-			"  Esc                        cancel (asks if dirty)",
-			"  ↑/↓ j/k                   choose status / priority",
-			"",
-		)
-	}
-	if isWorkspaceScreen(m.currentScreen) {
-		lines = append(lines,
-			"Workspace:",
-			"  ↑/↓ j/k                   move / scroll",
-			"  g / G                     first / last",
-			"  PgUp / PgDn               page",
-			"  Enter                     open",
-			"  a                         switch Runs/Activity or Members/Runs",
-			"  f                         filter by status (agents, runs)",
-			"  /                         search",
-			"  r                         refresh",
-			"  Esc / b                    back",
-			"",
-		)
-		switch m.currentScreen {
-		case ScreenAgents:
-			lines = append(lines, "Agents:", "  f filter by status · / search by name")
-		case ScreenSquads:
-			lines = append(lines, "Squads:", "  / search by name · Enter member -> agent")
-		case ScreenRuns:
-			lines = append(lines, "Runs:", "  f filter by status · / search by id, issue or agent")
-		case ScreenChat:
-			lines = append(lines, "Chat:", "  c write · "+sendLabel()+" send · Esc cancel", "  "+sendLabel()+" asks \"Send and start a run?\" y/n — every send enqueues a run", "  1-9 quick action · g refresh quick actions · v voice (MULTICATUI_VOICE_CMD) · n restart session")
-		case ScreenWorkspaces:
-			lines = append(lines, "Workspaces:", "  Enter/s switch · e edit · d delete · l leave (y/n confirm) · form: Tab fields · Ctrl+S save")
-		}
-	}
-	if m.view == viewDetail {
-		lines = append(lines,
-			"Issue detail:",
-			"  ←/→ h/l                   previous / next tab (lists: previous / next screen; filter: dimension; picker: enter dir; preview: attachment)",
-			"  c                              write a comment",
-			"  a                              toggle comments / activity",
-			"  Ctrl+S / Ctrl+Enter            send comment",
-			"  e                              edit status / priority / assignee",
-			"  R                              resolve / unresolve selected comment",
-			"  P                              pin / unpin selected comment (pinned first)",
-			"  U                              restore selected comment (unresolve + unpin)",
-			"  Ctrl+A / Ctrl+I/V             attach file / clipboard image; Up = chip row (x/Del)",
-			"  v / Enter (attachment row)     preview attachment",
-			"  o                              open attachment externally",
-			"  d                              download attachment",
-			"  Esc / b                        back to list",
-		)
-	}
-	if m.view == viewConfig {
-		lines = append(lines,
-			"Config:",
-			"  Tab / Shift+Tab           next / previous field (Server URL, Token, Workspace ID)",
-			"  Enter                     next field",
-			"  Ctrl+S                     save to the config file (flags/env still win)",
-			"  Esc / q                    back (asks if dirty)",
-			"  Ctrl+U                     clear field · ←/→ Home/End move cursor",
-			"  Token is shown only while its field is focused; saved values are masked.",
-			"  Sign in by email: Tab to it, Enter, then Ctrl+S to send the code and verify it.",
-			"",
-		)
-	}
-	lines = append(lines,
-		"Windows / split:",
-		"  Enter (list)               open detail as floating window",
-		"  \\                          toggle split (≥80 columns)",
-		"  w / Shift+W                next / previous window",
-		"  Alt+1..9                   jump to visible window",
-		"  x                          close focused window/pane",
-		"  z                          maximize/restore or collapse split",
-		"  m / Shift+M                minimize / restore floating window",
-		"  Ctrl+←/→                   resize split by 2 columns",
-		"  Alt+←/→/↑/↓                move floating window by 2",
-		"  q                          close topmost window, then quit",
+		"Screens: 1 Home · 2 Issues · 3 Inbox · 4 Chat · 5 Agents · 6 Squads",
+		"  7 Runs · 8 Projects · 9 Config · 0 Runtimes · m My issues",
+		"  i Issue detail · u Autopilots · p New plan (every screen has a key)",
 		"",
-	)
-	lines = append(lines,
-		"CLI commands (outside the TUI):",
-		"  multicatui [flags]             open the TUI (needs a TTY)",
-		"  multicatui --help              list subcommands and flags",
-		"  multicatui version             print version information",
-		"  multicatui help [command]      help for a subcommand",
-		"  multicatui completion <shell>  generate shell completion",
-		"  --server-url / --token / --workspace  override config (env: MULTICA_*)",
+		"Workspace: Enter open · / search · f filter · r refresh · a switch view",
+		"  Squads detail: n new · e edit · d delete · + add member · r role · x remove",
+		"Issue detail: c comment · e edit · a feed · v preview · o open · d download",
+		"  Esc / b back to list · Ctrl+S send comment",
+		"CLI: multicatui version · multicatui help [command] · multicatui completion <shell>",
 		"",
-		"Screens (Tab / Shift+Tab cycle all; digits jump to 1-9 only):",
-	)
-	n := 0
-	for _, g := range railGroups {
-		lines = append(lines, "  "+g.title+":")
-		for _, e := range g.entries {
-			n++
-			s, _ := screenByID(e.id)
-			lines = append(lines, fmt.Sprintf("    %d %s — %s", n, s.Title, e.desc))
-		}
+		"Statuses: [todo] [in_progress] [in_review] [done]",
+		"  [blocked] [backlog] [cancelled]",
 	}
-	for _, s := range RegisteredScreens() {
-		inRail := false
-		for _, id := range railScreens {
-			if s.ID == id {
-				inRail = true
-			}
-		}
-		if !inRail {
-			lines = append(lines, "  "+keyLabel("", nil)+" "+s.Title+" (Tab only)")
-		}
-	}
-	lines = append(lines, "")
-	lines = append(lines, "Status values (exactly as returned by the API):")
-	for _, s := range Statuses {
-		lines = append(lines, "  ["+s+"]")
-	}
-	return lines
 }

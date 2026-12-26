@@ -1512,8 +1512,8 @@ func (m *Model) scrollHelp(key string) bool {
 }
 
 func (m Model) helpHeight() int {
-	h := m.height - 2 // header + footer
-	if m.showTabBar() {
+	h := m.height - 2 // header + footer (tab bar is hidden under help)
+	if m.showTabBar() && m.overlay != overlayHelp {
 		h--
 	}
 	h -= 2 // root <modal> border rows (rootView renders innerH lines)
@@ -1624,8 +1624,12 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case key == "ctrl+w":
 		m.wsCursor2 = 0
 		m.pushOverlay(overlayWorkspace)
-	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
+	case len(key) == 1 && ((key[0] >= '1' && key[0] <= '9') || key[0] == '0'):
 		return m.switchByNumber(int(key[0] - '0'))
+	case key == "m" || key == "i" || key == "u" || key == "p":
+		if m2, cmd, ok := m.gotoByKey(key); ok {
+			return m2, cmd
+		}
 	case key == "d" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
 		if len(m.filtered()) > 0 {
 			m.pushOverlay(overlayConfirm)
@@ -1802,11 +1806,24 @@ func (m Model) gotoScreen(id ScreenID) (Model, tea.Cmd) {
 }
 
 func (m Model) switchByNumber(n int) (Model, tea.Cmd) {
+	if n == 0 {
+		return m.gotoScreen(ScreenRuntimes)
+	}
 	if n < 1 || n > len(railScreens) {
 		m.notice = fmt.Sprintf("No screen %d", n)
 		return m, nil
 	}
 	return m.gotoScreen(railScreens[n-1])
+}
+
+// gotoByKey jumps to the screen gotoKey maps key to, if any.
+func (m Model) gotoByKey(key string) (Model, tea.Cmd, bool) {
+	id, ok := gotoKey(key)
+	if !ok {
+		return m, nil, false
+	}
+	m2, cmd := m.gotoScreen(id)
+	return m2, cmd, true
 }
 
 func (m Model) switchRelative(delta int) (Model, tea.Cmd) {
@@ -2619,29 +2636,30 @@ func (m Model) renderHeader(width int) string {
 		if ident == "" {
 			ident = m.detailIssue.ID
 		}
-		if width < 40 {
-			return m.st.header.Render(truncateRunes("multicatui — Issue "+ident, width))
-		}
-		if m.host != "" {
-			return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · host: %s · status: %s", ident, m.host, m.statusText()), width))
-		}
-		return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · status: %s", ident, m.statusText()), width))
+		_ = width
+		return m.st.header.Render(truncateRunes("multicatui — Issue "+ident, width))
 	}
-	var line string
-	if width < 80 {
-		// No rail below 80: header carries the current position (n/9)
-		// and host/status move out of the way (PRIV-249 spec).
-		line = "multicatui — " + screenTitle(m.currentScreen)
-		if idx := railIndex(railScreens, m.currentScreen); idx >= 0 {
-			line += fmt.Sprintf(" (%d/9)", idx+1)
-		}
-	} else if m.host != "" {
-		line = fmt.Sprintf("multicatui — %s · host: %s · status: %s", screenTitle(m.currentScreen), m.host, m.statusText())
-	} else {
-		line = fmt.Sprintf("multicatui — %s · status: %s", screenTitle(m.currentScreen), m.statusText())
+	// Header stays short below 80 cols (PRIV-261 40-col fix); at >=80
+	// host/status return to the header, out of the footer (PRIV-249/261).
+	line := "multicatui — " + screenTitle(m.currentScreen)
+	if width >= 80 && m.host != "" {
+		line += fmt.Sprintf(" · host: %s · status: %s", m.host, m.statusText())
 	}
 	if active := m.activeFilterText(); active != "" && m.view == viewList && m.currentScreen == ScreenIssues {
 		line += " · Filters: " + active + fmt.Sprintf(" (%d)", len(m.filtered()))
+	}
+	if m.view == viewList && isWorkspaceScreen(m.currentScreen) && m.currentScreen != ScreenRuns && (m.wsStatusFilter != "" || m.wsSearch != "") {
+		chip := ""
+		if m.wsStatusFilter != "" {
+			chip = "status:" + m.wsStatusFilter
+		}
+		if m.wsSearch != "" {
+			if chip != "" {
+				chip += ","
+			}
+			chip += fmt.Sprintf("search:%q", m.wsSearch)
+		}
+		line += " · Filters: " + chip
 	}
 	if m.view == viewList && m.currentScreen == ScreenRuns {
 		if m.wsStatusFilter != "" || m.wsSearch != "" {
@@ -2701,7 +2719,7 @@ func (m Model) renderFooter(width int) string {
 		case m.currentScreen == ScreenSettingsExtras:
 			line = "h/l tab · j/k move · n new · d delete · r refresh · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):
-			line = "1–9 rail · r refresh · ? help · q quit"
+			line = "1-9/0 screens · m/i/u/p · r refresh · ? help · q quit"
 		case width < 40 && m.overlay == overlayNone:
 			line = "? help · q quit"
 		case m.overlay == overlayHelp:
@@ -2726,6 +2744,9 @@ func (m Model) renderFooter(width int) string {
 		if active := m.activeFilterText(); active != "" {
 			line += fmt.Sprintf(" · Filter: %s · %d issues", active, len(m.filtered()))
 		}
+	}
+	if width >= 60 && m.overlay == overlayNone && m.host != "" && len([]rune(line))+len([]rune(fmt.Sprintf(" · host: %s · status: %s", m.host, m.statusText()))) <= width {
+		line += fmt.Sprintf(" · host: %s · status: %s", m.host, m.statusText())
 	}
 	if m.view == viewList && m.overlay == overlayNone && m.sortLabel() != "" {
 		line += " · " + m.sortLabel()
