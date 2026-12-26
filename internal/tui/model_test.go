@@ -420,10 +420,10 @@ func TestScreensRegistry(t *testing.T) {
 		t.Fatalf("initial screen = %q", InitialScreen())
 	}
 	got := RegisteredScreens()
-	if len(got) != 14 || got[0].ID != ScreenHome || got[1].ID != ScreenIssues || got[2].ID != ScreenIssueDetail || got[8].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig {
+	if len(got) != 15 || got[0].ID != ScreenHome || got[1].ID != ScreenIssues || got[2].ID != ScreenIssueDetail || got[8].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig {
 		t.Fatalf("registry = %v", got)
 	}
-	for _, s := range got[3 : len(got)-2] { // exclude implemented Home/Issues/Detail, Plan and Config
+	for _, s := range got[3 : len(got)-3] { // exclude implemented Home/Issues/Detail, Plan and Config
 		if s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns || s.ID == ScreenProjects || s.ID == ScreenRuntimes || s.ID == ScreenAutopilots {
 			if s.Milestone != "" {
 				t.Errorf("M6 screen %q should have no milestone", s.ID)

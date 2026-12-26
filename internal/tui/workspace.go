@@ -47,6 +47,7 @@ const (
 
 type wsLoadedMsg struct {
 	screen   ScreenID
+	pins     []api.Pin
 	agents   []api.Agent
 	squads   []api.Squad
 	runs     []api.Run
@@ -73,7 +74,7 @@ type wsChatSentMsg struct{ err error }
 
 func isWorkspaceScreen(id ScreenID) bool {
 	switch id {
-	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects:
+	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenPins:
 		return true
 	}
 	return false
@@ -91,6 +92,8 @@ func wsScreenName(id ScreenID) string {
 		return "chat"
 	case ScreenProjects:
 		return "projects"
+	case ScreenPins:
+		return "pins"
 	}
 	return string(id)
 }
@@ -128,6 +131,8 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 			msg.sessions, msg.err = callSessions(sessions)
 		case ScreenProjects:
 			msg.projects, msg.err = callProjects(m.projListFn)
+		case ScreenPins:
+			msg.pins, msg.err = callPins(m.pinListFn)
 		}
 		return msg
 	}
@@ -199,6 +204,8 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		m.wsSessions = msg.sessions
 	case ScreenProjects:
 		m.wsProjects = msg.projects
+	case ScreenPins:
+		m.wsPins = msg.pins
 	}
 	m.wsErr = nil
 	if first {
@@ -468,6 +475,8 @@ func (m Model) wsListCount() int {
 		return len(m.wsFilteredSessions())
 	case ScreenProjects:
 		return len(m.wsFilteredProjects())
+	case ScreenPins:
+		return len(m.pinsFiltered())
 	}
 	return 0
 }
@@ -644,6 +653,9 @@ func (m Model) wsFilterValues() []string {
 
 func (m Model) wsBack() (Model, tea.Cmd) {
 	switch m.wsMode {
+	case wsPinsForm, wsFeedback, wsWhatsNew:
+		m.wsMode = wsList
+		return m, nil
 	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue:
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
@@ -731,6 +743,15 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m.currentScreen == ScreenProjects {
 		if m2, cmd, ok := m.handleProjectKey(msg); ok {
+			return m2, cmd
+		}
+	}
+	if m.currentScreen == ScreenPins && m.wsMode != wsList {
+		m2, cmd, _ := m.handlePinsKey(msg)
+		return m2, cmd
+	}
+	if m.currentScreen == ScreenPins {
+		if m2, cmd, ok := m.handlePinsKey(msg); ok {
 			return m2, cmd
 		}
 	}
@@ -927,6 +948,8 @@ func wsLoadingText(id ScreenID) string {
 		return "Loading chat…"
 	case ScreenProjects:
 		return "Loading projects…"
+	case ScreenPins:
+		return "Loading pins…"
 	}
 	return "Loading…"
 }
@@ -943,11 +966,16 @@ func wsEmptyText(id ScreenID) string {
 		return "No chats yet."
 	case ScreenProjects:
 		return "No projects yet."
+	case ScreenPins:
+		return "No pins yet."
 	}
 	return "Nothing here yet."
 }
 
 func (m Model) workspaceBodyLines(width, height int) []string {
+	if m.currentScreen == ScreenPins && m.wsMode != wsList {
+		return m.pinsBodyLines(width, height)
+	}
 	if m.wsLoading && !m.wsFetched {
 		if m.dumb {
 			return []string{"Loading…"}
@@ -1042,6 +1070,13 @@ func (m Model) wsListLines(width, height int) []string {
 		}
 		if len(rows) == 0 {
 			return []string{"No projects match.", "Press c to clear."}
+		}
+	case ScreenPins:
+		for _, pn := range m.pinsFiltered() {
+			rows = append(rows, m.pinRow(pn, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No pins yet. Press a to add one.", "Press f for feedback, w for what's new."}
 		}
 	}
 	if height <= 0 {
@@ -1526,6 +1561,12 @@ func (m Model) wsFooter(width int) string {
 			return "c write · r refresh · Esc back · ? help · q quit"
 		}
 		return "↑/↓ scroll · c write · r refresh · Esc/b back · ? help · q quit"
+	case wsPinsForm:
+		return "Tab field · Enter create · Esc back"
+	case wsFeedback:
+		return "Tab kind · Ctrl+Enter send · Esc back"
+	case wsWhatsNew:
+		return "s / Enter mark seen · Esc back"
 	case wsAgentDetail, wsSquadDetail, wsRunDetail:
 		if m.wsDetailLoading {
 			return "Loading…"
@@ -1561,6 +1602,8 @@ func (m Model) wsListFooter(width int) string {
 		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q"
 	case ScreenChat:
 		return "↑/↓ j/k move · Enter open · / search · r refresh · ? help · q"
+	case ScreenPins:
+		return "↑/↓ j/k move · a add · d delete · J/K reorder · f feedback · w what's new · r refresh · ? help · q"
 	}
 	return placeholderFooterText()
 }

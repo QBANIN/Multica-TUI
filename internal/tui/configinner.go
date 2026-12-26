@@ -63,6 +63,10 @@ func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, 
 	add := func(s string) {
 		lines = append(lines, truncateRunes(s, innerW))
 	}
+	if m.config.gate && bodyHeight >= 26 {
+		add("Multica — work with coding agents")
+		add("Sign in below to open your workspaces.")
+	}
 	compact := width < 40 || bodyHeight < 20
 	if compact {
 		if m.config.warning != "" {

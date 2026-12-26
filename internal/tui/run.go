@@ -106,6 +106,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)
 	}, client.ListSquads, client.ListSquadMembers
 	m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage
+	m = m.WithPins(client.ListPins, client.CreatePin, client.DeletePin, client.ReorderPins, client.CreateFeedback, client.MarkWhatsNewSeen)
 	m = m.WithProjects(func(ctx context.Context) ([]api.Project, error) { return client.ListProjects(ctx, true) }, client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject, client.ArchiveProject, client.RestoreProject, func(ctx context.Context, id string) ([]api.Issue, error) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 	}, client.SetIssueProject)

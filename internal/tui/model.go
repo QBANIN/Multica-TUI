@@ -249,16 +249,27 @@ type Model struct {
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
-	projListFn      ProjectsFunc
-	projGetFn       ProjectFunc
-	projCreateFn    CreateProjectFunc
-	projUpdateFn    UpdateProjectFunc
-	projDeleteFn    DeleteProjectFunc
-	projArchiveFn   ArchiveProjectFunc
-	projRestoreFn   RestoreProjectFunc
-	projIssuesFn    ProjectIssuesFunc
-	projSetIssueFn  SetIssueProjectFunc
-	wsProjects      []api.Project
+	projListFn     ProjectsFunc
+	projGetFn      ProjectFunc
+	projCreateFn   CreateProjectFunc
+	projUpdateFn   UpdateProjectFunc
+	projDeleteFn   DeleteProjectFunc
+	projArchiveFn  ArchiveProjectFunc
+	projRestoreFn  RestoreProjectFunc
+	projIssuesFn   ProjectIssuesFunc
+	projSetIssueFn SetIssueProjectFunc
+	wsProjects     []api.Project
+	// Pins (PRIV-236).
+	pinListFn       PinsFunc
+	pinCreateFn     CreatePinFunc
+	pinDeleteFn     DeletePinFunc
+	pinReorderFn    ReorderPinsFunc
+	feedbackFn      FeedbackFunc
+	whatsNewSeenFn  WhatsNewSeenFunc
+	wsPins          []api.Pin
+	pinForm         [2]string
+	pinFormFocus    int
+	feedbackKind    string
 	wsProject       api.Project
 	wsProjectIssues []api.Issue
 	projFormEdit    bool
@@ -274,37 +285,37 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
+	sqCreateFn    SquadCreateFunc
+	sqUpdateFn    SquadUpdateFunc
+	sqDeleteFn    SquadDeleteFunc
+	sqAddMemFn    SquadAddMemberFunc
+	sqRemMemFn    SquadRemoveMemberFunc
+	sqRoleFn      SquadMemberRoleFunc
+	sqFormEdit    bool
+	sqFormID      string
+	sqName        textarea.Model
+	sqDesc        textarea.Model
+	sqInstr       textarea.Model
+	sqFormFocus   int // 0 name, 1 description, 2 instructions
+	sqHandoff     string
+	sqLeaderIdx   int
+	sqAgents      []api.Agent
+	sqFormErr     error
+	sqSaving      bool
+	sqConfirm     string // delete, remove-member
+	sqPick        []api.Assignee
+	sqPickCursor  int
+	sqPickLoad    bool
+	sqRole        textarea.Model
+	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
 	sqPending     api.Assignee
 	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	wsNotice      string
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -496,6 +507,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginVerified(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
+	case pinActionMsg:
+		if msg.err != nil {
+			m.notice = msg.err.Error()
+		} else {
+			if len(msg.pins) > 0 {
+				m.wsPins = append(m.wsPins, msg.pins...)
+			}
+			m.notice = msg.notice
+			return m, m.pinLoad()
+		}
+		return m, nil
 	case projLoadedMsg:
 		return m.applyProjLoaded(msg)
 	case projDetailMsg:

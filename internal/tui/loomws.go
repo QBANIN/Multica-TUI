@@ -41,6 +41,10 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, s := range m.wsFilteredSessions() {
 			rows = append(rows, sessionLoomRow(s, width))
 		}
+	case ScreenPins:
+		for _, pn := range m.pinsFiltered() {
+			rows = append(rows, loomRow{cells: []loomCell{{text: m.pinRow(pn, width)}}})
+		}
 	default:
 		return joinLines(m.workspaceBodyLines(width, height))
 	}
