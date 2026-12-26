@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -32,6 +33,13 @@ type commentPostedMsg struct {
 	err     error
 }
 
+type commentActionMsg struct {
+	index   int
+	action  string
+	comment api.Comment
+	err     error
+}
+
 func (m Model) openDetail(iss api.Issue) (Model, tea.Cmd) {
 	m.view = viewDetail
 	m.currentScreen = ScreenIssueDetail
@@ -40,9 +48,12 @@ func (m Model) openDetail(iss api.Issue) (Model, tea.Cmd) {
 	m.detailLoading = true
 	m.detailRefreshing = false
 	m.detailMode = detailBrowse
+	m.editingComment = ""
 	m.detailTab, m.detailCursor, m.detailOffset = 0, 0, 0
 	m.posting, m.postErr = false, nil
 	m.notice = ""
+	m.children, m.dups, m.tasks, m.wakeups, m.sysWakeups = nil, api.Duplicates{}, nil, nil, nil
+	m.pickKind, m.wakeForm, m.wakeEdit, m.relErr = "", false, false, nil
 	m.attach.Reset()
 	m.picker, m.uploading, m.chipFocus = false, false, false
 	m.composer.Blur()
@@ -69,6 +80,76 @@ func (m Model) postCmd(body string, ids []string) tea.Cmd {
 		c, err := post(context.Background(), id, body, ids)
 		return commentPostedMsg{comment: c, err: err}
 	}
+}
+
+func (m Model) commentActionCmd(index int, action string) tea.Cmd {
+	fn, id := m.commentAction, m.comments[index].ID
+	return func() tea.Msg {
+		if fn == nil {
+			return commentActionMsg{index: index, action: action, err: fmt.Errorf("no comment action function")}
+		}
+		c, err := fn(context.Background(), id, action)
+		return commentActionMsg{index: index, action: action, comment: c, err: err}
+	}
+}
+
+func (m Model) applyCommentAction(msg commentActionMsg) (Model, tea.Cmd) {
+	m.commentBusy = false
+	if msg.err != nil {
+		m.notice = "Comment " + msg.action + " failed: " + msg.err.Error()
+		return m, nil
+	}
+	ci := msg.index
+	if msg.comment.ID != "" {
+		for i := range m.comments {
+			if m.comments[i].ID == msg.comment.ID {
+				ci = i
+				break
+			}
+		}
+	}
+	if ci >= 0 && ci < len(m.comments) {
+		m.comments[ci] = msg.comment
+	}
+	m.notice = "Comment " + msg.action + "."
+	// Follow the acted comment through pinned-first reordering.
+	for fi, item := range m.feedItems() {
+		if item.kind == feedComment && item.comment == ci {
+			m.detailCursor = fi
+			break
+		}
+	}
+	m.clampDetailCursor()
+	return m, nil
+}
+
+// commentActionFor returns the toggle action for the selected comment, or
+// "" when the selection is not a comment.
+func (m *Model) commentActionFor(key string) (int, string, bool) {
+	item, ok := m.selectedFeedItem()
+	if !ok || item.kind != feedComment {
+		return 0, "", false
+	}
+	cm := m.comments[item.comment]
+	switch {
+	case matches(Keys.ResolveComment, key):
+		if cm.Resolved() {
+			return item.comment, "unresolve", true
+		}
+		return item.comment, "resolve", true
+	case matches(Keys.PinComment, key):
+		if cm.Pinned() {
+			return item.comment, "unpin", true
+		}
+		return item.comment, "pin", true
+	case matches(Keys.RestoreComment, key):
+		if !cm.Resolved() && !cm.Pinned() {
+			m.notice = "Comment is already open and unpinned."
+			return 0, "", false
+		}
+		return item.comment, "restore", true
+	}
+	return 0, "", false
 }
 
 type attachmentUploadedMsg struct {
@@ -136,6 +217,15 @@ func (m Model) sendComposer() (Model, tea.Cmd) {
 		}
 		return m, cmd
 	}
+	if m.editingComment != "" {
+		id, fn, body := m.editingComment, m.updateCommentFn, m.composer.Value()
+		if fn == nil {
+			m.notice = "No update-comment function"
+			return m, nil
+		}
+		m.posting = true
+		return m, func() tea.Msg { c, err := fn(context.Background(), id, body); return commentEditedMsg{c, err} }
+	}
 	m.posting, m.notice, m.postErr = true, "", nil
 	return m, m.postCmd(m.composer.Value(), m.attach.AttachmentIDs())
 }
@@ -167,6 +257,7 @@ func (m Model) addChip(path string) (Model, tea.Cmd) {
 func (m Model) cancelComposer() (Model, tea.Cmd) {
 	if m.attach.Empty(m.composer.Value()) {
 		m.detailMode = detailBrowse
+		m.editingComment = ""
 		m.composer.Blur()
 	} else {
 		m.detailMode = detailDiscard
@@ -303,6 +394,15 @@ func (m Model) applyCommentPosted(msg commentPostedMsg) (Model, tea.Cmd) {
 
 func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	if m.wakeForm {
+		return m.handleWakeFormKey(key)
+	}
+	if m.wakeEdit {
+		return m.handleWakeEditKey(key)
+	}
+	if m.pickKind != "" {
+		return m.handlePickKey(key)
+	}
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
 	}
@@ -401,6 +501,15 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 	}
 	// Browse mode. Attachment rows first: v/Enter preview, o open, d download.
+	if m.detailTab == 0 {
+		if idx, action, ok := m.commentActionFor(key); ok {
+			if m.commentBusy {
+				return m, nil
+			}
+			m.commentBusy, m.notice = true, ""
+			return m, m.commentActionCmd(idx, action)
+		}
+	}
 	if item, ok := m.selectedFeedItem(); ok && item.kind == feedAttachment {
 		switch {
 		case matches(Keys.Preview, key) || matches(Keys.Enter, key):
@@ -412,6 +521,21 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.preview = previewState{open: true, transient: true, atts: item.atts, index: item.attIndex, zoom: 100, kittyID: 1}
 			return m, m.downloadFileCmd()
 		}
+	}
+	if m.wakeForm {
+		return m.handleWakeFormKey(key)
+	}
+	if m.wakeEdit {
+		return m.handleWakeEditKey(key)
+	}
+	if m.pickKind != "" {
+		return m.handlePickKey(key)
+	}
+	if m.detailTab >= detailTabRelations {
+		return m.handleRelTabKey(key)
+	}
+	if m2, cmd, ok := m.handleDetailCoreKey(key); ok {
+		return m2, cmd
 	}
 	switch {
 	case matches(Keys.OpenConfig, key):
@@ -444,8 +568,7 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.EditIssue, key):
 		return m.openEdit()
 	case matches(Keys.ToggleFeed, key):
-		m.detailTab = 1 - m.detailTab
-		m.detailCursor, m.detailOffset = 0, 0
+		return m.enterDetailTab((m.detailTab + 1) % 5)
 	case matches(Keys.Refresh, key):
 		if m.detailLoading || m.detailRefreshing {
 			return m, nil
@@ -473,6 +596,10 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 }
 
 func (m *Model) moveDetail(delta int) {
+	if m.detailTab >= detailTabRelations {
+		m.moveDetailTab(delta)
+		return
+	}
 	n := m.feedCount()
 	if n == 0 {
 		return
@@ -518,7 +645,15 @@ func (m Model) feedItems() []feedItem {
 	for i := range m.detailIssue.Attachments {
 		items = append(items, feedItem{kind: feedAttachment, atts: m.detailIssue.Attachments, attIndex: i})
 	}
-	for ci, cm := range m.comments {
+	// Pinned comments first (stable), as in the WebUI; attachments stay
+	// grouped under their comment.
+	order := make([]int, len(m.comments))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return m.comments[order[a]].Pinned() && !m.comments[order[b]].Pinned() })
+	for _, ci := range order {
+		cm := m.comments[ci]
 		items = append(items, feedItem{kind: feedComment, comment: ci})
 		for i := range cm.Attachments {
 			items = append(items, feedItem{kind: feedAttachment, comment: ci, atts: cm.Attachments, attIndex: i})
@@ -712,6 +847,14 @@ func (m Model) detailBodyLines(width, height int) []string {
 	}
 	if len(header) >= height {
 		return header[:height]
+	}
+	if m.detailTab >= detailTabRelations {
+		lines := append([]string{}, header...)
+		lines = append(lines, m.detailTabLines()...)
+		if len(lines) > height {
+			lines = lines[:height]
+		}
+		return lines
 	}
 	feedHeight := height - len(header)
 	lines := append([]string{}, header...)
@@ -937,16 +1080,28 @@ func (m Model) markSelectedPlain(lines []string, width int, selected bool, loomP
 	return out
 }
 func commentHead(cm api.Comment) string {
+	head := cm.AuthorDisplay()
 	date := cm.UpdatedAt
 	if date == "" {
 		date = cm.CreatedAt
 	}
-	head := cm.AuthorDisplay()
 	if date != "" {
 		if head != "" {
 			head += " · "
 		}
 		head += formatUpdated(date)
+	}
+	if cm.Pinned() {
+		if head != "" {
+			head += " · "
+		}
+		head += "[pinned]"
+	}
+	if cm.Resolved() {
+		if head != "" {
+			head += " · "
+		}
+		head += "[resolved]"
 	}
 	return head
 }
@@ -973,6 +1128,14 @@ func activityHead(a api.ActivityEntry) string {
 }
 
 func (m *Model) clampDetailCursor() {
+	if m.detailTab >= detailTabRelations {
+		if n := m.tabItemCount(); n == 0 || m.detailCursor < 0 {
+			m.detailCursor, m.detailOffset = 0, 0
+		} else if m.detailCursor >= n {
+			m.detailCursor = n - 1
+		}
+		return
+	}
 	if n := m.feedCount(); n == 0 {
 		m.detailCursor, m.detailOffset = 0, 0
 		return

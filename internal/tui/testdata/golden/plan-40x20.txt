@@ -1,11 +1,11 @@
 multicatui — New plan · status: online
-Runtimes│Autopilots│New plan│Config
+Workspaces│New plan│Settings│Pins│Config
 ╭──────────────────────────────────────╮
 │ ┃ Title: e.g. Fix login timeout…     │
 │ · Description: Add details…          │
 │ · Status: ▶ todo                     │
 │ · Priority: ▶ none                   │
-│ Assignee: Unassigned —               │
+│ Assignee: Unassigned                 │
 │                                      │
 │                                      │
 │                                      │

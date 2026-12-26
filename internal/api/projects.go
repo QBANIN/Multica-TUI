@@ -60,6 +60,7 @@ type UpdateProjectRequest struct {
 }
 
 func StrPtr(s string) *string { return &s }
+func IntPtr(n int) *int       { return &n }
 
 // ListProjects fetches projects (upstream listProjects). includeArchived
 // sends include_archived=true so archived projects can be restored.
@@ -179,4 +180,155 @@ func decodeProject(raw json.RawMessage) (Project, error) {
 		return Project{}, fmt.Errorf("decode project response: %w", err)
 	}
 	return p, nil
+}
+
+// ProjectMember mirrors upstream ProjectMemberSchema.
+type ProjectMember struct {
+	ProjectID string  `json:"project_id"`
+	UserID    string  `json:"user_id"`
+	Name      string  `json:"name"`
+	Email     string  `json:"email"`
+	AvatarURL *string `json:"avatar_url"`
+}
+
+// WorkspaceMember mirrors upstream MemberWithUser (fields the picker needs).
+type WorkspaceMember struct {
+	ID          string  `json:"id"`
+	WorkspaceID string  `json:"workspace_id"`
+	UserID      string  `json:"user_id"`
+	Role        string  `json:"role"`
+	Name        string  `json:"name"`
+	Email       string  `json:"email"`
+	AvatarURL   *string `json:"avatar_url"`
+}
+
+// ListProjectMembers fetches project members (upstream getProjectMembers).
+func (c *Client) ListProjectMembers(ctx context.Context, projectID string) ([]ProjectMember, error) {
+	var env struct {
+		Members []ProjectMember `json:"members"`
+	}
+	if err := c.GetJSON(ctx, "/api/projects/"+url.PathEscape(projectID)+"/members", &env); err != nil {
+		return nil, err
+	}
+	if env.Members == nil {
+		env.Members = []ProjectMember{}
+	}
+	return env.Members, nil
+}
+
+// AddProjectMembers adds members (upstream addProjectMembers, POST user_ids).
+func (c *Client) AddProjectMembers(ctx context.Context, projectID string, userIDs []string) ([]ProjectMember, error) {
+	var env struct {
+		Members []ProjectMember `json:"members"`
+	}
+	if err := c.PostJSON(ctx, "/api/projects/"+url.PathEscape(projectID)+"/members", map[string]any{"user_ids": userIDs}, &env); err != nil {
+		return nil, err
+	}
+	if env.Members == nil {
+		env.Members = []ProjectMember{}
+	}
+	return env.Members, nil
+}
+
+// RemoveProjectMember removes a member (upstream removeProjectMember).
+func (c *Client) RemoveProjectMember(ctx context.Context, projectID, userID string) error {
+	return c.DeleteJSON(ctx, "/api/projects/"+url.PathEscape(projectID)+"/members/"+url.PathEscape(userID), nil)
+}
+
+// ListWorkspaceMembers fetches workspace members (upstream listMembers).
+func (c *Client) ListWorkspaceMembers(ctx context.Context) ([]WorkspaceMember, error) {
+	if c.WorkspaceID == "" {
+		return []WorkspaceMember{}, nil
+	}
+	var members []WorkspaceMember
+	if err := c.GetJSON(ctx, "/api/workspaces/"+url.PathEscape(c.WorkspaceID)+"/members", &members); err != nil {
+		return nil, err
+	}
+	if members == nil {
+		members = []WorkspaceMember{}
+	}
+	return members, nil
+}
+
+// ProjectResource mirrors upstream ProjectResource (packages/core/types/project.ts).
+type ProjectResource struct {
+	ID           string         `json:"id"`
+	ProjectID    string         `json:"project_id"`
+	WorkspaceID  string         `json:"workspace_id"`
+	ResourceType string         `json:"resource_type"`
+	ResourceRef  map[string]any `json:"resource_ref"`
+	Label        *string        `json:"label"`
+	Position     int            `json:"position"`
+	CreatedAt    string         `json:"created_at"`
+	CreatedBy    *string        `json:"created_by"`
+}
+
+// ProjectResourceTypes are the upstream resource_type values.
+var ProjectResourceTypes = []string{"github_repo", "local_directory"}
+
+// CreateProjectResourceRequest mirrors upstream CreateProjectResourceRequest.
+type CreateProjectResourceRequest struct {
+	ResourceType string         `json:"resource_type"`
+	ResourceRef  map[string]any `json:"resource_ref"`
+	Label        *string        `json:"label,omitempty"`
+	Position     *int           `json:"position,omitempty"`
+}
+
+// UpdateProjectResourceRequest mirrors upstream UpdateProjectResourceRequest
+// (partial; resource_type is immutable upstream).
+type UpdateProjectResourceRequest struct {
+	ResourceRef map[string]any `json:"resource_ref,omitempty"`
+	Label       *string        `json:"label,omitempty"`
+	ClearLabel  bool           `json:"-"` // encode label:null explicitly (upstream allows it)
+	Position    *int           `json:"position,omitempty"`
+}
+
+// ListProjectResources fetches resources (upstream listProjectResources).
+func (c *Client) ListProjectResources(ctx context.Context, projectID string) ([]ProjectResource, error) {
+	var env struct {
+		Resources []ProjectResource `json:"resources"`
+	}
+	if err := c.GetJSON(ctx, "/api/projects/"+url.PathEscape(projectID)+"/resources", &env); err != nil {
+		return nil, err
+	}
+	if env.Resources == nil {
+		env.Resources = []ProjectResource{}
+	}
+	return env.Resources, nil
+}
+
+// CreateProjectResource creates a resource (upstream createProjectResource).
+func (c *Client) CreateProjectResource(ctx context.Context, projectID string, req CreateProjectResourceRequest) (ProjectResource, error) {
+	var r ProjectResource
+	if err := c.PostJSON(ctx, "/api/projects/"+url.PathEscape(projectID)+"/resources", req, &r); err != nil {
+		return ProjectResource{}, err
+	}
+	return r, nil
+}
+
+// UpdateProjectResource updates a resource (upstream updateProjectResource, PUT).
+func (c *Client) UpdateProjectResource(ctx context.Context, projectID, resourceID string, req UpdateProjectResourceRequest) (ProjectResource, error) {
+	var r ProjectResource
+	if !req.ClearLabel {
+		if err := c.PutJSON(ctx, "/api/projects/"+url.PathEscape(projectID)+"/resources/"+url.PathEscape(resourceID), req, &r); err != nil {
+			return ProjectResource{}, err
+		}
+		return r, nil
+	}
+	body := map[string]any{"label": nil}
+	if req.ResourceRef != nil {
+		body["resource_ref"] = req.ResourceRef
+	}
+	if req.Position != nil {
+		body["position"] = *req.Position
+	}
+	if err := c.PutJSON(ctx, "/api/projects/"+url.PathEscape(projectID)+"/resources/"+url.PathEscape(resourceID), body, &r); err != nil {
+		return ProjectResource{}, err
+	}
+	return r, nil
+}
+
+// DeleteProjectResource deletes a resource (upstream deleteProjectResource).
+func (c *Client) DeleteProjectResource(ctx context.Context, projectID, resourceID string) error {
+	return c.DeleteJSON(ctx, "/api/projects/"+url.PathEscape(projectID)+"/resources/"+url.PathEscape(resourceID), nil)
 }
