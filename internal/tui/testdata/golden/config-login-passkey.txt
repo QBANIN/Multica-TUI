@@ -1,0 +1,24 @@
+multicatui — Config
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ ★ Sign in with passkey                                                       │
+│                                                                              │
+│ Enter — start a passkey ceremony, then paste the                             │
+│ credential JSON from the browser.                                            │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+Ctrl+S send code · Esc back · ? help

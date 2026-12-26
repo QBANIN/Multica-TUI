@@ -1,5 +1,4 @@
 multicatui — Issue PRIV-1 · host: https…
-Detail│My issues│Inbox│Chat│Agents
 ╭──────────────────────────────────────╮
 │ PRIV-1 First issue                   │
 │ Long description here.               │
@@ -16,5 +15,6 @@ Detail│My issues│Inbox│Chat│Agents
 │                                      │
 │                                      │
 │                                      │
+│                                      │
 ╰──────────────────────────────────────╯
-↑/↓ j/k move · c comment · e edit · a a…
+↑/↓ j/k move · c comment · R resolve · …

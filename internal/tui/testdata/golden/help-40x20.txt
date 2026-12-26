@@ -1,11 +1,9 @@
-multicatui — Issues · host: https://api…
-Work│Issues│Detail│My issues│Inbox│Chat
+multicatui — Issues (2/9)
 ╭──────────────────────────────────────╮
 │ Help                                 │
 │                                      │
 │ Keys:                                │
 │   ↑/↓ / up k              move one … │
-│   ←/→ h/l                     previ… │
 │   g / home / G / End      first / l… │
 │   PgUp / pgup ctrl+u / PgDn     pag… │
 │   Enter                          op… │
@@ -16,5 +14,7 @@ Work│Issues│Detail│My issues│Inbox│Chat
 │   Tab / Shift+Tab                cy… │
 │   c                              cl… │
 │   b / B                          ba… │
+│   ?                              to… │
+│   q / ctrl+c                     qu… │
 ╰──────────────────────────────────────╯
 Esc / ? / q close

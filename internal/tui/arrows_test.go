@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"os"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -88,12 +89,16 @@ func TestArrowsDetailTab(t *testing.T) {
 		t.Fatalf("right: detailTab=%d, want toggle", m2.detailTab)
 	}
 	m3, _ := send(t, m2, "l")
-	if m3.detailTab != m.detailTab {
-		t.Fatalf("l: detailTab=%d, want %d", m3.detailTab, m.detailTab)
+	if m3.detailTab != 2 {
+		t.Fatalf("l: detailTab=%d, want 2 (Right alias)", m3.detailTab)
 	}
-	m4, _ := send(t, m, "down")
-	if m4.detailCursor != m.detailCursor+1 {
-		t.Fatalf("down: detailCursor=%d, want %d", m4.detailCursor, m.detailCursor+1)
+	m4, _ := send(t, m, "left")
+	if m4.detailTab != (m.detailTab+4)%5 {
+		t.Fatalf("left: detailTab=%d, want %d", m4.detailTab, (m.detailTab+4)%5)
+	}
+	m5, _ := send(t, m, "down")
+	if m5.detailCursor != m.detailCursor+1 {
+		t.Fatalf("down: detailCursor=%d, want %d", m5.detailCursor, m.detailCursor+1)
 	}
 }
 
@@ -123,5 +128,108 @@ func TestArrowsPreviewSelect(t *testing.T) {
 	m3, _ := m2.handlePreviewKey(keyMsg("h"))
 	if m3.preview.index != 0 {
 		t.Fatalf("h: index=%d, want 0", m3.preview.index)
+	}
+}
+
+func TestArrowsHomeLeftRight(t *testing.T) {
+	m := newModel(fakeFetch(sampleIssues(), nil), "https://api.multica.ai", newStyles(false), false)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	m2, _ := send(t, m, "right")
+	if m2.currentScreen == ScreenHome {
+		t.Fatal("right: still on Home")
+	}
+	m3, _ := send(t, m2, "left")
+	if m3.currentScreen != ScreenHome {
+		t.Fatalf("left: screen=%q, want Home", m3.currentScreen)
+	}
+}
+
+func TestArrowsWorkspaceFilter(t *testing.T) {
+	m := wsGo(t, wsModel(t, 120), "5") // Agents
+	m, _ = send(t, m, "f")
+	if m.overlay != overlayFilter {
+		t.Fatalf("overlay=%v, want overlayFilter", m.overlay)
+	}
+	m2, _ := send(t, m, "right")
+	if m2.filterCursor != 1 {
+		t.Fatalf("right: filterCursor=%d, want 1", m2.filterCursor)
+	}
+	m3, _ := send(t, m2, "left")
+	if m3.filterCursor != 0 {
+		t.Fatalf("left: filterCursor=%d, want 0", m3.filterCursor)
+	}
+}
+
+func TestArrowsPickerEnterDir(t *testing.T) {
+	dir := t.TempDir()
+	sub := dir + "/sub"
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m := Model{picker: true, pickerDir: dir, pickerEntries: []pickerEntry{{Name: "sub", Path: sub, IsDir: true}}}
+	m2, _ := m.handlePickerKey("l")
+	if m2.pickerDir != sub {
+		t.Fatalf("l: pickerDir=%q, want %q", m2.pickerDir, sub)
+	}
+	m3, _ := m.handlePickerKey("right")
+	if m3.pickerDir != sub {
+		t.Fatalf("right: pickerDir=%q, want %q", m3.pickerDir, sub)
+	}
+}
+
+func TestArrowsChipFocus(t *testing.T) {
+	m := Model{view: viewDetail, detailMode: detailComposer, chipFocus: true,
+		attach: ComposerState{Chips: []AttachmentChip{{Path: "a"}, {Path: "b"}}}}
+	m2, _ := send(t, m, "l")
+	if m2.attach.Chips[0].Path != "b" || m2.attach.Chips[1].Path != "a" {
+		t.Fatalf("l: chips=%+v, want swapped", m2.attach.Chips)
+	}
+	m3, _ := send(t, m2, "h")
+	if m3.attach.Chips[0].Path != "a" {
+		t.Fatalf("h: chips=%+v, want swapped back", m3.attach.Chips)
+	}
+}
+
+func TestArrowsPreviewPan(t *testing.T) {
+	m := Model{preview: previewState{open: true, atts: []api.Attachment{{Filename: "a.png"}}, zoom: 100, kittyID: 1, focusPane: true, img: pngImg(t), proto: DetectImageProtocol(os.Getenv, 40)}, width: 80, height: 24}
+	m2, _ := sendKey(m, "l")
+	if m2.preview.panX != 1 {
+		t.Fatalf("l: panX=%d, want 1", m2.preview.panX)
+	}
+	m3, _ := sendKey(m2, "h")
+	if m3.preview.panX != 0 {
+		t.Fatalf("h: panX=%d, want 0", m3.preview.panX)
+	}
+}
+
+func TestArrowsProjectsAddIssueJK(t *testing.T) {
+	m := projModel(t)
+	m = wsGo(t, m, "enter")
+	m = wsGo(t, m, "+")
+	m2, _ := send(t, m, "j")
+	if m2.wsCursor != 1 {
+		t.Fatalf("j: wsCursor=%d, want 1", m2.wsCursor)
+	}
+	m3, _ := send(t, m2, "k")
+	if m3.wsCursor != 0 {
+		t.Fatalf("k: wsCursor=%d, want 0", m3.wsCursor)
+	}
+}
+
+func TestArrowsSquadAddMemberJK(t *testing.T) {
+	m := sqModel(t)
+	m = wsGo(t, m, "enter") // squad detail
+	m = wsGo(t, m, "+")
+	if m.wsMode != wsSquadAddMember {
+		t.Fatalf("wsMode=%v, want wsSquadAddMember", m.wsMode)
+	}
+	m2, _ := send(t, m, "j")
+	if m2.sqPickCursor != 1 {
+		t.Fatalf("j: sqPickCursor=%d, want 1", m2.sqPickCursor)
+	}
+	m3, _ := send(t, m2, "k")
+	if m3.sqPickCursor != 0 {
+		t.Fatalf("k: sqPickCursor=%d, want 0", m3.sqPickCursor)
 	}
 }

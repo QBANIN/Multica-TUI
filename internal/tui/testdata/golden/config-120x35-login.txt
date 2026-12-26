@@ -1,12 +1,12 @@
 multicatui — Config
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ★ Sign in by email                                                                                                   │
+│ ★ Sign in                                                                                                            │
 │                                                                                                                      │
-│ ┃ Email                                                                                                              │
-│   ▸                                                                                                                  │
+│ ┃ Email code                                                                                                         │
+│   Google                                                                                                             │
+│   Passkey                                                                                                            │
 │                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
+│ ↑/↓ choose · Enter sign in · Esc back                                                                                │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │

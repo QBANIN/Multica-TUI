@@ -1,0 +1,187 @@
+package tui
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/QBANIN/multicatui/internal/api"
+)
+
+func settingsModel(t *testing.T) Model {
+	t.Helper()
+	m := wsModel(t, 120)
+	gh := "qba"
+	m.stGetMe = func(context.Context) (api.User, error) {
+		return api.User{ID: "u1", Name: "Qba", Email: "q@e", GitHubLogin: &gh}, nil
+	}
+	m.stUpdateMe = func(_ context.Context, req api.UpdateMeRequest) (api.User, error) {
+		return api.User{ID: "u1", Name: req.Name, Email: "q@e"}, nil
+	}
+	m.stGHConnect = func(context.Context) (api.MeGitHubConnectResponse, error) {
+		return api.MeGitHubConnectResponse{URL: "https://gh/cb", Configured: true}, nil
+	}
+	m.stGHDisc = func(context.Context) (api.User, error) { return api.User{ID: "u1", Name: "Qba"}, nil }
+	m.stTFStatus = func(context.Context) (api.TwoFactorStatus, error) {
+		return api.TwoFactorStatus{Available: true}, nil
+	}
+	m.stTFSetup = func(context.Context, string) (api.TotpSetup, error) {
+		return api.TotpSetup{Secret: "SECRET", OtpAuthURL: "otpauth://x"}, nil
+	}
+	m.stTFConfirm = func(context.Context, string) ([]string, error) { return []string{"rc1"}, nil }
+	m.stTFDisable = func(context.Context, string) (api.TwoFactorStatus, error) {
+		return api.TwoFactorStatus{Available: true}, nil
+	}
+	m.stNotifGet = func(context.Context) (api.NotificationPreferences, error) {
+		return api.NotificationPreferences{Preferences: map[string]string{"comments": "muted"}}, nil
+	}
+	m.stNotifSet = func(_ context.Context, prefs map[string]string) (api.NotificationPreferences, error) {
+		return api.NotificationPreferences{Preferences: prefs}, nil
+	}
+	m.stLabels = func(context.Context) ([]api.Label, error) {
+		return []api.Label{{ID: "l1", Name: "Bug", Color: "#f00", UsageCount: 2}}, nil
+	}
+	m.stLabelCreate = func(_ context.Context, req api.CreateLabelRequest) (api.Label, error) {
+		return api.Label{ID: "l2", Name: req.Name, Color: req.Color}, nil
+	}
+	m.stLabelUpdate = func(context.Context, string, api.UpdateLabelRequest) (api.Label, error) {
+		return api.Label{ID: "l1"}, nil
+	}
+	m.stLabelDel = func(context.Context, string) error { return nil }
+	m.stStatuses = func(context.Context) ([]api.IssueStatusEntry, error) {
+		return []api.IssueStatusEntry{{ID: "s1", Name: "To do", Category: "unstarted", IsSystem: true}}, nil
+	}
+	m.stStatusCreate = func(context.Context, api.CreateIssueStatusRequest) (api.IssueStatusEntry, error) {
+		return api.IssueStatusEntry{ID: "s2"}, nil
+	}
+	m.stStatusUpdate = func(context.Context, string, api.UpdateIssueStatusRequest) (api.IssueStatusEntry, error) {
+		return api.IssueStatusEntry{ID: "s1"}, nil
+	}
+	m.stStatusArch = func(context.Context, string) (api.IssueStatusEntry, error) {
+		return api.IssueStatusEntry{ID: "s1"}, nil
+	}
+	m.stProps = func(context.Context) ([]api.IssueProperty, error) {
+		return []api.IssueProperty{{ID: "p1", Name: "Estimate", Type: "number"}}, nil
+	}
+	m.stPropCreate = func(context.Context, api.CreatePropertyRequest) (api.IssueProperty, error) {
+		return api.IssueProperty{ID: "p2"}, nil
+	}
+	m.stPropUpdate = func(context.Context, string, api.UpdatePropertyRequest) (api.IssueProperty, error) {
+		return api.IssueProperty{ID: "p1"}, nil
+	}
+	var m2 Model
+	var cmd tea.Cmd
+	m2, cmd = m.enterScreen(ScreenSettings)
+	return drain(t, m2, cmd)
+}
+
+func TestSettingsAccountAndTabs(t *testing.T) {
+	m := settingsModel(t)
+	if !m.settingsFetched || m.settingsMe.Name != "Qba" {
+		t.Fatalf("loaded %+v err=%v", m.settingsMe, m.settingsErr)
+	}
+	if v := m.View(); !strings.Contains(v, "Qba") || !strings.Contains(v, "GitHub: qba") {
+		t.Errorf("account view:\n%s", v)
+	}
+	m = wsGo(t, m, "3")
+	if m.settingsTab != settingsTabNotifications || !strings.Contains(m.View(), "comments: muted") {
+		t.Errorf("notifications tab %d:\n%s", m.settingsTab, m.View())
+	}
+	m = wsGo(t, m, "down")
+	m = wsGo(t, m, "down") // cursor on comments (index 2)
+	m = wsGo(t, m, " ")
+	if m.settingsNotifDraft["comments"] != "all" {
+		t.Errorf("draft toggle = %v", m.settingsNotifDraft)
+	}
+	m = wsGo(t, m, "ctrl+s")
+	if m.settingsNotif["comments"] != "all" {
+		t.Errorf("saved notif = %v", m.settingsNotif)
+	}
+	m = wsGo(t, m, "4")
+	if !strings.Contains(m.View(), "Bug") {
+		t.Errorf("taxonomy view:\n%s", m.View())
+	}
+	m = wsGo(t, m, "s")
+	if !strings.Contains(m.View(), "To do") {
+		t.Errorf("statuses view:\n%s", m.View())
+	}
+	m = wsGo(t, m, "p")
+	if !strings.Contains(m.View(), "Estimate") {
+		t.Errorf("properties view:\n%s", m.View())
+	}
+}
+
+func TestSettingsAccountEditAndTotp(t *testing.T) {
+	m := settingsModel(t)
+	m = wsGo(t, m, "e")
+	if m.settingsMode != stAccountForm {
+		t.Fatalf("mode=%v", m.settingsMode)
+	}
+	m = wsGo(t, m, "ctrl+s")
+	if m.settingsNotice != "Profile saved" || m.settingsMe.Name != "Qba" {
+		t.Errorf("notice=%q me=%+v err=%v", m.settingsNotice, m.settingsMe, m.settingsErr)
+	}
+	m = wsGo(t, m, "f")
+	if m.settingsMode != stTotpSetup {
+		t.Fatalf("mode=%v", m.settingsMode)
+	}
+	m = wsGo(t, m, "enter") // setup
+	if m.settingsMode != stTotpSetup || m.settingsTotp.Secret != "SECRET" || !strings.Contains(m.View(), "Secret: SECRET") {
+		t.Fatalf("after setup mode=%v setup=%+v view missing secret", m.settingsMode, m.settingsTotp)
+	}
+	m = wsGo(t, m, "enter") // -> confirm, code cleared
+	if m.settingsMode != stTotpConfirm || m.settingsCode.Value() != "" {
+		t.Fatalf("mode=%v code=%q", m.settingsMode, m.settingsCode.Value())
+	}
+	m = wsGo(t, m, "enter")
+	if len(m.settingsRecovery) != 1 || m.settingsRecovery[0] != "rc1" {
+		t.Errorf("recovery=%v", m.settingsRecovery)
+	}
+}
+
+func TestSettingsTaxonomyCreate(t *testing.T) {
+	m := settingsModel(t)
+	m = wsGo(t, m, "4")
+	m = wsGo(t, m, "n")
+	if m.settingsMode != stTaxForm {
+		t.Fatalf("mode=%v", m.settingsMode)
+	}
+	// type the name via textarea
+	m.settingsTaxName.SetValue("Security") // c/y must type
+	m = wsGo(t, m, "ctrl+s")
+	if m.settingsNotice != "Label created" || !m.settingsFetched {
+		t.Errorf("notice=%q fetched=%v err=%v", m.settingsNotice, m.settingsFetched, m.settingsErr)
+	}
+}
+
+func TestSettingsBrowseUnhandledKeysAndDeleteConfirm(t *testing.T) {
+	deleted := false
+	m := settingsModel(t)
+	m.stDeleteAcct = func(context.Context, string, string, []string) error { deleted = true; return nil }
+	// q/?/, must fall through (ok=false) so global quit/help/config work.
+	if _, _, ok := m.handleSettingsKey(keyMsg("q")); ok {
+		t.Error("q handled locally")
+	}
+	if _, _, ok := m.handleSettingsKey(keyMsg("?")); ok {
+		t.Error("? handled locally")
+	}
+	if _, _, ok := m.handleSettingsKey(keyMsg(",")); ok {
+		t.Error(", handled locally")
+	}
+	m.settingsMe.GitHubLogin = nil
+	m = wsGo(t, m, "g")
+	if m.settingsGHURL != "https://gh/cb" {
+		t.Errorf("ghURL=%q", m.settingsGHURL)
+	}
+	m = wsGo(t, m, "d")
+	m = wsGo(t, m, "enter")
+	if deleted || m.settingsMode != stDeleteConfirm {
+		t.Fatalf("deleted=%v mode=%v", deleted, m.settingsMode)
+	}
+	m = wsGo(t, m, "y")
+	if !deleted {
+		t.Error("delete not sent after y")
+	}
+}

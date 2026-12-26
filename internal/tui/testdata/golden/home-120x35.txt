@@ -1,20 +1,20 @@
 multicatui — Home · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ▸ Home│ > Home · https://api.multica.ai                                                                              │
-│   Issues│ My issues: 3 · Agents online: 0/0 · Active runs: 0                                                         │
-│   Inbox│                                                                                                             │
-│   Chat│ > My issues                                                                                                  │
-│   Agents│ ▌ PRIV-1 First issue [todo]                                                                                │
-│   Squads│   PRIV-2 Second issue [in_progress]                                                                        │
-│   Runs│   PRIV-3 Third issue [done]                                                                                  │
-│   Projects│                                                                                                          │
-│   Config│ > Agents                                                                                                   │
-│               │                                                                                                      │
-│               │ Agents: loading…                                                                                     │
+│  PRACA                             │ > Home · https://api.multica.ai                                                 │
+│ ▸ 1  Home · Start: statystyki, naj…│ Start workspace'u                                                               │
+│   2  Issues · Wszystkie issue work…│ My issues               │ Agents online           │ Active runs                 │
+│  WSPÓŁPRACA                        │ 3                       │ 0/0                     │ 0                           │
+│   3  Inbox · Wiadomości i powiadom…│                                                                                 │
+│   4  Chat · Rozmowy z agentami i z…│ ── My issues ────────────────────────────────────────────────────────────────── │
+│  EKIPA I PRACE                     │ [n] New issue · Enter otwiera zaznaczony                                        │
+│   5  Agents · Agenci: kto jest onl…│ ▌ PRIV-1 First issue [todo]                                                     │
+│   6  Squads · Zespoły agentów: skł…│   PRIV-2 Second issue [in_progress]                                             │
+│   7  Runs · Przebiegi agentów: trw…│   PRIV-3 Third issue [done]                                                     │
+│  ORGANIZACJA                       │                                                                                 │
+│   8  Projects · Projekty workspace…│ ── Agents ───────────────────────────────────────────────────────────────────── │
+│  USTAWIENIA                        │ Agents: loading…                                                                │
+│   9  Config · Ustawienia klienta: …│                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit
-
-
 
 
 
