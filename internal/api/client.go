@@ -157,6 +157,11 @@ func (c *Client) PostJSON(ctx context.Context, path string, body, out any) error
 	return c.do(ctx, http.MethodPost, path, body, out)
 }
 
+// PostJSONHeader is PostJSON plus extra request headers (e.g. Idempotency-Key).
+func (c *Client) PostJSONHeader(ctx context.Context, path string, body, out any, headers map[string]string) error {
+	return c.doHeader(ctx, http.MethodPost, path, body, out, headers)
+}
+
 // PatchJSON issues PATCH path with body encoded as JSON and decodes the 2xx
 // response into out.
 func (c *Client) PatchJSON(ctx context.Context, path string, body, out any) error {
@@ -182,6 +187,10 @@ func (c *Client) DeleteWithBodyJSON(ctx context.Context, path string, body, out 
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
+	return c.doHeader(ctx, method, path, body, out, nil)
+}
+
+func (c *Client) doHeader(ctx context.Context, method, path string, body, out any, headers map[string]string) error {
 	if !strings.HasPrefix(path, "/") {
 		return fmt.Errorf("api path %q must start with /", path)
 	}
@@ -206,6 +215,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	}
 	if c.WorkspaceID != "" {
 		req.Header.Set("X-Workspace-ID", c.WorkspaceID)
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
 	}
 	req.Header.Set("X-Client-Version", version.Version)
 	req.Header.Set("X-Client-Platform", "cli")

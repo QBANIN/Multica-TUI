@@ -34,9 +34,9 @@ func TestAuthMiscEndpoints(t *testing.T) {
 		case "GET /api/me":
 			_, _ = w.Write([]byte(`{"id":"u1","email":"a@b.c"}`))
 		case "POST /api/oauth/mcp/authorize":
-			_, _ = w.Write([]byte(`{"code":"mcp-1"}`))
+			_, _ = w.Write([]byte(`{"redirect_to":"https://mcp.example/authorize?code=mcp-1"}`))
 		case "GET /api/oauth/mcp/grants":
-			_, _ = w.Write([]byte(`{"grants":[{"id":"g1","client_id":"c1","access":"rw"}]}`))
+			_, _ = w.Write([]byte(`[{"id":"g1","client_id":"c1","access":"rw"}]`))
 		case "DELETE /api/oauth/mcp/grants/g1":
 		case "POST /api/cloud-subscriptions/checkout-sessions":
 			_, _ = w.Write([]byte(`{"request_id":"r1","session_id":"s1","url":"https://checkout/stripe"}`))

@@ -65,6 +65,7 @@ func authCmd(getFlags func() config.Flags) *cobra.Command {
 		},
 	}
 	callbackCmd.Flags().StringVar(&callbackURL, "url", "", "callback URL (or bare code)")
+	_ = callbackCmd.MarkFlagRequired("url")
 	cmd.AddCommand(callbackCmd)
 	cmd.AddCommand(&cobra.Command{
 		Use: "refresh", Short: "Renew session if due; save new token", Args: cobra.NoArgs,
@@ -105,7 +106,7 @@ func authCmd(getFlags func() config.Flags) *cobra.Command {
 	cmd.AddCommand(&cobra.Command{
 		Use: "cli-code", Short: "Print a one-time CLI login code (PKCE-bound)", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			_, ch, err := api.PKCEChallenge()
+			verifier, ch, err := api.PKCEChallenge()
 			if err != nil {
 				return err
 			}
@@ -118,7 +119,7 @@ func authCmd(getFlags func() config.Flags) *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s\n", code)
-			fmt.Fprintf(os.Stderr, "expires in %ds\n", exp)
+			fmt.Fprintf(os.Stderr, "expires in %ds; verifier: %s\n", exp, verifier)
 			return nil
 		},
 	})
@@ -126,7 +127,7 @@ func authCmd(getFlags func() config.Flags) *cobra.Command {
 	mcp.AddCommand(&cobra.Command{
 		Use: "authorize", Short: "Authorize an MCP OAuth client", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			_, ch, err := api.PKCEChallenge()
+			verifier, ch, err := api.PKCEChallenge()
 			if err != nil {
 				return err
 			}
@@ -141,7 +142,8 @@ func authCmd(getFlags func() config.Flags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), resp.Code)
+			fmt.Fprintf(os.Stderr, "verifier: %s\n", verifier)
+			fmt.Fprintln(cmd.OutOrStdout(), resp.RedirectTo)
 			return nil
 		},
 	})
@@ -178,7 +180,11 @@ func authCmd(getFlags func() config.Flags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "%s onboarded_at=%v\n", u.Email, u.OnboardedAt)
+			onb := "<none>"
+			if u.OnboardedAt != nil {
+				onb = *u.OnboardedAt
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "%s onboarded_at=%s\n", u.Email, onb)
 			return nil
 		},
 	})

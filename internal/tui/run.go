@@ -36,7 +36,7 @@ func Run(flags config.Flags) error {
 	if loadErr == nil && cfg.Validate() == nil {
 		// Valid startup config: main screen, no config gate.
 		// Init re-issues the first fetch.
-		m, _ = m.applyClient(cfg)
+		m, _ = m.applyClientAt(cfg, path)
 		opts := []tea.ProgramOption{tea.WithAltScreen()}
 		if os.Getenv("TERM") != "dumb" {
 			opts = append(opts, tea.WithMouseAllMotion())
@@ -115,7 +115,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	}, client.SetIssueProject)
 	m = m.WithAuth(authFuncs{
 		Logout: client.Logout, Refresh: client.RefreshSession, CliToken: client.IssueCliToken,
-		CliLoginCode: client.CreateCliLoginCode, AuthorizeMCP: client.AuthorizeMcpOAuth,
+		CliLoginCode: client.CreateCliLoginCode, AuthorizeMCP: client.AuthorizeMcpOAuth, GoogleLogin: client.GoogleLogin,
 		Checkout: client.CreateWorkspaceSubscriptionCheckout, Onboard: client.MarkOnboardingComplete,
 		Redeem:  client.RedeemBinding,
 		Current: func() config.Config { return cfg },

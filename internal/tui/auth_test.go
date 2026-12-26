@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 
@@ -119,7 +120,7 @@ func TestAuthMCPAndBillingForms(t *testing.T) {
 	m := authTestModel(t, authFuncs{
 		AuthorizeMCP: func(_ context.Context, r api.AuthorizeMcpOAuthRequest) (api.AuthorizeMcpOAuthResponse, error) {
 			mcp = r
-			return api.AuthorizeMcpOAuthResponse{Code: "mcp-1"}, nil
+			return api.AuthorizeMcpOAuthResponse{RedirectTo: "https://mcp/x"}, nil
 		},
 		Checkout: func(_ context.Context, r api.SubscriptionCheckoutRequest) (api.SubscriptionCheckoutResponse, error) {
 			bill = r
@@ -167,12 +168,73 @@ func TestAuthMCPAndBillingForms(t *testing.T) {
 	}
 }
 
+func TestAuthCallbackSavesTokenAndCursorRestores(t *testing.T) {
+	var saved config.Config
+	var gotCode, gotURI string
+	m := authTestModel(t, authFuncs{
+		GoogleLogin: func(_ context.Context, code, uri string) (string, error) {
+			gotCode, gotURI = code, uri
+			return "cb-tok", nil
+		},
+		Current: func() config.Config { return config.Config{ServerURL: "https://api.multica.ai"} },
+		Save:    func(c config.Config) error { saved = c; return nil },
+		Redeem: func(_ context.Context, p, tok string) (map[string]string, error) {
+			return map[string]string{"x": "y"}, nil
+		},
+	})
+	// Callback is last action.
+	for i := 0; i < 8; i++ {
+		m = typeKeys(m, "down")
+	}
+	m = typeKeys(m, "enter")
+	for _, r := range "https://api.multica.ai/auth/callback?code=abc&state=s1" {
+		m = typeKeys(m, string(r))
+	}
+	m, cmd := applyCmd(m, tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd == nil {
+		t.Fatal("callback form did not submit")
+	}
+	if msg := cmd(); msg.(authDoneMsg).err != nil {
+		t.Fatalf("callback %v", msg)
+	}
+	if gotCode != "abc" || gotURI != "https://api.multica.ai/auth/callback" || saved.Token != "cb-tok" {
+		t.Fatalf("code=%q uri=%q saved=%+v", gotCode, gotURI, saved)
+	}
+	m2, _ := m.Update(authDoneMsg{action: authCallback, result: "ok"})
+	if m2.(Model).auth.cursor != 8 {
+		t.Fatalf("cursor after done = %d, want 8 (callback)", m2.(Model).auth.cursor)
+	}
+}
+
 func TestAuthBodyListsActions(t *testing.T) {
 	m := authTestModel(t, authFuncs{})
 	v := strings.Join(m.authBodyLines(80, 24), "\n")
-	for _, want := range []string{"Refresh session", "Logout", "CLI token", "MCP OAuth", "Billing checkout", "Complete onboarding", "Bind Slack"} {
+	for _, want := range []string{"Refresh session", "Logout", "CLI token", "MCP OAuth", "Billing checkout", "Complete onboarding", "Bind Slack", "OAuth callback"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("auth body missing %q:\n%s", want, v)
 		}
+	}
+}
+
+func TestAuthGolden(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	m := authTestModel(t, authFuncs{})
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	v, _ := m.View(), m
+	_ = v
+	got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+	path := "testdata/golden/auth-80x24.txt"
+	if *updateGolden {
+		if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("missing golden %s (run with -update): %v", path, err)
+	}
+	if got+"\n" != string(want) {
+		t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
 	}
 }

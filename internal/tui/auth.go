@@ -27,6 +27,7 @@ const (
 	authBilling
 	authOnboarding
 	authBind
+	authCallback
 )
 
 var authActions = []struct {
@@ -42,6 +43,7 @@ var authActions = []struct {
 	{authBilling, "Billing checkout", "POST /api/cloud-subscriptions/checkout-sessions"},
 	{authOnboarding, "Complete onboarding", "POST /api/me/onboarding/complete"},
 	{authBind, "Bind Slack/Lark/DingTalk/WeCom/Telegram", "POST /api/{provider}/binding/redeem"},
+	{authCallback, "OAuth callback", "paste /auth/callback URL → POST /auth/google"},
 }
 
 type authMode int
@@ -59,6 +61,7 @@ type authField struct {
 
 type authState struct {
 	cursor   int
+	lastIdx  int // action index to restore after applyAuthDone
 	mode     authMode
 	fields   []authField
 	focus    int
@@ -74,6 +77,7 @@ type authFuncs struct {
 	CliToken     func(ctx context.Context) (string, error)
 	CliLoginCode func(ctx context.Context, challenge string) (string, int, error)
 	AuthorizeMCP func(ctx context.Context, req api.AuthorizeMcpOAuthRequest) (api.AuthorizeMcpOAuthResponse, error)
+	GoogleLogin  func(ctx context.Context, code, redirectURI string) (string, error)
 	Checkout     func(ctx context.Context, req api.SubscriptionCheckoutRequest) (api.SubscriptionCheckoutResponse, error)
 	Onboard      func(ctx context.Context, workspaceID string) (api.User, error)
 	Redeem       func(ctx context.Context, provider, token string) (map[string]string, error)
@@ -142,6 +146,7 @@ func (m Model) handleAuthKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.auth.focus = 0
 		case key == "esc":
 			m.auth.mode = authList
+			m.auth.cursor = m.auth.lastIdx
 		}
 		return m, nil
 	}
@@ -161,6 +166,7 @@ func (m Model) handleAuthKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 
 func (m Model) authEnter() (Model, tea.Cmd) {
 	a := authActions[m.auth.cursor].action
+	m.auth.lastIdx = m.auth.cursor
 	m.auth.errMsg = ""
 	switch a {
 	case authRefresh, authLogout, authCliToken, authCliCode, authOnboarding:
@@ -184,6 +190,10 @@ func (m Model) authEnter() (Model, tea.Cmd) {
 	case authBind:
 		m.auth.mode = authProviders
 		m.auth.cursor = 0
+	case authCallback:
+		m.auth.mode = authForm
+		m.auth.fields = []authField{{label: "Callback URL or code", value: ""}}
+		m.auth.focus = 0
 	}
 	return m, nil
 }
@@ -208,7 +218,7 @@ func (m Model) authFormKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		return m.authSubmit()
-	case len(key) == 1:
+	case len([]rune(key)) == 1:
 		f.value += key
 	}
 	return m, nil
@@ -223,6 +233,13 @@ func (m Model) authSubmit() (Model, tea.Cmd) {
 		}
 		m.auth.busy = true
 		return m, m.authCmd(authBind, m.auth.fields)
+	case m.auth.fields != nil && len(m.auth.fields) == 1 && m.auth.fields[0].label == "Callback URL or code":
+		if strings.TrimSpace(m.auth.fields[0].value) == "" {
+			m.auth.errMsg = "callback URL or code is required"
+			return m, nil
+		}
+		m.auth.busy = true
+		return m, m.authCmd(authCallback, m.auth.fields)
 	case m.auth.fields != nil && m.auth.fields[0].label == "Client ID":
 		if strings.TrimSpace(authFieldVal(m.auth.fields, "Client ID")) == "" ||
 			strings.TrimSpace(authFieldVal(m.auth.fields, "Redirect URI")) == "" {
@@ -276,7 +293,7 @@ func (m Model) authCmd(a authAction, fields []authField) tea.Cmd {
 			}
 			return authDoneMsg{a, "CLI token: " + tok, nil}
 		case authCliCode:
-			_, ch, err := api.PKCEChallenge()
+			verifier, ch, err := api.PKCEChallenge()
 			if err != nil {
 				return authDoneMsg{a, "", err}
 			}
@@ -284,9 +301,9 @@ func (m Model) authCmd(a authAction, fields []authField) tea.Cmd {
 			if err != nil {
 				return authDoneMsg{a, "", err}
 			}
-			return authDoneMsg{a, fmt.Sprintf("code: %s (expires in %ds)", code, exp), nil}
+			return authDoneMsg{a, fmt.Sprintf("code: %s (expires in %ds) verifier: %s", code, exp, verifier), nil}
 		case authMCP:
-			_, ch, _ := api.PKCEChallenge()
+			verifier, ch, _ := api.PKCEChallenge()
 			resp, err := f.AuthorizeMCP(ctx, api.AuthorizeMcpOAuthRequest{
 				ClientID: authFieldVal(fields, "Client ID"), RedirectURI: authFieldVal(fields, "Redirect URI"),
 				CodeChallenge: ch, CodeChallengeMethod: "S256", WorkspaceID: m.cfgWorkspace(), Access: authFieldVal(fields, "Access (rw|ro)"),
@@ -294,7 +311,7 @@ func (m Model) authCmd(a authAction, fields []authField) tea.Cmd {
 			if err != nil {
 				return authDoneMsg{a, "", err}
 			}
-			return authDoneMsg{a, "MCP authorization code: " + resp.Code, nil}
+			return authDoneMsg{a, "MCP authorize: " + resp.RedirectTo + " (verifier: " + verifier + ")", nil}
 		case authBilling:
 			resp, err := f.Checkout(ctx, api.SubscriptionCheckoutRequest{
 				Plan: authFieldVal(fields, "Plan"), Interval: authFieldVal(fields, "Interval (monthly|yearly)"),
@@ -313,6 +330,19 @@ func (m Model) authCmd(a authAction, fields []authField) tea.Cmd {
 				onb = *u.OnboardedAt
 			}
 			return authDoneMsg{a, fmt.Sprintf("onboarded: %s <%s> onboarded_at=%s", u.Name, u.Email, onb), nil}
+		case authCallback:
+			cb, err := api.ParseOAuthCallback(strings.TrimSpace(fields[0].value))
+			if err != nil {
+				return authDoneMsg{a, "", err}
+			}
+			tok, err := f.GoogleLogin(ctx, cb.Code, m.authHost()+"/auth/callback")
+			if err != nil {
+				return authDoneMsg{a, "", err}
+			}
+			if ferr := m.saveToken(tok); ferr != nil {
+				return authDoneMsg{a, "", ferr}
+			}
+			return authDoneMsg{a, "OAuth callback exchanged; token saved", nil}
 		case authBind:
 			out, err := f.Redeem(ctx, m.auth.provider, strings.TrimSpace(fields[0].value))
 			if err != nil {
@@ -328,6 +358,13 @@ func (m Model) authCmd(a authAction, fields []authField) tea.Cmd {
 		}
 		return authDoneMsg{a, "", fmt.Errorf("unknown auth action")}
 	}
+}
+
+func (m Model) authHost() string {
+	if m.authFn.Current != nil {
+		return m.authFn.Current().ServerURL
+	}
+	return m.host
 }
 
 func (m Model) cfgWorkspace() string {
@@ -353,6 +390,7 @@ func (m Model) saveToken(tok string) error {
 func (m Model) applyAuthDone(msg authDoneMsg) (Model, tea.Cmd) {
 	m.auth.busy = false
 	m.auth.mode = authList
+	m.auth.cursor = m.auth.lastIdx
 	if msg.err != nil {
 		m.auth.errMsg = msg.err.Error()
 		return m, nil

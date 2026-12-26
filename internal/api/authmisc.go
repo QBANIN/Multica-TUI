@@ -159,7 +159,7 @@ type AuthorizeMcpOAuthRequest struct {
 }
 
 type AuthorizeMcpOAuthResponse struct {
-	Code string `json:"code"`
+	RedirectTo string `json:"redirect_to"`
 }
 
 func (c *Client) AuthorizeMcpOAuth(ctx context.Context, req AuthorizeMcpOAuthRequest) (AuthorizeMcpOAuthResponse, error) {
@@ -183,13 +183,8 @@ type McpOAuthGrant struct {
 }
 
 func (c *Client) ListMcpOAuthGrants(ctx context.Context) ([]McpOAuthGrant, error) {
-	var raw struct {
-		Grants []McpOAuthGrant `json:"grants"`
-	}
-	if err := c.GetJSON(ctx, "/api/oauth/mcp/grants", &raw); err != nil {
-		return nil, err
-	}
-	return raw.Grants, nil
+	var out []McpOAuthGrant // upstream: bare JSON array
+	return out, c.GetJSON(ctx, "/api/oauth/mcp/grants", &out)
 }
 
 // RevokeMcpOAuthGrant deletes a grant (DELETE /api/oauth/mcp/grants/{id}).
@@ -221,7 +216,7 @@ func (c *Client) CreateWorkspaceSubscriptionCheckout(ctx context.Context, req Su
 		req.IdempotencyKey = hex.EncodeToString(b[:])
 	}
 	var out SubscriptionCheckoutResponse
-	err := c.PostJSON(ctx, "/api/cloud-subscriptions/checkout-sessions", req, &out)
+	err := c.PostJSONHeader(ctx, "/api/cloud-subscriptions/checkout-sessions", req, &out, map[string]string{"Idempotency-Key": req.IdempotencyKey})
 	return out, err
 }
 
