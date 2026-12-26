@@ -1,0 +1,24 @@
+multicatui — Auth · host: https://api.multica.ai · status: loading
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  Ho│ Auth — j/k select · Enter run · Tab switch screen                       │
+│  Is│ > Refresh session — POST /api/auth/refresh (renew if due)               │
+│  In│   Logout — POST /auth/logout, clear saved token                         │
+│  Ch│   CLI token — POST /api/cli-token                                       │
+│  Ag│   CLI login code — PKCE challenge → POST /api/cli-login-code            │
+│  Sq│   MCP OAuth authorize — POST /api/oauth/mcp/authorize                   │
+│  Ru│   Billing checkout — POST /api/cloud-subscriptions/checkout-sessions    │
+│  Pr│   Complete onboarding — POST /api/me/onboarding/complete                │
+│  Cf│   Bind Slack/Lark/DingTalk/WeCom/Telegram — POST /api/{provider}/bindi… │
+│     │   OAuth callback — paste /auth/callback URL → POST /auth/google        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+1-9/Tab switch · b/B back/fwd · ? help · q quit
+
+
+
+
+
+
+
+
+
+
