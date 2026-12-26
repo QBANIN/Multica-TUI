@@ -133,6 +133,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 
 	}, client.SetIssueProject, client.ListProjectMembers, client.AddProjectMembers, client.RemoveProjectMember, client.ListWorkspaceMembers, client.ListProjectResources, client.CreateProjectResource, client.UpdateProjectResource, client.DeleteProjectResource)
+	m = m.WithDocs(client.ListDocTree, client.GetDoc, client.CreateDoc, client.UpdateDoc, client.MoveDoc, client.DeleteDoc, client.ListDocComments, client.CreateDocComment, client.SetDocCommentResolved, client.DeleteDocComment, client.ListDocVersions, client.GetDocVersion, client.CreateDocFolder, client.RenameDocFolder, client.MoveDocFolder, client.DeleteDocFolder, client.ReorderDocTree)
 	m = m.WithCode(client.CurrentWorkspace, client.UpdateWorkspace, client.ListGitHubInstallations, client.GitHubConnectURL, client.DeleteGitHubInstallation, client.ListGitHubInstallationRepositories, client.ListVCSConnections, client.ConnectVCS, client.DeleteVCSConnection, client.RotateVCSWebhook, client.ListPlugins)
 	m = m.WithWorkspaces(client.ListWorkspaces, client.UpdateWorkspace, client.DeleteWorkspace, client.LeaveWorkspace, func(m Model, id string) (Model, tea.Cmd) {
 		c := cfg

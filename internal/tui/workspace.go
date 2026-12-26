@@ -46,6 +46,7 @@ const (
 )
 
 type wsLoadedMsg struct {
+	docsTree   *api.DocTree
 	screen     ScreenID
 	agents     []api.Agent
 	squads     []api.Squad
@@ -79,7 +80,7 @@ type wsChatSentMsg struct{ err error }
 
 func isWorkspaceScreen(id ScreenID) bool {
 	switch id {
-	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenCode, ScreenAutopilots, ScreenMembers, ScreenApps, ScreenWorkspaces, ScreenRuntimes, ScreenSkills:
+	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenCode, ScreenAutopilots, ScreenMembers, ScreenApps, ScreenWorkspaces, ScreenRuntimes, ScreenSkills, ScreenDocs:
 		return true
 	}
 	return false
@@ -97,6 +98,8 @@ func wsScreenName(id ScreenID) string {
 		return "chat"
 	case ScreenProjects:
 		return "projects"
+	case ScreenDocs:
+		return "docs"
 	case ScreenSkills:
 		return "skills"
 	case ScreenCode:
@@ -152,6 +155,16 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 			msg.sessions, msg.err = callSessions(sessions)
 		case ScreenProjects:
 			msg.projects, msg.err = callProjects(m.projListFn)
+		case ScreenDocs:
+			if m.docTreeFn == nil {
+				msg.err = fmt.Errorf("no doc tree function")
+			} else {
+				var tree api.DocTree
+				tree, msg.err = m.docTreeFn(context.Background())
+				if msg.err == nil {
+					msg.docsTree = &tree
+				}
+			}
 		case ScreenSkills:
 			msg.skills, msg.err = callSkills(m.skillListFn)
 		case ScreenApps:
@@ -274,6 +287,10 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		m.wsSessions = msg.sessions
 	case ScreenProjects:
 		m.wsProjects = msg.projects
+	case ScreenDocs:
+		if msg.docsTree != nil {
+			m.wsDocFolders, m.wsDocs = msg.docsTree.Folders, msg.docsTree.Docs
+		}
 	case ScreenSkills:
 		m.wsSkills = msg.skills
 	case ScreenApps:
@@ -560,6 +577,8 @@ func (m Model) wsListCount() int {
 		return len(m.wsFilteredSessions())
 	case ScreenProjects:
 		return len(m.wsFilteredProjects())
+	case ScreenDocs:
+		return len(m.docRows())
 	case ScreenSkills:
 		return len(m.wsFilteredSkills())
 	case ScreenWorkspaces:
@@ -795,6 +814,16 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 	case wsSkillVersions, wsSkillVersionDetail:
 		m2, c := m.skillOpen(m.wsDetailID)
 		return m2, c
+	case wsDocDetail, wsDocForm, wsDocFolderForm, wsDocConfirm, wsDocPick:
+		m.wsMode, m.wsDetailErr = wsList, nil
+		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
+		return m, nil
+	case wsDocComments, wsDocCommentForm:
+		return m.docOpen(m.wsDetailID)
+	case wsDocHistory:
+		return m.docOpen(m.wsDetailID)
+	case wsDocVersion:
+		return m.docOpenHistory()
 	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue, wsRuntimeDetail, wsRuntimeForm, wsRuntimeConfirm:
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
@@ -959,6 +988,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m.currentScreen == ScreenProjects {
 		if m2, cmd, ok := m.handleProjectKey(msg); ok {
+			return m2, cmd
+		}
+	}
+	if m.currentScreen == ScreenDocs {
+		if m2, cmd, ok := m.handleDocKey(msg); ok {
 			return m2, cmd
 		}
 	}
@@ -1138,6 +1172,13 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 			if f := m.wsFilteredProjects(); len(f) > 0 && m.wsCursor < len(f) {
 				return m.projOpen(f[m.wsCursor].ID)
 			}
+		case ScreenDocs:
+			if row, ok := m.docCursorRow(); ok {
+				if row.kind == "folder" {
+					return m.docToggle(row), nil
+				}
+				return m.docOpen(row.doc.ID)
+			}
 		case ScreenSkills:
 			if f := m.wsFilteredSkills(); len(f) > 0 && m.wsCursor < len(f) {
 				return m.skillOpen(f[m.wsCursor].ID)
@@ -1212,6 +1253,8 @@ func wsLoadingText(id ScreenID) string {
 		return "Loading chat…"
 	case ScreenProjects:
 		return "Loading projects…"
+	case ScreenDocs:
+		return "Loading docs…"
 	case ScreenSkills:
 		return "Loading skills…"
 	case ScreenApps:
@@ -1238,6 +1281,8 @@ func wsEmptyText(id ScreenID) string {
 		return "No chats yet."
 	case ScreenProjects:
 		return "No projects yet."
+	case ScreenDocs:
+		return "No docs yet."
 	case ScreenSkills:
 		return "No skills yet. Press n to create one."
 	case ScreenApps:
@@ -1290,6 +1335,24 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsAutoWebhookLines()
 	case wsAutoRun:
 		return m.wsAutoRunLines(width, height)
+	case wsDocDetail:
+		return m.wsDocLines()
+	case wsDocForm:
+		return m.docFormLines()
+	case wsDocFolderForm:
+		return m.docFolderFormLines()
+	case wsDocConfirm:
+		return m.docConfirmLines()
+	case wsDocComments:
+		return m.docCommentsLines()
+	case wsDocCommentForm:
+		return m.docCommentFormLines()
+	case wsDocHistory:
+		return m.docHistoryLines()
+	case wsDocVersion:
+		return m.docVersionLines()
+	case wsDocPick:
+		return m.docPickLines()
 	case wsProjectDetail:
 		return m.wsProjectLines(width, height)
 	case wsRuntimeDetail:
@@ -1452,6 +1515,8 @@ func (m Model) wsListLines(width, height int) []string {
 		if len(rows) == 0 {
 			return []string{"No skills match.", "Press c to clear."}
 		}
+	case ScreenDocs:
+		return m.docListLines()
 	case ScreenProjects:
 		if len(m.wsProjects) == 0 {
 			return []string{"No projects yet. Press n to create one."}

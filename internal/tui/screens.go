@@ -15,6 +15,7 @@ const (
 	ScreenSquads      ScreenID = "squads"
 	ScreenRuns        ScreenID = "runs"
 	ScreenProjects    ScreenID = "projects"
+	ScreenDocs        ScreenID = "docs"
 	ScreenSkills      ScreenID = "skills"
 	ScreenCode        ScreenID = "code"
 	ScreenRuntimes    ScreenID = "runtimes"
@@ -49,6 +50,7 @@ var registry = []screen{
 	{ID: ScreenSquads, Title: "Squads", Short: "Squads"},
 	{ID: ScreenRuns, Title: "Runs", Short: "Runs"},
 	{ID: ScreenProjects, Title: "Projects", Short: "Projects"},
+	{ID: ScreenDocs, Title: "Docs", Short: "Docs"},
 	{ID: ScreenSkills, Title: "Skills", Short: "Skills"},
 	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes"},
 	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots"},
@@ -90,6 +92,8 @@ func railCode(id ScreenID) string {
 		return "Ru"
 	case ScreenProjects:
 		return "Pr"
+	case ScreenDocs:
+		return "Do"
 	case ScreenConfig:
 		return "Cf"
 	default:

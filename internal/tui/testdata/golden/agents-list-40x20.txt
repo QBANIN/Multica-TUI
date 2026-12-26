@@ -1,5 +1,5 @@
 multicatui — Agents · host: https://api…
-Chat│Agents│Squads│Runs│Projects│Skills
+Agents│Squads│Runs│Projects│Docs│Skills
 ╭──────────────────────────────────────╮
 │ > AGENTS · 2                         │
 │ ▌  A Alpha  [online]                 │

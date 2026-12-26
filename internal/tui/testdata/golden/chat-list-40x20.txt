@@ -1,5 +1,5 @@
 multicatui — Chat · host: https://api.m…
-Chat│Agents│Squads│Runs│Projects│Skills
+Chat│Agents│Squads│Runs│Projects│Docs
 ╭──────────────────────────────────────╮
 │ > CHAT · 2                           │
 │ ▌  Run chat                          │
