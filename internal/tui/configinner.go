@@ -149,23 +149,77 @@ func (m Model) configLoginInnerLines(width, bodyHeight int) []string {
 	innerW := max(0, width-4)
 	var lines []string
 	add := func(s string) { lines = append(lines, truncateRunes(s, innerW)) }
-	add(headingIcon() + " Sign in by email")
-	if m.config.loginPhase == loginCode {
-		add("Code sent to " + m.config.loginEmail + " — check your inbox (expires in 10 minutes).")
-	}
-	if m.config.loginErr != "" {
-		add("! " + m.config.loginErr)
-	}
-	if m.config.loginBusy {
-		add("Working…")
-	}
-	add("")
-	add("┃ Email")
-	add("  " + loginValueText(m.config.loginEmail, m.config.loginCursor))
-	if m.config.loginPhase == loginCode {
+	switch m.config.loginPhase {
+	case loginMethod:
+		add(headingIcon() + " Sign in")
 		add("")
-		add("┃ Code")
-		add("  " + loginValueText(m.config.loginCode, m.config.loginCursor))
+		for i, name := range m.loginMethodNames() {
+			mark := "  "
+			if i == m.config.loginMethodIdx {
+				mark = "┃ "
+			}
+			add(mark + name)
+		}
+		add("")
+		add("↑/↓ choose · Enter sign in · Esc back")
+	case loginGoogle:
+		add(headingIcon() + " Sign in with Google")
+		add("")
+		if m.config.loginBusy {
+			add("Waiting for Google in your browser…")
+		} else {
+			add("Enter — open Google in your browser")
+		}
+	case loginPasskey:
+		add(headingIcon() + " Sign in with passkey")
+		add("")
+		add("Enter — start a passkey ceremony, then paste the")
+		add("credential JSON from the browser.")
+	case loginPasskeyCredential, loginTwoFactorCredential:
+		add(headingIcon() + " Passkey")
+		add("")
+		if len(m.config.loginCeremony.Options) > 0 {
+			add("Ceremony options (navigator.credentials.get):")
+			add("  " + string(m.config.loginCeremony.Options))
+		}
+		add("Paste the credential JSON (navigator.credentials.get):")
+		add("  " + loginValueText(m.config.loginCredential, m.config.loginCursor))
+		add("")
+		add("Ctrl+S finish · Esc back")
+	case loginTwoFactor:
+		add(headingIcon() + " Two-step verification")
+		add("")
+		if m.config.loginChallenge != nil {
+			add("Second factor: " + m.config.loginTFMethod + "  (Tab to switch)")
+		}
+		if m.config.loginTFMethod == "passkey" {
+			add("Enter — start a passkey ceremony.")
+		} else {
+			add("  " + loginValueText(m.config.loginCode, m.config.loginCursor))
+			add("Ctrl+S verify · Tab switch method")
+		}
+	default: // loginEmail / loginCode
+		add(headingIcon() + " Sign in by email")
+		if m.config.loginPhase == loginCode {
+			add("Code sent to " + m.config.loginEmail + " — check your inbox (expires in 10 minutes).")
+		}
+		if m.config.loginErr != "" {
+			add("! " + m.config.loginErr)
+		}
+		if m.config.loginBusy {
+			add("Working…")
+		}
+		add("")
+		add("┃ Email")
+		add("  " + loginValueText(m.config.loginEmail, m.config.loginCursor))
+		if m.config.loginPhase == loginCode {
+			add("")
+			add("┃ Code")
+			add("  " + loginValueText(m.config.loginCode, m.config.loginCursor))
+		}
+	}
+	if m.config.loginErr != "" && m.config.loginPhase != loginEmail && m.config.loginPhase != loginCode {
+		add("! " + m.config.loginErr)
 	}
 	if maxLines := bodyHeight - 2; maxLines >= 0 && len(lines) > maxLines {
 		lines = lines[:maxLines]

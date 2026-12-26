@@ -1,0 +1,24 @@
+multicatui — Usage · host: https://api.multica.ai · status: online
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  Ho│ > Usage · last 30 days                                                  │
+│  Is│ > Daily     Agents     Squads     Storage & app calls                   │
+│  In│                                                                         │
+│  Ch│ Totals: 15 input · 27 output tokens · 4 tasks                           │
+│  Ag│                                                                         │
+│  Sq│  2026-12-25  claude/sonnet  in 5 · out 7 · cache 0/0 · 1 tasks          │
+│  Ru│  2026-12-24  claude/opus  in 10 · out 20 · cache 0/0 · 3 tasks · $1.50  │
+│  Pr│                                                                         │
+│  Cf│ h/l tabs · r reload · +/− period                                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+1-9/Tab switch · b/B back/fwd · ? help · q quit
+
+
+
+
+
+
+
+
+
+
+

@@ -33,17 +33,56 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, r := range m.wsFilteredRuns() {
 			rows = append(rows, runLoomRow(r, width))
 		}
+	case ScreenAutopilots:
+		for _, a := range m.wsFilteredAutopilots() {
+			rows = append(rows, autopilotLoomRow(a, width))
+		}
+	case ScreenDocs:
+		for _, r := range m.docRows() {
+			rows = append(rows, m.docLoomRow(r, width))
+		}
 	case ScreenProjects:
 		for _, p := range m.wsFilteredProjects() {
 			rows = append(rows, projectLoomRow(p, width))
+		}
+	case ScreenWorkspaces:
+		for _, w := range m.wsFilteredWorkspaces() {
+			rows = append(rows, workspaceLoomRow(m, w, width))
+		}
+	case ScreenApps:
+		for _, e := range m.wsFilteredApps() {
+			rows = append(rows, appLoomRow(m, e, width))
+		}
+	case ScreenRuntimes:
+		for _, r := range m.wsFilteredRuntimes() {
+			rows = append(rows, loomRow{cells: []loomCell{{text: m.wsRuntimeRow(r, width)}}})
 		}
 	case ScreenChat:
 		for _, s := range m.wsFilteredSessions() {
 			rows = append(rows, sessionLoomRow(s, width))
 		}
-	case ScreenPins:
-		for _, pn := range m.pinsFiltered() {
-			rows = append(rows, loomRow{cells: []loomCell{{text: m.pinRow(pn, width)}}})
+	case ScreenSkills:
+		for _, s := range m.wsFilteredSkills() {
+			rows = append(rows, skillLoomRow(s, width))
+		}
+	case ScreenMembers:
+		switch m.wsTab {
+		case 1:
+			for _, inv := range m.wsFilteredInvitations() {
+				rows = append(rows, loomRow{cells: []loomCell{{text: wsInvitationRow(inv, width), role: "fg"}}})
+			}
+		case 2:
+			for _, inv := range m.wsFilteredMyInvitations() {
+				rows = append(rows, loomRow{cells: []loomCell{{text: wsInvitationRow(inv, width), role: "fg"}}})
+			}
+		case 3:
+			for _, l := range m.wsFilteredShareLinks() {
+				rows = append(rows, loomRow{cells: []loomCell{{text: wsShareLinkRow(l, width), role: "fg"}}})
+			}
+		default:
+			for _, mb := range m.wsFilteredMembers() {
+				rows = append(rows, loomRow{cells: []loomCell{{text: m.wsMemberRow(mb, width), role: "fg"}}})
+			}
 		}
 	default:
 		return joinLines(m.workspaceBodyLines(width, height))
@@ -68,10 +107,16 @@ func (m Model) wsLoomHeader(n int) string {
 	switch m.currentScreen {
 	case ScreenProjects:
 		kind = "project"
+	case ScreenDocs:
+		kind = "doc"
 	case ScreenRuntimes:
 		kind = "runtime"
 	case ScreenAutopilots:
 		kind = "autopilot"
+	case ScreenSkills:
+		kind = "skill"
+	case ScreenApps:
+		kind = "app"
 	}
 	header := strings.ToUpper(wsScreenName(m.currentScreen)) + " · " + fmt.Sprint(n)
 	if kind != "" {
@@ -173,6 +218,12 @@ func sessionLoomRow(s api.ChatSession, width int) loomRow {
 	if title == "" {
 		title = s.ID
 	}
+	if s.Pinned {
+		title = "★ " + title
+	}
+	if s.Status == "archived" {
+		title += " (archived)"
+	}
 	cells := []loomCell{{text: title, role: "fg", fill: true}}
 	if width < 68 { // narrow: title only
 		return loomRow{cells: cells}
@@ -187,6 +238,28 @@ func sessionLoomRow(s api.ChatSession, width int) loomRow {
 		if s.UpdatedAt != "" {
 			cells = append(cells, loomCell{text: formatUpdated(s.UpdatedAt), role: "mute"})
 		}
+	}
+	return loomRow{cells: cells}
+}
+
+func autopilotLoomRow(a api.Autopilot, width int) loomRow {
+	name := a.Title
+	if name == "" {
+		name = a.ID
+	}
+	cells := []loomCell{{text: typeIcon("autopilot") + " " + name, role: typeRole("autopilot")}}
+	if width < 68 {
+		return loomRow{cells: append(cells, loomCell{text: "[" + a.Status + "]", role: wsStatusRole(a.Status), badge: true})}
+	}
+	if a.ExecutionMode != "" {
+		cells = append(cells, loomCell{text: a.ExecutionMode, role: "dim"})
+	}
+	if len(a.TriggerKinds) > 0 {
+		cells = append(cells, loomCell{text: strings.Join(a.TriggerKinds, ","), role: "info"})
+	}
+	cells = append(cells, loomCell{text: "[" + a.Status + "]", role: wsStatusRole(a.Status), badge: true})
+	if a.NextRunAt != nil && *a.NextRunAt != "" {
+		cells = append(cells, loomCell{text: "next " + formatUpdated(*a.NextRunAt), role: "mute"})
 	}
 	return loomRow{cells: cells}
 }
@@ -259,6 +332,24 @@ func (m Model) loomWSHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	return m, nil, true
 }
 
+func skillLoomRow(s api.SkillSummary, width int) loomRow {
+	name := s.Name
+	if name == "" {
+		name = s.ID
+	}
+	cells := []loomCell{{text: typeIcon("skill") + " " + name, role: typeRole("skill")}}
+	if width < 68 {
+		return loomRow{cells: cells}
+	}
+	if s.Description != "" {
+		cells = append(cells, loomCell{text: s.Description, role: "dim"})
+	}
+	if width >= 116 && s.UpdatedAt != "" {
+		cells = append(cells, loomCell{text: formatUpdated(s.UpdatedAt), role: "mute"})
+	}
+	return loomRow{cells: cells}
+}
+
 func projectLoomRow(p api.Project, width int) loomRow {
 	name := p.Title
 	if name == "" {
@@ -278,5 +369,43 @@ func projectLoomRow(p api.Project, width int) loomRow {
 	if width >= 116 && p.UpdatedAt != "" {
 		cells = append(cells, loomCell{text: formatUpdated(p.UpdatedAt), role: "mute"})
 	}
+	return loomRow{cells: cells}
+}
+
+func workspaceLoomRow(m Model, w api.Workspace, width int) loomRow {
+	name := w.Name
+	if name == "" {
+		name = w.ID
+	}
+	cells := []loomCell{{text: typeIcon("workspace") + " " + name, role: typeRole("workspace")}}
+	if width < 68 {
+		if w.ID == m.currentWorkspaceID {
+			return loomRow{cells: append(cells, loomCell{text: "● current", role: "accent", badge: true})}
+		}
+		return loomRow{cells: cells}
+	}
+	if w.Slug != "" {
+		cells = append(cells, loomCell{text: w.Slug, role: "dim"})
+	}
+	if w.IssuePrefix != "" {
+		cells = append(cells, loomCell{text: "[" + w.IssuePrefix + "]", role: "dim", badge: true})
+	}
+	if w.ID == m.currentWorkspaceID {
+		cells = append(cells, loomCell{text: "● current", role: "accent", badge: true})
+	}
+	return loomRow{cells: cells}
+}
+func appLoomRow(m Model, e api.AppCatalogEntry, width int) loomRow {
+	name := e.Name
+	if name == "" {
+		name = e.Slug
+	}
+	cells := []loomCell{{text: typeIcon("app") + " " + name, role: typeRole("app")}}
+	if width >= 68 {
+		if e.Category != "" {
+			cells = append(cells, loomCell{text: e.Category, role: "dim"})
+		}
+	}
+	cells = append(cells, loomCell{text: m.appState(e.Slug), role: "dim", badge: true})
 	return loomRow{cells: cells}
 }

@@ -1,0 +1,24 @@
+multicatui — Agents · host: https://api.multica.ai · status: loading
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  Ho│ New agent                                                               │
+│  Is│ > Manual — name, runtime, instructions                                  │
+│  In│   AI session — create an AI builder session                             │
+│  Ch│   Ready-made template — prefilled template (T cycles)                   │
+│ ▸Ag│   runtime: Local (rt-1)                                                 │
+│  Sq│ ↑/↓ choose · enter select · esc back                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q
+
+
+
+
+
+
+
+
+
+
+
+
+
+

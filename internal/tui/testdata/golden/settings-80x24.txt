@@ -1,0 +1,24 @@
+multicatui — Settings · host: https://api.multica.ai · status: loading
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  Ho│ > Settings · tab: 1 Account 2 Preferences 3 Notifications 4 Taxonomy    │
+│  Is│ Name: Qba · Email: q@e                                                  │
+│  In│ GitHub: qba                                                             │
+│  Ch│ Profile:                                                                │
+│  Ag│ Timezone:  · Language:                                                  │
+│  Sq│ Git:  <>                                                                │
+│  Ru│ 2FA (TOTP): disabled                                                    │
+│  Pr│ e edit · g GitHub connect/disconnect · f 2FA setup/disable TOTP · d de… │
+╰──────────────────────────────────────────────────────────────────────────────╯
+1-4/tab tabs · ↑/↓ move · r refresh · esc back · q quit
+
+
+
+
+
+
+
+
+
+
+
+
