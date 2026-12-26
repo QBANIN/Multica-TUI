@@ -1,35 +1,35 @@
 multicatui — Skills · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   Home│ Not yet available: Skills.                                                                                   │
-│   Issues│ Press 1-9 or Tab to switch screens · b to go back.                                                         │
+│   Home│ > ✦ SKILLS · 1                                                                                               │
+│   Issues│ ▌  ✦ Deploy  Ship it                                                                                       │
+│   Inbox│                                                                                                             │
+│   Chat│                                                                                                              │
+│   Agents│                                                                                                            │
+│   Squads│                                                                                                            │
+│   Runs│                                                                                                              │
+│   Projects│                                                                                                          │
+│   Config│                                                                                                            │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-1-9/Tab switch · b/B back/fwd · ? help · q quit
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+↑/↓ j/k move · Enter open · n new · i import · / search · r refresh · ? help · q

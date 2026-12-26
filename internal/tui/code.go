@@ -34,7 +34,7 @@ func (m Model) WithCode(ws CurrentWorkspaceFunc, upd UpdateWorkspaceFunc, ghList
 }
 
 const (
-	wsCode wsMode = 700 + iota
+	wsCode wsMode = 400 + iota
 	wsCodeForm
 	wsCodeConfirm
 	wsCodePicker

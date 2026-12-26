@@ -42,7 +42,7 @@ func (m Model) WithDocs(tree DocTreeFunc, get DocFunc, create CreateDocFunc, upd
 }
 
 const (
-	wsDocDetail wsMode = 400 + iota
+	wsDocDetail wsMode = 800 + iota
 	wsDocForm
 	wsDocFolderForm
 	wsDocConfirm

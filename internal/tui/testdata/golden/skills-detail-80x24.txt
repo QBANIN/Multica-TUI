@@ -1,15 +1,15 @@
 multicatui — Skills · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│  Ho│ Not yet available: Skills.                                              │
-│  Is│ Press 1-9 or Tab to switch screens · b to go back.                      │
+│  Ho│ Deploy                                                                  │
+│  Is│ Ship it                                                                 │
+│  In│ visibility: workspace · 1 versions                                      │
+│  Ch│                                                                         │
+│  Ag│ SKILL.md:                                                               │
+│  Sq│   # Deploy                                                              │
+│  Ru│                                                                         │
+│  Pr│ e edit · d delete · v versions · u refresh · esc back                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-1-9/Tab switch · b/B back/fwd · ? help · q quit
-
-
-
-
-
-
+↑/↓ scroll · e edit · d delete · v versions · u refresh · esc back · ? help · q
 
 
 
