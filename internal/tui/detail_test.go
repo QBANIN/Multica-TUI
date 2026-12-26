@@ -39,7 +39,7 @@ func detailModel(t *testing.T, d Detail, err error) Model {
 func TestDetailRendersMetaDescriptionAndComments(t *testing.T) {
 	m := detailModel(t, sampleDetail(), nil)
 	v := m.View()
-	for _, want := range []string{"multicatui — Issue PRIV-1", "[in_progress] PRIV-1  First issue", "high", "user-1", "2026-12-23", "Long description here.", "first comment", "second comment", "u-1", "u-2", "c comment · e edit · a activity", "Showing"} {
+	for _, want := range []string{"multicatui — Issue PRIV-1", "[in_progress] PRIV-1  First issue", "high", "user-1", "2026-12-23", "Long description here.", "first comment", "second comment", "u-1", "u-2", "c comment · u edit · x del · e edit · a tabs", "Showing"} {
 		if want == "Showing" {
 			continue
 		}
@@ -47,7 +47,7 @@ func TestDetailRendersMetaDescriptionAndComments(t *testing.T) {
 			t.Errorf("detail view missing %q\n%s", want, v)
 		}
 	}
-	if !strings.Contains(v, "↑/↓ j/k move · c comment · e edit · a activity · r refresh · Esc/b back · ? help · q quit") {
+	if !strings.Contains(v, "↑/↓ j/k move · c comment · u edit · x del · e edit · a tabs · r refresh · Esc/b back · ? help · q quit") {
 		t.Errorf("detail footer wrong:\n%s", v)
 	}
 }
@@ -89,9 +89,11 @@ func TestDetailFeedNavigationAndActivityToggle(t *testing.T) {
 	if m.detailTab != 1 || !strings.Contains(m.View(), "status_change") || !strings.Contains(m.View(), "todo -> in_progress") {
 		t.Fatalf("activity feed wrong:\n%s", m.View())
 	}
-	m, _ = send(t, m, "a")
+	for range 4 {
+		m, _ = send(t, m, "a")
+	}
 	if m.detailTab != 0 {
-		t.Fatalf("a should toggle back to comments")
+		t.Fatalf("a should cycle back to comments, tab=%d", m.detailTab)
 	}
 }
 

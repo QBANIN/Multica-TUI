@@ -90,3 +90,19 @@ func TestGlobalSearchProjectHit(t *testing.T) {
 }
 
 func (m Model) gsMeta() string { return string(m.currentScreen) }
+
+func TestGlobalOverlayVisibleInDetail(t *testing.T) {
+	m := detailModel(t, Detail{Issue: sampleIssues()[0]}, nil)
+	m = m.WithGlobalSearch(func(context.Context, string) ([]api.SearchIssueResult, []api.SearchProjectResult, []api.SearchDocResult, error) {
+		return nil, nil, nil, nil
+	})
+	m, _ = send(t, m, "ctrl+k")
+	if m.overlay != overlayGlobalSearch || !strings.Contains(m.View(), "Type to search") {
+		t.Fatalf("detail ctrl+k: overlay=%v\n%s", m.overlay, m.View())
+	}
+	m, _ = send(t, m, "esc")
+	m, _ = send(t, m, "ctrl+n")
+	if m.overlay != overlayGlobalActions || !strings.Contains(m.View(), "Global actions") {
+		t.Fatalf("detail ctrl+n: overlay=%v\n%s", m.overlay, m.View())
+	}
+}

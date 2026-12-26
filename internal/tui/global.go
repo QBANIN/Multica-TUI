@@ -30,18 +30,13 @@ var globalActions = []string{"New issue", "New project", "Search… (Ctrl+K)"}
 
 func (m Model) WithGlobalSearch(f SearchFunc) Model { m.globalSearchFn = f; return m }
 
-func (m Model) globalTriggerable() bool {
-	if m.view == viewDetail {
-		return m.detailMode == detailBrowse
-	}
-	if m.view != viewList {
-		return false
-	}
-	return !isWorkspaceScreen(m.currentScreen) || m.wsMode == wsList
-}
+// Global keys (Ctrl+K/Ctrl+N) trigger from any view: the Update
+// intercept runs before every view-specific handler, and Ctrl+K/Ctrl+N
+// are free in every form/composer.
 
 func (m Model) openGlobalSearch() (Model, tea.Cmd) {
 	m.gsQuery, m.gsCursor, m.gsErr, m.gsLoading = "", 0, nil, false
+	m.gsSeq++ // invalidate any in-flight search
 	m.gsIssues, m.gsProjects, m.gsDocs = nil, nil, nil
 	m.pushOverlay(overlayGlobalSearch)
 	return m, nil
@@ -126,7 +121,7 @@ func (m Model) globalKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			}
 		case key == "ctrl+u":
 			if m.gsQuery != "" {
-				m.gsQuery, m.gsCursor, m.gsSeq = "", 0, m.gsSeq+1
+				m.gsQuery, m.gsCursor, m.gsSeq, m.gsLoading = "", 0, m.gsSeq+1, false
 				m.gsIssues, m.gsProjects, m.gsDocs = nil, nil, nil
 			}
 		case key == "backspace":
@@ -167,7 +162,7 @@ func (m Model) globalSearchEnter() (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) globalActionsLines(width int) []string {
+func (m Model) globalActionsLines() []string {
 	lines := []string{"Global actions", ""}
 	for i, a := range globalActions {
 		mark := "  "
@@ -180,7 +175,7 @@ func (m Model) globalActionsLines(width int) []string {
 	return lines
 }
 
-func (m Model) globalSearchLines(width, height int) []string {
+func (m Model) globalSearchLines(width int) []string {
 	lines := []string{truncateRunes("/ "+m.gsQuery+cursorIcon(), width)}
 	if strings.TrimSpace(m.gsQuery) == "" {
 		return append(lines, "Type to search issues, projects and docs (Enter opens, Esc closes).")
