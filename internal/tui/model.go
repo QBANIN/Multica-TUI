@@ -362,6 +362,7 @@ type Model struct {
 	homeCursor       int
 	deleteIssue      DeleteIssueFunc
 	wsCursor2        int // workspace-switcher cursor
+<<<<<<< HEAD
 	wsCreateFn       CreateWorkspaceFunc
 	wsSwitchFn       SwitchWorkspaceFunc
 	wsFormOpen       bool
@@ -457,6 +458,8 @@ type Model struct {
 	wakeEditID          string
 	wakeEditExpected    string
 	wakeEditRevision    int
+=======
+>>>>>>> 8cec6b1 (feat(tui): Google, passkey and 2FA sign-in (PRIV-220))
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -650,6 +653,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginSent(msg)
 	case loginVerifiedMsg:
 		return m.applyLoginVerified(msg)
+	case loginFirstMsg:
+		return m.applyLoginFirst(msg)
+	case loginPasskeyBeginMsg:
+		return m.applyLoginPasskeyBegin(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
 	case projDetailMsg:

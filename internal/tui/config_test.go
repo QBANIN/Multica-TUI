@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
 )
 
@@ -209,12 +210,17 @@ func TestConfigEmailLoginFlow(t *testing.T) {
 		}, true)
 	m.config.sendCode = func(_ context.Context, _, email string) error { sentEmail = email; return nil }
 	m.config.verifyCode = func(_ context.Context, _, _, code string) (string, error) { verifiedCode = code; return "tok-9", nil }
+	m.config.verifyCodeCh = nil
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	for i := 0; i < 9; i++ {
 		m, _ = send(t, m, "tab")
 	}
 	if m.config.focus != configLogin {
 		t.Fatalf("focus=%v want login", m.config.focus)
+	}
+	m, _ = send(t, m, "enter")
+	if m.config.loginPhase != loginMethod {
+		t.Fatalf("phase=%v", m.config.loginPhase)
 	}
 	m, _ = send(t, m, "enter")
 	if m.config.loginPhase != loginEmail {
@@ -250,6 +256,7 @@ func TestConfigEmailLoginBadCodeAndEmail(t *testing.T) {
 		m, _ = send(t, m, "tab")
 	}
 	m, _ = send(t, m, "enter")
+	m, _ = send(t, m, "enter")
 	m = typeRunes(t, m, "nope")
 	m, cmd := send(t, m, "ctrl+s")
 	if cmd != nil || !strings.Contains(m.View(), "valid email") {
@@ -257,6 +264,7 @@ func TestConfigEmailLoginBadCodeAndEmail(t *testing.T) {
 	}
 	m, _ = send(t, m, "ctrl+u")
 	m.config.sendCode = func(context.Context, string, string) error { return nil }
+	m.config.verifyCodeCh = nil
 	m.config.verifyCode = func(context.Context, string, string, string) (string, error) {
 		return "", errors.New("multica: 400: invalid or expired code")
 	}
@@ -271,5 +279,81 @@ func TestConfigEmailLoginBadCodeAndEmail(t *testing.T) {
 	m = apply(m, cmd())
 	if m.config.loginPhase != loginCode || !strings.Contains(m.View(), "invalid or expired code") {
 		t.Fatalf("bad code: phase=%v\n%s", m.config.loginPhase, m.View())
+	}
+}
+
+func TestConfigGoogleLoginFlow(t *testing.T) {
+	var saved config.Config
+	m := newModel(fakeFetch(nil, nil), "", newStyles(false), false)
+	m = m.WithConfig(config.Config{ServerURL: "https://x.example"}, nil, "p", nil,
+		func(c config.Config) error { saved = c; return nil }, nil,
+		func(m Model, c config.Config) (Model, tea.Cmd) { return m, nil }, true)
+	m.config.googleLogin = func(context.Context, string) (string, *api.TwoFactorChallenge, error) {
+		return "", &api.TwoFactorChallenge{Challenge: "ch-1", Methods: []string{"totp", "recovery_code"}}, nil
+	}
+	m.config.twoFactorComplete = func(_ context.Context, _, chal, method, code, _, _ string) (string, error) {
+		if chal != "ch-1" || method != "totp" || code != "123456" {
+			return "", errGoogleNotConfigured
+		}
+		return "tok-2fa", nil
+	}
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	for i := 0; i < 9; i++ {
+		m, _ = send(t, m, "tab")
+	}
+	m, _ = send(t, m, "enter") // method menu
+	m, _ = send(t, m, "down")  // Google
+	m, cmd := send(t, m, "enter")
+	if cmd == nil {
+		t.Fatal("google should return cmd")
+	}
+	m = apply(m, cmd())
+	if m.config.loginPhase != loginTwoFactor || !strings.Contains(m.View(), "Two-step verification") {
+		t.Fatalf("phase=%v\n%s", m.config.loginPhase, m.View())
+	}
+	m = typeRunes(t, m, "123456")
+	m, cmd = send(t, m, "ctrl+s")
+	m = apply(m, cmd())
+	if m.config.mode != configSaved || saved.Token != "tok-2fa" {
+		t.Fatalf("mode=%v saved=%+v", m.config.mode, saved)
+	}
+}
+
+func TestConfigPasskeyLoginFlow(t *testing.T) {
+	var saved config.Config
+	m := newModel(fakeFetch(nil, nil), "", newStyles(false), false)
+	m = m.WithConfig(config.Config{ServerURL: "https://x.example"}, nil, "p", nil,
+		func(c config.Config) error { saved = c; return nil }, nil,
+		func(m Model, c config.Config) (Model, tea.Cmd) { return m, nil }, true)
+	m.config.passkeyBegin = func(context.Context, string) (api.PasskeyCeremony, error) {
+		return api.PasskeyCeremony{Ceremony: "pk-1"}, nil
+	}
+	m.config.passkeyFinish = func(_ context.Context, _, ceremony, credential string) (string, error) {
+		if ceremony != "pk-1" || credential != `{"id":"x"}` {
+			return "", errGoogleNotConfigured
+		}
+		return "tok-pk", nil
+	}
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	for i := 0; i < 9; i++ {
+		m, _ = send(t, m, "tab")
+	}
+	m, _ = send(t, m, "enter")
+	m, _ = send(t, m, "down")
+	m, _ = send(t, m, "down")     // Passkey
+	m, cmd := send(t, m, "enter") // -> loginPasskey
+	m, cmd = send(t, m, "enter")  // begin
+	if cmd == nil {
+		t.Fatal("passkey begin should return cmd")
+	}
+	m = apply(m, cmd())
+	if m.config.loginPhase != loginPasskeyCredential {
+		t.Fatalf("phase=%v", m.config.loginPhase)
+	}
+	m = typeRunes(t, m, `{"id":"x"}`)
+	m, cmd = send(t, m, "ctrl+s")
+	m = apply(m, cmd())
+	if m.config.mode != configSaved || saved.Token != "tok-pk" {
+		t.Fatalf("mode=%v saved=%+v", m.config.mode, saved)
 	}
 }

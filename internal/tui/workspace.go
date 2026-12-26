@@ -821,6 +821,7 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m2, cmd
 		}
 	}
+<<<<<<< HEAD
 	if m.currentScreen == ScreenChat {
 		if m2, cmd, ok := m.handleChatKey(msg); ok {
 			return m2, cmd
@@ -831,6 +832,8 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m2, cmd
 		}
 	}
+=======
+>>>>>>> 8cec6b1 (feat(tui): Google, passkey and 2FA sign-in (PRIV-220))
 	if m.wsMode == wsChatHistory && (key == "tab" || key == "shift+tab") {
 		dir := 1
 		if key == "shift+tab" {
