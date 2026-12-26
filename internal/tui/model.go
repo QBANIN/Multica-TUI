@@ -264,30 +264,31 @@ type Model struct {
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
-	projListFn      ProjectsFunc
-	projGetFn       ProjectFunc
-	projCreateFn    CreateProjectFunc
-	projUpdateFn    UpdateProjectFunc
-	projDeleteFn    DeleteProjectFunc
-	projArchiveFn   ArchiveProjectFunc
-	projRestoreFn   RestoreProjectFunc
-	projIssuesFn    ProjectIssuesFunc
-	projSetIssueFn  SetIssueProjectFunc
-	wsProjects      []api.Project
-	wsProject       api.Project
-	wsProjectIssues []api.Issue
-	projFormEdit    bool
-	projFormID      string
-	projTitle       textarea.Model
-	projDesc        textarea.Model
-	projFormFocus   int // 0 title, 1 description
-	projStatus      string
-	projPriority    string
-	projFormErr     error
-	projSaving      bool
-	projConfirm     string // delete, archive, restore
-	projAddIssues   []api.Issue
-	projAddLoading  bool
+	projListFn        ProjectsFunc
+	projGetFn         ProjectFunc
+	projCreateFn      CreateProjectFunc
+	projUpdateFn      UpdateProjectFunc
+	projDeleteFn      DeleteProjectFunc
+	projArchiveFn     ArchiveProjectFunc
+	projRestoreFn     RestoreProjectFunc
+	projIssuesFn      ProjectIssuesFunc
+	projSetIssueFn    SetIssueProjectFunc
+	wsProjects        []api.Project
+	wsProject         api.Project
+	wsProjectIssues   []api.Issue
+	projFormEdit      bool
+	projFormID        string
+	projTitle         textarea.Model
+	projDesc          textarea.Model
+	projFormFocus     int // 0 title, 1 description
+	projStatus        string
+	projPriority      string
+	projFormErr       error
+	projSaving        bool
+	projConfirm       string // delete, archive, restore
+	projConfirmDetail bool   // confirm opened from detail (cancel returns there)
+	projAddIssues     []api.Issue
+	projAddLoading    bool
 	// Workspaces: create (PRIV-219, workspaces.go).
 	wsCreateFn  CreateWorkspaceFunc
 	wsSwitchFn  SwitchWorkspaceFunc
@@ -320,10 +321,6 @@ type Model struct {
 	sqPick        []api.Assignee
 	sqPickCursor  int
 	sqPickLoad    bool
-	sqRole        textarea.Model
-	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
 	wsNotice      string
 	wsAtBottom    bool
 	wsWasAtBottom bool
@@ -521,8 +518,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginVerified(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
-	case projLoadedMsg:
-		return m.applyProjLoaded(msg)
 	case projDetailMsg:
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
@@ -537,6 +532,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projAddIssues = msg.issues
 		}
 		return m, nil
+	case wsDetailLoadedMsg:
+		return m.applyWSDetail(msg)
+	case wsChatSentMsg:
+		return m.applyWSSent(msg)
 	case sqActionMsg:
 		return m.applySqAction(msg)
 	case sqPickMsg:
@@ -547,10 +546,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sqPick = msg.assignees
 		}
 		return m, nil
-	case wsDetailLoadedMsg:
-		return m.applyWSDetail(msg)
-	case wsChatSentMsg:
-		return m.applyWSSent(msg)
 	case chatPickMsg:
 		return m.applyChatPick(msg)
 	case chatActionMsg:
@@ -1807,8 +1802,7 @@ func (m Model) renderFooter(width int) string {
 		case m.currentScreen == ScreenHome:
 		case m.currentScreen == ScreenHome && m.wsFormOpen:
 			line = "tab switch field · ctrl+s create · esc back"
-		case m.currentScreen == ScreenHome:
-			line = "1–9 rail · Enter Issues · w new workspace · Ctrl+W workspace · ? help · q quit"
+			line = "1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):
 			line = "1–9 rail · r refresh · ? help · q quit"
 		case width < 40 && m.overlay == overlayNone:
@@ -1881,8 +1875,6 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.confirmLines(width)
 	case m.overlay == overlayWorkspace:
 		lines = m.workspaceLines(width)
-	case m.currentScreen == ScreenHome && m.wsFormOpen:
-		lines = m.wsCreateFormLines()
 	case m.currentScreen == ScreenHome:
 		lines = m.homeBodyLines(width, height)
 	case isSimpleScreen(m.currentScreen):
