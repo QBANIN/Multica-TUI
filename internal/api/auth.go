@@ -258,6 +258,12 @@ func GoogleLoginFlow(ctx context.Context, baseURL, clientID string, open OpenURL
 	redirectURI := "http://" + ln.Addr().String() + "/callback"
 	type result struct{ code, err string }
 	ch := make(chan result, 1)
+	send := func(res result) { // browser refresh must not block the handler
+		select {
+		case ch <- res:
+		default:
+		}
+	}
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if q.Get("state") != state {
@@ -265,12 +271,12 @@ func GoogleLoginFlow(ctx context.Context, baseURL, clientID string, open OpenURL
 			return
 		}
 		if q.Get("error") != "" {
-			ch <- result{err: q.Get("error")}
+			send(result{err: q.Get("error")})
 		} else if q.Get("code") == "" {
 			http.Error(w, "no code", http.StatusBadRequest)
 			return
 		} else {
-			ch <- result{code: q.Get("code")}
+			send(result{code: q.Get("code")})
 		}
 		w.Header().Set("Content-Type", "text/html")
 		fmt.Fprint(w, "<h1>Signed in</h1><p>Return to the terminal.</p>")

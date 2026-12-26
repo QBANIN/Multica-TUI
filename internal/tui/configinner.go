@@ -149,7 +149,7 @@ func (m Model) configLoginInnerLines(width, bodyHeight int) []string {
 	case loginMethod:
 		add(headingIcon() + " Sign in")
 		add("")
-		for i, name := range loginMethods {
+		for i, name := range m.loginMethodNames() {
 			mark := "  "
 			if i == m.config.loginMethodIdx {
 				mark = "┃ "
@@ -174,6 +174,10 @@ func (m Model) configLoginInnerLines(width, bodyHeight int) []string {
 	case loginPasskeyCredential, loginTwoFactorCredential:
 		add(headingIcon() + " Passkey")
 		add("")
+		if len(m.config.loginCeremony.Options) > 0 {
+			add("Ceremony options (navigator.credentials.get):")
+			add("  " + string(m.config.loginCeremony.Options))
+		}
 		add("Paste the credential JSON (navigator.credentials.get):")
 		add("  " + loginValueText(m.config.loginCredential, m.config.loginCursor))
 		add("")

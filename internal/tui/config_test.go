@@ -341,8 +341,7 @@ func TestConfigPasskeyLoginFlow(t *testing.T) {
 	m, _ = send(t, m, "enter")
 	m, _ = send(t, m, "down")
 	m, _ = send(t, m, "down")     // Passkey
-	m, cmd := send(t, m, "enter") // -> loginPasskey
-	m, cmd = send(t, m, "enter")  // begin
+	m, cmd := send(t, m, "enter") // -> begin
 	if cmd == nil {
 		t.Fatal("passkey begin should return cmd")
 	}
@@ -355,5 +354,64 @@ func TestConfigPasskeyLoginFlow(t *testing.T) {
 	m = apply(m, cmd())
 	if m.config.mode != configSaved || saved.Token != "tok-pk" {
 		t.Fatalf("mode=%v saved=%+v", m.config.mode, saved)
+	}
+}
+
+func TestConfigLoginBusyAndErrReturn(t *testing.T) {
+	m := newModel(fakeFetch(nil, nil), "", newStyles(false), false)
+	m = m.WithConfig(config.Config{ServerURL: "https://x.example"}, nil, "p", nil, nil, nil,
+		func(m Model, c config.Config) (Model, tea.Cmd) { return m, nil }, true)
+	m.config.googleLogin = func(context.Context, string) (string, *api.TwoFactorChallenge, error) { return "tok", nil, nil }
+	m.config.passkeyBegin = func(context.Context, string) (api.PasskeyCeremony, error) {
+		return api.PasskeyCeremony{Ceremony: "pk", Options: []byte(`{"challenge":"abc"}`)}, nil
+	}
+	m.config.passkeyFinish = func(context.Context, string, string, string) (string, error) { return "", errors.New("passkey_failed") }
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	for i := 0; i < 9; i++ {
+		m, _ = send(t, m, "tab")
+	}
+	m, _ = send(t, m, "enter") // method menu
+	m, _ = send(t, m, "down")  // Google
+	m, cmd := send(t, m, "enter")
+	if !m.config.loginBusy || cmd == nil {
+		t.Fatalf("google busy=%v cmd=%v", m.config.loginBusy, cmd)
+	}
+	// Esc ignored while busy; double Enter ignored too.
+	m2, _ := send(t, m, "esc")
+	if m2.config.loginPhase != loginGoogle {
+		t.Fatal("esc during busy should be ignored")
+	}
+	m = apply(m, cmd())
+	if m.config.loginBusy || m.config.mode != configSaved {
+		t.Fatalf("after google busy=%v mode=%v", m.config.loginBusy, m.config.mode)
+	}
+	// Passkey: begin sets busy, error returns to credential phase (not loginCode).
+	m = newModel(fakeFetch(nil, nil), "", newStyles(false), false)
+	m = m.WithConfig(config.Config{ServerURL: "https://x.example"}, nil, "p", nil, nil, nil,
+		func(m Model, c config.Config) (Model, tea.Cmd) { return m, nil }, true)
+	m.config.passkeyBegin = func(context.Context, string) (api.PasskeyCeremony, error) {
+		return api.PasskeyCeremony{Ceremony: "pk", Options: []byte(`{"challenge":"abc"}`)}, nil
+	}
+	m.config.passkeyFinish = func(context.Context, string, string, string) (string, error) { return "", errors.New("passkey_failed") }
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	for i := 0; i < 9; i++ {
+		m, _ = send(t, m, "tab")
+	}
+	m, _ = send(t, m, "enter")
+	m, _ = send(t, m, "down")
+	m, _ = send(t, m, "down")
+	m, cmd = send(t, m, "enter")
+	if !m.config.loginBusy {
+		t.Fatal("passkey begin should set busy")
+	}
+	m = apply(m, cmd())
+	if m.config.loginPhase != loginPasskeyCredential || !strings.Contains(m.View(), `"challenge":"abc"`) {
+		t.Fatalf("phase=%v view missing options:\n%s", m.config.loginPhase, m.View())
+	}
+	m = typeRunes(t, m, `{"id":"x"}`)
+	m, cmd = send(t, m, "ctrl+s")
+	m = apply(m, cmd())
+	if m.config.loginPhase != loginPasskeyCredential || !strings.Contains(m.View(), "passkey_failed") {
+		t.Fatalf("err return phase=%v\n%s", m.config.loginPhase, m.View())
 	}
 }
