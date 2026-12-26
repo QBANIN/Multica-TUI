@@ -39,6 +39,10 @@ const (
 	wsChatComposer
 	wsChatConfirm
 	wsChatDiscard
+	wsSquadForm
+	wsSquadConfirm
+	wsSquadAddMember
+	wsSquadRoleForm
 )
 
 type wsLoadedMsg struct {
