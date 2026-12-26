@@ -18,6 +18,9 @@ const (
 	ScreenCode        ScreenID = "code"
 	ScreenRuntimes    ScreenID = "runtimes"
 	ScreenAutopilots  ScreenID = "autopilots"
+	ScreenMembers     ScreenID = "members"
+	ScreenApps        ScreenID = "apps"
+	ScreenWorkspaces  ScreenID = "workspaces"
 	ScreenPlan        ScreenID = "plan"
 	ScreenConfig      ScreenID = "config"
 )
@@ -45,7 +48,13 @@ var registry = []screen{
 	{ID: ScreenProjects, Title: "Projects", Short: "Projects"},
 	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes"},
 	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots"},
+
 	{ID: ScreenCode, Title: "Code", Short: "Code"},
+
+	{ID: ScreenMembers, Title: "Members", Short: "Members"},
+	{ID: ScreenApps, Title: "Apps", Short: "Apps"},
+	{ID: ScreenWorkspaces, Title: "Workspaces", Short: "Workspaces"},
+
 	{ID: ScreenPlan, Title: "New plan", Short: "New plan"},
 	{ID: ScreenConfig, Title: "Config", Short: "Config"},
 }

@@ -17,7 +17,6 @@ import (
 // Data through injected funcs; run.go wires the real API client.
 
 type CurrentWorkspaceFunc func(ctx context.Context) (api.Workspace, error)
-type UpdateWorkspaceFunc func(ctx context.Context, id string, req api.UpdateWorkspaceRequest) (api.Workspace, error)
 type GHInstallationsFunc func(ctx context.Context, workspaceID string) (api.GitHubInstallationsResponse, error)
 type GHConnectURLFunc func(ctx context.Context, workspaceID, mode string) (api.GitHubConnectResponse, error)
 type GHDeleteFunc func(ctx context.Context, workspaceID, installationID string) error
