@@ -18,7 +18,7 @@ func extrasModel(t *testing.T, f SettingsExtraFuncs) Model {
 	return m2
 }
 
-func key(m Model, s string) Model {
+func extrasKeyPress(m Model, s string) Model {
 	var msg tea.KeyMsg
 	switch s {
 	case "\r":
@@ -77,33 +77,33 @@ func TestExtrasTabsQuickCreateAndVoice(t *testing.T) {
 			return api.QuickAction{ID: "q2", Name: req.Name}, nil
 		},
 	})
-	m = key(m, "l") // Quick/Voice
+	m = extrasKeyPress(m, "l") // Quick/Voice
 	if m.extras.tab != 1 {
 		t.Fatalf("tab = %d", m.extras.tab)
 	}
-	m = key(m, "v")
+	m = extrasKeyPress(m, "v")
 	if !m.extras.voice {
 		t.Fatal("voice not on")
 	}
-	m = key(m, "h")
-	m = key(m, "i")
+	m = extrasKeyPress(m, "h")
+	m = extrasKeyPress(m, "i")
 	if m.extras.voiceText != "hi" {
 		t.Fatalf("voiceText = %q", m.extras.voiceText)
 	}
-	m = key(m, "\r")
+	m = extrasKeyPress(m, "\r")
 	if !strings.Contains(m.notice, "hi") {
 		t.Fatalf("notice = %q", m.notice)
 	}
-	m = key(m, "n")
+	m = extrasKeyPress(m, "n")
 	if m.extras.form == nil || m.extras.form.kind != "quick" {
 		t.Fatalf("form = %+v", m.extras.form)
 	}
-	m = key(m, "x")
+	m = extrasKeyPress(m, "x")
 	// form: name "x", next field
-	m = key(m, "\t")
-	m = key(m, "a")
-	m = key(m, "\r") // next field (prompt)
-	m = key(m, "\r") // submit
+	m = extrasKeyPress(m, "\t")
+	m = extrasKeyPress(m, "a")
+	m = extrasKeyPress(m, "\r") // next field (prompt)
+	m = extrasKeyPress(m, "\r") // submit
 	if created.Name != "x" || created.AssigneeID != "a" {
 		t.Fatalf("created = %+v", created)
 	}
@@ -136,9 +136,9 @@ func TestExtrasTokensBillingEE(t *testing.T) {
 		Redact: func(ctx context.Context, ids []string) error { redacted = ids[0]; return nil },
 	})
 	// Tokens tab
-	m = key(m, "l")
-	m = key(m, "l")
-	m = key(m, "l")
+	m = extrasKeyPress(m, "l")
+	m = extrasKeyPress(m, "l")
+	m = extrasKeyPress(m, "l")
 	if m.extras.tab != 3 {
 		t.Fatalf("tab=%d", m.extras.tab)
 	}
@@ -151,13 +151,13 @@ func TestExtrasTokensBillingEE(t *testing.T) {
 		t.Fatalf("revoked=%q", revoked)
 	}
 	// Billing
-	m = key(m, "l")
+	m = extrasKeyPress(m, "l")
 	m = apply(m, m.extrasLoadCmd()())
 	if !strings.Contains(m.View(), "pro") || !strings.Contains(m.View(), "3.00 usd") {
 		t.Fatalf("billing view missing: %s", m.View())
 	}
 	// EE findings
-	m = key(m, "l")
+	m = extrasKeyPress(m, "l")
 	m = apply(m, m.extrasLoadCmd()())
 	m2, cmd = m.extrasKey("x")
 	if cmd != nil {
@@ -194,9 +194,13 @@ func TestExtrasEnterPluginKeepsLists(t *testing.T) {
 
 func TestExtrasStaleEELoadDropped(t *testing.T) {
 	m := extrasModel(t, SettingsExtraFuncs{
-		ScanSettings: func(ctx context.Context) (api.SecretScanSettings, error) { return api.SecretScanSettings{Mode: "notify"}, nil },
-		Findings:     func(ctx context.Context, status string) (api.SecretFindings, error) { return api.SecretFindings{}, nil },
-		Folders:      func(ctx context.Context) (api.ProjectFolderList, error) { return api.ProjectFolderList{Folders: []api.ProjectFolder{{ID: "f1", Name: "Core"}}}, nil },
+		ScanSettings: func(ctx context.Context) (api.SecretScanSettings, error) {
+			return api.SecretScanSettings{Mode: "notify"}, nil
+		},
+		Findings: func(ctx context.Context, status string) (api.SecretFindings, error) { return api.SecretFindings{}, nil },
+		Folders: func(ctx context.Context) (api.ProjectFolderList, error) {
+			return api.ProjectFolderList{Folders: []api.ProjectFolder{{ID: "f1", Name: "Core"}}}, nil
+		},
 	})
 	m.extras.tab, m.extras.eeSection, m.extras.scanStatus = 5, 1, "open"
 	m = apply(m, extrasLoadedMsg{tab: 5, eeSection: 0, status: "open", findings: api.SecretFindings{Findings: []api.SecretFinding{{ID: "stale"}}}})
@@ -224,7 +228,7 @@ func TestExtrasRunQuickAsksIssueID(t *testing.T) {
 		t.Fatalf("form=%+v", m2.extras.form)
 	}
 	for _, r := range "iss-9" {
-		m2 = key(m2, string(r))
+		m2 = extrasKeyPress(m2, string(r))
 	}
 	m2, cmd := m2.extrasKey("enter")
 	if cmd != nil {

@@ -164,32 +164,6 @@ func (c *Client) RunQuickAction(ctx context.Context, issueID, quickActionID stri
 	return cm, nil
 }
 
-// PluginInstallation mirrors upstream PluginInstallationSchema (subset).
-type PluginInstallation struct {
-	ID            string   `json:"id"`
-	PluginKey     string   `json:"plugin_key"`
-	Name          string   `json:"name"`
-	Description   string   `json:"description"`
-	Version       string   `json:"version"`
-	Enabled       bool     `json:"enabled"`
-	GrantedScopes []string `json:"granted_scopes"`
-	CreatedAt     string   `json:"created_at"`
-}
-
-// ListPluginInstallations fetches workspace plugins.
-func (c *Client) ListPluginInstallations(ctx context.Context, workspaceID string) ([]PluginInstallation, error) {
-	var env struct {
-		Plugins []PluginInstallation `json:"plugins"`
-	}
-	if err := c.GetJSON(ctx, "/api/workspaces/"+url.PathEscape(workspaceID)+"/plugins", &env); err != nil {
-		return nil, err
-	}
-	if env.Plugins == nil {
-		env.Plugins = []PluginInstallation{}
-	}
-	return env.Plugins, nil
-}
-
 // UninstallPlugin removes a plugin installation.
 func (c *Client) UninstallPlugin(ctx context.Context, workspaceID, id string) error {
 	return c.DeleteJSON(ctx, "/api/workspaces/"+url.PathEscape(workspaceID)+"/plugins/"+url.PathEscape(id), nil)

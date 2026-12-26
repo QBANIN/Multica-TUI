@@ -124,6 +124,50 @@ func TestListCommentsAndPost(t *testing.T) {
 	}
 }
 
+func TestCommentResolvePinRestore(t *testing.T) {
+	var calls []string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.Method+" "+r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodDelete {
+			_, _ = w.Write([]byte(`{"id":"c1","content":"hi","resolved_at":null,"pinned_at":null}`))
+			return
+		}
+		switch r.URL.Path {
+		case "/api/comments/c1/resolve":
+			_, _ = w.Write([]byte(`{"id":"c1","content":"hi","resolved_at":"2026-12-23T10:00:00Z"}`))
+		case "/api/comments/c1/pin":
+			_, _ = w.Write([]byte(`{"id":"c1","content":"hi","pinned_at":"2026-12-23T10:00:00Z"}`))
+		default:
+			_, _ = w.Write([]byte(`{"id":"c1","content":"hi","resolved_at":null,"pinned_at":null}`))
+		}
+	}, config.Config{Token: "tok"})
+	ctx := context.Background()
+	if cm, err := c.SetCommentResolved(ctx, "c1", true); err != nil || !cm.Resolved() || cm.Body != "hi" {
+		t.Fatalf("resolve = %+v %v", cm, err)
+	}
+	if cm, err := c.SetCommentPinned(ctx, "c1", true); err != nil || !cm.Pinned() {
+		t.Fatalf("pin = %+v %v", cm, err)
+	}
+	if _, err := c.SetCommentResolved(ctx, "c1", false); err != nil {
+		t.Fatalf("unresolve: %v", err)
+	}
+	if _, err := c.SetCommentPinned(ctx, "c1", false); err != nil {
+		t.Fatalf("unpin: %v", err)
+	}
+	if cm, err := c.RestoreComment(ctx, "c1"); err != nil || cm.Resolved() || cm.Pinned() {
+		t.Fatalf("restore = %+v %v", cm, err)
+	}
+	want := []string{
+		"POST /api/comments/c1/resolve", "POST /api/comments/c1/pin",
+		"DELETE /api/comments/c1/resolve", "DELETE /api/comments/c1/pin",
+		"DELETE /api/comments/c1/resolve", "DELETE /api/comments/c1/pin",
+	}
+	if strings.Join(calls, ",") != strings.Join(want, ",") {
+		t.Errorf("calls = %v, want %v", calls, want)
+	}
+}
+
 func TestListActivity(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`[{"id":"a1","type":"status_change","actor_id":"u-1","text":"todo -> done"}]`))

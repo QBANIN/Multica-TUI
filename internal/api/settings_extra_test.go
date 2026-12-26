@@ -124,7 +124,7 @@ func TestSettingsExtraEndpoints(t *testing.T) {
 	if cm, err := c.RunQuickAction(ctx, "i1", "q1"); err != nil || cm.ID != "c1" {
 		t.Fatalf("RunQuickAction = %+v err=%v", cm, err)
 	}
-	pl, err := c.ListPluginInstallations(ctx, "ws-1")
+	pl, err := c.ListPlugins(ctx, "ws-1")
 	if err != nil || len(pl) != 1 || pl[0].Name != "Plug" {
 		t.Fatalf("plugins = %+v err=%v", pl, err)
 	}

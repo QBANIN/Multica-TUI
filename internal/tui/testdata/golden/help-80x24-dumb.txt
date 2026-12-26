@@ -1,5 +1,5 @@
 multicatui — Issues · host: https://api.multica.ai · status: online
-Work│Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes
+Work│Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects│Docs│Skills
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Help                                                                         │
 │                                                                              │
@@ -19,6 +19,6 @@ Work│Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Pro
 │   q / ctrl+c                     quit                                        │
 │   Esc                            back (or close overlay)                     │
 │   ,                            open config (save writes the config file onl… │
-│ Windows / split:                                                             │
+│   Ctrl+K                          global search (issues / projects / docs)   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 Esc / ? / q close
