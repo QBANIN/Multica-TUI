@@ -109,6 +109,17 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m = m.WithProjects(func(ctx context.Context) ([]api.Project, error) { return client.ListProjects(ctx, true) }, client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject, client.ArchiveProject, client.RestoreProject, func(ctx context.Context, id string) ([]api.Issue, error) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 	}, client.SetIssueProject)
+	m.workspaceID = cfg.WorkspaceID
+	m.stGetMe, m.stUpdateMe = client.GetMe, client.UpdateMe
+	m.stGHConnect, m.stGHDisc, m.stDeleteAcct = client.GitHubConnectURL, client.DisconnectGitHub, client.DeleteAccount
+	m.stTFStatus, m.stTFSetup, m.stTFConfirm, m.stTFDisable = client.GetTwoFactorStatus, client.SetupTotp, client.ConfirmTotp, client.DisableTotp
+	m.stNotifGet, m.stNotifSet = client.GetNotificationPreferences, client.UpdateNotificationPreferences
+	m.stLabels = func(ctx context.Context) ([]api.Label, error) { return client.ListLabels(ctx, "issue") }
+	m.stLabelCreate, m.stLabelUpdate, m.stLabelDel = client.CreateLabel, client.UpdateLabel, client.DeleteLabel
+	m.stStatuses = func(ctx context.Context) ([]api.IssueStatusEntry, error) { return client.ListIssueStatuses(ctx, false) }
+	m.stStatusCreate, m.stStatusUpdate, m.stStatusArch = client.CreateIssueStatus, client.UpdateIssueStatus, client.ArchiveIssueStatus
+	m.stProps = func(ctx context.Context) ([]api.IssueProperty, error) { return client.ListProperties(ctx, false) }
+	m.stPropCreate, m.stPropUpdate = client.CreateProperty, client.UpdateProperty
 	m.host = cfg.ServerURL
 	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()

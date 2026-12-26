@@ -19,6 +19,7 @@ const (
 	ScreenAutopilots  ScreenID = "autopilots"
 	ScreenPlan        ScreenID = "plan"
 	ScreenConfig      ScreenID = "config"
+	ScreenSettings    ScreenID = "settings"
 )
 
 // screen is one entry in the screens registry.
@@ -46,6 +47,7 @@ var registry = []screen{
 	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots"},
 	{ID: ScreenPlan, Title: "New plan", Short: "New plan"},
 	{ID: ScreenConfig, Title: "Config", Short: "Config"},
+	{ID: ScreenSettings, Title: "Settings", Short: "Settings"},
 }
 
 // railScreens is the spec §2 rail order: digits 1-9 and the rail.

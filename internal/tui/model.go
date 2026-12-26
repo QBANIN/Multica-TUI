@@ -274,37 +274,95 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
+	sqCreateFn    SquadCreateFunc
+	sqUpdateFn    SquadUpdateFunc
+	sqDeleteFn    SquadDeleteFunc
+	sqAddMemFn    SquadAddMemberFunc
+	sqRemMemFn    SquadRemoveMemberFunc
+	sqRoleFn      SquadMemberRoleFunc
+	sqFormEdit    bool
+	sqFormID      string
+	sqName        textarea.Model
+	sqDesc        textarea.Model
+	sqInstr       textarea.Model
+	sqFormFocus   int // 0 name, 1 description, 2 instructions
+	sqHandoff     string
+	sqLeaderIdx   int
+	sqAgents      []api.Agent
+	sqFormErr     error
+	sqSaving      bool
+	sqConfirm     string // delete, remove-member
+	sqPick        []api.Assignee
+	sqPickCursor  int
+	sqPickLoad    bool
+	sqRole        textarea.Model
+	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
 	sqPending     api.Assignee
 	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	wsNotice      string
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
+	// Settings (PRIV-233).
+	workspaceID         string
+	stGetMe             func(ctx context.Context) (api.User, error)
+	stUpdateMe          func(ctx context.Context, req api.UpdateMeRequest) (api.User, error)
+	stGHConnect         func(ctx context.Context) (api.GitHubConnectResponse, error)
+	stGHDisc            func(ctx context.Context) (api.User, error)
+	stDeleteAcct        func(ctx context.Context, email, code string, workspaceIDs []string) error
+	stTFStatus          func(ctx context.Context) (api.TwoFactorStatus, error)
+	stTFSetup           func(ctx context.Context, emailCode string) (api.TotpSetup, error)
+	stTFConfirm         func(ctx context.Context, code string) ([]string, error)
+	stTFDisable         func(ctx context.Context, code string) (api.TwoFactorStatus, error)
+	stNotifGet          func(ctx context.Context) (api.NotificationPreferences, error)
+	stNotifSet          func(ctx context.Context, prefs map[string]string) (api.NotificationPreferences, error)
+	stLabels            func(ctx context.Context) ([]api.Label, error)
+	stLabelCreate       func(ctx context.Context, req api.CreateLabelRequest) (api.Label, error)
+	stLabelUpdate       func(ctx context.Context, id string, req api.UpdateLabelRequest) (api.Label, error)
+	stLabelDel          func(ctx context.Context, id string) error
+	stStatuses          func(ctx context.Context) ([]api.IssueStatusEntry, error)
+	stStatusCreate      func(ctx context.Context, req api.CreateIssueStatusRequest) (api.IssueStatusEntry, error)
+	stStatusUpdate      func(ctx context.Context, id string, req api.UpdateIssueStatusRequest) (api.IssueStatusEntry, error)
+	stStatusArch        func(ctx context.Context, id string) (api.IssueStatusEntry, error)
+	stProps             func(ctx context.Context) ([]api.IssueProperty, error)
+	stPropCreate        func(ctx context.Context, req api.CreatePropertyRequest) (api.IssueProperty, error)
+	stPropUpdate        func(ctx context.Context, id string, req api.UpdatePropertyRequest) (api.IssueProperty, error)
+	settingsTab         int
+	settingsMode        int
+	settingsCursor      int
+	settingsLoading     bool
+	settingsFetched     bool
+	settingsErr         error
+	settingsNotice      string
+	settingsMe          api.User
+	settingsTF          api.TwoFactorStatus
+	settingsTotp        api.TotpSetup
+	settingsGHURL       string
+	settingsRecovery    []string
+	settingsNotif       map[string]string
+	settingsNotifDraft  map[string]string
+	settingsLabels      []api.Label
+	settingsStatuses    []api.IssueStatusEntry
+	settingsProps       []api.IssueProperty
+	settingsFormFocus   int
+	settingsTaxKind     int
+	settingsTaxEdit     bool
+	settingsTaxID       string
+	settingsTaxFocus    int
+	settingsTaxColor    string
+	settingsTaxCategory string
+	settingsTaxType     string
+	settingsName        textarea.Model
+	settingsDesc        textarea.Model
+	settingsTimezone    textarea.Model
+	settingsLanguage    textarea.Model
+	settingsGitName     textarea.Model
+	settingsGitEmail    textarea.Model
+	settingsCode        textarea.Model
+	settingsTaxName     textarea.Model
+	settingsTaxDesc     textarea.Model
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -368,7 +426,10 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 			wc.ShowLineNumbers = false
 			return wc
 		}(),
-		clipboard: ClipboardImagePath,
+		clipboard:    ClipboardImagePath,
+		settingsName: textarea.New(), settingsDesc: textarea.New(), settingsTimezone: textarea.New(),
+		settingsLanguage: textarea.New(), settingsGitName: textarea.New(), settingsGitEmail: textarea.New(),
+		settingsCode: textarea.New(), settingsTaxName: textarea.New(), settingsTaxDesc: textarea.New(),
 	}
 }
 
@@ -510,6 +571,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projAddIssues = msg.issues
 		}
 		return m, nil
+	case settingsLoadedMsg:
+		return m.applySettingsLoaded(msg)
+	case settingsActionMsg:
+		return m.applySettingsAction(msg)
 	case sqActionMsg:
 		return m.applySqAction(msg)
 	case sqPickMsg:
@@ -618,6 +683,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
+		}
+		if m.currentScreen == ScreenSettings && m.view == viewList {
+			if m2, cmd, ok := m.handleSettingsKey(msg); ok {
+				return m2, cmd
+			}
 		}
 		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 			if m.overlay != overlayNone {
@@ -864,6 +934,10 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 	case ScreenConfig:
 		return m.openConfig()
 	case ScreenPlan:
+	case ScreenSettings:
+		m.currentScreen, m.view = id, viewList
+		m.settingsLoading, m.settingsMode = true, stBrowse
+		return m, m.settingsEnterCmd()
 		return m.openPlan()
 	case ScreenHome:
 		m.currentScreen, m.view = id, viewList
@@ -1744,6 +1818,8 @@ func (m Model) renderFooter(width int) string {
 	} else if m.view == viewPlan {
 		line = m.st.footer.Render(truncateRunes(planFooterText(width, m), width))
 		return line
+	} else if m.currentScreen == ScreenSettings && m.view == viewList {
+		return m.st.footer.Render(truncateRunes("1-4/tab tabs · ↑/↓ move · r refresh · esc back · q quit", width))
 	} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 		if m.overlay == overlayHelp {
 			line = "Esc / ? / q close"
@@ -1807,6 +1883,8 @@ func (m Model) renderBody(width, height int) string {
 	case m.view == viewPlan && m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
 	case m.view == viewPlan:
+	case m.currentScreen == ScreenSettings && m.view == viewList:
+		return m.settingsBody(width, height)
 		return m.loomPlanBody(width, height)
 	case m.view == viewDetail && m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
