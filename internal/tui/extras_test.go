@@ -148,7 +148,7 @@ func TestExtrasSquadExport(t *testing.T) {
 	m.currentScreen = ScreenSquads
 	m2, cmd := m.wsOpenSquad("s1")
 	m = drain(t, m2, cmd)
-	m = exKey(t, m, "e")
+	m = exKey(t, m, "E")
 	if !strings.Contains(m.exNotice, "Exported to") {
 		t.Fatalf("export: %q err=%v", m.exNotice, m.exErr)
 	}
