@@ -297,8 +297,8 @@ func (m Model) projSubmit() (Model, tea.Cmd) {
 	}
 }
 
-func (m Model) projConfirmCmd(action, target string) (Model, tea.Cmd) {
-	m.wsMode, m.projConfirm, m.projConfirmTarget = wsProjectConfirm, action, target
+func (m Model) projConfirmCmd(action, target, ret string) (Model, tea.Cmd) {
+	m.wsMode, m.projConfirm, m.projConfirmTarget, m.projConfirmReturn = wsProjectConfirm, action, target, ret
 	return m, nil
 }
 
@@ -418,12 +418,21 @@ func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case wsProjectConfirm:
 		switch key {
 		case "y":
+			m.projFormErr = nil
 			{
 				m2, c := m.projDoConfirm()
 				return m2, c, true
 			}
 		case "n", "esc":
-			if m.wsDetailID != "" {
+			switch m.projConfirmReturn {
+			case "members":
+				m2, c := m.projOpenMembers()
+				return m2, c, true
+			case "resources":
+				m2, c := m.projOpenResources()
+				return m2, c, true
+			}
+			if m.projConfirmDetail && m.wsDetailID != "" {
 				{
 					m2, c := m.projOpen(m.wsDetailID)
 					return m2, c, true
@@ -490,7 +499,7 @@ func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			return m2, c, true
 		case "d":
 			if m.wsCursor < len(m.wsProjectMembers) {
-				m2, c := m.projConfirmCmd("remove-member", m.wsProjectMembers[m.wsCursor].UserID)
+				m2, c := m.projConfirmCmd("remove-member", m.wsProjectMembers[m.wsCursor].UserID, "members")
 				return m2, c, true
 			}
 		}
@@ -552,7 +561,7 @@ func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			}
 		case "d":
 			if m.wsCursor < len(m.wsProjectResources) {
-				m2, c := m.projConfirmCmd("delete-resource", m.wsProjectResources[m.wsCursor].ID)
+				m2, c := m.projConfirmCmd("delete-resource", m.wsProjectResources[m.wsCursor].ID, "resources")
 				return m2, c, true
 			}
 		}
@@ -583,23 +592,25 @@ func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 	case "d":
 		if p, ok := cur(); ok {
+			m.projConfirmDetail = m.wsMode == wsProjectDetail
 			m.wsDetailID = p.ID
 			{
-				m2, c := m.projConfirmCmd("delete", "")
+				m2, c := m.projConfirmCmd("delete", "", "")
 				return m2, c, true
 			}
 		}
 	case "a":
 		if p, ok := cur(); ok {
+			m.projConfirmDetail = m.wsMode == wsProjectDetail
 			m.wsDetailID = p.ID
 			if p.Archived() {
 				{
-					m2, c := m.projConfirmCmd("restore", "")
+					m2, c := m.projConfirmCmd("restore", "", "")
 					return m2, c, true
 				}
 			}
 			{
-				m2, c := m.projConfirmCmd("archive", "")
+				m2, c := m.projConfirmCmd("archive", "", "")
 				return m2, c, true
 			}
 		}
@@ -697,10 +708,14 @@ func (m Model) wsProjectFormLines() []string {
 }
 
 func (m Model) wsProjectConfirmLines() []string {
-	return []string{
+	lines := []string{
 		fmt.Sprintf("Confirm %s project %q? (y/n)", m.projConfirm, m.wsDetailID),
 		"y: yes · n/esc: cancel",
 	}
+	if m.projFormErr != nil {
+		lines = append(lines, "Error: "+m.projFormErr.Error())
+	}
+	return lines
 }
 
 func (m Model) wsProjectAddLines() []string {
@@ -944,7 +959,7 @@ func (m Model) projResSubmit() (Model, tea.Cmd) {
 			if m.projUpdateResFn == nil {
 				return projActionMsg{err: fmt.Errorf("no update-resource function")}
 			}
-			_, err := m.projUpdateResFn(context.Background(), pid, id, api.UpdateProjectResourceRequest{ResourceRef: refMap, Label: labelPtr})
+			_, err := m.projUpdateResFn(context.Background(), pid, id, api.UpdateProjectResourceRequest{ResourceRef: refMap, Label: labelPtr, ClearLabel: edit && label == ""})
 			if err != nil {
 				return projActionMsg{err: err}
 			}

@@ -60,6 +60,7 @@ type UpdateProjectRequest struct {
 }
 
 func StrPtr(s string) *string { return &s }
+func IntPtr(n int) *int       { return &n }
 
 // ListProjects fetches projects (upstream listProjects). includeArchived
 // sends include_archived=true so archived projects can be restored.
@@ -278,6 +279,7 @@ type CreateProjectResourceRequest struct {
 type UpdateProjectResourceRequest struct {
 	ResourceRef map[string]any `json:"resource_ref,omitempty"`
 	Label       *string        `json:"label,omitempty"`
+	ClearLabel  bool           `json:"-"` // encode label:null explicitly (upstream allows it)
 	Position    *int           `json:"position,omitempty"`
 }
 
@@ -307,7 +309,20 @@ func (c *Client) CreateProjectResource(ctx context.Context, projectID string, re
 // UpdateProjectResource updates a resource (upstream updateProjectResource, PUT).
 func (c *Client) UpdateProjectResource(ctx context.Context, projectID, resourceID string, req UpdateProjectResourceRequest) (ProjectResource, error) {
 	var r ProjectResource
-	if err := c.PutJSON(ctx, "/api/projects/"+url.PathEscape(projectID)+"/resources/"+url.PathEscape(resourceID), req, &r); err != nil {
+	if !req.ClearLabel {
+		if err := c.PutJSON(ctx, "/api/projects/"+url.PathEscape(projectID)+"/resources/"+url.PathEscape(resourceID), req, &r); err != nil {
+			return ProjectResource{}, err
+		}
+		return r, nil
+	}
+	body := map[string]any{"label": nil}
+	if req.ResourceRef != nil {
+		body["resource_ref"] = req.ResourceRef
+	}
+	if req.Position != nil {
+		body["position"] = *req.Position
+	}
+	if err := c.PutJSON(ctx, "/api/projects/"+url.PathEscape(projectID)+"/resources/"+url.PathEscape(resourceID), body, &r); err != nil {
 		return ProjectResource{}, err
 	}
 	return r, nil

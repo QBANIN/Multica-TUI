@@ -77,7 +77,7 @@ func TestWorkspaceEndpoints(t *testing.T) {
 		t.Fatalf("send: %v", err)
 	}
 	joined := strings.Join(paths, "\n")
-	for _, want := range []string{"/api/agents?workspace_id=ws-9", "/api/agents/a1/tasks?limit=50", "/api/squads?workspace_id=ws-9", "/api/squads/s1/members", "/api/agent-task-snapshot", "/api/tasks/r1/messages", "/api/chat/sessions?status=all", "/api/chat/sessions/c1/messages"} {
+	for _, want := range []string{"/api/agents?include_archived=true&workspace_id=ws-9", "/api/agents/a1/tasks?limit=50", "/api/squads?workspace_id=ws-9", "/api/squads/s1/members", "/api/agent-task-snapshot", "/api/tasks/r1/messages", "/api/chat/sessions?status=all", "/api/chat/sessions/c1/messages"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("paths missing %q:\n%s", want, joined)
 		}

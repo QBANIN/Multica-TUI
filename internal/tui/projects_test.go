@@ -2,6 +2,8 @@ package tui
 
 import (
 	"context"
+	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -105,6 +107,99 @@ func TestProjectsEmptyTitle(t *testing.T) {
 	_ = tea.KeyMsg{}
 }
 
+func TestProjectsConfirmCancelFromListStaysList(t *testing.T) {
+	m := projModel(t)
+	m = wsGo(t, m, "d")
+	if m.wsMode != wsProjectConfirm {
+		t.Fatalf("mode = %v", m.wsMode)
+	}
+	m = wsGo(t, m, "n")
+	if m.wsMode != wsList {
+		t.Fatalf("cancel from list mode = %v, want wsList", m.wsMode)
+	}
+}
+
+func TestProjectsConfirmCancelFromDetailReturnsDetail(t *testing.T) {
+	m := projModel(t)
+	m = wsGo(t, m, "enter")
+	m = wsGo(t, m, "a")
+	m = wsGo(t, m, "esc")
+	if m.wsMode != wsProjectDetail {
+		t.Fatalf("cancel from detail mode = %v, want wsProjectDetail", m.wsMode)
+	}
+}
+
+func TestProjectsArchiveErrorVisible(t *testing.T) {
+	m := projModel(t)
+	// Rebuild with failing archive.
+	m = wsModel(t, 120)
+	m = m.WithProjects(
+		func(context.Context) ([]api.Project, error) {
+			return []api.Project{{ID: "p1", Title: "Alpha", Status: "planned"}}, nil
+		},
+		func(context.Context, string) (api.Project, error) {
+			return api.Project{ID: "p1", Title: "Alpha", Status: "planned"}, nil
+		},
+		func(context.Context, api.CreateProjectRequest) (api.Project, error) { return api.Project{}, nil },
+		func(context.Context, string, api.UpdateProjectRequest) (api.Project, error) {
+			return api.Project{}, nil
+		},
+		func(context.Context, string) error { return nil },
+		func(context.Context, string) (api.Project, error) { return api.Project{}, errors.New("boom") },
+		func(context.Context, string) (api.Project, error) { return api.Project{}, nil },
+		func(context.Context, string) ([]api.Issue, error) { return nil, nil },
+		func(context.Context, string, string) (api.Issue, error) { return api.Issue{}, nil },
+		nil, nil, nil, nil, nil, nil, nil, nil,
+	)
+	m = wsGo(t, m, "8")
+	m = wsGo(t, m, "a")
+	m = wsGo(t, m, "y")
+	if !strings.Contains(m.View(), "boom") {
+		t.Fatalf("archive error not visible:\n%s", m.View())
+	}
+}
+
+func TestProjectsAddIssue(t *testing.T) {
+	m := projModel(t)
+	m = wsGo(t, m, "enter")
+	m = wsGo(t, m, "+")
+	if m.wsMode != wsProjectAddIssue || len(m.projAddIssues) == 0 {
+		t.Fatalf("add-issue mode=%v issues=%v", m.wsMode, m.projAddIssues)
+	}
+	m = wsGo(t, m, "enter")
+	if m.wsMode != wsProjectDetail {
+		t.Fatalf("after add mode = %v", m.wsMode)
+	}
+}
+
+func TestProjectsEditForm(t *testing.T) {
+	m := projModel(t)
+	m = wsGo(t, m, "enter")
+	m = wsGo(t, m, "e")
+	if m.wsMode != wsProjectForm || !m.projFormEdit || m.projTitle.Value() != "Alpha" {
+		t.Fatalf("edit form mode=%v edit=%v title=%q", m.wsMode, m.projFormEdit, m.projTitle.Value())
+	}
+}
+
+func TestProjectsGolden(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	m := projModel(t)
+	got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+	path := "testdata/golden/projects-list.txt"
+	if *updateGolden {
+		if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("missing golden %s (run -update): %v", path, err)
+	}
+	if got+"\n" != string(want) {
+		t.Errorf("golden mismatch\n--- got ---\n%s\n--- want ---\n%s", got, want)
+	}
+}
 func TestProjectMembersAddRemove(t *testing.T) {
 	m := projModel(t)
 	m = wsGo(t, m, "enter") // detail loads members+resources
@@ -137,6 +232,9 @@ func TestProjectResourcesCreateEditDelete(t *testing.T) {
 	m := projModel(t)
 	m = wsGo(t, m, "enter")
 	m = wsGo(t, m, "r")
+	if v := m.View(); !strings.Contains(v, "github_repo https://github.com/x/y") {
+		t.Fatalf("resources view:\n%s", v)
+	}
 	if m.wsMode != wsProjectResources || len(m.wsProjectResources) != 1 {
 		t.Fatalf("mode=%v resources=%v", m.wsMode, m.wsProjectResources)
 	}
