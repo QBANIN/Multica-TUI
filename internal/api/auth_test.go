@@ -59,15 +59,18 @@ func TestVerifyCodeBadCodeAndNoToken(t *testing.T) {
 func TestAuthGoogleAndTwoFactor(t *testing.T) {
 	var bodies []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b, _ := readAll(r); bodies = append(bodies, r.URL.Path+" "+string(b))
+		b, _ := readAll(r)
+		bodies = append(bodies, r.URL.Path+" "+string(b))
 		switch r.URL.Path {
 		case "/auth/google":
-			w.WriteHeader(403); w.Write([]byte(`{"error":"two-step verification required","code":"two_factor_required","challenge":"ch-1","methods":["totp","recovery_code"],"expires_in":300}`))
+			w.WriteHeader(403)
+			w.Write([]byte(`{"error":"two-step verification required","code":"two_factor_required","challenge":"ch-1","methods":["totp","recovery_code"],"expires_in":300}`))
 		case "/auth/two-factor":
 			w.Write([]byte(`{"token":"tok-2fa","user":{"id":"u1"}}`))
 		case "/api/config":
 			w.Write([]byte(`{"google_client_id":"gid-1","passkey_sign_in_available":true}`))
-		default: w.WriteHeader(404)
+		default:
+			w.WriteHeader(404)
 		}
 	}))
 	defer srv.Close()
@@ -75,10 +78,16 @@ func TestAuthGoogleAndTwoFactor(t *testing.T) {
 		t.Fatalf("GoogleLogin chal=%+v err=%v", chal, err)
 	}
 	tok, err := CompleteTwoFactor(context.Background(), srv.URL, "ch-1", "totp", "123456", "", nil)
-	if err != nil || tok != "tok-2fa" { t.Fatalf("CompleteTwoFactor=%q %v", tok, err) }
+	if err != nil || tok != "tok-2fa" {
+		t.Fatalf("CompleteTwoFactor=%q %v", tok, err)
+	}
 	cfg, err := FetchServerConfig(context.Background(), srv.URL)
-	if err != nil || cfg.GoogleClientID != "gid-1" || !cfg.PasskeySignInAvailable { t.Fatalf("config=%+v %v", cfg, err) }
-	if !strings.Contains(strings.Join(bodies, " "), `"challenge":"ch-1"`) { t.Errorf("bodies=%v", bodies) }
+	if err != nil || cfg.GoogleClientID != "gid-1" || !cfg.PasskeySignInAvailable {
+		t.Fatalf("config=%+v %v", cfg, err)
+	}
+	if !strings.Contains(strings.Join(bodies, " "), `"challenge":"ch-1"`) {
+		t.Errorf("bodies=%v", bodies)
+	}
 }
 
 func TestAuthPasskeyBeginFinish(t *testing.T) {
@@ -90,15 +99,22 @@ func TestAuthPasskeyBeginFinish(t *testing.T) {
 			w.Write([]byte(`{"token":"tok-pk","user":{"id":"u9"}}`))
 		case "/auth/two-factor/passkey":
 			w.Write([]byte(`{"ceremony":"pk-2","options":{},"expires_in":60}`))
-		default: w.WriteHeader(404)
+		default:
+			w.WriteHeader(404)
 		}
 	}))
 	defer srv.Close()
 	c, err := BeginPasskeySignIn(context.Background(), srv.URL)
-	if err != nil || c.Ceremony != "pk-1" { t.Fatalf("begin=%+v %v", c, err) }
+	if err != nil || c.Ceremony != "pk-1" {
+		t.Fatalf("begin=%+v %v", c, err)
+	}
 	tok, err := CompletePasskeySignIn(context.Background(), srv.URL, "pk-1", []byte(`{"id":"x"}`))
-	if err != nil || tok != "tok-pk" { t.Fatalf("finish=%q %v", tok, err) }
-	if c2, err := BeginTwoFactorPasskey(context.Background(), srv.URL, "ch-1"); err != nil || c2.Ceremony != "pk-2" { t.Fatalf("tf begin=%+v %v", c2, err) }
+	if err != nil || tok != "tok-pk" {
+		t.Fatalf("finish=%q %v", tok, err)
+	}
+	if c2, err := BeginTwoFactorPasskey(context.Background(), srv.URL, "ch-1"); err != nil || c2.Ceremony != "pk-2" {
+		t.Fatalf("tf begin=%+v %v", c2, err)
+	}
 }
 
 func TestGoogleLoginFlow(t *testing.T) {
@@ -106,19 +122,28 @@ func TestGoogleLoginFlow(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/auth/google":
-			var body map[string]string; jsonDecode(r, &body); gotRedirect = body["redirect_uri"]
+			var body map[string]string
+			jsonDecode(r, &body)
+			gotRedirect = body["redirect_uri"]
 			w.Write([]byte(`{"token":"tok-g","user":{"id":"u1"}}`))
 		}
 	}))
 	defer srv.Close()
 	open := func(u string) error {
-		parsed, _ := url.Parse(u); q := parsed.Query()
+		parsed, _ := url.Parse(u)
+		q := parsed.Query()
 		redirect, _ := url.Parse(q.Get("redirect_uri"))
 		_, err := http.Get(redirect.Scheme + "://" + redirect.Host + "/callback?state=" + q.Get("state") + "&code=authcode")
 		return err
 	}
 	tok, chal, err := GoogleLoginFlow(context.Background(), srv.URL, "gid-1", open)
-	if err != nil || tok != "tok-g" || chal != nil { t.Fatalf("flow=%q %+v %v", tok, chal, err) }
-	if !strings.HasPrefix(gotRedirect, "http://127.0.0.1:") { t.Errorf("redirect=%q", gotRedirect) }
-	if !strings.Contains(GoogleAuthURL("id1", "http://127.0.0.1:9/callback", "st"), "response_type=code") { t.Error("auth url") }
+	if err != nil || tok != "tok-g" || chal != nil {
+		t.Fatalf("flow=%q %+v %v", tok, chal, err)
+	}
+	if !strings.HasPrefix(gotRedirect, "http://127.0.0.1:") {
+		t.Errorf("redirect=%q", gotRedirect)
+	}
+	if !strings.Contains(GoogleAuthURL("id1", "http://127.0.0.1:9/callback", "st"), "response_type=code") {
+		t.Error("auth url")
+	}
 }

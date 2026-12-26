@@ -100,8 +100,8 @@ type SkillImportResult struct {
 	Skill  *Skill `json:"skill,omitempty"`
 }
 
-// ListSkills fetches workspace skills (upstream listSkills).
-func (c *Client) ListSkills(ctx context.Context) ([]SkillSummary, error) {
+// ListSkillSummaries fetches workspace skills (upstream listSkills).
+func (c *Client) ListSkillSummaries(ctx context.Context) ([]SkillSummary, error) {
 	var skills []SkillSummary
 	if err := c.GetListJSON(ctx, "/api/skills", "skills", &skills); err != nil {
 		return nil, err

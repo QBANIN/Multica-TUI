@@ -42,7 +42,7 @@ func TestSkillsEndpoints(t *testing.T) {
 	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
 	ctx := context.Background()
 
-	ss, err := c.ListSkills(ctx)
+	ss, err := c.ListSkillSummaries(ctx)
 	if err != nil || len(ss) != 1 || ss[0].Name != "Deploy" {
 		t.Fatalf("ListSkills = %+v err=%v", ss, err)
 	}

@@ -34,7 +34,7 @@ func (m Model) WithSkills(list SkillsFunc, get SkillFunc, create CreateSkillFunc
 }
 
 const (
-	wsSkillDetail wsMode = 600 + iota
+	wsSkillDetail wsMode = 700 + iota
 	wsSkillForm
 	wsSkillConfirm
 	wsSkillVersions
