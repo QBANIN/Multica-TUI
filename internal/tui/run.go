@@ -158,6 +158,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m = m.WithChatExtras(client.RegenerateChatQuickActions, func(ctx context.Context, agentID string) (api.ChatSession, error) {
 		return client.CreateChatSession(ctx, agentID, "")
 	}, TranscribeVoice)
+	m = m.WithSkills(client.ListSkills, client.GetSkill, client.CreateSkill, client.UpdateSkill, client.DeleteSkill, client.ImportSkill, client.RefreshSkill, client.ListSkillVersions, client.GetSkillVersion, client.RestoreSkillVersion)
 	m.host = cfg.ServerURL
 	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()

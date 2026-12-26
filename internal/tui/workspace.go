@@ -52,6 +52,7 @@ type wsLoadedMsg struct {
 	runs       []api.Run
 	sessions   []api.ChatSession
 	projects   []api.Project
+	skills     []api.SkillSummary
 	workspaces []api.Workspace
 	apps       api.AppsOverview
 	catalog    []api.AppCatalogEntry
@@ -78,7 +79,7 @@ type wsChatSentMsg struct{ err error }
 
 func isWorkspaceScreen(id ScreenID) bool {
 	switch id {
-	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenAutopilots, ScreenMembers, ScreenApps, ScreenWorkspaces, ScreenRuntimes:
+	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenAutopilots, ScreenMembers, ScreenApps, ScreenWorkspaces, ScreenRuntimes, ScreenSkills:
 		return true
 	}
 	return false
@@ -96,6 +97,8 @@ func wsScreenName(id ScreenID) string {
 		return "chat"
 	case ScreenProjects:
 		return "projects"
+	case ScreenSkills:
+		return "skills"
 	case ScreenApps:
 		return "apps"
 	case ScreenAutopilots:
@@ -146,6 +149,8 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 			msg.sessions, msg.err = callSessions(sessions)
 		case ScreenProjects:
 			msg.projects, msg.err = callProjects(m.projListFn)
+		case ScreenSkills:
+			msg.skills, msg.err = callSkills(m.skillListFn)
 		case ScreenApps:
 			msg.apps, msg.err = callAppsOverview(m.appOverviewFn)
 			if msg.err == nil && m.appCatalogFn != nil {
@@ -168,6 +173,13 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 		}
 		return msg
 	}
+}
+
+func callSkills(f SkillsFunc) ([]api.SkillSummary, error) {
+	if f == nil {
+		return nil, fmt.Errorf("no skills function")
+	}
+	return f(context.Background())
 }
 
 func callAgents(f AgentsFunc) ([]api.Agent, error) {
@@ -256,6 +268,8 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		m.wsSessions = msg.sessions
 	case ScreenProjects:
 		m.wsProjects = msg.projects
+	case ScreenSkills:
+		m.wsSkills = msg.skills
 	case ScreenApps:
 		m.wsApps, m.wsAppCatalog = msg.apps, msg.catalog
 	case ScreenWorkspaces:
@@ -298,6 +312,9 @@ func (m Model) wsRefresh() (Model, tea.Cmd) {
 	case wsProjectDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
 		return m.projOpen(m.wsDetailID)
+	case wsSkillDetail:
+		m.wsDetailLoading, m.wsNotice = true, ""
+		return m.skillOpen(m.wsDetailID)
 	case wsAutoDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
 		return m.autoOpen(m.wsDetailID)
@@ -559,6 +576,8 @@ func (m Model) wsListCount() int {
 		return len(m.wsFilteredSessions())
 	case ScreenProjects:
 		return len(m.wsFilteredProjects())
+	case ScreenSkills:
+		return len(m.wsFilteredSkills())
 	case ScreenWorkspaces:
 		return len(m.wsFilteredWorkspaces())
 	case ScreenApps:
@@ -777,6 +796,13 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 		return m, nil
 	case wsProjectMembers, wsProjectAddMember, wsProjectResources, wsProjectResourceForm:
 		return m.projOpen(m.wsDetailID)
+	case wsSkillDetail, wsSkillForm, wsSkillConfirm, wsSkillImport:
+		m.wsMode, m.wsDetailErr = wsList, nil
+		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
+		return m, nil
+	case wsSkillVersions, wsSkillVersionDetail:
+		m2, c := m.skillOpen(m.wsDetailID)
+		return m2, c
 	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue, wsRuntimeDetail, wsRuntimeForm, wsRuntimeConfirm:
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
@@ -920,6 +946,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m.currentScreen == ScreenProjects {
 		if m2, cmd, ok := m.handleProjectKey(msg); ok {
+			return m2, cmd
+		}
+	}
+	if m.currentScreen == ScreenSkills {
+		if m2, cmd, ok := m.handleSkillKey(msg); ok {
 			return m2, cmd
 		}
 	}
@@ -1094,6 +1125,10 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 			if f := m.wsFilteredProjects(); len(f) > 0 && m.wsCursor < len(f) {
 				return m.projOpen(f[m.wsCursor].ID)
 			}
+		case ScreenSkills:
+			if f := m.wsFilteredSkills(); len(f) > 0 && m.wsCursor < len(f) {
+				return m.skillOpen(f[m.wsCursor].ID)
+			}
 		case ScreenWorkspaces:
 			if m2, cmd, ok := m.handleWorkspacesKey(tea.KeyMsg{Type: tea.KeyEnter}); ok {
 				return m2, cmd
@@ -1161,6 +1196,8 @@ func wsLoadingText(id ScreenID) string {
 		return "Loading chat…"
 	case ScreenProjects:
 		return "Loading projects…"
+	case ScreenSkills:
+		return "Loading skills…"
 	case ScreenApps:
 		return "Loading apps…"
 	case ScreenWorkspaces:
@@ -1185,6 +1222,8 @@ func wsEmptyText(id ScreenID) string {
 		return "No chats yet."
 	case ScreenProjects:
 		return "No projects yet."
+	case ScreenSkills:
+		return "No skills yet. Press n to create one."
 	case ScreenApps:
 		return "No apps yet."
 	case ScreenWorkspaces:
@@ -1213,7 +1252,7 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		}
 		return []string{m.loadingText("Loading…")}
 	}
-	if m.wsDetailErr != nil && m.wsMode != wsList {
+	if m.wsDetailErr != nil && m.wsMode != wsList && m.wsMode != wsSkillConfirm {
 		return []string{"Unavailable — press r to retry."}
 	}
 	switch m.wsMode {
@@ -1249,6 +1288,18 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsProjectConfirmLines()
 	case wsProjectAddIssue:
 		return m.wsProjectAddLines()
+	case wsSkillDetail:
+		return m.wsSkillLines()
+	case wsSkillForm:
+		return m.wsSkillFormLines()
+	case wsSkillConfirm:
+		return m.wsSkillConfirmLines()
+	case wsSkillVersions:
+		return m.wsSkillVersionsLines()
+	case wsSkillVersionDetail:
+		return m.wsSkillVersionDetailLines()
+	case wsSkillImport:
+		return m.wsSkillImportLines()
 	case wsMemberDetail:
 		return m.wsMemberDetailLines(width, height)
 	case wsMemberForm:
@@ -1368,6 +1419,16 @@ func (m Model) wsListLines(width, height int) []string {
 		}
 		if len(rows) == 0 {
 			return []string{"No runtimes match.", "Press c to clear."}
+		}
+	case ScreenSkills:
+		if len(m.wsSkills) == 0 {
+			return []string{"No skills yet. Press n to create one."}
+		}
+		for _, s := range m.wsFilteredSkills() {
+			rows = append(rows, m.wsSkillRow(s, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No skills match.", "Press c to clear."}
 		}
 	case ScreenProjects:
 		if len(m.wsProjects) == 0 {
@@ -1936,6 +1997,8 @@ func (m Model) wsChatHistoryPanel(width, height int) []string {
 
 func (m Model) wsFooter(width int) string {
 	switch m.wsMode {
+	case wsSkillDetail:
+		return "↑/↓ scroll · e edit · d delete · v versions · u refresh · esc back · ? help · q"
 	case wsChatComposer:
 		if m.wsSending {
 			return "Sending…"
@@ -2032,6 +2095,8 @@ func (m Model) wsListFooter(width int) string {
 		return "↑/↓ j/k move · Enter open · n new · e edit · d delete · f filter · / search · r refresh · ? help · q"
 	case ScreenMembers:
 		return "↑/↓ j/k move · a tab (" + m.wsMemTabName() + ") · Enter open · n new · d remove/revoke · / search · r refresh · ? help · q"
+	case ScreenSkills:
+		return "↑/↓ j/k move · Enter open · n new · i import · / search · r refresh · ? help · q"
 	}
 	return placeholderFooterText()
 }
@@ -2053,6 +2118,20 @@ func (m Model) wsFilterOverlayLines(width int) []string {
 		lines = append(lines, truncateRunes(label, width))
 	}
 	return lines
+}
+
+func (m Model) wsSkillRow(s api.SkillSummary, width int) string {
+	line := s.Name
+	if line == "" {
+		line = s.ID
+	}
+	if s.Description != "" {
+		line += " · " + s.Description
+	}
+	if width >= 100 && s.UpdatedAt != "" {
+		line += " · " + formatUpdated(s.UpdatedAt)
+	}
+	return line
 }
 
 func (m Model) wsProjectRow(p api.Project, width int) string {

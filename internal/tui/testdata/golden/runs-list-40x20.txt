@@ -1,5 +1,5 @@
 multicatui — Runs · host: https://api.m…
-Squads│Runs│Projects│Runtimes│Autopilots
+Runs│Projects│Skills│Runtimes│Autopilots
 ╭──────────────────────────────────────╮
 │ > RUNS · 2                           │
 │ ▌  > r1  [ip]                        │
