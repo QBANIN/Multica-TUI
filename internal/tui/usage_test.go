@@ -13,7 +13,7 @@ import (
 
 func usageSample() UsageFunc {
 	return func(_ context.Context, days int) ([]api.UsageDaily, []api.UsageByAgent, []api.UsageBySquad, api.StorageUsage, api.AppCallUsage, error) {
-		cost := 1.5
+		cost := int64(15000000000)
 		used, limit := int64(2048), int64(4096)
 		usedCalls, callLimit := int64(3), int64(10)
 		return []api.UsageDaily{
@@ -31,9 +31,6 @@ func strPtr(s string) *string { return &s }
 
 func TestUsageScreen(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
-	m, cmd := send(t, m, "tab") // cycle; may land elsewhere, use goto directly
-	_ = cmd
-	// Navigate via Tab cycling until Usage (registry order) — simpler: gotoScreen.
 	m2, cmd := m.gotoScreen(ScreenUsage)
 	if cmd != nil {
 		m2 = apply(m2, cmd())
@@ -123,7 +120,7 @@ func TestUsageGolden(t *testing.T) {
 		name          string
 		width, height int
 	}{
-		{"80x24", 80, 24}, {"120x35", 120, 35},
+		{"80x24", 80, 24}, {"120x35", 120, 35}, {"40x20", 40, 20},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
@@ -148,5 +145,76 @@ func TestUsageGolden(t *testing.T) {
 				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
 			}
 		})
+	}
+}
+
+func TestUsageReloadWrapEmptySortStale(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
+	m, cmd := m.gotoScreen(ScreenUsage)
+	m = apply(m, cmd())
+	// r reloads.
+	m2, cmd := send(t, m, "r")
+	if cmd == nil || !m2.usageLoading {
+		t.Fatalf("r: cmd=%v loading=%v", cmd, m2.usageLoading)
+	}
+	// h wraps from Daily to Storage tab; l wraps back.
+	m3, _ := send(t, m, "h")
+	if m3.usageTab != usageTabStorage {
+		t.Fatalf("h wrap tab=%d", m3.usageTab)
+	}
+	m3, _ = send(t, m3, "l")
+	if m3.usageTab != usageTabDaily {
+		t.Fatalf("l wrap tab=%d", m3.usageTab)
+	}
+	// Stale seq dropped: apply older msg after newer.
+	stale := m3
+	stale.usageSeq = 5
+	stale = apply(stale, usageLoadedMsg{seq: 4, daily: []api.UsageDaily{{Date: "1999-01-01"}}})
+	if len(stale.usageDaily) != 2 {
+		t.Fatalf("stale applied: %v", stale.usageDaily)
+	}
+	// Empty state.
+	empty := loadedModel(t, sampleIssues(), nil).WithUsage(func(_ context.Context, _ int) ([]api.UsageDaily, []api.UsageByAgent, []api.UsageBySquad, api.StorageUsage, api.AppCallUsage, error) {
+		return nil, nil, nil, api.StorageUsage{}, api.AppCallUsage{}, nil
+	})
+	empty, cmd = empty.gotoScreen(ScreenUsage)
+	empty = apply(empty, cmd())
+	if !strings.Contains(empty.View(), "No usage in this period.") {
+		t.Errorf("empty view:\n%s", empty.View())
+	}
+	// Daily sorted newest first + cost ticks.
+	if v := m.View(); !strings.Contains(v, "$1.50") || strings.Index(v, "2026-12-25") > strings.Index(v, "2026-12-24") {
+		t.Errorf("sort/cost view:\n%s", v)
+	}
+	if got := cycleDays(0, 1); got != 90 {
+		t.Errorf("cycleDays(0,+1) = %d, want 90", got)
+	}
+	if got := cycleDays(0, -1); got != 7 {
+		t.Errorf("cycleDays(0,-1) = %d, want 7", got)
+	}
+}
+
+func TestUsageGoldenDumb(t *testing.T) {
+	t.Setenv("TERM", "dumb")
+	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m2, cmd := m.gotoScreen(ScreenUsage)
+	if cmd != nil {
+		m2 = apply(m2, cmd())
+	}
+	got := strings.TrimPrefix(stripANSIForTest(m2.View()), "\x1b[2J\x1b[H")
+	path := "testdata/golden/usage-80x24-dumb.txt"
+	if *updateGolden {
+		if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("missing golden %s: %v", path, err)
+	}
+	if got+"\n" != string(want) {
+		t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
 	}
 }

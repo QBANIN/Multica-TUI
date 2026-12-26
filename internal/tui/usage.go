@@ -31,6 +31,7 @@ var usageTabs = []string{"Daily", "Agents", "Squads", "Storage & app calls"}
 var usageDaysCycle = []int{7, 30, 90}
 
 type usageLoadedMsg struct {
+	seq      int
 	daily    []api.UsageDaily
 	byAgent  []api.UsageByAgent
 	bySquad  []api.UsageBySquad
@@ -41,16 +42,21 @@ type usageLoadedMsg struct {
 
 func (m Model) usageCmd() tea.Cmd {
 	f, days := m.usageFn, m.usageDays
+	m.usageSeq++
+	seq := m.usageSeq
 	return func() tea.Msg {
 		if f == nil {
-			return usageLoadedMsg{err: fmt.Errorf("no usage function")}
+			return usageLoadedMsg{seq: seq, err: fmt.Errorf("no usage function")}
 		}
 		d, a, s, st, ac, err := f(context.Background(), days)
-		return usageLoadedMsg{daily: d, byAgent: a, bySquad: s, storage: st, appCalls: ac, err: err}
+		return usageLoadedMsg{seq: seq, daily: d, byAgent: a, bySquad: s, storage: st, appCalls: ac, err: err}
 	}
 }
 
 func (m Model) applyUsageLoaded(msg usageLoadedMsg) (Model, tea.Cmd) {
+	if msg.seq < m.usageSeq {
+		return m, nil // stale: a newer period request is in flight
+	}
 	m.usageLoading = false
 	if msg.err != nil {
 		m.usageErr = msg.err
@@ -76,17 +82,19 @@ func (m Model) handleUsageKey(key string) (Model, tea.Cmd, bool) {
 		m.usageLoading = true
 		return m, m.usageCmd(), true
 	case "+", "=":
-		m.usageDays = cycleDays(m.usageDays, 1)
+		m.usageDays, m.usageLoading = cycleDays(m.usageDays, 1), true
 		return m, m.usageCmd(), true
 	case "-":
-		m.usageDays = cycleDays(m.usageDays, -1)
+		m.usageDays, m.usageLoading = cycleDays(m.usageDays, -1), true
 		return m, m.usageCmd(), true
 	}
 	return m, nil, false
 }
 
+// cycleDays steps through usageDaysCycle; an unknown period (0 = unset)
+// is treated as the default 30, so + goes to 90 and - to 7.
 func cycleDays(cur, dir int) int {
-	i := 0
+	i := 1 // default 30
 	for j, d := range usageDaysCycle {
 		if d == cur {
 			i = j
@@ -98,11 +106,11 @@ func cycleDays(cur, dir int) int {
 
 func usageTokens(in, out, cr, cw int64) int64 { return in + out + cr + cw }
 
-func fmtUsageCost(v *float64) string {
+func fmtUsageCost(v *int64) string {
 	if v == nil {
 		return ""
 	}
-	return fmt.Sprintf(" · $%.2f", *v)
+	return fmt.Sprintf(" · $%.2f", float64(*v)*1e-10)
 }
 
 func fmtBytes(b *int64) string {
@@ -125,8 +133,9 @@ func fmtBytes(b *int64) string {
 }
 
 func shortID(id string) string {
-	if len(id) > 8 {
-		return id[:8]
+	r := []rune(id)
+	if len(r) > 8 {
+		return string(r[:8])
 	}
 	return id
 }
@@ -163,6 +172,9 @@ func (m Model) usageBodyLines(width, height int) []string {
 		lines = append(lines, m.usageStorageLines()...)
 	}
 	lines = append(lines, "", "h/l tabs · r reload · +/− period")
+	for i := range lines {
+		lines[i] = truncateRunes(lines[i], width)
+	}
 	if len(lines) > height {
 		lines = lines[:height]
 	}

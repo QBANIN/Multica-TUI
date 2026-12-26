@@ -1,0 +1,20 @@
+multicatui — Usage · host: https://api.…
+Autopilots│Usage│New plan│Config
+╭──────────────────────────────────────╮
+│ > Usage · last 30 days               │
+│ > Daily     Agents     Squads     S… │
+│                                      │
+│ Totals: 15 input · 27 output tokens… │
+│                                      │
+│  2026-12-25  claude/sonnet  in 5 · … │
+│  2026-12-24  claude/opus  in 10 · o… │
+│                                      │
+│ h/l tabs · r reload · +/− period     │
+╰──────────────────────────────────────╯
+1-9/Tab switch · b/B back/fwd · ? help …
+
+
+
+
+
+

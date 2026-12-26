@@ -12,27 +12,27 @@ import (
 // Only fields the TUI renders are decoded.
 
 type UsageDaily struct {
-	Date             string   `json:"date"`
-	Provider         string   `json:"provider"`
-	Model            string   `json:"model"`
-	InputTokens      int64    `json:"input_tokens"`
-	OutputTokens     int64    `json:"output_tokens"`
-	CacheReadTokens  int64    `json:"cache_read_tokens"`
-	CacheWriteTokens int64    `json:"cache_write_tokens"`
-	CostUSDTicks     *float64 `json:"cost_usd_ticks"`
-	TaskCount        int64    `json:"task_count"`
+	Date             string `json:"date"`
+	Provider         string `json:"provider"`
+	Model            string `json:"model"`
+	InputTokens      int64  `json:"input_tokens"`
+	OutputTokens     int64  `json:"output_tokens"`
+	CacheReadTokens  int64  `json:"cache_read_tokens"`
+	CacheWriteTokens int64  `json:"cache_write_tokens"`
+	CostUSDTicks     *int64 `json:"cost_usd_ticks"`
+	TaskCount        int64  `json:"task_count"`
 }
 
 type UsageByAgent struct {
-	AgentID          string   `json:"agent_id"`
-	Provider         string   `json:"provider"`
-	Model            string   `json:"model"`
-	InputTokens      int64    `json:"input_tokens"`
-	OutputTokens     int64    `json:"output_tokens"`
-	CacheReadTokens  int64    `json:"cache_read_tokens"`
-	CacheWriteTokens int64    `json:"cache_write_tokens"`
-	CostUSDTicks     *float64 `json:"cost_usd_ticks"`
-	TaskCount        int64    `json:"task_count"`
+	AgentID          string `json:"agent_id"`
+	Provider         string `json:"provider"`
+	Model            string `json:"model"`
+	InputTokens      int64  `json:"input_tokens"`
+	OutputTokens     int64  `json:"output_tokens"`
+	CacheReadTokens  int64  `json:"cache_read_tokens"`
+	CacheWriteTokens int64  `json:"cache_write_tokens"`
+	CostUSDTicks     *int64 `json:"cost_usd_ticks"`
+	TaskCount        int64  `json:"task_count"`
 }
 
 type UsageBySquad struct {

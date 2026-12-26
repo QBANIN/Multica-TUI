@@ -15,7 +15,7 @@ func TestUsageEndpoints(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/dashboard/usage/daily":
-			_, _ = w.Write([]byte(`[{"date":"2026-12-25","provider":"claude","model":"opus","input_tokens":10,"output_tokens":20,"cache_read_tokens":1,"cache_write_tokens":2,"cost_usd_ticks":1.5,"task_count":3}]`))
+			_, _ = w.Write([]byte(`[{"date":"2026-12-25","provider":"claude","model":"opus","input_tokens":10,"output_tokens":20,"cache_read_tokens":1,"cache_write_tokens":2,"cost_usd_ticks":15000000000,"task_count":3}]`))
 		case "/api/dashboard/usage/by-agent":
 			_, _ = w.Write([]byte(`[{"agent_id":"a1","provider":"claude","model":"opus","input_tokens":5,"task_count":1}]`))
 		case "/api/dashboard/usage/by-squad":
@@ -33,7 +33,7 @@ func TestUsageEndpoints(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UsageAll() error: %v", err)
 	}
-	if len(daily) != 1 || daily[0].InputTokens != 10 || daily[0].CostUSDTicks == nil || *daily[0].CostUSDTicks != 1.5 {
+	if len(daily) != 1 || daily[0].InputTokens != 10 || daily[0].CostUSDTicks == nil || *daily[0].CostUSDTicks != 15000000000 {
 		t.Errorf("daily = %+v", daily)
 	}
 	if len(byAgent) != 1 || byAgent[0].AgentID != "a1" {

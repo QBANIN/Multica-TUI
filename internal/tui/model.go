@@ -274,50 +274,51 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Usage dashboard (PRIV-232, usage.go).
-	usageFn        UsageFunc
-	usageDaily     []api.UsageDaily
-	usageByAgent   []api.UsageByAgent
-	usageBySquad   []api.UsageBySquad
-	usageStorage   api.StorageUsage
-	usageAppCalls  api.AppCallUsage
-	usageTab       int
-	usageDays      int
-	usageLoading   bool
-	usageFetched   bool
-	usageErr       error
+	usageFn       UsageFunc
+	usageDaily    []api.UsageDaily
+	usageByAgent  []api.UsageByAgent
+	usageBySquad  []api.UsageBySquad
+	usageStorage  api.StorageUsage
+	usageAppCalls api.AppCallUsage
+	usageTab      int
+	usageDays     int
+	usageLoading  bool
+	usageSeq      int // generation counter; stale usageLoadedMsg is dropped
+	usageFetched  bool
+	usageErr      error
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
+	sqCreateFn       SquadCreateFunc
+	sqUpdateFn       SquadUpdateFunc
+	sqDeleteFn       SquadDeleteFunc
+	sqAddMemFn       SquadAddMemberFunc
+	sqRemMemFn       SquadRemoveMemberFunc
+	sqRoleFn         SquadMemberRoleFunc
+	sqFormEdit       bool
+	sqFormID         string
+	sqName           textarea.Model
+	sqDesc           textarea.Model
+	sqInstr          textarea.Model
+	sqFormFocus      int // 0 name, 1 description, 2 instructions
+	sqHandoff        string
+	sqLeaderIdx      int
 	sqLeaderIDTarget string
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	sqAgents         []api.Agent
+	sqFormErr        error
+	sqSaving         bool
+	sqConfirm        string // delete, remove-member
+	sqPick           []api.Assignee
+	sqPickCursor     int
+	sqPickLoad       bool
+	sqRole           textarea.Model
+	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
+	sqPending        api.Assignee
+	sqPendingMem     api.SquadMember
+	wsNotice         string
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -912,6 +913,7 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		if m.usageDays == 0 {
 			m.usageDays = 30
 		}
+		m.usageLoading = true
 		return m, m.usageCmd()
 	case ScreenRuntimes:
 		m.currentScreen, m.view = id, viewList
