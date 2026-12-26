@@ -12,7 +12,11 @@ import (
 
 func TestAuthMiscEndpoints(t *testing.T) {
 	var bodies []map[string]any
+	var idemKey string
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Idempotency-Key") != "" {
+			idemKey = r.Header.Get("Idempotency-Key")
+		}
 		if r.Body != nil {
 			var b map[string]any
 			_ = json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&b)
@@ -96,6 +100,9 @@ func TestAuthMiscEndpoints(t *testing.T) {
 	}
 	if _, err := c.RedeemBinding(ctx, "discord", "x"); err == nil {
 		t.Error("unknown provider accepted")
+	}
+	if idemKey == "" {
+		t.Error("checkout missing Idempotency-Key header")
 	}
 	// Bodies: cli-login-code carries challenge; google carries code+redirect_uri.
 	if bodies[3]["code_challenge"] == "" || bodies[4]["code"] != "code1" || bodies[4]["redirect_uri"] == "" {

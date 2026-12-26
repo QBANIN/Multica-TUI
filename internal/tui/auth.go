@@ -303,7 +303,10 @@ func (m Model) authCmd(a authAction, fields []authField) tea.Cmd {
 			}
 			return authDoneMsg{a, fmt.Sprintf("code: %s (expires in %ds) verifier: %s", code, exp, verifier), nil}
 		case authMCP:
-			verifier, ch, _ := api.PKCEChallenge()
+			verifier, ch, perr := api.PKCEChallenge()
+			if perr != nil {
+				return authDoneMsg{a, "", perr}
+			}
 			resp, err := f.AuthorizeMCP(ctx, api.AuthorizeMcpOAuthRequest{
 				ClientID: authFieldVal(fields, "Client ID"), RedirectURI: authFieldVal(fields, "Redirect URI"),
 				CodeChallenge: ch, CodeChallengeMethod: "S256", WorkspaceID: m.cfgWorkspace(), Access: authFieldVal(fields, "Access (rw|ro)"),
@@ -362,7 +365,7 @@ func (m Model) authCmd(a authAction, fields []authField) tea.Cmd {
 
 func (m Model) authHost() string {
 	if m.authFn.Current != nil {
-		return m.authFn.Current().ServerURL
+		return strings.TrimRight(m.authFn.Current().ServerURL, "/")
 	}
 	return m.host
 }

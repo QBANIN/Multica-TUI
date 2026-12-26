@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -56,7 +57,7 @@ func authCmd(getFlags func() config.Flags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			tok, err := c.GoogleLogin(ctx, cb.Code, cfg.ServerURL+"/auth/callback")
+			tok, err := c.GoogleLogin(ctx, cb.Code, strings.TrimRight(cfg.ServerURL, "/")+"/auth/callback")
 			if err != nil {
 				return err
 			}
@@ -124,7 +125,7 @@ func authCmd(getFlags func() config.Flags) *cobra.Command {
 		},
 	})
 	mcp := &cobra.Command{Use: "mcp", Short: "MCP OAuth"}
-	mcp.AddCommand(&cobra.Command{
+	authorizeCmd := &cobra.Command{
 		Use: "authorize", Short: "Authorize an MCP OAuth client", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			verifier, ch, err := api.PKCEChallenge()
@@ -146,10 +147,11 @@ func authCmd(getFlags func() config.Flags) *cobra.Command {
 			fmt.Fprintln(cmd.OutOrStdout(), resp.RedirectTo)
 			return nil
 		},
-	})
-	mcp.Flags().StringVar(&clientID, "client-id", "", "MCP client ID")
-	mcp.Flags().StringVar(&redirectURI, "redirect-uri", "", "redirect URI")
-	mcp.Flags().StringVar(&access, "access", "rw", "access: rw|ro")
+	}
+	authorizeCmd.Flags().StringVar(&clientID, "client-id", "", "MCP client ID")
+	authorizeCmd.Flags().StringVar(&redirectURI, "redirect-uri", "", "redirect URI")
+	authorizeCmd.Flags().StringVar(&access, "access", "rw", "access: rw|ro")
+	mcp.AddCommand(authorizeCmd)
 	cmd.AddCommand(mcp)
 	billingCmd := &cobra.Command{
 		Use: "billing-checkout", Short: "Create a subscription checkout; print its URL", Args: cobra.NoArgs,

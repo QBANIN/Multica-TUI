@@ -24,6 +24,10 @@ func TestAuthCliTokenAndLogout(t *testing.T) {
 		case "/api/cli-token":
 			_, _ = w.Write([]byte(`{"token":"cli-9"}`))
 		case "/auth/logout":
+		case "/api/oauth/mcp/authorize":
+			_, _ = w.Write([]byte(`{"redirect_to":"https://mcp.example/x"}`))
+		case "/api/cli-login-code":
+			_, _ = w.Write([]byte(`{"code":"LC1","expires_in":60}`))
 		case "/api/auth/refresh":
 			_, _ = w.Write([]byte(`{"token":"tok2","expires_at":"2027-01-01T00:00:00Z","renewed":true}`))
 		default:
@@ -60,7 +64,13 @@ func TestAuthCliTokenAndLogout(t *testing.T) {
 	if got := run("auth", "refresh", "--token", "tok1"); got != "renewed=true expires_at=2027-01-01T00:00:00Z\n" {
 		t.Fatalf("refresh = %q", got)
 	}
-	if len(paths) != 3 {
+	if got := run("auth", "mcp", "authorize", "--client-id", "c1", "--redirect-uri", "https://x/cb", "--access", "ro"); got != "https://mcp.example/x\n" {
+		t.Fatalf("mcp authorize = %q", got)
+	}
+	if got := run("auth", "cli-code"); got != "LC1\n" {
+		t.Fatalf("cli-code = %q", got)
+	}
+	if len(paths) != 5 {
 		t.Fatalf("paths = %v", paths)
 	}
 }
