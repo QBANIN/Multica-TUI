@@ -32,4 +32,4 @@ multicatui — Chat · host: https://api.multica.ai · status: loading
 │               │                                                                                                      │
 │               │                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-↑/↓ scroll · c write · r refresh · Esc/b back · ? help · q quit
+e edit · p pin · a archive · d delete · c write · r refresh · Esc back · ? help · q

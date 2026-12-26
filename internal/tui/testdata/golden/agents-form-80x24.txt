@@ -1,0 +1,24 @@
+multicatui — Agents · host: https://api.multica.ai · status: loading
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  Ho│ New agent                                                               │
+│  Is│ > name:                                                                 │
+│  In│   description:                                                          │
+│  Ch│   instructions:                                                         │
+│ ▸Ag│   model:                                                                │
+│  Sq│   runtime: rt-1 (R) · visibility: workspace (V) · permission: private … │
+│  Ru│   template: none (T cycles ready-made)                                  │
+│  Pr│   tab: switch field · ctrl+s: save · esc: back · R/V/P/+/- / T: name f… │
+╰──────────────────────────────────────────────────────────────────────────────╯
+↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q
+
+
+
+
+
+
+
+
+
+
+
+

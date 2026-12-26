@@ -19,31 +19,6 @@ type WorkspaceRepo struct {
 	SparsePaths []string `json:"sparse_paths,omitempty"`
 }
 
-type Workspace struct {
-	ID          string          `json:"id"`
-	Name        string          `json:"name"`
-	Slug        string          `json:"slug"`
-	Description *string         `json:"description"`
-	Context     *string         `json:"context"`
-	Settings    map[string]any  `json:"settings"`
-	Repos       []WorkspaceRepo `json:"repos"`
-	IssuePrefix string          `json:"issue_prefix"`
-	AvatarURL   *string         `json:"avatar_url"`
-	CreatedAt   string          `json:"created_at"`
-	UpdatedAt   string          `json:"updated_at"`
-}
-
-// ListWorkspaces fetches GET /api/workspaces (bare array upstream).
-func (c *Client) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
-	var ws []Workspace
-	if err := c.GetJSON(ctx, "/api/workspaces", &ws); err != nil {
-		return nil, err
-	}
-	return ws, nil
-}
-
-// CurrentWorkspace picks the client's workspace from ListWorkspaces;
-// falls back to the first entry when no workspace ID is configured.
 func (c *Client) CurrentWorkspace(ctx context.Context) (Workspace, error) {
 	ws, err := c.ListWorkspaces(ctx)
 	if err != nil {
