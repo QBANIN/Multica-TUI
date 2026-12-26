@@ -1,0 +1,100 @@
+package tui
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/QBANIN/multicatui/internal/api"
+)
+
+func commentActionModel(t *testing.T) (Model, *[]string) {
+	t.Helper()
+	var actions []string
+	m := newModelWithDetail(fakeFetch(sampleIssues(), nil), func(context.Context, string) (Detail, error) {
+		return sampleDetail(), nil
+	}, nil, "https://api.multica.ai", newStyles(false), false)
+	m.commentAction = func(_ context.Context, id, action string) (api.Comment, error) {
+		actions = append(actions, id+":"+action)
+		cm := api.Comment{ID: id, AuthorID: "u-1", Body: "first comment", UpdatedAt: "2026-12-23T10:00:00Z"}
+		switch action {
+		case "resolve", "restore":
+			if action == "resolve" {
+				ts := "2026-12-23T12:00:00Z"
+				cm.ResolvedAt = &ts
+			}
+		case "pin":
+			ts := "2026-12-23T12:00:00Z"
+			cm.PinnedAt = &ts
+		}
+		if action == "restore" {
+			cm.ResolvedAt, cm.PinnedAt = nil, nil
+		}
+		return cm, nil
+	}
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	m, _ = send(t, m, "2")
+	m, _ = send(t, m, "enter")
+	m, _ = send(t, m, "enter")
+	m = apply(m, detailLoadedMsg{detail: sampleDetail(), err: nil})
+	return m, &actions
+}
+
+func runCommentAction(t *testing.T, m Model, key string) Model {
+	t.Helper()
+	m2, cmd := send(t, m, key)
+	if cmd == nil {
+		t.Fatalf("%s: expected a command", key)
+	}
+	return apply(m2, cmd())
+}
+
+func TestCommentResolvePinRestoreKeys(t *testing.T) {
+	m, actions := commentActionModel(t)
+	m = runCommentAction(t, m, "R")
+	if !m.comments[0].Resolved() || !strings.Contains(m.View(), "[resolved]") {
+		t.Fatalf("R should resolve: %+v\n%s", m.comments[0], m.View())
+	}
+	m = runCommentAction(t, m, "R") // toggle back
+	if m.comments[0].Resolved() {
+		t.Fatal("R should unresolve")
+	}
+	m = runCommentAction(t, m, "P")
+	if !m.comments[0].Pinned() || !strings.Contains(m.View(), "[pinned]") {
+		t.Fatalf("P should pin: %+v", m.comments[0])
+	}
+	m = runCommentAction(t, m, "U") // restore = unresolve + unpin
+	if m.comments[0].Pinned() || m.comments[0].Resolved() {
+		t.Fatalf("U should restore: %+v", m.comments[0])
+	}
+	want := "c1:resolve c1:unresolve c1:pin c1:restore"
+	if got := strings.Join(*actions, " "); got != want {
+		t.Errorf("actions = %q, want %q", got, want)
+	}
+}
+
+func TestCommentActionNoopRestoreAndNonComment(t *testing.T) {
+	m, actions := commentActionModel(t)
+	m, _ = send(t, m, "U") // already open/unpinned: no API call
+	if len(*actions) != 0 || !strings.Contains(m.notice, "already") {
+		t.Fatalf("U on open comment: actions=%v notice=%q", *actions, m.notice)
+	}
+	m, _ = send(t, m, "a") // activity tab: R does nothing
+	m, cmd := send(t, m, "R")
+	if cmd != nil || len(*actions) != 0 {
+		t.Fatalf("R on activity: cmd=%v actions=%v", cmd, *actions)
+	}
+}
+
+func TestPinnedCommentFirst(t *testing.T) {
+	d := sampleDetail()
+	ts := "2026-12-23T12:00:00Z"
+	d.Comments[1].PinnedAt = &ts
+	m := detailModel(t, d, nil)
+	if first := m.feedItems()[0]; first.kind != feedComment || first.comment != 1 {
+		t.Fatalf("pinned comment should be first, got %+v", first)
+	}
+}

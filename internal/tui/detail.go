@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -28,6 +29,13 @@ type detailLoadedMsg struct {
 }
 
 type commentPostedMsg struct {
+	comment api.Comment
+	err     error
+}
+
+type commentActionMsg struct {
+	index   int
+	action  string
 	comment api.Comment
 	err     error
 }
@@ -69,6 +77,60 @@ func (m Model) postCmd(body string, ids []string) tea.Cmd {
 		c, err := post(context.Background(), id, body, ids)
 		return commentPostedMsg{comment: c, err: err}
 	}
+}
+
+func (m Model) commentActionCmd(index int, action string) tea.Cmd {
+	fn, id := m.commentAction, m.comments[index].ID
+	return func() tea.Msg {
+		if fn == nil {
+			return commentActionMsg{index: index, action: action, err: fmt.Errorf("no comment action function")}
+		}
+		c, err := fn(context.Background(), id, action)
+		return commentActionMsg{index: index, action: action, comment: c, err: err}
+	}
+}
+
+func (m Model) applyCommentAction(msg commentActionMsg) (Model, tea.Cmd) {
+	m.commentBusy = false
+	if msg.err != nil {
+		m.notice = "Comment " + msg.action + " failed: " + msg.err.Error()
+		return m, nil
+	}
+	if msg.index >= 0 && msg.index < len(m.comments) {
+		m.comments[msg.index] = msg.comment
+	}
+	m.notice = "Comment " + msg.action + "."
+	m.clampDetailCursor()
+	return m, nil
+}
+
+// commentActionFor returns the toggle action for the selected comment, or
+// "" when the selection is not a comment.
+func (m *Model) commentActionFor(key string) (int, string, bool) {
+	item, ok := m.selectedFeedItem()
+	if !ok || item.kind != feedComment {
+		return 0, "", false
+	}
+	cm := m.comments[item.comment]
+	switch {
+	case matches(Keys.ResolveComment, key):
+		if cm.Resolved() {
+			return item.comment, "unresolve", true
+		}
+		return item.comment, "resolve", true
+	case matches(Keys.PinComment, key):
+		if cm.Pinned() {
+			return item.comment, "unpin", true
+		}
+		return item.comment, "pin", true
+	case matches(Keys.RestoreComment, key):
+		if !cm.Resolved() && !cm.Pinned() {
+			m.notice = "Comment is already open and unpinned."
+			return 0, "", false
+		}
+		return item.comment, "restore", true
+	}
+	return 0, "", false
 }
 
 type attachmentUploadedMsg struct {
@@ -401,6 +463,13 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 	}
 	// Browse mode. Attachment rows first: v/Enter preview, o open, d download.
+	if idx, action, ok := m.commentActionFor(key); ok {
+		if m.commentBusy {
+			return m, nil
+		}
+		m.commentBusy, m.notice = true, ""
+		return m, m.commentActionCmd(idx, action)
+	}
 	if item, ok := m.selectedFeedItem(); ok && item.kind == feedAttachment {
 		switch {
 		case matches(Keys.Preview, key) || matches(Keys.Enter, key):
@@ -518,7 +587,15 @@ func (m Model) feedItems() []feedItem {
 	for i := range m.detailIssue.Attachments {
 		items = append(items, feedItem{kind: feedAttachment, atts: m.detailIssue.Attachments, attIndex: i})
 	}
-	for ci, cm := range m.comments {
+	// Pinned comments first (stable), as in the WebUI; attachments stay
+	// grouped under their comment.
+	order := make([]int, len(m.comments))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return m.comments[order[a]].Pinned() && !m.comments[order[b]].Pinned() })
+	for _, ci := range order {
+		cm := m.comments[ci]
 		items = append(items, feedItem{kind: feedComment, comment: ci})
 		for i := range cm.Attachments {
 			items = append(items, feedItem{kind: feedAttachment, comment: ci, atts: cm.Attachments, attIndex: i})
@@ -937,16 +1014,28 @@ func (m Model) markSelectedPlain(lines []string, width int, selected bool, loomP
 	return out
 }
 func commentHead(cm api.Comment) string {
+	head := cm.AuthorDisplay()
 	date := cm.UpdatedAt
 	if date == "" {
 		date = cm.CreatedAt
 	}
-	head := cm.AuthorDisplay()
 	if date != "" {
 		if head != "" {
 			head += " · "
 		}
 		head += formatUpdated(date)
+	}
+	if cm.Pinned() {
+		if head != "" {
+			head += " · "
+		}
+		head += "[pinned]"
+	}
+	if cm.Resolved() {
+		if head != "" {
+			head += " · "
+		}
+		head += "[resolved]"
 	}
 	return head
 }
