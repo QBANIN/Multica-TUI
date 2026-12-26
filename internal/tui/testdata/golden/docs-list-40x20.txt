@@ -1,0 +1,20 @@
+multicatui — Docs · host: https://api.m…
+Docs│Runtimes│Autopilots│New plan│Config
+╭──────────────────────────────────────╮
+│ >  DOCS · 3                          │
+│ ▌  ▾ Guides                          │
+│     Getting started                  │
+│   Root doc                           │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+1-9/Tab switch · b/B back/fwd · ? help …

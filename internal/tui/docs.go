@@ -153,13 +153,39 @@ func (m Model) docRows() []docRow {
 		return out
 	}
 	q := strings.ToLower(m.wsSearch)
-	var filtered []docRow
+	keep := map[string]bool{}
 	for _, r := range out {
 		title := r.folder.Title
 		if r.kind == "doc" {
 			title = r.doc.Title
 		}
-		if strings.Contains(strings.ToLower(title), q) {
+		if !strings.Contains(strings.ToLower(title), q) {
+			continue
+		}
+		if r.kind == "folder" {
+			keep[r.folder.ID] = true
+		} else {
+			// Keep the doc and every ancestor folder.
+			keep["doc:"+r.doc.ID] = true
+			for fid := r.doc.FolderID; fid != nil; {
+				keep[*fid] = true
+				next := (*string)(nil)
+				for _, f := range m.wsDocFolders {
+					if f.ID == *fid {
+						next = f.ParentID
+					}
+				}
+				fid = next
+			}
+		}
+	}
+	var filtered []docRow
+	for _, r := range out {
+		if r.kind == "folder" {
+			if keep[r.folder.ID] {
+				filtered = append(filtered, r)
+			}
+		} else if keep["doc:"+r.doc.ID] {
 			filtered = append(filtered, r)
 		}
 	}
@@ -377,11 +403,23 @@ func (m Model) docDoConfirm() (Model, tea.Cmd) {
 		var notice string
 		switch action {
 		case "delete-doc":
-			err, notice = m.docDeleteFn(context.Background(), id), "Doc deleted"
+			if m.docDeleteFn == nil {
+				err = fmt.Errorf("no delete function")
+			} else {
+				err, notice = m.docDeleteFn(context.Background(), id), "Doc deleted"
+			}
 		case "delete-folder":
-			err, notice = m.docDeleteFolderFn(context.Background(), id), "Folder deleted"
+			if m.docDeleteFolderFn == nil {
+				err = fmt.Errorf("no delete folder function")
+			} else {
+				err, notice = m.docDeleteFolderFn(context.Background(), id), "Folder deleted"
+			}
 		case "delete-comment":
-			err, notice = m.docDeleteCommentFn(context.Background(), docID, id), "Comment deleted"
+			if m.docDeleteCommentFn == nil {
+				err = fmt.Errorf("no delete comment function")
+			} else {
+				err, notice = m.docDeleteCommentFn(context.Background(), docID, id), "Comment deleted"
+			}
 		}
 		if err != nil {
 			return docActionMsg{err: err}
@@ -466,8 +504,6 @@ func (m Model) docReorder(row docRow, delta int) (Model, tea.Cmd) {
 			ids = append(ids, d.ID)
 		}
 	}
-	cur := m.docRowTitle(row)
-	_ = cur
 	idx := -1
 	if kind == "folder" {
 		idx = docIndexOf(ids, row.folder.ID)
@@ -579,11 +615,13 @@ func (m Model) handleDocKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m, nil, true
 	case wsDocComments:
 		switch key {
-		case "up":
+		case "esc", "b", "q", "tab", "shift+tab":
+			return m, nil, false
+		case "up", "k":
 			if m.wsCursor > 0 {
 				m.wsCursor--
 			}
-		case "down":
+		case "down", "j":
 			if m.wsCursor < len(m.wsDocComments)-1 {
 				m.wsCursor++
 			}
@@ -642,11 +680,13 @@ func (m Model) handleDocKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m, cmd, true
 	case wsDocHistory:
 		switch key {
-		case "up":
+		case "esc", "b", "q", "tab", "shift+tab":
+			return m, nil, false
+		case "up", "k":
 			if m.wsCursor > 0 {
 				m.wsCursor--
 			}
-		case "down":
+		case "down", "j":
 			if m.wsCursor < len(m.wsDocVersions)-1 {
 				m.wsCursor++
 			}
@@ -667,11 +707,13 @@ func (m Model) handleDocKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m, nil, true
 	case wsDocPick:
 		switch key {
-		case "up":
+		case "esc", "b", "q", "tab", "shift+tab":
+			return m, nil, false
+		case "up", "k":
 			if m.wsCursor > 0 {
 				m.wsCursor--
 			}
-		case "down":
+		case "down", "j":
 			if m.wsCursor < len(m.docPickTargets())-1 {
 				m.wsCursor++
 			}
@@ -706,12 +748,16 @@ func (m Model) handleDocKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m, nil, true
 	case wsDocDetail:
 		switch key {
-		case "up":
+		case "esc", "b", "q", "tab", "shift+tab":
+			return m, nil, false
+		case "up", "k":
 			if m.wsScroll > 0 {
 				m.wsScroll--
 			}
-		case "down":
-			m.wsScroll++
+		case "down", "j":
+			if m.wsScroll < len(m.wsDocLines())-1 {
+				m.wsScroll++
+			}
 		case "e":
 			return m.docFormCmd(true, m.wsDoc, nil), nil, true
 		case "d":
@@ -729,17 +775,21 @@ func (m Model) handleDocKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 		return m, nil, true
 	case wsDocVersion:
+		switch key {
+		case "esc", "b", "q", "tab", "shift+tab":
+			return m, nil, false
+		}
 		return m, nil, true
 	}
 	// List mode.
 	row, ok := m.docCursorRow()
 	switch key {
-	case "up":
+	case "up", "k":
 		if m.wsCursor > 0 {
 			m.wsCursor--
 		}
 		return m, nil, true
-	case "down":
+	case "down", "j":
 		if m.wsCursor < len(m.docRows())-1 {
 			m.wsCursor++
 		}
@@ -862,6 +912,9 @@ func (m Model) wsDocLines() []string {
 	}
 	lines = append(lines, "", "e edit · d delete · m move · c comments · h history · esc back")
 	if m.wsScroll > 0 {
+		if m.wsScroll >= len(lines) {
+			m.wsScroll = len(lines) - 1
+		}
 		lines = lines[m.wsScroll:]
 	}
 	return lines
@@ -1004,10 +1057,14 @@ func (m Model) docConfirmLines() []string {
 	return []string{fmt.Sprintf("Confirm delete %s %q? (y/n)", what, m.docConfirmID), "y: yes · n/esc: cancel"}
 }
 
-func docLoomRow(r docRow, width int) loomRow {
+func (m Model) docLoomRow(r docRow, width int) loomRow {
 	indent := strings.Repeat("  ", r.depth)
 	if r.kind == "folder" {
-		return loomRow{cells: []loomCell{{text: indent + "▸ " + r.folder.Title, role: "info"}}}
+		icon := "▸"
+		if !m.docCollapsed[r.folder.ID] {
+			icon = "▾"
+		}
+		return loomRow{cells: []loomCell{{text: indent + icon + " " + r.folder.Title, role: "info"}}}
 	}
 	return loomRow{cells: []loomCell{{text: indent + r.doc.Title, role: "body"}}}
 }

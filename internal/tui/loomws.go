@@ -39,7 +39,7 @@ func (m Model) loomWSBody(width, height int) string {
 		}
 	case ScreenDocs:
 		for _, r := range m.docRows() {
-			rows = append(rows, docLoomRow(r, width))
+			rows = append(rows, m.docLoomRow(r, width))
 		}
 	case ScreenProjects:
 		for _, p := range m.wsFilteredProjects() {

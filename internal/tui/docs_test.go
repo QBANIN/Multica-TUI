@@ -2,8 +2,11 @@ package tui
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -117,5 +120,86 @@ func TestDocsHistory(t *testing.T) {
 	m = wsGo(t, m, "enter")
 	if m.wsMode != wsDocVersion || m.wsDocVersion.Content != "old" {
 		t.Fatalf("version: mode=%v %+v", m.wsMode, m.wsDocVersion)
+	}
+}
+
+func TestDocsEscAndScroll(t *testing.T) {
+	m := docsModel(t)
+	m2, cmd := m.gotoScreen(ScreenDocs)
+	m = drain(t, m2, cmd)
+	m = wsGo(t, m, "j")
+	m = wsGo(t, m, "enter")
+	if m.wsMode != wsDocDetail {
+		t.Fatalf("mode = %v", m.wsMode)
+	}
+	for range 20 {
+		m = wsGo(t, m, "down")
+	}
+	m = wsGo(t, m, "esc")
+	if m.wsMode != wsList {
+		t.Fatalf("esc from detail: mode = %v", m.wsMode)
+	}
+	m = wsGo(t, m, "j")
+	m = wsGo(t, m, "enter")
+	m = wsGo(t, m, "h")
+	m = wsGo(t, m, "j")
+	if m.wsCursor != 1 {
+		t.Fatalf("j in history: cursor = %d", m.wsCursor)
+	}
+	m = wsGo(t, m, "enter")
+	if m.wsMode != wsDocVersion {
+		t.Fatalf("version mode = %v", m.wsMode)
+	}
+	m = wsGo(t, m, "esc")
+	if m.wsMode != wsDocHistory {
+		t.Fatalf("esc from version: mode = %v", m.wsMode)
+	}
+	m = wsGo(t, m, "esc")
+	if m.wsMode != wsDocDetail {
+		t.Fatalf("esc from history: mode = %v", m.wsMode)
+	}
+	m = wsGo(t, m, "c")
+	if m.wsMode != wsDocComments {
+		t.Fatalf("comments mode = %v", m.wsMode)
+	}
+	m = wsGo(t, m, "esc")
+	if m.wsMode != wsDocDetail {
+		t.Fatalf("esc from comments: mode = %v", m.wsMode)
+	}
+}
+
+func TestLoomWSGoldenDocs(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	for _, tc := range []struct {
+		name          string
+		width, height int
+		dumb          bool
+	}{
+		{"80x24", 80, 24, false}, {"40x20", 40, 20, false}, {"120x35", 120, 35, false}, {"80x24-dumb", 80, 24, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := docsModel(t)
+			if tc.dumb {
+				m.dumb = true
+			}
+			m2, cmd := m.gotoScreen(ScreenDocs)
+			m = drain(t, m2, cmd)
+			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
+			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			path := "testdata/golden/docs-list-" + tc.name + ".txt"
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
 	}
 }
