@@ -211,6 +211,10 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m2, m2.fetchCmd()
 	}
 	// Editing.
+	if id, ok := formGotoKey(key); ok {
+		m.view = viewList
+		return m.gotoScreen(id)
+	}
 	switch {
 	case matches(Keys.PlanSubmit, key):
 		if !m.plan.validateTitle() {
@@ -228,8 +232,16 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.Help, key):
 		m.overlay = overlayHelp
 	case matches(Keys.Next, key): // Tab
+		if m.plan.focus == planPriority { // last field: Tab leaves the form
+			m.view = viewList
+			return m.switchRelative(1)
+		}
 		m.planMoveFocus(1)
 	case matches(Keys.Prev, key): // Shift+Tab
+		if m.plan.focus == planTitle { // first field: leave backwards
+			m.view = viewList
+			return m.switchRelative(-1)
+		}
 		m.planMoveFocus(-1)
 	case m.plan.focus == planDesc:
 		var cmd tea.Cmd

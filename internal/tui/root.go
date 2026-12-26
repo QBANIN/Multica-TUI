@@ -214,7 +214,7 @@ func (m Model) rootView() string {
 	}
 	header := stripANSI(m.renderHeader(width))
 	footer := stripANSI(m.renderFooter(width))
-	show := m.showTabBar() && rw == 0
+	show := m.showTabBar() && rw == 0 && m.overlay != overlayHelp
 	tabs := []loomChromeTab{}
 	if show {
 		for i, s := range m.visibleTabs() {
@@ -284,6 +284,13 @@ func (m Model) rootView() string {
 	// PRIV-200 §4: do not pad content with trailing empty rows.
 	for len(lines) > 0 && len(lines[len(lines)-1].Segs) == 1 && lines[len(lines)-1].Segs[0].Text == "" {
 		lines = lines[:len(lines)-1]
+	}
+	// Narrow terminals: fill the modal to innerH so the frame reaches
+	// the footer instead of ending mid-screen (PRIV-261).
+	if width < 80 {
+		for len(lines) < innerH {
+			lines = append(lines, singleLine("", "fg"))
+		}
 	}
 	if extra := m.multiFooter(); extra != "" {
 		footer += extra

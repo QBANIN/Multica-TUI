@@ -286,7 +286,7 @@ func TestWorkspaceHelpSections(t *testing.T) {
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 60})
 	m, _ = send(t, m, "?")
 	v := m.View()
-	for _, want := range []string{"Workspace:", "Runs:"} {
+	for _, want := range []string{"Workspace:", "7 Runs"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("help missing %q:\n%s", want, v)
 		}

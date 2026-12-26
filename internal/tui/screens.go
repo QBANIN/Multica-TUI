@@ -1,5 +1,7 @@
 package tui
 
+import "strings"
+
 // ScreenID identifies a registered screen. M3 registers only the issue
 // list; M4–M6 append their screens here without changing the shell.
 type ScreenID string
@@ -55,6 +57,59 @@ var railScreens = []ScreenID{
 }
 
 // railCode is the 2-letter rail icon at 80-119 cols (spec §3).
+// gotoKey maps one key to a screen (PRIV-261): rail digits 1-9, 0 for
+// Runtimes, letters for the rest. Every registered screen has a key;
+// Tab/Shift+Tab cycle the whole registry (see switchRelative).
+func gotoKey(key string) (ScreenID, bool) {
+	switch key {
+	case "1":
+		return ScreenHome, true
+	case "2":
+		return ScreenIssues, true
+	case "3":
+		return ScreenInbox, true
+	case "4":
+		return ScreenChat, true
+	case "5":
+		return ScreenAgents, true
+	case "6":
+		return ScreenSquads, true
+	case "7":
+		return ScreenRuns, true
+	case "8":
+		return ScreenProjects, true
+	case "9":
+		return ScreenConfig, true
+	case "0":
+		return ScreenRuntimes, true
+	case "m":
+		return ScreenMyIssues, true
+	case "i":
+		return ScreenIssueDetail, true
+	case "u":
+		return ScreenAutopilots, true
+	case "p":
+		return ScreenPlan, true
+	}
+	return "", false
+}
+
+// formGotoKey maps Ctrl+digit/letter to a screen while a form (Plan,
+// Config) owns Tab; letters in a text field must not jump screens.
+func formGotoKey(key string) (ScreenID, bool) {
+	if len(key) != 6 {
+		return "", false
+	}
+	if !strings.HasPrefix(key, "ctrl+") {
+		return "", false
+	}
+	switch key {
+	case "ctrl+u", "ctrl+s", "ctrl+c": // clear / save / quit, not jumps
+		return "", false
+	}
+	return gotoKey(key[len("ctrl+"):])
+}
+
 func railCode(id ScreenID) string {
 	switch id {
 	case ScreenHome:
