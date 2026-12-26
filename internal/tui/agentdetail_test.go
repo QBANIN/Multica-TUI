@@ -38,7 +38,7 @@ func adModel(t *testing.T) Model {
 		func(context.Context) ([]api.AgentSkillSummary, error) {
 			return []api.AgentSkillSummary{{ID: "s2", Name: "Rust"}}, nil
 		},
-		nil,
+		func(context.Context, string, []string) error { return nil },
 		func(context.Context, string, []string) error { return nil },
 		func(_ context.Context, _, _ string, enabled bool) error { return nil },
 		func(context.Context, string, string) error { return nil },
@@ -71,7 +71,7 @@ func TestAgentDetailTabs(t *testing.T) {
 		if i == 3 && !strings.Contains(m.View(), "Go [on]") {
 			t.Errorf("skills tab missing Go:\n%s", m.View())
 		}
-		if i == 7 && !strings.Contains(m.View(), "github [team, read]") {
+		if i == 8 && !strings.Contains(m.View(), "github [team, read]") {
 			t.Errorf("apps tab missing github:\n%s", m.View())
 		}
 		if i < len(agentTabs)-1 {
@@ -101,5 +101,32 @@ func TestAgentDetailEnvEditAndSkillToggle(t *testing.T) {
 	m = drain(t, m2.(Model), cmd)
 	if m.wsMode != wsAgentDetail {
 		t.Fatalf("after skill toggle mode=%v", m.wsMode)
+	}
+}
+
+func TestAgentDetailQoderSetSkillsAndENoop(t *testing.T) {
+	m := adModel(t)
+	m = wsGo(t, m, "5")
+	m = wsGo(t, m, "enter")
+	// e is a no-op on Skills and Activity.
+	for _, tab := range []int{3, 9} {
+		m.wsTab = tab
+		m2, _ := send(t, m, "e")
+		if m2.wsMode != wsAgentDetail {
+			t.Fatalf("e on tab %d opened editor", tab)
+		}
+		m = m2
+	}
+	// Qoder tab renders runtime_config fields.
+	m.wsTab = 7
+	if !strings.Contains(m.View(), "Qoder") {
+		t.Fatalf("qoder tab missing:\n%s", m.View())
+	}
+	// S opens set picker pre-selected with bound skills.
+	m.wsTab = 3
+	m2, cmd := send(t, m, "S")
+	m = drain(t, m2, cmd)
+	if m.wsMode != wsAgentPickSkill || !m.adPickSet || !m.adPickSel["s1"] {
+		t.Fatalf("set picker mode=%v set=%v sel=%v", m.wsMode, m.adPickSet, m.adPickSel)
 	}
 }

@@ -454,9 +454,9 @@ func (m Model) wsDetailCount() int {
 		switch m.wsTab {
 		case 3:
 			return len(m.wsAgentSkills)
-		case 7:
-			return len(m.wsAgentApps)
 		case 8:
+			return len(m.wsAgentApps)
+		case 9:
 			return len(m.wsAgentRuns)
 		}
 		return 0
@@ -881,7 +881,7 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 		if m2, cmd, ok := m.adEnter(); ok {
 			return m2, cmd
 		}
-		if m.wsTab == 8 && m.wsCursor < len(m.wsAgentRuns) {
+		if m.wsTab == 9 && m.wsCursor < len(m.wsAgentRuns) {
 			return m.wsOpenRun(m.wsAgentRuns[m.wsCursor].ID)
 		}
 	case wsSquadDetail:

@@ -317,6 +317,8 @@ type Model struct {
 	wsAgentApps   []api.AgentApp
 	adEditor      textarea.Model
 	adPick        []api.AgentSkillSummary
+	adPickSet     bool
+	adPickSel     map[string]bool
 	adPickLoading bool
 	adSaving      bool
 	adErr         error

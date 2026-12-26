@@ -62,7 +62,7 @@ type adCatalogMsg struct {
 	err    error
 }
 
-var agentTabs = []string{"General", "Instructions", "Env", "Skills", "MCP", "Custom args", "Runtime config", "Apps", "Activity"}
+var agentTabs = []string{"General", "Instructions", "Env", "Skills", "MCP", "Custom args", "Runtime config", "Qoder", "Apps", "Activity"}
 
 // adOpen loads detail + runs + env + skills + apps. Nil funcs fall back
 // to the pre-PRIV-226 list lookup so old tests keep working.
@@ -159,10 +159,24 @@ func (m Model) adKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			}
 			return m, nil, true
 		case "enter":
+			if m.adPickSet {
+				m2, cmd := m.adDoSet()
+				return m2, cmd, true
+			}
 			if m.wsCursor < len(m.adPick) {
 				m2, cmd := m.adDoAdd(m.adPick[m.wsCursor])
 				return m2, cmd, true
 			}
+		case " ", "space":
+			if m.adPickSet && m.wsCursor < len(m.adPick) {
+				id := m.adPick[m.wsCursor].ID
+				if m.adPickSel[id] {
+					delete(m.adPickSel, id)
+				} else {
+					m.adPickSel[id] = true
+				}
+			}
+			return m, nil, true
 		}
 		return m, nil, true
 	}
@@ -175,7 +189,7 @@ func (m Model) adKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		m.wsCursor, m.wsScroll = 0, 0
 		return m, nil, true
 	case "e":
-		if m.wsTab == 7 { // Apps are Enter-cycled
+		if m.wsTab == 3 || m.wsTab == 8 || m.wsTab == 9 { // Skills/Apps/Activity: no single-value editor
 			return m, nil, true
 		}
 		return m.adEditCmd(), nil, true
@@ -183,7 +197,24 @@ func (m Model) adKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		if m.wsTab != 3 {
 			return m, nil, false
 		}
-		m.wsMode, m.wsCursor, m.adPickLoading = wsAgentPickSkill, 0, true
+		m.adPickSet, m.wsMode, m.wsCursor, m.adPickLoading = false, wsAgentPickSkill, 0, true
+		f := m.adCatalogFn
+		return m, func() tea.Msg {
+			if f == nil {
+				return adCatalogMsg{err: fmt.Errorf("no skills catalog function")}
+			}
+			s, err := f(context.Background())
+			return adCatalogMsg{skills: s, err: err}
+		}, true
+	case "S": // set skills: multi-select picker
+		if m.wsTab != 3 {
+			return m, nil, false
+		}
+		m.adPickSel = map[string]bool{}
+		for _, s := range m.wsAgentSkills {
+			m.adPickSel[s.ID] = true
+		}
+		m.adPickSet, m.wsMode, m.wsCursor, m.adPickLoading = true, wsAgentPickSkill, 0, true
 		f := m.adCatalogFn
 		return m, func() tea.Msg {
 			if f == nil {
@@ -211,6 +242,20 @@ func (m Model) adDoAdd(s api.AgentSkillSummary) (Model, tea.Cmd) {
 		return adActionMsg{err: add(context.Background(), id, []string{s.ID}), notice: "Skill added"}
 	}
 }
+func (m Model) adDoSet() (Model, tea.Cmd) {
+	ids := make([]string, 0, len(m.adPickSel))
+	for id := range m.adPickSel {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	set, id := m.adSetFn, m.wsDetailID
+	return m, func() tea.Msg {
+		if set == nil {
+			return adActionMsg{err: fmt.Errorf("no set-skills function")}
+		}
+		return adActionMsg{err: set(context.Background(), id, ids), notice: "Skills set"}
+	}
+}
 func (m Model) adDoRemove(s api.AgentSkillSummary) (Model, tea.Cmd) {
 	rem, id := m.adRemoveFn, m.wsDetailID
 	return m, func() tea.Msg {
@@ -235,7 +280,7 @@ func (m Model) adEnter() (Model, tea.Cmd, bool) {
 		return m, func() tea.Msg {
 			return adActionMsg{err: fn(context.Background(), id, s.ID, !s.IsEnabled()), notice: "Skill toggled"}
 		}, true
-	case 7: // Apps: cycle read -> confirm_writes -> write -> remove
+	case 8: // Apps: cycle read -> confirm_writes -> write -> remove
 		if m.wsCursor >= len(m.wsAgentApps) || m.adAppsPutFn == nil {
 			return m, nil, false
 		}
@@ -262,6 +307,27 @@ func cycleAppLevel(level string) string {
 		return "write"
 	}
 	return "write"
+}
+
+// qoderFields extracts qoder_agent_id + repository from runtime_config.
+func qoderFields(cfg json.RawMessage) []string {
+	var m map[string]any
+	if json.Unmarshal(cfg, &m) != nil {
+		return nil
+	}
+	var out []string
+	if v, _ := m["qoder_agent_id"].(string); v != "" {
+		out = append(out, "qoder_agent_id="+v)
+	}
+	if repo, ok := m["repository"].(map[string]any); ok {
+		if u, _ := repo["url"].(string); u != "" {
+			out = append(out, "repository_url="+u)
+		}
+		if r, _ := repo["ref"].(string); r != "" {
+			out = append(out, "repository_ref="+r)
+		}
+	}
+	return out
 }
 
 // adEditCmd opens the single-textarea editor for the current tab.
@@ -291,6 +357,8 @@ func (m Model) adEditCmd() Model {
 		ta.SetValue(strings.Join(m.wsAgent.CustomArgs, " "))
 	case 6: // Runtime config (JSON)
 		ta.SetValue(string(m.wsAgent.RuntimeConfig))
+	case 7: // Qoder: qoder_agent_id / repository_url / repository_ref lines
+		ta.SetValue(strings.Join(qoderFields(m.wsAgent.RuntimeConfig), "\n"))
 	}
 	ta.Focus()
 	m.adEditor = ta
@@ -376,6 +444,42 @@ func (m Model) adSubmit() (Model, tea.Cmd) {
 				_, err = m.adUpdFn(context.Background(), id, req)
 			}
 			notice = "Config updated"
+		case 7:
+			if m.adUpdFn == nil {
+				err = fmt.Errorf("no update function")
+			} else {
+				var cfg map[string]any
+				_ = json.Unmarshal(m.wsAgent.RuntimeConfig, &cfg)
+				if cfg == nil {
+					cfg = map[string]any{}
+				}
+				for _, line := range strings.Split(val, "\n") {
+					k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
+					if !ok {
+						continue
+					}
+					switch strings.TrimSpace(k) {
+					case "qoder_agent_id":
+						cfg["qoder_agent_id"] = strings.TrimSpace(v)
+					case "repository_url":
+						if strings.TrimSpace(v) != "" {
+							repo, _ := cfg["repository"].(map[string]any)
+							if repo == nil {
+								repo = map[string]any{}
+							}
+							repo["url"] = strings.TrimSpace(v)
+							cfg["repository"] = repo
+						}
+					case "repository_ref":
+						if repo, ok := cfg["repository"].(map[string]any); ok {
+							repo["ref"] = strings.TrimSpace(v)
+						}
+					}
+				}
+				raw, _ := json.Marshal(cfg)
+				_, err = m.adUpdFn(context.Background(), id, api.UpdateAgentRequest{RuntimeConfig: raw})
+			}
+			notice = "Qoder updated"
 		case 5:
 			if m.adUpdFn == nil {
 				err = fmt.Errorf("no update function")
@@ -453,8 +557,10 @@ func (m Model) adEmptyText() string {
 	case 6:
 		return "No runtime config."
 	case 7:
-		return "No apps."
+		return "No Qoder agent. Press e to set qoder_agent_id."
 	case 8:
+		return "No apps."
+	case 9:
 		return "No runs yet."
 	}
 	return ""
@@ -524,12 +630,17 @@ func (m Model) adTabRows(width int) []string {
 		}
 		return wrapText(string(a.RuntimeConfig), width)
 	case 7:
+		if q := qoderFields(a.RuntimeConfig); len(q) > 0 {
+			return q
+		}
+		return nil
+	case 8:
 		var out []string
 		for _, app := range m.wsAgentApps {
 			out = append(out, fmt.Sprintf("%s [%s, %s]", app.ToolkitSlug, app.AccountScope, app.Level))
 		}
 		return out
-	case 8:
+	case 9:
 		var out []string
 		for _, r := range m.wsAgentRuns {
 			row := runStart(r)
@@ -556,7 +667,11 @@ func (m Model) wsAgentEditLines() []string {
 }
 
 func (m Model) wsAgentPickLines() []string {
-	lines := []string{"— Add skill (enter to add, esc to cancel) —"}
+	title := "— Add skill (enter to add, esc to cancel) —"
+	if m.adPickSet {
+		title = "— Set skills (space to toggle, enter to save, esc to cancel) —"
+	}
+	lines := []string{title}
 	if m.adPickLoading {
 		return append(lines, "Loading…")
 	}
@@ -568,7 +683,11 @@ func (m Model) wsAgentPickLines() []string {
 		if i == m.wsCursor {
 			prefix = "> "
 		}
-		lines = append(lines, prefix+s.Name)
+		mark := " "
+		if m.adPickSet && m.adPickSel[s.ID] {
+			mark = "x"
+		}
+		lines = append(lines, prefix+mark+" "+s.Name)
 	}
 	return lines
 }
