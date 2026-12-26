@@ -160,7 +160,7 @@ func authCmd(getFlags func() config.Flags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			resp, err := c.CreateWorkspaceSubscriptionCheckout(ctx, api.SubscriptionCheckoutRequest{Plan: plan, Interval: interval})
+			resp, err := c.CreateWorkspaceSubscriptionCheckoutRequest(ctx, api.SubscriptionCheckoutRequest{Plan: plan, Interval: interval})
 			if err != nil {
 				return err
 			}

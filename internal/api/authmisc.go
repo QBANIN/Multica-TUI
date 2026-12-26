@@ -193,7 +193,7 @@ type SubscriptionCheckoutResponse struct {
 	URL       string `json:"url"`
 }
 
-func (c *Client) CreateWorkspaceSubscriptionCheckout(ctx context.Context, req SubscriptionCheckoutRequest) (SubscriptionCheckoutResponse, error) {
+func (c *Client) CreateWorkspaceSubscriptionCheckoutRequest(ctx context.Context, req SubscriptionCheckoutRequest) (SubscriptionCheckoutResponse, error) {
 	if req.IdempotencyKey == "" {
 		var b [16]byte
 		if _, err := rand.Read(b[:]); err != nil {

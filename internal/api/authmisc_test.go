@@ -89,7 +89,7 @@ func TestAuthMiscEndpoints(t *testing.T) {
 	if err := c.RevokeMcpOAuthGrant(ctx, "g1"); err != nil {
 		t.Fatal(err)
 	}
-	co, err := c.CreateWorkspaceSubscriptionCheckout(ctx, SubscriptionCheckoutRequest{Plan: "pro", Interval: "monthly"})
+	co, err := c.CreateWorkspaceSubscriptionCheckoutRequest(ctx, SubscriptionCheckoutRequest{Plan: "pro", Interval: "monthly"})
 	if err != nil || co.URL != "https://checkout/stripe" || co.SessionID != "s1" {
 		t.Fatalf("checkout = %+v %v", co, err)
 	}
