@@ -35,6 +35,10 @@ type DetailFetchFunc func(ctx context.Context, issueID string) (Detail, error)
 // PostCommentFunc posts a comment and returns the created one.
 type PostCommentFunc func(ctx context.Context, issueID, body string, attachmentIDs []string) (api.Comment, error)
 
+// CommentActionFunc applies one state change to a comment and returns it.
+// action is "resolve", "unresolve", "pin", "unpin" or "restore".
+type CommentActionFunc func(ctx context.Context, id, action string) (api.Comment, error)
+
 // UploadFunc uploads one local file for an issue; injected for tests.
 type UploadFunc func(ctx context.Context, path, issueID string) (api.Attachment, error)
 
@@ -145,19 +149,21 @@ type Model struct {
 	now          func() time.Time
 	lastClick    clickMark
 
-	detailFetch  DetailFetchFunc
-	postComment  PostCommentFunc
-	createIssue  CreateIssueFunc
-	plan         planState
-	notifBackend notify.Backend
-	notifCfg     config.Notifications
-	lastAPIKey   string
-	lastAPITime  time.Time
-	config       configState
-	view         viewKind
-	themePicker  themePickerState
-	themeCfg     config.Config
-	themeSave    func(config.Config) error
+	detailFetch   DetailFetchFunc
+	postComment   PostCommentFunc
+	commentAction CommentActionFunc
+	commentBusy   bool
+	createIssue   CreateIssueFunc
+	plan          planState
+	notifBackend  notify.Backend
+	notifCfg      config.Notifications
+	lastAPIKey    string
+	lastAPITime   time.Time
+	config        configState
+	view          viewKind
+	themePicker   themePickerState
+	themeCfg      config.Config
+	themeSave     func(config.Config) error
 
 	detailID         string
 	detailIssue      api.Issue
@@ -634,6 +640,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyDetailLoaded(msg)
 	case commentPostedMsg:
 		return m.applyCommentPosted(msg)
+	case commentActionMsg:
+		return m.applyCommentAction(msg)
 	case assigneesLoadedMsg:
 		return m.applyAssigneesLoaded(msg)
 	case issueUpdatedMsg:
@@ -828,7 +836,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m.handleDetailKey(msg)
 				}
 				switch msg.String() {
-				case "c", "e", "a", "v", "o", "d", "r", "esc", "b":
+				case "c", "e", "a", "v", "o", "d", "r", "esc", "b", "R", "P", "U":
 					return m.handleDetailKey(msg)
 				}
 			}

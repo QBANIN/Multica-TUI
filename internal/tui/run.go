@@ -84,6 +84,20 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	post := func(ctx context.Context, id, body string, ids []string) (api.Comment, error) {
 		return client.PostCommentWithAttachments(ctx, id, body, ids)
 	}
+	commentAction := func(ctx context.Context, id, action string) (api.Comment, error) {
+		switch action {
+		case "resolve":
+			return client.SetCommentResolved(ctx, id, true)
+		case "unresolve":
+			return client.SetCommentResolved(ctx, id, false)
+		case "pin":
+			return client.SetCommentPinned(ctx, id, true)
+		case "unpin":
+			return client.SetCommentPinned(ctx, id, false)
+		default: // "restore"
+			return client.RestoreComment(ctx, id)
+		}
+	}
 	upload := func(ctx context.Context, path, id string) (api.Attachment, error) {
 		return client.UploadFile(ctx, path, api.UploadOptions{IssueID: id})
 	}
@@ -97,7 +111,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 		}
 		return client.DownloadAttachment(ctx, att)
 	}
-	m.fetch, m.detailFetch, m.postComment, m.createIssue = fetch, detail, post, create
+	m.fetch, m.detailFetch, m.postComment, m.createIssue, m.commentAction = fetch, detail, post, create, commentAction
 	m.updateIssue, m.assigneesFn = client.UpdateIssue, client.ListAssignees
 	m.upload, m.deleteAttachment = upload, del
 	m.deleteIssue = client.DeleteIssue
