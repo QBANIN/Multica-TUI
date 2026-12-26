@@ -1,5 +1,5 @@
 multicatui — Runtimes · host: https://a…
-Runtimes│Autopilots│Apps│New plan│Config
+Runtimes│Autopilots│Apps│Workspaces
 ╭──────────────────────────────────────╮
 │ > ● mac · [online] · claude / local… │
 ╰──────────────────────────────────────╯
