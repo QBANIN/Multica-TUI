@@ -1,0 +1,24 @@
+[2J[Hmulticatui — Pins · host: https://api.multica.ai · status: loading              
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  Ho│ > PINS · 3                                                              │
+│  Is│ ▌  issue i1 · pos 1                                                     │
+│  In│   project p1 · pos 2                                                    │
+│  Ch│   issue i2 · pos 3                                                      │
+│  Ag│                                                                         │
+│  Sq│                                                                         │
+│  Ru│                                                                         │
+│  Pr│                                                                         │
+│  Cf│                                                                         │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+↑/↓ j/k move · a add · d delete · J/K reorder · f feedback · w what's new · r r…
