@@ -18,12 +18,13 @@ Per handoff, use **exactly one** dispatch mechanism:
 
 - Assignee changes → one `assign`, and it is the **last** action.
   No `mention://agent/…` link anywhere in the result comment.
-- Assignee does not change → **no `assign` at all**. One mention link,
-  or nothing if a run is already active.
+- Assignee does not change → **no `assign` at all**. If a run is
+  already active, do nothing. If no run is active, one mention link
+  (that is the one dispatch — "do nothing" with no run wakes nobody).
 
-Never `assign` away and back. If the assignee is already the next agent,
-assigning "precz i z powrotem" cancels the run that may already be going
-and starts a duplicate. Do nothing instead.
+Never `assign` away and back: if the assignee is already the next
+agent, assigning "precz i z powrotem" cancels the run that may already
+be going and starts a duplicate.
 
 ## Order (mandatory)
 
@@ -33,20 +34,29 @@ and starts a duplicate. Do nothing instead.
 2. Post the result comment (`--content-file`, `--parent <trigger-id>`,
    two sections: **Dla człowieka** / **Dla agentów**). No mention link
    if step 3 will assign.
-3. `issue status <id> <status>` — status never cancels a run.
+3. `issue status <id> <status>` — assumed not to cancel a run
+   (brief claim, not verified against the server; never rely on it
+   alone — step 5 is the check).
 4. `assign` once, only if the assignee actually changes.
 5. Verify: `issue get --compact` shows the expected `assignee_id` and
-   `status`, and `issue runs --active` is non-empty. If not, repeat
-   step 4 once — never more.
+   `status`, and `issue runs --active` is non-empty. Repeat step 4
+   **only if `issue runs --active` is empty** (and the assignee is
+   wrong) — never re-`assign` while a run is active, and never
+   re-`assign` just because the assignee is already correct but the
+   run is still starting.
 
 ## Lead / wakeup / autopilot are read-only backups
 
-- Promote a stage only when there is **no** active run **and** no result
-  comment for the current state. The finisher promotes first; the Lead
-  promotes only if the finisher did not.
-- Wakeup (30 min) and autopilot (1 h) must never `assign` or post a
-  result comment. They only check: no active run + no handoff comment →
-  one `assign` to the stage owner. Otherwise do nothing.
+- Backup fires on **one condition only: `issue runs --active` is
+  empty** after the finisher's verification window. Not "no result
+  comment": a crash between steps 2 and 4 leaves a comment and no
+  run, and a comment-based check would never fire. The finisher
+  promotes first; the Lead promotes only if that check still fails.
+- Wakeup (30 min) and autopilot (1 h) must never post a result
+  comment and never dispatch while a run is active. If
+  `issue runs --active` is empty, they make exactly one dispatch:
+  `assign` only if the assignee differs from the stage owner,
+  otherwise one mention. Otherwise do nothing.
 - Never re-assign the current assignee to "make sure". That cancels
   their run and is the exact bug this file fixes.
 
@@ -63,6 +73,8 @@ and starts a duplicate. Do nothing instead.
 | Lead: PASS + merge | — | `done` |
 | Lead: next milestone | Designer or Developer | `todo` |
 
-`done` is written by the finisher only after the handoff above is
-verified; a stage is promoted by the finisher in the same run, Lead as
-backup only.
+`done` is written by the Lead only, after PASS + merge (the
+`Lead: PASS + merge` row) — never by a finisher at handoff: finishers write the status in
+the table (`in_review` / `in_progress` / `todo`). Exception: spec
+acceptance always gets a comment in the Designer's thread **and**
+`done`, even if the spec already existed.
