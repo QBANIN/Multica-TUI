@@ -1,20 +1,20 @@
-[2J[H[97mmulticatui — Pins · host: https://api.m…[m
-[37mNew plan│Extras│Settings│Pins│Config[m    
-[90m╭──────────────────────────────────────╮[m
-[90m│[m [35m▸ PINS · 3                          [m [90m│[m
-[90m│[m [97m▌  issue i1 · pos 1                 [m [90m│[m
-[90m│[m [97m  project p1 · pos 2                [m [90m│[m
-[90m│[m [97m  issue i2 · pos 3                  [m [90m│[m
-[90m│[m [97m                                    [m [90m│[m
-[90m│[m [97m                                    [m [90m│[m
-[90m│[m [97m                                    [m [90m│[m
-[90m│[m [97m                                    [m [90m│[m
-[90m│[m [97m                                    [m [90m│[m
-[90m│[m [97m                                    [m [90m│[m
-[90m│[m [97m                                    [m [90m│[m
-[90m│[m [97m                                    [m [90m│[m
-[90m│[m [97m                                    [m [90m│[m
-[90m│[m [97m                                    [m [90m│[m
-[90m│[m [97m                                    [m [90m│[m
-[90m╰──────────────────────────────────────╯[m
-[37m↑/↓ j/k move · a add · d delete · J/K r…[m
+[2J[Hmulticatui — Pins · host: https://api.m…
+New plan│Extras│Settings│Pins│Config    
+╭──────────────────────────────────────╮
+│ > PINS · 3                           │
+│ ▌  issue i1 · pos 1                  │
+│   project p1 · pos 2                 │
+│   issue i2 · pos 3                   │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+↑/↓ j/k move · a add · d delete · J/K r…

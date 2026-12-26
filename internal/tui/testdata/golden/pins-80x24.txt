@@ -1,24 +1,24 @@
-[2J[H[97mmulticatui — Pins · host: https://api.multica.ai · status: loading[m              
-[90m╭──────────────────────────────────────────────────────────────────────────────╮[m
-[90m│[m [97m Ho│ ▸ PINS · 3                                                             [m [90m│[m
-[90m│[m [97m Is│ ▌  issue i1 · pos 1                                                    [m [90m│[m
-[90m│[m [97m In│   project p1 · pos 2                                                   [m [90m│[m
-[90m│[m [97m Ch│   issue i2 · pos 3                                                     [m [90m│[m
-[90m│[m [97m Ag│                                                                        [m [90m│[m
-[90m│[m [97m Sq│                                                                        [m [90m│[m
-[90m│[m [97m Ru│                                                                        [m [90m│[m
-[90m│[m [97m Pr│                                                                        [m [90m│[m
-[90m│[m [97m Cf│                                                                        [m [90m│[m
-[90m│[m [97m    │[m                                                                        [90m│[m
-[90m│[m [97m    │[m                                                                        [90m│[m
-[90m│[m [97m    │[m                                                                        [90m│[m
-[90m│[m [97m    │[m                                                                        [90m│[m
-[90m│[m [97m    │[m                                                                        [90m│[m
-[90m│[m [97m    │[m                                                                        [90m│[m
-[90m│[m [97m    │[m                                                                        [90m│[m
-[90m│[m [97m    │[m                                                                        [90m│[m
-[90m│[m [97m    │[m                                                                        [90m│[m
-[90m│[m [97m    │[m                                                                        [90m│[m
-[90m│[m [97m    │[m                                                                        [90m│[m
-[90m╰──────────────────────────────────────────────────────────────────────────────╯[m
-[37m↑/↓ j/k move · a add · d delete · J/K reorder · f feedback · w what's new · r r…[m
+[2J[Hmulticatui — Pins · host: https://api.multica.ai · status: loading              
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  Ho│ > PINS · 3                                                              │
+│  Is│ ▌  issue i1 · pos 1                                                     │
+│  In│   project p1 · pos 2                                                    │
+│  Ch│   issue i2 · pos 3                                                      │
+│  Ag│                                                                         │
+│  Sq│                                                                         │
+│  Ru│                                                                         │
+│  Pr│                                                                         │
+│  Cf│                                                                         │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+↑/↓ j/k move · a add · d delete · J/K reorder · f feedback · w what's new · r r…
