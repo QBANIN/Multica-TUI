@@ -122,6 +122,9 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)
 	}, client.ListSquads, client.ListSquadMembers
 	m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage
+	m = m.WithGlobalSearch(func(ctx context.Context, q string) ([]api.SearchIssueResult, []api.SearchProjectResult, []api.SearchDocResult, error) {
+		return client.SearchAll(ctx, q, api.DefaultSearchLimit)
+	})
 	m = m.WithAgentDetail(client.GetAgentDetail, client.UpdateAgent, client.GetAgentEnv, client.UpdateAgentEnv, client.ListAgentSkills, client.ListSkills, client.SetAgentSkills, client.AddAgentSkills, client.SetAgentSkillEnabled, client.RemoveAgentSkill, client.ListAgentApps, client.UpdateAgentApps)
 	m = m.WithMembers(client.ListMembers, client.CreateMember, client.UpdateMember, client.SetMemberProjects, client.DeleteMember, client.LeaveCurrentWorkspace, client.ListWorkspaceInvitations, client.RevokeInvitation, client.ListMyInvitations, client.GetInvitation, client.AcceptInvitation, client.DeclineInvitation, client.CreateShareLink, client.ListShareLinks, client.RevokeShareLink)
 	m = m.WithRuntimes(client.ListRuntimes, client.GetRuntime, client.UpdateRuntime, client.DeleteRuntime, client.UnbindAgentsAndDeleteRuntime, client.GetRuntimeUsage, client.GetRuntimeUsageByAgent, client.GetRuntimeRateLimits)

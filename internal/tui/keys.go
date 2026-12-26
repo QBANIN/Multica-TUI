@@ -41,6 +41,8 @@ type KeyMap struct {
 	Open           []string // detail/preview: open attachment externally (o)
 	Download       []string // detail/preview: download attachment (d)
 	OpenConfig     []string // any screen: open config editor (,)
+	GlobalSearch   []string // any screen: global search (Ctrl+K)
+	GlobalActions  []string // any screen: global actions menu (Ctrl+N)
 }
 
 var Keys = KeyMap{
@@ -77,6 +79,8 @@ var Keys = KeyMap{
 	Open:           []string{"o"},
 	Download:       []string{"d"},
 	OpenConfig:     []string{","},
+	GlobalSearch:   []string{"ctrl+k"},
+	GlobalActions:  []string{"ctrl+n"},
 }
 
 func matches(keys []string, s string) bool {
@@ -196,6 +200,10 @@ func (m Model) helpLines() []string {
 		"  " + keyLabel("q", Keys.Quit) + "                     quit",
 		"  Esc                            back (or close overlay)",
 		"  " + keyLabel(",", Keys.OpenConfig) + "                            open config (save writes the config file only; flags/env still win)",
+		"  Ctrl+K                          global search (issues / projects / docs)",
+		"  Ctrl+N                          global actions: new issue / new project / search",
+		"  Ctrl+K                          global search (issues / projects / docs)",
+		"  Ctrl+N                          global actions: new issue / new project / search",
 	}
 	if m.view == viewPlan {
 		lines = append(lines,

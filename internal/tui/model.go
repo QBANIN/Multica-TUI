@@ -85,6 +85,8 @@ const (
 	overlayConfirm   // destructive y/n (PRIV-200 §2)
 	overlayWorkspace // Ctrl+W workspace switcher (PRIV-200 §5.9)
 	overlayQuick     // quick-create prompt (PRIV-212)
+	overlayGlobalActions
+	overlayGlobalSearch
 )
 
 type issuesLoadedMsg struct {
@@ -486,6 +488,32 @@ type Model struct {
 	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
 	sqPending        api.Assignee
 	sqPendingMem     api.SquadMember
+	wsNotice         string
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
+	// Global actions + search (PRIV-223).
+	globalSearchFn SearchFunc
+	gsQuery        string
+	gsSeq          int
+	gsCursor       int
+	gsLoading      bool
+	gsErr          error
+	gsIssues       []api.SearchIssueResult
+	gsProjects     []api.SearchProjectResult
+	gsDocs         []api.SearchDocResult
+	gaCursor       int
+	wsCreateFn     CreateWorkspaceFunc
+	wsSwitchFn     SwitchWorkspaceFunc
+	wsFormOpen     bool
+	wsFormName     textarea.Model
+	wsFormSlug     textarea.Model
+	wsFormDesc     textarea.Model
+	wsFormFocus    int // 0 name, 1 slug, 2 description
+	wsFormErr      error
+	wsCreating     bool
 	// Agent details (PRIV-226, agentdetail.go).
 	adGetFn       AgentDetailFunc
 	adUpdFn       AgentUpdateFunc
@@ -509,12 +537,6 @@ type Model struct {
 	adPickLoading bool
 	adSaving      bool
 	adErr         error
-	wsNotice      string
-	wsAtBottom    bool
-	wsWasAtBottom bool
-	homeCursor    int
-	deleteIssue   DeleteIssueFunc
-	wsCursor2     int // workspace-switcher cursor
 	// Code settings (PRIV-234, code.go).
 	codeWsFn         CurrentWorkspaceFunc
 	codeUpdFn        UpdateWorkspaceFunc
@@ -599,15 +621,6 @@ type Model struct {
 	settingsTaxName     textarea.Model
 	settingsTaxDesc     textarea.Model
 
-	wsCreateFn  CreateWorkspaceFunc
-	wsSwitchFn  SwitchWorkspaceFunc
-	wsFormOpen  bool
-	wsFormName  textarea.Model
-	wsFormSlug  textarea.Model
-	wsFormDesc  textarea.Model
-	wsFormFocus int // 0 name, 1 slug, 2 description
-	wsFormErr   error
-	wsCreating  bool
 	// Autopilots (PRIV-217, autopilots.go).
 	autoListFn                                          AutopilotsFunc
 	autoGetFn                                           AutopilotFunc
@@ -892,6 +905,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginSent(msg)
 	case loginVerifiedMsg:
 		return m.applyLoginVerified(msg)
+	case globalSearchMsg:
+		return m.applyGlobalSearch(msg)
 	case loginFirstMsg:
 		return m.applyLoginFirst(msg)
 	case loginConfigMsg:
@@ -1119,6 +1134,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		if m.overlay == overlayTheme {
 			return m.handleThemeKey(msg.String())
+		}
+		if m.overlay == overlayGlobalActions || m.overlay == overlayGlobalSearch {
+			return m.globalKey(msg)
+		}
+		if m.overlay == overlayNone {
+			switch {
+			case matches(Keys.GlobalSearch, msg.String()):
+				return m.openGlobalSearch()
+			case matches(Keys.GlobalActions, msg.String()):
+				m.gaCursor = 0
+				m.pushOverlay(overlayGlobalActions)
+				return m, nil
+			}
 		}
 		if msg.String() == "t" && !themeEditing(m) && m.wsMode != wsAgentForm {
 			m.openThemePicker()
@@ -2351,6 +2379,10 @@ func (m Model) renderFooter(width int) string {
 	} else if m.view == viewPlan {
 		line = m.st.footer.Render(truncateRunes(planFooterText(width, m), width))
 		return line
+	} else if m.overlay == overlayGlobalActions {
+		line = "↑/↓ move · Enter select · Esc close"
+	} else if m.overlay == overlayGlobalSearch {
+		line = "Type to search · ↑/↓ move · Enter open · Esc close"
 	} else if m.currentScreen == ScreenSettings && m.view == viewList {
 		return m.st.footer.Render(truncateRunes("1-4/tab tabs · ↑/↓ move · r refresh · esc back · q quit", width))
 	} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
@@ -2416,6 +2448,10 @@ func (m Model) renderFooter(width int) string {
 func (m Model) renderBody(width, height int) string {
 	var lines []string
 	switch {
+	case m.overlay == overlayGlobalActions:
+		lines = m.globalActionsLines()
+	case m.overlay == overlayGlobalSearch:
+		lines = m.globalSearchLines(width)
 	case m.view == viewConfig && m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
 	case m.view == viewConfig:
