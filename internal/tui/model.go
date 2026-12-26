@@ -602,7 +602,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m.handleDetailKey(msg)
 				}
 				switch msg.String() {
-				case "c", "e", "a", "v", "o", "d", "r", "esc", "b":
+				case "c", "e", "a", "v", "o", "d", "r", "esc", "b", "R", "P", "U":
 					return m.handleDetailKey(msg)
 				}
 			}

@@ -96,10 +96,26 @@ func (m Model) applyCommentAction(msg commentActionMsg) (Model, tea.Cmd) {
 		m.notice = "Comment " + msg.action + " failed: " + msg.err.Error()
 		return m, nil
 	}
-	if msg.index >= 0 && msg.index < len(m.comments) {
-		m.comments[msg.index] = msg.comment
+	ci := msg.index
+	if msg.comment.ID != "" {
+		for i := range m.comments {
+			if m.comments[i].ID == msg.comment.ID {
+				ci = i
+				break
+			}
+		}
+	}
+	if ci >= 0 && ci < len(m.comments) {
+		m.comments[ci] = msg.comment
 	}
 	m.notice = "Comment " + msg.action + "."
+	// Follow the acted comment through pinned-first reordering.
+	for fi, item := range m.feedItems() {
+		if item.kind == feedComment && item.comment == ci {
+			m.detailCursor = fi
+			break
+		}
+	}
 	m.clampDetailCursor()
 	return m, nil
 }

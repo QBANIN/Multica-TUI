@@ -98,3 +98,59 @@ func TestPinnedCommentFirst(t *testing.T) {
 		t.Fatalf("pinned comment should be first, got %+v", first)
 	}
 }
+
+// Regression (reviewer major 2): pinning the second comment reorders the
+// feed; the cursor must follow it, and a following R must hit it.
+func TestPinFollowsCursor(t *testing.T) {
+	m, _ := commentActionModel(t)
+	m, _ = send(t, m, "j") // select c2
+	m = runCommentAction(t, m, "P")
+	if item, ok := m.selectedFeedItem(); !ok || item.kind != feedComment || item.comment != 1 {
+		t.Fatalf("cursor should follow pinned c2, selected=%+v ok=%v", item, ok)
+	}
+	m = runCommentAction(t, m, "P") // unpin toggle
+	if m.comments[1].Pinned() {
+		t.Fatal("second P should unpin")
+	}
+}
+
+func TestFloatingWindowCommentKeys(t *testing.T) {
+	m := multiModel(t, 120, 24)
+	m.commentAction = func(_ context.Context, id, action string) (api.Comment, error) {
+		return api.Comment{ID: id, AuthorID: "u-1", Body: "first comment"}, nil
+	}
+	m, cmd := send(t, m, "enter") // floating detail, view stays list
+	if cmd == nil || !m.multiActive() {
+		t.Fatalf("want floating detail, cmd=%v multi=%v", cmd, m.multiActive())
+	}
+	m = apply(m, detailLoadedMsg{detail: sampleDetail()})
+	if _, cmd := send(t, m, "P"); cmd == nil {
+		t.Fatal("P in floating detail should return an action cmd")
+	}
+}
+
+func TestCommentActionErrorAndBusy(t *testing.T) {
+	m, _ := commentActionModel(t)
+	m.commentAction = func(_ context.Context, id, _ string) (api.Comment, error) {
+		return api.Comment{}, context.Canceled
+	}
+	m, cmd := send(t, m, "R")
+	m = apply(m, cmd())
+	if !strings.Contains(m.notice, "failed") || m.commentBusy {
+		t.Fatalf("error notice/busy = %q %v", m.notice, m.commentBusy)
+	}
+	// busy blocks a second action
+	m.commentBusy = true
+	if _, cmd := send(t, m, "R"); cmd != nil {
+		t.Fatal("busy should block R")
+	}
+}
+
+func TestRestoreOnlyResolved(t *testing.T) {
+	m, actions := commentActionModel(t)
+	m.comments[0].ResolvedAt = strptr("2026-12-23T12:00:00Z")
+	m = runCommentAction(t, m, "U")
+	if len(*actions) != 1 || (*actions)[0] != "c1:restore" {
+		t.Fatalf("actions = %v", *actions)
+	}
+}
