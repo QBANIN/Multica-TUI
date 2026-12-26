@@ -1,0 +1,169 @@
+package tui
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/QBANIN/multicatui/internal/api"
+)
+
+func extrasModel(t *testing.T, f SettingsExtraFuncs) Model {
+	t.Helper()
+	m := loadedModel(t, []api.Issue{{ID: "i1", Identifier: "PRIV-1", Title: "One"}}, nil)
+	m = m.WithSettingsExtra(f)
+	m2, _ := m.gotoScreen(ScreenSettingsExtras)
+	return m2
+}
+
+func key(m Model, s string) Model {
+	var msg tea.KeyMsg
+	switch s {
+	case "\r":
+		msg = tea.KeyMsg{Type: tea.KeyEnter}
+	case "\t":
+		msg = tea.KeyMsg{Type: tea.KeyTab}
+	default:
+		msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+	}
+	m2i, cmd := m.Update(msg)
+	m2 := m2i.(Model)
+	if cmd != nil {
+		if msg2 := cmd(); msg2 != nil {
+			m3, _ := m2.Update(msg2)
+			return m3.(Model)
+		}
+	}
+	return m2
+}
+
+func TestExtrasChannelsLoadAndDelete(t *testing.T) {
+	var deleted string
+	m := extrasModel(t, SettingsExtraFuncs{
+		WorkspaceID: "ws-1",
+		Channels: func(ctx context.Context, ws, provider string) ([]api.ChannelInstallation, error) {
+			if provider == "slack" {
+				return []api.ChannelInstallation{{ID: "s1", Provider: "slack", Status: "active", BotUsername: "bot"}}, nil
+			}
+			return nil, nil
+		},
+		DeleteChannel: func(ctx context.Context, ws, provider, id string) error { deleted = provider + "/" + id; return nil },
+	})
+	if cmd := m.extrasLoadCmd(); cmd != nil {
+		m = apply(m, cmd())
+	}
+	if !strings.Contains(m.View(), "slack") || m.extrasRows()[0].id != "s1" {
+		t.Fatalf("channels not loaded: %+v view=%s", m.extras.channels, m.View())
+	}
+	m2, cmd := m.extrasKey("d")
+	if cmd != nil {
+		m2 = apply(m2, cmd())
+	}
+	if deleted != "slack/s1" {
+		t.Fatalf("deleted = %q", deleted)
+	}
+}
+
+func TestExtrasTabsQuickCreateAndVoice(t *testing.T) {
+	var created api.CreateQuickActionRequest
+	m := extrasModel(t, SettingsExtraFuncs{
+		QuickActions: func(ctx context.Context) ([]api.QuickAction, error) {
+			return []api.QuickAction{{ID: "q1", Name: "Ship", AssigneeType: "agent", AssigneeID: "a1"}}, nil
+		},
+		CreateQuick: func(ctx context.Context, req api.CreateQuickActionRequest) (api.QuickAction, error) {
+			created = req
+			return api.QuickAction{ID: "q2", Name: req.Name}, nil
+		},
+	})
+	m = key(m, "l") // Quick/Voice
+	if m.extras.tab != 1 {
+		t.Fatalf("tab = %d", m.extras.tab)
+	}
+	m = key(m, "v")
+	if !m.extras.voice {
+		t.Fatal("voice not on")
+	}
+	m = key(m, "h")
+	m = key(m, "i")
+	if m.extras.voiceText != "hi" {
+		t.Fatalf("voiceText = %q", m.extras.voiceText)
+	}
+	m = key(m, "\r")
+	if !strings.Contains(m.notice, "hi") {
+		t.Fatalf("notice = %q", m.notice)
+	}
+	m = key(m, "n")
+	if m.extras.form == nil || m.extras.form.kind != "quick" {
+		t.Fatalf("form = %+v", m.extras.form)
+	}
+	m = key(m, "x")
+	// form: name "x", next field
+	m = key(m, "\t")
+	m = key(m, "a")
+	m = key(m, "\r") // next field (prompt)
+	m = key(m, "\r") // submit
+	if created.Name != "x" || created.AssigneeID != "a" {
+		t.Fatalf("created = %+v", created)
+	}
+}
+
+func TestExtrasTokensBillingEE(t *testing.T) {
+	var revoked, redacted string
+	m := extrasModel(t, SettingsExtraFuncs{
+		Tokens: func(ctx context.Context) ([]api.PersonalAccessToken, error) {
+			return []api.PersonalAccessToken{{ID: "t1", Name: "ci", Prefix: "mul_"}}, nil
+		},
+		RevokeToken: func(ctx context.Context, id string) error { revoked = id; return nil },
+		CreateToken: func(ctx context.Context, req api.CreatePersonalAccessTokenRequest) (api.PersonalAccessToken, error) {
+			return api.PersonalAccessToken{ID: "t2", Name: req.Name, Token: "mul_secret"}, nil
+		},
+		Summary: func(ctx context.Context) (*api.SubscriptionSummary, error) {
+			s := &api.SubscriptionSummary{HumanMembers: 2}
+			s.Entitlement.Plan = "pro"
+			return s, nil
+		},
+		Balance: func(ctx context.Context) (api.BillingBalance, error) {
+			return api.BillingBalance{Balance: 3, Currency: "usd"}, nil
+		},
+		ScanSettings: func(ctx context.Context) (api.SecretScanSettings, error) {
+			return api.SecretScanSettings{Mode: "notify"}, nil
+		},
+		Findings: func(ctx context.Context, status string) (api.SecretFindings, error) {
+			return api.SecretFindings{Findings: []api.SecretFinding{{ID: "f1", Rule: "ghp", Masked: "ghp_•••", Status: "open"}}}, nil
+		},
+		Redact: func(ctx context.Context, ids []string) error { redacted = ids[0]; return nil },
+	})
+	// Tokens tab
+	m = key(m, "l")
+	m = key(m, "l")
+	m = key(m, "l")
+	if m.extras.tab != 3 {
+		t.Fatalf("tab=%d", m.extras.tab)
+	}
+	m = apply(m, m.extrasLoadCmd())
+	m2, cmd := m.extrasKey("d")
+	if cmd != nil {
+		m2 = apply(m2, cmd())
+	}
+	if revoked != "t1" {
+		t.Fatalf("revoked=%q", revoked)
+	}
+	// Billing
+	m = key(m, "l")
+	m = apply(m, m.extrasLoadCmd())
+	if !strings.Contains(m.View(), "pro") || !strings.Contains(m.View(), "3.00 usd") {
+		t.Fatalf("billing view missing: %s", m.View())
+	}
+	// EE findings
+	m = key(m, "l")
+	m = apply(m, m.extrasLoadCmd())
+	m2, cmd = m.extrasKey("x")
+	if cmd != nil {
+		m2 = apply(m2, cmd())
+	}
+	if redacted != "f1" {
+		t.Fatalf("redacted=%q", redacted)
+	}
+}

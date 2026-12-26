@@ -1,0 +1,802 @@
+package tui
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/QBANIN/multicatui/internal/api"
+)
+
+// Settings extras (PRIV-239, matrix rows 89, 92–97): one screen, six
+// tabs — Channels, Quick/Voice, Plugins/MCP, Tokens, Billing, EE.
+// All data comes through injected funcs; no server logic lives here.
+
+var extrasTabs = []string{"Channels", "Quick/Voice", "Plugins/MCP", "Tokens", "Billing", "EE"}
+
+type SettingsExtraFuncs struct {
+	WorkspaceID   string
+	Channels      func(ctx context.Context, workspaceID, provider string) ([]api.ChannelInstallation, error)
+	DeleteChannel func(ctx context.Context, workspaceID, provider, id string) error
+	SlackBYO      func(ctx context.Context, workspaceID, agentID, botToken, appToken string) (api.ChannelInstallation, error)
+	DingTalkBYO   func(ctx context.Context, workspaceID, agentID, appKey, appSecret string) (api.ChannelInstallation, error)
+
+	QuickActions func(ctx context.Context) ([]api.QuickAction, error)
+	CreateQuick  func(ctx context.Context, req api.CreateQuickActionRequest) (api.QuickAction, error)
+	DeleteQuick  func(ctx context.Context, id string) error
+	RunQuick     func(ctx context.Context, issueID, quickActionID string) (api.Comment, error)
+
+	Plugins           func(ctx context.Context, workspaceID string) ([]api.PluginInstallation, error)
+	UninstallPlugin   func(ctx context.Context, workspaceID, id string) error
+	PluginInvocations func(ctx context.Context, workspaceID, installationID string) ([]api.PluginInvocation, error)
+	McpServers        func(ctx context.Context, workspaceID string) ([]api.WorkspaceMcpServer, error)
+	CreateMcp         func(ctx context.Context, workspaceID, name string, config map[string]any) (api.WorkspaceMcpServer, error)
+	DeleteMcp         func(ctx context.Context, workspaceID, id string) error
+	Grants            func(ctx context.Context) ([]api.McpOAuthGrant, error)
+	RevokeGrant       func(ctx context.Context, id string) error
+	AuthorizeMcp      func(ctx context.Context, req api.AuthorizeMcpOAuthRequest) (api.AuthorizeMcpOAuthResponse, error)
+	McpLogs           func(ctx context.Context) ([]api.McpCallLog, error)
+
+	Tokens      func(ctx context.Context) ([]api.PersonalAccessToken, error)
+	CreateToken func(ctx context.Context, req api.CreatePersonalAccessTokenRequest) (api.PersonalAccessToken, error)
+	RevokeToken func(ctx context.Context, id string) error
+	CliToken    func(ctx context.Context) (string, error)
+
+	Summary  func(ctx context.Context) (*api.SubscriptionSummary, error)
+	Balance  func(ctx context.Context) (api.BillingBalance, error)
+	Checkout func(ctx context.Context, plan, interval string) (api.SubscriptionCheckout, error)
+	Portal   func(ctx context.Context) (api.SubscriptionCheckout, error)
+
+	ScanSettings func(ctx context.Context) (api.SecretScanSettings, error)
+	SetScanMode  func(ctx context.Context, mode string) (api.SecretScanSettings, error)
+	Findings     func(ctx context.Context, status string) (api.SecretFindings, error)
+	Redact       func(ctx context.Context, ids []string) error
+	Dismiss      func(ctx context.Context, ids []string) error
+
+	Folders      func(ctx context.Context) (api.ProjectFolderList, error)
+	CreateFolder func(ctx context.Context, name string, parentID *string) (api.ProjectFolder, error)
+	RenameFolder func(ctx context.Context, id, name string) (api.ProjectFolder, error)
+	MoveFolder   func(ctx context.Context, id string, parentID *string) (api.ProjectFolder, error)
+	DeleteFolder func(ctx context.Context, id string) error
+}
+
+type extrasForm struct {
+	kind   string
+	fields []string
+	values []string
+	focus  int
+	id     string // rename target
+}
+
+type extrasState struct {
+	tab         int
+	cursor      int
+	loading     bool
+	err         error
+	channels    []api.ChannelInstallation
+	quick       []api.QuickAction
+	plugins     []api.PluginInstallation
+	mcpServers  []api.WorkspaceMcpServer
+	grants      []api.McpOAuthGrant
+	mcpLogs     []api.McpCallLog
+	pluginInv   []api.PluginInvocation
+	pluginInvID string
+	tokens      []api.PersonalAccessToken
+	lastToken   string
+	summary     *api.SubscriptionSummary
+	balance     api.BillingBalance
+	lastURL     string
+	scan        api.SecretScanSettings
+	findings    api.SecretFindings
+	scanStatus  string
+	folders     api.ProjectFolderList
+	eeSection   int // 0 findings, 1 folders
+	form        *extrasForm
+	voice       bool
+	voiceText   string
+}
+
+type extrasLoadedMsg struct {
+	tab int
+	err error
+	// payload, only fields relevant to tab are set
+	channels    []api.ChannelInstallation
+	quick       []api.QuickAction
+	plugins     []api.PluginInstallation
+	mcpServers  []api.WorkspaceMcpServer
+	grants      []api.McpOAuthGrant
+	mcpLogs     []api.McpCallLog
+	tokens      []api.PersonalAccessToken
+	summary     *api.SubscriptionSummary
+	balance     api.BillingBalance
+	scan        api.SecretScanSettings
+	findings    api.SecretFindings
+	folders     api.ProjectFolderList
+	pluginInv   []api.PluginInvocation
+	pluginInvID string
+}
+type extrasActionMsg struct {
+	err    error
+	notice string
+	secret string // newly created token value, shown once
+	url    string // checkout/portal URL
+	reload bool
+}
+
+func (m Model) WithSettingsExtra(f SettingsExtraFuncs) Model { m.extrasFn = f; return m }
+
+func (m Model) extrasLoadCmd() tea.Cmd {
+	fn := m.extrasFn
+	tab, eeSection, status := m.extras.tab, m.extras.eeSection, m.extras.scanStatus
+	if status == "" {
+		status = "open"
+	}
+	return func() tea.Msg {
+		msg := extrasLoadedMsg{tab: tab}
+		if fn.Channels == nil && tab == 0 {
+			msg.err = fmt.Errorf("no channels function")
+			return msg
+		}
+		ctx := context.Background()
+		switch tab {
+		case 0:
+			for _, p := range api.ChannelProviders {
+				if fn.Channels == nil {
+					break
+				}
+				inst, err := fn.Channels(ctx, fn.WorkspaceID, p)
+				if err == nil {
+					msg.channels = append(msg.channels, inst...)
+				}
+			}
+			msg.channels = append([]api.ChannelInstallation(nil), msg.channels...)
+		case 1:
+			if fn.QuickActions != nil {
+				msg.quick, msg.err = fn.QuickActions(ctx)
+			}
+		case 2:
+			if fn.Plugins != nil {
+				msg.plugins, msg.err = fn.Plugins(ctx, fn.WorkspaceID)
+			}
+			if fn.McpServers != nil {
+				msg.mcpServers, _ = fn.McpServers(ctx, fn.WorkspaceID)
+			}
+			if fn.Grants != nil {
+				msg.grants, _ = fn.Grants(ctx)
+			}
+			if fn.McpLogs != nil {
+				msg.mcpLogs, _ = fn.McpLogs(ctx)
+			}
+		case 3:
+			if fn.Tokens != nil {
+				msg.tokens, msg.err = fn.Tokens(ctx)
+			}
+		case 4:
+			if fn.Summary != nil {
+				msg.summary, msg.err = fn.Summary(ctx)
+			}
+			if fn.Balance != nil {
+				msg.balance, _ = fn.Balance(ctx)
+			}
+		case 5:
+			if eeSection == 1 {
+				if fn.Folders != nil {
+					msg.folders, msg.err = fn.Folders(ctx)
+				}
+			} else {
+				if fn.ScanSettings != nil {
+					msg.scan, msg.err = fn.ScanSettings(ctx)
+				}
+				if fn.Findings != nil {
+					msg.findings, msg.err = fn.Findings(ctx, status)
+				}
+			}
+		}
+		return msg
+	}
+}
+
+func (m Model) applyExtrasLoaded(msg extrasLoadedMsg) (Model, tea.Cmd) {
+	m.extras.loading = false
+	if msg.tab != m.extras.tab {
+		return m, nil
+	}
+	if msg.err != nil {
+		m.extras.err = msg.err
+		return m, nil
+	}
+	m.extras.err = nil
+	switch msg.tab {
+	case 0:
+		m.extras.channels = msg.channels
+	case 1:
+		m.extras.quick = msg.quick
+	case 2:
+		m.extras.plugins, m.extras.mcpServers, m.extras.grants, m.extras.mcpLogs = msg.plugins, msg.mcpServers, msg.grants, msg.mcpLogs
+		if msg.pluginInv != nil {
+			m.extras.pluginInv, m.extras.pluginInvID = msg.pluginInv, msg.pluginInvID
+		}
+	case 3:
+		m.extras.tokens = msg.tokens
+	case 4:
+		m.extras.summary, m.extras.balance = msg.summary, msg.balance
+	case 5:
+		if m.extras.eeSection == 1 {
+			m.extras.folders = msg.folders
+		} else {
+			m.extras.scan, m.extras.findings = msg.scan, msg.findings
+		}
+	}
+	m.extras.cursor = 0
+	return m, nil
+}
+
+func (m Model) applyExtrasAction(msg extrasActionMsg) (Model, tea.Cmd) {
+	if msg.err != nil {
+		m.notice = "Settings: " + msg.err.Error()
+		return m, nil
+	}
+	if msg.secret != "" {
+		m.extras.lastToken = msg.secret
+	}
+	if msg.url != "" {
+		m.extras.lastURL = msg.url
+	}
+	if msg.notice != "" {
+		m.notice = msg.notice
+	}
+	if msg.reload {
+		m.extras.loading = true
+		return m, m.extrasLoadCmd()
+	}
+	return m, nil
+}
+
+type extrasRow struct {
+	kind string
+	id   string
+	text string
+	sub  string
+}
+
+func (m Model) extrasRows() []extrasRow {
+	var rows []extrasRow
+	switch m.extras.tab {
+	case 0:
+		for _, c := range m.extras.channels {
+			rows = append(rows, extrasRow{"channel", c.ID, c.Provider + " · " + extrasFirst(c.BotUsername, c.BotName, c.AppID, c.BotID, c.AgentID), c.Status + " " + c.InstalledAt})
+		}
+	case 1:
+		for _, q := range m.extras.quick {
+			rows = append(rows, extrasRow{"quick", q.ID, q.Name, fmt.Sprintf("%s %s · %d uses", q.AssigneeType, q.AssigneeID, q.UseCount)})
+		}
+	case 2:
+		for _, p := range m.extras.plugins {
+			rows = append(rows, extrasRow{"plugin", p.ID, p.Name + " " + p.Version, fmt.Sprintf("enabled=%v · %s", p.Enabled, p.PluginKey)})
+		}
+		for _, s := range m.extras.mcpServers {
+			rows = append(rows, extrasRow{"mcp", s.ID, s.Name, s.Transport})
+		}
+		for _, g := range m.extras.grants {
+			rows = append(rows, extrasRow{"grant", g.ID, extrasFirst(g.ClientName, g.ClientID), strings.Join(g.Scopes, ",")})
+		}
+	case 3:
+		for _, t := range m.extras.tokens {
+			rows = append(rows, extrasRow{"token", t.ID, t.Name, t.Prefix + " " + t.CreatedAt})
+		}
+	case 5:
+		if m.extras.eeSection == 0 {
+			for _, f := range m.extras.findings.Findings {
+				rows = append(rows, extrasRow{"finding", f.ID, f.Masked + " [" + f.Rule + "]", f.IssueIdent + " " + f.Status})
+			}
+		} else {
+			for _, f := range m.extras.folders.Folders {
+				rows = append(rows, extrasRow{"folder", f.ID, f.Name, "parent: " + extrasFirst(extrasPtr(f.ParentID), "root")})
+			}
+		}
+	}
+	return rows
+}
+
+func extrasPtr(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+func extrasFirst(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return "—"
+}
+
+func (m Model) extrasKey(key string) (Model, tea.Cmd) {
+	if m.extras.form != nil {
+		return m.extrasFormKey(key)
+	}
+	if m.extras.voice && m.extras.tab == 1 {
+		return m.extrasVoiceKey(key)
+	}
+	switch key {
+	case "ctrl+c":
+		return m, tea.Quit
+	case "q":
+		return m, tea.Quit
+	case "?":
+		m.overlay = overlayHelp
+		return m, nil
+	case "esc":
+		return m.goBack()
+	case "shift+tab":
+		return m.switchRelative(-1)
+	case "tab":
+		if m.extras.tab == 5 {
+			m.extras.eeSection = 1 - m.extras.eeSection
+			m.extras.cursor = 0
+			m.extras.loading = true
+			return m, m.extrasLoadCmd()
+		}
+		return m.switchRelative(1)
+	case "h", "left":
+		if m.extras.tab > 0 {
+			m.extras.tab--
+			m.extras.cursor, m.extras.loading = 0, true
+			return m, m.extrasLoadCmd()
+		}
+	case "l", "right":
+		if m.extras.tab < len(extrasTabs)-1 {
+			m.extras.tab++
+			m.extras.cursor, m.extras.loading = 0, true
+			return m, m.extrasLoadCmd()
+		}
+	case "j", "down":
+		if n := len(m.extrasRows()); m.extras.cursor < n-1 {
+			m.extras.cursor++
+		}
+	case "k", "up":
+		if m.extras.cursor > 0 {
+			m.extras.cursor--
+		}
+	case "g":
+		m.extras.cursor = 0
+	case "G":
+		m.extras.cursor = max(0, len(m.extrasRows())-1)
+	case "r":
+		m.extras.loading = true
+		return m, m.extrasLoadCmd()
+	case "n":
+		return m.extrasNewForm(), nil
+	case "d":
+		return m.extrasDelete()
+	case "x":
+		return m.extrasRun()
+	case "c":
+		if m.extras.tab == 3 && m.extrasFn.CliToken != nil {
+			fn := m.extrasFn
+			return m, func() tea.Msg {
+				tok, err := fn.CliToken(context.Background())
+				return extrasActionMsg{err: err, notice: "CLI token issued", secret: tok, reload: false}
+			}
+		}
+	case "a":
+		if m.extras.tab == 2 {
+			m.extras.form = &extrasForm{kind: "mcp-oauth", fields: []string{"client_id", "redirect_uri"}, values: []string{"", ""}}
+			return m, nil
+		}
+	case "p":
+		if m.extras.tab == 4 && m.extrasFn.Portal != nil {
+			fn := m.extrasFn
+			return m, func() tea.Msg {
+				co, err := fn.Portal(context.Background())
+				return extrasActionMsg{err: err, notice: "Billing portal", url: co.URL}
+			}
+		}
+	case "v":
+		if m.extras.tab == 1 {
+			m.extras.voice = !m.extras.voice
+			if !m.extras.voice {
+				m.extras.voiceText = ""
+			}
+		}
+	case "m":
+		return m.extrasMode()
+	case "e":
+		if m.extras.tab == 5 && m.extras.eeSection == 1 {
+			if rows := m.extrasRows(); m.extras.cursor < len(rows) {
+				m.extras.form = &extrasForm{kind: "folder-rename", fields: []string{"name"}, values: []string{rows[m.extras.cursor].text}, id: rows[m.extras.cursor].id}
+				return m, nil
+			}
+		}
+	case "f":
+		if m.extras.tab == 5 && m.extras.eeSection == 0 {
+			for _, st := range []string{"open", "redacted", "dismissed"} {
+				if st == m.extras.scanStatus {
+					idx := 0
+					for i, v := range []string{"open", "redacted", "dismissed"} {
+						if v == st {
+							idx = i
+						}
+					}
+					m.extras.scanStatus = []string{"open", "redacted", "dismissed"}[(idx+1)%3]
+					break
+				}
+			}
+			m.extras.loading = true
+			return m, m.extrasLoadCmd()
+		}
+	case "t":
+		if m.extras.tab == 5 {
+			m.extras.eeSection = 1 - m.extras.eeSection
+			m.extras.cursor = 0
+			m.extras.loading = true
+			return m, m.extrasLoadCmd()
+		}
+	case "enter":
+		return m.extrasEnter()
+	}
+	return m, nil
+}
+
+func (m Model) extrasVoiceKey(key string) (Model, tea.Cmd) {
+	switch key {
+	case "enter":
+		m.notice = "Voice dictation (keyboard): " + m.extras.voiceText
+		m.extras.voice, m.extras.voiceText = false, ""
+	case "esc":
+		m.extras.voice, m.extras.voiceText = false, ""
+	case "backspace":
+		if r := []rune(m.extras.voiceText); len(r) > 0 {
+			m.extras.voiceText = string(r[:len(r)-1])
+		}
+	case "ctrl+c":
+		return m, tea.Quit
+	default:
+		if len(key) == 1 {
+			m.extras.voiceText += key
+		}
+	}
+	return m, nil
+}
+
+func (m Model) extrasNewForm() Model {
+	f := &extrasForm{}
+	switch m.extras.tab {
+	case 0:
+		f = &extrasForm{kind: "channel", fields: []string{"provider (slack|dingtalk)", "agent_id", "secret 1 (bot_token/app_key)", "secret 2 (app_token/app_secret)"}, values: []string{"slack", "", "", ""}}
+	case 1:
+		f = &extrasForm{kind: "quick", fields: []string{"name", "assignee_id", "prompt"}, values: []string{"", "", ""}}
+	case 2:
+		f = &extrasForm{kind: "mcp", fields: []string{"name", "url"}, values: []string{"", ""}}
+	case 3:
+		f = &extrasForm{kind: "token", fields: []string{"name"}, values: []string{""}}
+	case 4:
+		f = &extrasForm{kind: "checkout", fields: []string{"plan", "interval"}, values: []string{"pro", "monthly"}}
+	case 5:
+		if m.extras.eeSection == 1 {
+			f = &extrasForm{kind: "folder", fields: []string{"name"}, values: []string{""}}
+		} else {
+			m.notice = "Secret findings are managed with d (dismiss) / x (redact)"
+			return m
+		}
+	}
+	m.extras.form = f
+	return m
+}
+
+func (m Model) extrasFormKey(key string) (Model, tea.Cmd) {
+	f := m.extras.form
+	switch key {
+	case "esc":
+		m.extras.form = nil
+	case "enter", "down", "tab":
+		if f.focus < len(f.fields)-1 {
+			f.focus++
+		} else {
+			return m.extrasSubmitForm()
+		}
+	case "up", "shift+tab":
+		if f.focus > 0 {
+			f.focus--
+		}
+	case "backspace":
+		if r := []rune(f.values[f.focus]); len(r) > 0 {
+			f.values[f.focus] = string(r[:len(r)-1])
+		}
+	case "ctrl+c":
+		return m, tea.Quit
+	default:
+		if len(key) == 1 {
+			f.values[f.focus] += key
+		}
+	}
+	return m, nil
+}
+
+func (m Model) extrasSubmitForm() (Model, tea.Cmd) {
+	f, fn := m.extras.form, m.extrasFn
+	m.extras.form = nil
+	v := func(i int) string {
+		if i < len(f.values) {
+			return strings.TrimSpace(f.values[i])
+		}
+		return ""
+	}
+	switch f.kind {
+	case "channel":
+		if v(0) == "dingtalk" && fn.DingTalkBYO != nil {
+			return m, func() tea.Msg {
+				_, err := fn.DingTalkBYO(context.Background(), fn.WorkspaceID, v(1), v(2), v(3))
+				return extrasActionMsg{err: err, notice: "DingTalk channel installed", reload: true}
+			}
+		}
+		if v(0) == "slack" && fn.SlackBYO != nil {
+			return m, func() tea.Msg {
+				_, err := fn.SlackBYO(context.Background(), fn.WorkspaceID, v(1), v(2), v(3))
+				return extrasActionMsg{err: err, notice: "Slack channel installed", reload: true}
+			}
+		}
+		m.notice = "Provider " + v(0) + " installs via OAuth/QR in the browser; TUI lists/deletes it (n supports slack|dingtalk BYO)"
+		return m, nil
+	case "quick":
+		if fn.CreateQuick != nil {
+			return m, func() tea.Msg {
+				_, err := fn.CreateQuick(context.Background(), api.CreateQuickActionRequest{Name: v(0), AssigneeType: "agent", AssigneeID: v(1), Prompt: v(2)})
+				return extrasActionMsg{err: err, notice: "Quick action created", reload: true}
+			}
+		}
+	case "mcp":
+		if fn.CreateMcp != nil {
+			return m, func() tea.Msg {
+				_, err := fn.CreateMcp(context.Background(), fn.WorkspaceID, v(0), map[string]any{"url": v(1)})
+				return extrasActionMsg{err: err, notice: "MCP server added", reload: true}
+			}
+		}
+	case "mcp-oauth":
+		if fn.AuthorizeMcp != nil {
+			return m, func() tea.Msg {
+				resp, err := fn.AuthorizeMcp(context.Background(), api.AuthorizeMcpOAuthRequest{ClientID: v(0), RedirectURI: v(1)})
+				return extrasActionMsg{err: err, notice: "MCP OAuth authorized", url: resp.RedirectURI}
+			}
+		}
+	case "token":
+		if fn.CreateToken != nil {
+			return m, func() tea.Msg {
+				tok, err := fn.CreateToken(context.Background(), api.CreatePersonalAccessTokenRequest{Name: v(0)})
+				return extrasActionMsg{err: err, notice: "Token created — shown once below", secret: tok.Token, reload: true}
+			}
+		}
+	case "checkout":
+		if fn.Checkout != nil {
+			return m, func() tea.Msg {
+				co, err := fn.Checkout(context.Background(), v(0), v(1))
+				return extrasActionMsg{err: err, notice: "Checkout", url: co.URL}
+			}
+		}
+	case "folder":
+		if fn.CreateFolder != nil {
+			return m, func() tea.Msg {
+				_, err := fn.CreateFolder(context.Background(), v(0), nil)
+				return extrasActionMsg{err: err, notice: "Folder created", reload: true}
+			}
+		}
+	case "folder-rename":
+		if fn.RenameFolder != nil {
+			return m, func() tea.Msg {
+				_, err := fn.RenameFolder(context.Background(), f.id, v(0))
+				return extrasActionMsg{err: err, notice: "Folder renamed", reload: true}
+			}
+		}
+	}
+	return m, nil
+}
+
+func (m Model) extrasDelete() (Model, tea.Cmd) {
+	rows, fn := m.extrasRows(), m.extrasFn
+	if m.extras.cursor >= len(rows) {
+		return m, nil
+	}
+	row := rows[m.extras.cursor]
+	switch row.kind {
+	case "channel":
+		if fn.DeleteChannel != nil {
+			return m, func() tea.Msg {
+				return extrasActionMsg{err: fn.DeleteChannel(context.Background(), fn.WorkspaceID, strings.Split(row.text, " · ")[0], row.id), notice: "Channel removed", reload: true}
+			}
+		}
+	case "quick":
+		if fn.DeleteQuick != nil {
+			return m, func() tea.Msg {
+				return extrasActionMsg{err: fn.DeleteQuick(context.Background(), row.id), notice: "Quick action deleted", reload: true}
+			}
+		}
+	case "plugin":
+		if fn.UninstallPlugin != nil {
+			return m, func() tea.Msg {
+				return extrasActionMsg{err: fn.UninstallPlugin(context.Background(), fn.WorkspaceID, row.id), notice: "Plugin uninstalled", reload: true}
+			}
+		}
+	case "mcp":
+		if fn.DeleteMcp != nil {
+			return m, func() tea.Msg {
+				return extrasActionMsg{err: fn.DeleteMcp(context.Background(), fn.WorkspaceID, row.id), notice: "MCP server removed", reload: true}
+			}
+		}
+	case "grant":
+		if fn.RevokeGrant != nil {
+			return m, func() tea.Msg {
+				return extrasActionMsg{err: fn.RevokeGrant(context.Background(), row.id), notice: "Grant revoked", reload: true}
+			}
+		}
+	case "token":
+		if fn.RevokeToken != nil {
+			return m, func() tea.Msg {
+				return extrasActionMsg{err: fn.RevokeToken(context.Background(), row.id), notice: "Token revoked", reload: true}
+			}
+		}
+	case "finding":
+		if fn.Dismiss != nil {
+			return m, func() tea.Msg {
+				return extrasActionMsg{err: fn.Dismiss(context.Background(), []string{row.id}), notice: "Finding dismissed", reload: true}
+			}
+		}
+	case "folder":
+		if fn.DeleteFolder != nil {
+			return m, func() tea.Msg {
+				return extrasActionMsg{err: fn.DeleteFolder(context.Background(), row.id), notice: "Folder deleted", reload: true}
+			}
+		}
+	}
+	return m, nil
+}
+
+func (m Model) extrasRun() (Model, tea.Cmd) {
+	rows, fn := m.extrasRows(), m.extrasFn
+	if m.extras.cursor >= len(rows) {
+		return m, nil
+	}
+	row := rows[m.extras.cursor]
+	switch row.kind {
+	case "quick":
+		if fn.RunQuick != nil && len(m.issues) > 0 {
+			issueID := m.issues[0].ID
+			return m, func() tea.Msg {
+				cm, err := fn.RunQuick(context.Background(), issueID, row.id)
+				return extrasActionMsg{err: err, notice: "Quick action ran on first issue: " + cm.Body}
+			}
+		}
+		m.notice = "Load Issues first (quick actions run on an issue)"
+	case "finding":
+		if fn.Redact != nil {
+			return m, func() tea.Msg {
+				return extrasActionMsg{err: fn.Redact(context.Background(), []string{row.id}), notice: "Finding redacted", reload: true}
+			}
+		}
+	}
+	return m, nil
+}
+
+func (m Model) extrasEnter() (Model, tea.Cmd) {
+	rows, fn := m.extrasRows(), m.extrasFn
+	if m.extras.cursor >= len(rows) {
+		return m, nil
+	}
+	row := rows[m.extras.cursor]
+	if row.kind == "plugin" && fn.PluginInvocations != nil {
+		id := row.id
+		return m, func() tea.Msg {
+			inv, err := fn.PluginInvocations(context.Background(), fn.WorkspaceID, id)
+			return extrasLoadedMsg{tab: 2, pluginInv: inv, pluginInvID: id, err: err}
+		}
+	}
+	if row.kind == "folder" && fn.MoveFolder != nil {
+		id := row.id
+		return m, func() tea.Msg {
+			_, err := fn.MoveFolder(context.Background(), id, nil)
+			return extrasActionMsg{err: err, notice: "Folder moved to root", reload: true}
+		}
+	}
+	m.notice = row.text
+	return m, nil
+}
+
+func (m Model) extrasMode() (Model, tea.Cmd) {
+	if m.extras.tab != 5 || m.extras.eeSection != 0 || m.extrasFn.SetScanMode == nil {
+		return m, nil
+	}
+	next := map[string]string{"notify": "block", "block": "off", "off": "notify"}[m.extras.scan.Mode]
+	if next == "" {
+		next = "notify"
+	}
+	fn := m.extrasFn
+	return m, func() tea.Msg {
+		st, err := fn.SetScanMode(context.Background(), next)
+		return extrasActionMsg{err: err, notice: "Secret-scan mode: " + st.Mode, reload: true}
+	}
+}
+
+func (m Model) extrasBodyLines(width, height int) []string {
+	e := m.extras
+	lines := []string{"> Settings extras · " + extrasTabs[e.tab], "h/l tab · j/k move · n new · d delete · r refresh · ? help · q quit"}
+	for i, t := range extrasTabs {
+		mark := "  "
+		if i == e.tab {
+			mark = "▸ "
+		}
+		lines = append(lines, mark+t)
+	}
+	if e.loading {
+		lines = append(lines, "Loading…")
+	}
+	if e.err != nil {
+		lines = append(lines, "Error: "+e.err.Error())
+	}
+	if e.lastToken != "" {
+		lines = append(lines, "New token (once): "+e.lastToken)
+	}
+	if e.lastURL != "" {
+		lines = append(lines, "URL: "+e.lastURL)
+	}
+	if e.voice {
+		lines = append(lines, "🎤 listening (keyboard): "+e.voiceText+"▌  Enter commit · Esc stop")
+	}
+	switch e.tab {
+	case 4:
+		if e.summary != nil {
+			lines = append(lines, fmt.Sprintf("Plan: %s · interval: %s · members: %d", extrasFirst(e.summary.Entitlement.Plan, "free"), extrasFirst(e.summary.BillingInterval, "—"), e.summary.HumanMembers))
+			if e.summary.SeatCapacity != nil {
+				lines = append(lines, fmt.Sprintf("Seats: %d purchased · %d used", e.summary.SeatCapacity.Purchased, e.summary.SeatCapacity.Used))
+			}
+		} else {
+			lines = append(lines, "No subscription (free / not loaded).")
+		}
+		lines = append(lines, fmt.Sprintf("Balance: %.2f %s", e.balance.Balance, e.balance.Currency))
+		lines = append(lines, "n checkout · p portal")
+	case 5:
+		if e.eeSection == 0 {
+			lines = append(lines, fmt.Sprintf("Secret scanning (EE) · mode=%s · status=%s · open=%d redacted=%d dismissed=%d", e.scan.Mode, e.scanStatus, e.findings.Counts.Open, e.findings.Counts.Redacted, e.findings.Counts.Dismissed))
+			lines = append(lines, "d dismiss · x redact · f status · m mode · t folders")
+		} else {
+			lines = append(lines, "Project folders (EE) · n create · e rename · Enter move to root · d delete · t findings")
+		}
+		if e.tab == 1 {
+		}
+	default:
+		if len(e.mcpLogs) > 0 && e.tab == 2 {
+			lines = append(lines, fmt.Sprintf("MCP logs: %d (latest: %s %s %s)", len(e.mcpLogs), e.mcpLogs[0].ClientName, e.mcpLogs[0].Action, e.mcpLogs[0].Status))
+		}
+		if len(e.pluginInv) > 0 {
+			lines = append(lines, fmt.Sprintf("Plugin %s invocations: %d", e.pluginInvID, len(e.pluginInv)))
+		}
+	}
+	rows := m.extrasRows()
+	for i, row := range rows {
+		mark := "  "
+		if i == e.cursor {
+			mark = "> "
+		}
+		lines = append(lines, truncateRunes(mark+row.text+" · "+row.sub, width))
+	}
+	if len(rows) == 0 && !e.loading {
+		lines = append(lines, "Nothing here yet. n creates, r refreshes.")
+	}
+	if e.form != nil {
+		lines = append(lines, "")
+		for i, f := range e.form.fields {
+			mark := "  "
+			if i == e.form.focus {
+				mark = "▸ "
+			}
+			lines = append(lines, mark+f+": "+e.form.values[i]+"▌")
+		}
+		lines = append(lines, "Tab/Enter next · Enter submit · Esc cancel")
+	}
+	if len(lines) > height {
+		lines = lines[:height]
+	}
+	return lines
+}

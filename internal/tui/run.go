@@ -109,6 +109,23 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m = m.WithProjects(func(ctx context.Context) ([]api.Project, error) { return client.ListProjects(ctx, true) }, client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject, client.ArchiveProject, client.RestoreProject, func(ctx context.Context, id string) ([]api.Issue, error) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 	}, client.SetIssueProject)
+	m = m.WithSettingsExtra(SettingsExtraFuncs{
+		WorkspaceID: cfg.WorkspaceID,
+		Channels:    client.ListChannelInstallations, DeleteChannel: client.DeleteChannelInstallation,
+		SlackBYO: client.RegisterSlackBYO, DingTalkBYO: client.RegisterDingTalkBYO,
+		QuickActions: func(ctx context.Context) ([]api.QuickAction, error) { return client.ListQuickActions(ctx, false) },
+		CreateQuick:  client.CreateQuickAction, DeleteQuick: client.DeleteQuickAction, RunQuick: client.RunQuickAction,
+		Plugins: client.ListPluginInstallations, UninstallPlugin: client.UninstallPlugin, PluginInvocations: client.ListPluginInvocations,
+		McpServers: client.ListWorkspaceMcpServers, CreateMcp: client.CreateWorkspaceMcpServer, DeleteMcp: client.DeleteWorkspaceMcpServer,
+		Grants: client.ListMcpOAuthGrants, RevokeGrant: client.RevokeMcpOAuthGrant, AuthorizeMcp: client.AuthorizeMcpOAuth, McpLogs: client.ListMcpCallLogs,
+		Tokens: client.ListPersonalAccessTokens, CreateToken: client.CreatePersonalAccessToken, RevokeToken: client.RevokePersonalAccessToken, CliToken: client.IssueCliToken,
+		Summary: client.GetWorkspaceSubscriptionSummary, Balance: client.GetCloudBillingBalance,
+		Checkout: client.CreateWorkspaceSubscriptionCheckout, Portal: client.CreateWorkspaceSubscriptionPortal,
+		ScanSettings: client.GetSecretScanSettings, SetScanMode: client.SetSecretScanMode, Findings: client.ListSecretFindings,
+		Redact: client.RedactSecretFindings, Dismiss: client.DismissSecretFindings,
+		Folders: client.ListProjectFolders, CreateFolder: client.CreateProjectFolder, RenameFolder: client.RenameProjectFolder,
+		MoveFolder: client.MoveProjectFolder, DeleteFolder: client.DeleteProjectFolder,
+	})
 	m.host = cfg.ServerURL
 	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()

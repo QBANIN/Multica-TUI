@@ -274,37 +274,39 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
+	sqCreateFn    SquadCreateFunc
+	sqUpdateFn    SquadUpdateFunc
+	sqDeleteFn    SquadDeleteFunc
+	sqAddMemFn    SquadAddMemberFunc
+	sqRemMemFn    SquadRemoveMemberFunc
+	sqRoleFn      SquadMemberRoleFunc
+	sqFormEdit    bool
+	sqFormID      string
+	sqName        textarea.Model
+	sqDesc        textarea.Model
+	sqInstr       textarea.Model
+	sqFormFocus   int // 0 name, 1 description, 2 instructions
+	sqHandoff     string
+	sqLeaderIdx   int
+	sqAgents      []api.Agent
+	sqFormErr     error
+	sqSaving      bool
+	sqConfirm     string // delete, remove-member
+	sqPick        []api.Assignee
+	sqPickCursor  int
+	sqPickLoad    bool
+	sqRole        textarea.Model
+	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
 	sqPending     api.Assignee
 	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	wsNotice      string
+	extras        extrasState
+	extrasFn      SettingsExtraFuncs
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -510,6 +512,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projAddIssues = msg.issues
 		}
 		return m, nil
+	case extrasLoadedMsg:
+		return m.applyExtrasLoaded(msg)
+	case extrasActionMsg:
+		return m.applyExtrasAction(msg)
 	case sqActionMsg:
 		return m.applySqAction(msg)
 	case sqPickMsg:
@@ -700,6 +706,9 @@ func (m Model) helpWindow(height int) []string {
 
 func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	if m.currentScreen == ScreenSettingsExtras && m.view == viewList && m.overlay == overlayNone {
+		return m.extrasKey(key)
+	}
 	if m.view == viewList {
 		if (key == "tab" || key == "shift+tab") && m.overlay != overlayFilter {
 			if m.winFocus == WinTabbar {
@@ -878,6 +887,10 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 			return m, m.wsListCmd(ScreenAgents)
 		}
 		return m, nil
+	case ScreenSettingsExtras:
+		m.currentScreen, m.view = id, viewList
+		m.extras.loading = true
+		return m, m.extrasLoadCmd()
 	default:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
@@ -1766,6 +1779,8 @@ func (m Model) renderFooter(width int) string {
 			line = "Enter select · Esc close · Ctrl+W workspaces"
 		case m.currentScreen == ScreenHome:
 			line = "1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit"
+		case m.currentScreen == ScreenSettingsExtras:
+			line = "h/l tab · j/k move · n new · d delete · r refresh · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):
 			line = "1–9 rail · r refresh · ? help · q quit"
 		case width < 40 && m.overlay == overlayNone:
@@ -1780,6 +1795,8 @@ func (m Model) renderFooter(width int) string {
 			line = "Refreshing… · " + footerText()
 		case m.notice != "":
 			line = m.notice
+		case m.currentScreen == ScreenSettingsExtras:
+			line = "h/l tab \u00b7 j/k move \u00b7 n new \u00b7 d delete \u00b7 r refresh \u00b7 ? help \u00b7 q quit"
 		case m.currentScreen != ScreenIssues:
 			line = placeholderFooterText()
 		default:
@@ -1840,6 +1857,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.workspaceLines(width)
 	case m.currentScreen == ScreenHome:
 		lines = m.homeBodyLines(width, height)
+	case m.currentScreen == ScreenSettingsExtras:
+		lines = m.extrasBodyLines(width, height)
 	case isSimpleScreen(m.currentScreen):
 		lines = m.simpleBodyLines(width, height)
 	case m.currentScreen != ScreenIssues:

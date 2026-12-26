@@ -5,20 +5,21 @@ package tui
 type ScreenID string
 
 const (
-	ScreenHome        ScreenID = "home"
-	ScreenIssues      ScreenID = "issues"
-	ScreenIssueDetail ScreenID = "issue-detail"
-	ScreenMyIssues    ScreenID = "my-issues"
-	ScreenInbox       ScreenID = "inbox"
-	ScreenChat        ScreenID = "chat"
-	ScreenAgents      ScreenID = "agents"
-	ScreenSquads      ScreenID = "squads"
-	ScreenRuns        ScreenID = "runs"
-	ScreenProjects    ScreenID = "projects"
-	ScreenRuntimes    ScreenID = "runtimes"
-	ScreenAutopilots  ScreenID = "autopilots"
-	ScreenPlan        ScreenID = "plan"
-	ScreenConfig      ScreenID = "config"
+	ScreenHome           ScreenID = "home"
+	ScreenIssues         ScreenID = "issues"
+	ScreenIssueDetail    ScreenID = "issue-detail"
+	ScreenMyIssues       ScreenID = "my-issues"
+	ScreenInbox          ScreenID = "inbox"
+	ScreenChat           ScreenID = "chat"
+	ScreenAgents         ScreenID = "agents"
+	ScreenSquads         ScreenID = "squads"
+	ScreenRuns           ScreenID = "runs"
+	ScreenProjects       ScreenID = "projects"
+	ScreenRuntimes       ScreenID = "runtimes"
+	ScreenAutopilots     ScreenID = "autopilots"
+	ScreenPlan           ScreenID = "plan"
+	ScreenConfig         ScreenID = "config"
+	ScreenSettingsExtras ScreenID = "settings-extras"
 )
 
 // screen is one entry in the screens registry.
@@ -45,6 +46,7 @@ var registry = []screen{
 	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes"},
 	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots"},
 	{ID: ScreenPlan, Title: "New plan", Short: "New plan"},
+	{ID: ScreenSettingsExtras, Title: "Settings extras", Short: "Settings"},
 	{ID: ScreenConfig, Title: "Config", Short: "Config"},
 }
 
