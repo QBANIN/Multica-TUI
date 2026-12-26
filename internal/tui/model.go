@@ -590,6 +590,14 @@ type Model struct {
 	exConfirm, exNotice string
 	exErr               error
 	exReacIdx           int
+	exReturnDetail      bool // extras opened from detail: Esc returns there
+	exExportConfirm     bool // x on an existing issues.csv: y/n first
+	exListSubscribers   ListSubscribersFunc
+	exListCommentReacts ListCommentReactionsFunc
+	exUnsubSubtree      UnsubscribeFunc
+	exSubscribers       []api.Subscriber
+	exCommentReacts     []api.Reaction
+	exCommentID         string
 	// Global actions + search (PRIV-223).
 	globalSearchFn SearchFunc
 	gsQuery        string
@@ -1506,6 +1514,16 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
+	case m.exExportConfirm:
+		switch key {
+		case "y":
+			m.exExportConfirm = false
+			return m.writeIssuesCSV()
+		case "n", "esc":
+			m.exExportConfirm = false
+			m.notice = ""
+		}
+		return m, nil
 	case key == "x" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
 		return m.exportIssuesCSV()
 	case key == "V" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
