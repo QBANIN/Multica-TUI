@@ -288,6 +288,16 @@ type Model struct {
 	projConfirm     string // delete, archive, restore
 	projAddIssues   []api.Issue
 	projAddLoading  bool
+	// Workspaces: create (PRIV-219, workspaces.go).
+	wsCreateFn  CreateWorkspaceFunc
+	wsSwitchFn  SwitchWorkspaceFunc
+	wsFormOpen  bool
+	wsFormName  textarea.Model
+	wsFormSlug  textarea.Model
+	wsFormDesc  textarea.Model
+	wsFormFocus int // 0 name, 1 slug, 2 description
+	wsFormErr   error
+	wsCreating  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
 	sqCreateFn    SquadCreateFunc
 	sqUpdateFn    SquadUpdateFunc
@@ -517,6 +527,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
+	case wsCreatedMsg:
+		return m.applyWSCreated(msg)
 	case projIssuesMsg:
 		m.projAddLoading = false
 		if msg.err != nil {
@@ -628,6 +640,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.preview.open {
 			return m.handlePreviewKey(msg)
+		}
+		if m.currentScreen == ScreenHome && m.view == viewList && m.overlay == overlayNone {
+			if m.wsFormOpen {
+				if m2, cmd, ok := m.handleWSCreateKey(msg); ok {
+					return m2, cmd
+				}
+			} else if msg.String() == "w" {
+				return m.wsCreateFormCmd(), nil
+			}
 		}
 		if m.view == viewConfig {
 			return m.handleConfigKey(msg)
@@ -1784,7 +1805,10 @@ func (m Model) renderFooter(width int) string {
 		case m.overlay == overlayWorkspace:
 			line = "Enter select · Esc close · Ctrl+W workspaces"
 		case m.currentScreen == ScreenHome:
-			line = "1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit"
+		case m.currentScreen == ScreenHome && m.wsFormOpen:
+			line = "tab switch field · ctrl+s create · esc back"
+		case m.currentScreen == ScreenHome:
+			line = "1–9 rail · Enter Issues · w new workspace · Ctrl+W workspace · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):
 			line = "1–9 rail · r refresh · ? help · q quit"
 		case width < 40 && m.overlay == overlayNone:
@@ -1857,6 +1881,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.confirmLines(width)
 	case m.overlay == overlayWorkspace:
 		lines = m.workspaceLines(width)
+	case m.currentScreen == ScreenHome && m.wsFormOpen:
+		lines = m.wsCreateFormLines()
 	case m.currentScreen == ScreenHome:
 		lines = m.homeBodyLines(width, height)
 	case isSimpleScreen(m.currentScreen):
