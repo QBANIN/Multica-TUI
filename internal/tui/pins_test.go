@@ -141,6 +141,7 @@ func TestPinsWhatsNew(t *testing.T) {
 }
 
 func TestPinsGolden(t *testing.T) {
+	t.Setenv("NO_COLOR", "1") // golden is mono; CI runs NO_COLOR=1
 	for _, tc := range []struct{ w, h int }{{120, 35}, {80, 24}, {40, 20}} {
 		t.Run(fmt.Sprint(tc.w), func(t *testing.T) {
 			m, _ := pinsModel(t)

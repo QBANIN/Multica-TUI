@@ -424,11 +424,11 @@ func TestScreensRegistry(t *testing.T) {
 		t.Fatalf("initial screen = %q", InitialScreen())
 	}
 	got := RegisteredScreens()
-	if len(got) != 24 || got[0].ID != ScreenHome || got[1].ID != ScreenIssues || got[2].ID != ScreenIssueDetail || got[8].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig || got[len(got)-2].ID != ScreenAuth {
+	if len(got) != 25 || got[0].ID != ScreenHome || got[1].ID != ScreenIssues || got[2].ID != ScreenIssueDetail || got[8].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig || got[len(got)-2].ID != ScreenAuth {
 		t.Fatalf("registry = %v", got)
 	}
-	for _, s := range got[3 : len(got)-5] { // exclude implemented Home/Issues/Detail, Plan, Settings, Pins, Auth and Config
-		if s.ID == ScreenMyIssues || s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns || s.ID == ScreenProjects || s.ID == ScreenDocs || s.ID == ScreenSkills || s.ID == ScreenRuntimes || s.ID == ScreenAutopilots || s.ID == ScreenApps || s.ID == ScreenWorkspaces || s.ID == ScreenMembers || s.ID == ScreenCode || s.ID == ScreenUsage {
+	for _, s := range got[3 : len(got)-6] { // exclude implemented Home/Issues/Detail, Plan, Settings, Pins, Auth and Config
+		if s.ID == ScreenMyIssues || s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns || s.ID == ScreenProjects || s.ID == ScreenDocs || s.ID == ScreenSkills || s.ID == ScreenRuntimes || s.ID == ScreenAutopilots || s.ID == ScreenApps || s.ID == ScreenWorkspaces || s.ID == ScreenMembers || s.ID == ScreenCode || s.ID == ScreenUsage || s.ID == ScreenSettingsExtras {
 			if s.Milestone != "" {
 				t.Errorf("M6 screen %q should have no milestone", s.ID)
 			}

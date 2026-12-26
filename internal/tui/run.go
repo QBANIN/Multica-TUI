@@ -143,6 +143,23 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 
 	}, client.SetIssueProject, client.ListProjectMembers, client.AddProjectMembers, client.RemoveProjectMember, client.ListWorkspaceMembers, client.ListProjectResources, client.CreateProjectResource, client.UpdateProjectResource, client.DeleteProjectResource)
+	m = m.WithSettingsExtra(SettingsExtraFuncs{
+		WorkspaceID: cfg.WorkspaceID,
+		Channels:    client.ListChannelInstallations, DeleteChannel: client.DeleteChannelInstallation,
+		SlackBYO: client.RegisterSlackBYO, DingTalkBYO: client.RegisterDingTalkBYO,
+		QuickActions: func(ctx context.Context) ([]api.QuickAction, error) { return client.ListQuickActions(ctx, false) },
+		CreateQuick:  client.CreateQuickAction, DeleteQuick: client.DeleteQuickAction, RunQuick: client.RunQuickAction,
+		Plugins: client.ListPlugins, UninstallPlugin: client.UninstallPlugin, PluginInvocations: client.ListPluginInvocations,
+		McpServers: client.ListWorkspaceMcpServers, CreateMcp: client.CreateWorkspaceMcpServer, DeleteMcp: client.DeleteWorkspaceMcpServer,
+		Grants: client.ListMcpOAuthGrants, RevokeGrant: client.RevokeMcpOAuthGrant, AuthorizeMcp: client.AuthorizeMcpOAuth, McpLogs: client.ListMcpCallLogs,
+		Tokens: client.ListPersonalAccessTokens, CreateToken: client.CreatePersonalAccessToken, RevokeToken: client.RevokePersonalAccessToken, CliToken: client.IssueCliToken,
+		Summary: client.GetWorkspaceSubscriptionSummary, Balance: client.GetCloudBillingBalance,
+		Checkout: client.CreateWorkspaceSubscriptionCheckout, Portal: client.CreateWorkspaceSubscriptionPortal,
+		ScanSettings: client.GetSecretScanSettings, SetScanMode: client.SetSecretScanMode, Findings: client.ListSecretFindings,
+		Redact: client.RedactSecretFindings, Dismiss: client.DismissSecretFindings,
+		Folders: client.ListProjectFolders, CreateFolder: client.CreateProjectFolder, RenameFolder: client.RenameProjectFolder,
+		MoveFolder: client.MoveProjectFolder, DeleteFolder: client.DeleteProjectFolder,
+	})
 	m = m.WithDocs(client.ListDocTree, client.GetDoc, client.CreateDoc, client.UpdateDoc, client.MoveDoc, client.DeleteDoc, client.ListDocComments, client.CreateDocComment, client.SetDocCommentResolved, client.DeleteDocComment, client.ListDocVersions, client.GetDocVersion, client.CreateDocFolder, client.RenameDocFolder, client.MoveDocFolder, client.DeleteDocFolder, client.ReorderDocTree)
 	m = m.WithCode(client.CurrentWorkspace, client.UpdateWorkspace, client.ListGitHubInstallations, client.GitHubConnectURL, client.DeleteGitHubInstallation, client.ListGitHubInstallationRepositories, client.ListVCSConnections, client.ConnectVCS, client.DeleteVCSConnection, client.RotateVCSWebhook, client.ListPlugins)
 	m = m.WithWorkspaces(client.ListWorkspaces, client.UpdateWorkspace, client.DeleteWorkspace, client.LeaveWorkspace, func(m Model, id string) (Model, tea.Cmd) {
@@ -249,7 +266,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	m = m.WithAuth(authFuncs{
 		Logout: client.Logout, Refresh: client.RefreshSession, CliToken: client.IssueCliToken,
 		CliLoginCode: client.CreateCliLoginCode, AuthorizeMCP: client.AuthorizeMcpOAuth, GoogleLogin: client.GoogleLogin,
-		Checkout: client.CreateWorkspaceSubscriptionCheckout, Onboard: client.MarkOnboardingComplete,
+		Checkout: client.CreateWorkspaceSubscriptionCheckoutRequest, Onboard: client.MarkOnboardingComplete,
 		Redeem:  client.RedeemBinding,
 		Current: func() config.Config { return cfg },
 		Save:    func(c config.Config) error { return config.Save(path, c) },

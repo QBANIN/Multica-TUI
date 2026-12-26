@@ -5,30 +5,31 @@ package tui
 type ScreenID string
 
 const (
-	ScreenHome        ScreenID = "home"
-	ScreenIssues      ScreenID = "issues"
-	ScreenIssueDetail ScreenID = "issue-detail"
-	ScreenMyIssues    ScreenID = "my-issues"
-	ScreenInbox       ScreenID = "inbox"
-	ScreenChat        ScreenID = "chat"
-	ScreenAgents      ScreenID = "agents"
-	ScreenSquads      ScreenID = "squads"
-	ScreenRuns        ScreenID = "runs"
-	ScreenProjects    ScreenID = "projects"
-	ScreenDocs        ScreenID = "docs"
-	ScreenSkills      ScreenID = "skills"
-	ScreenCode        ScreenID = "code"
-	ScreenRuntimes    ScreenID = "runtimes"
-	ScreenAutopilots  ScreenID = "autopilots"
-	ScreenUsage       ScreenID = "usage"
-	ScreenMembers     ScreenID = "members"
-	ScreenApps        ScreenID = "apps"
-	ScreenWorkspaces  ScreenID = "workspaces"
-	ScreenPlan        ScreenID = "plan"
-	ScreenConfig      ScreenID = "config"
-	ScreenPins        ScreenID = "pins"
-	ScreenSettings    ScreenID = "settings"
-	ScreenAuth        ScreenID = "auth"
+	ScreenHome           ScreenID = "home"
+	ScreenIssues         ScreenID = "issues"
+	ScreenIssueDetail    ScreenID = "issue-detail"
+	ScreenMyIssues       ScreenID = "my-issues"
+	ScreenInbox          ScreenID = "inbox"
+	ScreenChat           ScreenID = "chat"
+	ScreenAgents         ScreenID = "agents"
+	ScreenSquads         ScreenID = "squads"
+	ScreenRuns           ScreenID = "runs"
+	ScreenProjects       ScreenID = "projects"
+	ScreenDocs           ScreenID = "docs"
+	ScreenSkills         ScreenID = "skills"
+	ScreenCode           ScreenID = "code"
+	ScreenRuntimes       ScreenID = "runtimes"
+	ScreenAutopilots     ScreenID = "autopilots"
+	ScreenUsage          ScreenID = "usage"
+	ScreenMembers        ScreenID = "members"
+	ScreenApps           ScreenID = "apps"
+	ScreenWorkspaces     ScreenID = "workspaces"
+	ScreenPlan           ScreenID = "plan"
+	ScreenConfig         ScreenID = "config"
+	ScreenPins           ScreenID = "pins"
+	ScreenSettings       ScreenID = "settings"
+	ScreenSettingsExtras ScreenID = "settings-extras"
+	ScreenAuth           ScreenID = "auth"
 )
 
 // screen is one entry in the screens registry.
@@ -65,6 +66,7 @@ var registry = []screen{
 	{ID: ScreenWorkspaces, Title: "Workspaces", Short: "Workspaces"},
 
 	{ID: ScreenPlan, Title: "New plan", Short: "New plan"},
+	{ID: ScreenSettingsExtras, Title: "Settings extras", Short: "Extras"},
 	{ID: ScreenSettings, Title: "Settings", Short: "Settings"},
 	{ID: ScreenPins, Title: "Pins", Short: "Pins"},
 	{ID: ScreenAuth, Title: "Auth", Short: "Auth"},

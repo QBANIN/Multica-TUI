@@ -608,6 +608,8 @@ type Model struct {
 	exPendFn         PendingTasksFunc
 	exPendClearFn    ClearPendingFunc
 	wsNotice         string
+	extras           extrasState
+	extrasFn         SettingsExtraFuncs
 	wsAtBottom       bool
 	wsWasAtBottom    bool
 	homeCursor       int
@@ -1234,12 +1236,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case rtActionMsg:
 		return m.applyRtAction(msg)
 
-	case sqActionMsg:
-		return m.applySqAction(msg)
 	case extrasLoadedMsg:
 		return m.applyExtrasLoaded(msg)
 	case extrasActionMsg:
 		return m.applyExtrasAction(msg)
+	case sqActionMsg:
+		return m.applySqAction(msg)
 	case exQoderMsg, exSkillsMsg, exChatMsg, exActionMsg, exImportMsg, exEnvsMsg:
 		return m.exApply(msg)
 	case sqPickMsg:
@@ -1254,6 +1256,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applySettingsLoaded(msg)
 	case settingsActionMsg:
 		return m.applySettingsAction(msg)
+	case seLoadedMsg:
+		return m.applySeLoaded(msg)
+	case seActionMsg:
+		return m.applySeAction(msg)
 	case sqAgentsMsg:
 		if msg.err == nil {
 			m.sqAgents = msg.agents
@@ -1534,6 +1540,9 @@ func (m Model) helpWindow(height int) []string {
 
 func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	if m.currentScreen == ScreenSettingsExtras && m.view == viewList && m.overlay == overlayNone {
+		return m.extrasKey(key)
+	}
 	if m.view == viewList {
 		if (key == "tab" || key == "shift+tab") && m.overlay != overlayFilter {
 			if m.winFocus == WinTabbar {
@@ -1756,6 +1765,13 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 	case ScreenRuntimes:
 		m.currentScreen, m.view = id, viewList
 		return m.wsEnterScreen()
+	case ScreenSettingsExtras:
+		m.currentScreen, m.view = id, viewList
+		if m.extras.scanStatus == "" {
+			m.extras.scanStatus = "open"
+		}
+		m.extras.loading = true
+		return m, m.seLoadCmd()
 	default:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
@@ -2663,6 +2679,8 @@ func (m Model) renderFooter(width int) string {
 		case m.currentScreen == ScreenHome && m.wsFormOpen:
 			line = "tab switch field · ctrl+s create · esc back"
 			line = "1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit"
+		case m.currentScreen == ScreenSettingsExtras:
+			line = "h/l tab · j/k move · n new · d delete · r refresh · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):
 			line = "1–9 rail · r refresh · ? help · q quit"
 		case width < 40 && m.overlay == overlayNone:
@@ -2762,6 +2780,8 @@ func (m Model) renderBody(width, height int) string {
 	case m.currentScreen == ScreenAuth:
 		lines = m.authBodyLines(width, height)
 	case m.currentScreen == ScreenHome:
+	case m.currentScreen == ScreenSettingsExtras:
+		lines = m.extrasBodyLines(width, height)
 	case isSimpleScreen(m.currentScreen):
 		lines = m.simpleBodyLines(width, height)
 	case m.currentScreen != ScreenIssues:
