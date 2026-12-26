@@ -1,24 +1,24 @@
 multicatui — Runtimes · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│  Ho│ > @ RUNTIMES · 1                                                        │
-│  Is│ ▌  ● mac · [online] · claude / local / MacBook                          │
-│  In│                                                                         │
-│  Ch│                                                                         │
-│  Ag│                                                                         │
-│  Sq│                                                                         │
-│  Ru│                                                                         │
-│  Pr│                                                                         │
-│  Cf│                                                                         │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
+│  Ho│ > ● mac · [online] · claude / local / MacBook                           │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 1-9/Tab switch · b/B back/fwd · ? help · q quit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
