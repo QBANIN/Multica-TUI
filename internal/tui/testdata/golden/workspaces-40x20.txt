@@ -1,7 +1,7 @@
 multicatui — Workspaces · host: https:/…
-Autopilots│Workspaces│New plan│Config
+Apps│Workspaces│New plan│Config
 ╭──────────────────────────────────────╮
-│ > W WORKSPACES · 2                   │
+│ > WORKSPACES · 2                     │
 │ ▌  W Acme  ● current                 │
 │   W Beta                             │
 │                                      │

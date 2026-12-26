@@ -265,31 +265,42 @@ type Model struct {
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
-	projListFn        ProjectsFunc
-	projGetFn         ProjectFunc
-	projCreateFn      CreateProjectFunc
-	projUpdateFn      UpdateProjectFunc
-	projDeleteFn      DeleteProjectFunc
-	projArchiveFn     ArchiveProjectFunc
-	projRestoreFn     RestoreProjectFunc
-	projIssuesFn      ProjectIssuesFunc
-	projSetIssueFn    SetIssueProjectFunc
-	wsProjects        []api.Project
-	wsProject         api.Project
-	wsProjectIssues   []api.Issue
-	projFormEdit      bool
-	projFormID        string
-	projTitle         textarea.Model
-	projDesc          textarea.Model
-	projFormFocus     int // 0 title, 1 description
-	projStatus        string
-	projPriority      string
-	projFormErr       error
-	projSaving        bool
-	projConfirm       string // delete, archive, restore
-	projConfirmDetail bool   // confirm opened from detail (cancel returns there)
-	projAddIssues     []api.Issue
-	projAddLoading    bool
+	projListFn     ProjectsFunc
+	projGetFn      ProjectFunc
+	projCreateFn   CreateProjectFunc
+	projUpdateFn   UpdateProjectFunc
+	projDeleteFn   DeleteProjectFunc
+	projArchiveFn  ArchiveProjectFunc
+	projRestoreFn  RestoreProjectFunc
+	projIssuesFn   ProjectIssuesFunc
+	projSetIssueFn SetIssueProjectFunc
+	// Apps (PRIV-231, apps.go).
+	appOverviewFn        AppsOverviewFunc
+	appCatalogFn         AppCatalogFunc
+	appConnectTeamFn     ConnectAppFunc
+	appConnectPersonalFn ConnectAppFunc
+	appDisconnectFn      DisconnectAppFunc
+	appRequestFn         RequestTeamAppFunc
+	appDismissFn         DismissTeamAppFunc
+	wsApps               api.AppsOverview
+	wsAppCatalog         []api.AppCatalogEntry
+	wsAppSlug            string
+	appErr               error
+	wsProjects           []api.Project
+	wsProject            api.Project
+	wsProjectIssues      []api.Issue
+	projFormEdit         bool
+	projFormID           string
+	projTitle            textarea.Model
+	projDesc             textarea.Model
+	projFormFocus        int // 0 title, 1 description
+	projStatus           string
+	projPriority         string
+	projFormErr          error
+	projSaving           bool
+	projConfirm          string // delete, archive, restore
+	projAddIssues        []api.Issue
+	projAddLoading       bool
 	// Workspaces (PRIV-221, workspaces.go).
 	wsListFn           WorkspacesFunc
 	wsUpdateFn         UpdateWorkspaceFunc
@@ -308,6 +319,10 @@ type Model struct {
 	wsEditErr          error
 	wsEditSaving       bool
 	wsEditConfirm      string // delete, leave
+	wsCreateSwitchFn   SwitchWorkspaceFunc
+	wsCreateFocus      int // 0 name, 1 slug, 2 description
+	wsCreateErr        error
+	projConfirmDetail  bool // confirm opened from detail (cancel returns there)
 	// Agents CRUD (PRIV-215, agents.go).
 	agCreateFn       CreateAgentFunc
 	agUpdateFn       UpdateAgentFunc
@@ -369,13 +384,13 @@ type Model struct {
 	deleteIssue      DeleteIssueFunc
 	wsCursor2        int // workspace-switcher cursor
 	wsCreateFn       CreateWorkspaceFunc
-	wsCreateSwitchFn SwitchWorkspaceFunc
+	wsSwitchFn       SwitchWorkspaceFunc
 	wsFormOpen       bool
 	wsFormName       textarea.Model
 	wsFormSlug       textarea.Model
 	wsFormDesc       textarea.Model
-	wsCreateFocus    int // 0 name, 1 slug, 2 description
-	wsCreateErr      error
+	wsFormFocus      int // 0 name, 1 slug, 2 description
+	wsFormErr        error
 	wsCreating       bool
 	// Autopilots (PRIV-217, autopilots.go).
 	autoListFn                                          AutopilotsFunc
@@ -656,6 +671,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginSent(msg)
 	case loginVerifiedMsg:
 		return m.applyLoginVerified(msg)
+	case loginFirstMsg:
+		return m.applyLoginFirst(msg)
+	case loginConfigMsg:
+		return m.applyLoginConfig(msg)
+	case loginPasskeyBeginMsg:
+		return m.applyLoginPasskeyBegin(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
 	case projDetailMsg:
@@ -664,6 +685,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyProjAction(msg)
 	case wsActionMsg:
 		return m.applyWSAction(msg)
+	case appActionMsg:
+		return m.applyAppAction(msg)
 	case agRuntimesMsg:
 		if msg.err != nil {
 			m.agNewErr = msg.err
