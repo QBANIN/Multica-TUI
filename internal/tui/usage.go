@@ -40,11 +40,13 @@ type usageLoadedMsg struct {
 	err      error
 }
 
-func (m Model) usageCmd() tea.Cmd {
+// usageCmd returns the model with usageSeq incremented and a cmd whose
+// message carries that seq, so applyUsageLoaded can drop stale replies.
+func (m Model) usageCmd() (Model, tea.Cmd) {
 	f, days := m.usageFn, m.usageDays
 	m.usageSeq++
 	seq := m.usageSeq
-	return func() tea.Msg {
+	return m, func() tea.Msg {
 		if f == nil {
 			return usageLoadedMsg{seq: seq, err: fmt.Errorf("no usage function")}
 		}
@@ -80,13 +82,16 @@ func (m Model) handleUsageKey(key string) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		m.usageLoading = true
-		return m, m.usageCmd(), true
+		m, cmd := m.usageCmd()
+		return m, cmd, true
 	case "+", "=":
 		m.usageDays, m.usageLoading = cycleDays(m.usageDays, 1), true
-		return m, m.usageCmd(), true
+		m, cmd := m.usageCmd()
+		return m, cmd, true
 	case "-":
 		m.usageDays, m.usageLoading = cycleDays(m.usageDays, -1), true
-		return m, m.usageCmd(), true
+		m, cmd := m.usageCmd()
+		return m, cmd, true
 	}
 	return m, nil, false
 }

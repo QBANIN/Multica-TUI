@@ -218,3 +218,27 @@ func TestUsageGoldenDumb(t *testing.T) {
 		t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
 	}
 }
+
+func TestUsageSeqGrowsViaKeys(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
+	m, cmd := m.gotoScreen(ScreenUsage)
+	m = apply(m, cmd())
+	if m.usageSeq != 1 {
+		t.Fatalf("enter seq = %d, want 1", m.usageSeq)
+	}
+	// Two period changes through send() only (no manual usageSeq).
+	m, cmd1 := send(t, m, "+")
+	if m.usageSeq != 2 {
+		t.Fatalf("first + seq = %d, want 2", m.usageSeq)
+	}
+	m, cmd2 := send(t, m, "-")
+	if m.usageSeq != 3 {
+		t.Fatalf("second - seq = %d, want 3", m.usageSeq)
+	}
+	// Newer reply first, then stale one: stale must be dropped.
+	m = apply(m, cmd2())
+	m = apply(m, cmd1())
+	if len(m.usageDaily) != 2 || m.usageLoading {
+		t.Fatalf("after stale apply: daily=%d loading=%v", len(m.usageDaily), m.usageLoading)
+	}
+}

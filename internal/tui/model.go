@@ -914,7 +914,8 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 			m.usageDays = 30
 		}
 		m.usageLoading = true
-		return m, m.usageCmd()
+		m, cmd := m.usageCmd()
+		return m, cmd
 	case ScreenRuntimes:
 		m.currentScreen, m.view = id, viewList
 		if m.wsAgentsFn != nil {
