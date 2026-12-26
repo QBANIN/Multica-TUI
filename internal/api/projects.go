@@ -60,6 +60,7 @@ type UpdateProjectRequest struct {
 }
 
 func StrPtr(s string) *string { return &s }
+func IntPtr(n int) *int       { return &n }
 
 // ListProjects fetches projects (upstream listProjects). includeArchived
 // sends include_archived=true so archived projects can be restored.
