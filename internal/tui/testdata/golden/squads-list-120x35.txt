@@ -1,35 +1,35 @@
 multicatui — Squads · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   Home│ > SQUADS · 1                                                                                                 │
-│   Issues│ ▌  S Squad One  desc  1 members                                                                            │
-│   Inbox│                                                                                                             │
-│   Chat│                                                                                                              │
-│   Agents│                                                                                                            │
-│ ▸ Squads│                                                                                                            │
-│   Runs│                                                                                                              │
-│   Projects│                                                                                                          │
-│   Config│                                                                                                            │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
+│  PRACA                             │ > SQUADS · 1                                                                    │
+│   1  Home                          │ ▌  S Squad One  desc  1 members                                                 │
+│      Start: statystyki, najnowsze  │                                                                                 │
+│      issue i agenci w jednym…      │                                                                                 │
+│   2  Issues                        │                                                                                 │
+│      Wszystkie issue workspace'u:  │                                                                                 │
+│      lista, filtrowanie i…         │                                                                                 │
+│  WSPÓŁPRACA                        │                                                                                 │
+│   3  Inbox                         │                                                                                 │
+│      Wiadomości i powiadomienia    │                                                                                 │
+│      skierowane do Ciebie.         │                                                                                 │
+│   4  Chat                          │                                                                                 │
+│      Rozmowy z agentami i zespołem │                                                                                 │
+│      w czasie rzeczywistym.        │                                                                                 │
+│  EKIPA I PRACE                     │                                                                                 │
+│   5  Agents                        │                                                                                 │
+│      Agenci: kto jest online,      │                                                                                 │
+│      status i aktywne przebiegi.   │                                                                                 │
+│ ▸ 6  Squads                        │                                                                                 │
+│      Zespoły agentów: skład i      │                                                                                 │
+│      przydzielone zadania.         │                                                                                 │
+│   7  Runs                          │                                                                                 │
+│      Przebiegi agentów: trwające, w│                                                                                 │
+│      kolejce i historia.           │                                                                                 │
+│  ORGANIZACJA                       │                                                                                 │
+│   8  Projects                      │                                                                                 │
+│      Projekty workspace'u i ich    │                                                                                 │
+│      powiązane issue.              │                                                                                 │
+│  USTAWIENIA                        │                                                                                 │
+│   9  Config                        │                                                                                 │
+│      Ustawienia klienta: token,    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ j/k move · Enter open · / search · r refresh · ? help · q

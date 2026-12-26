@@ -128,6 +128,81 @@ func TestHomeGoldenDumb(t *testing.T) {
 	}
 }
 
+func TestHomeGolden40x20(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	m := wsModel(t, 40)
+	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
+	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
+	got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+	path := "testdata/golden/home-40x20.txt"
+	if *updateGolden {
+		if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("missing golden %s: %v", path, err)
+	}
+	if got+"\n" != string(want) {
+		t.Errorf("golden mismatch\n--- got ---\n%s\n--- want ---\n%s", got, want)
+	}
+}
+
+func TestRailGroupsMatchRailScreens(t *testing.T) {
+	var got []ScreenID
+	for _, g := range railGroups {
+		if g.title == "" || len(g.entries) == 0 {
+			t.Errorf("empty rail group %+v", g)
+		}
+		for _, e := range g.entries {
+			if e.desc == "" || e.short == "" || len([]rune(e.short)) > 28 {
+				t.Errorf("entry %v desc=%q short=%q", e.id, e.desc, e.short)
+			}
+			got = append(got, e.id)
+		}
+	}
+	if len(got) != len(railScreens) {
+		t.Fatalf("railGroups has %d entries, railScreens %d", len(got), len(railScreens))
+	}
+	for i := range got {
+		if got[i] != railScreens[i] {
+			t.Fatalf("railGroups order %v != railScreens %v", got, railScreens)
+		}
+	}
+	if railWidth(120) != 36 || railWidth(80) != 28 || railWidth(79) != 0 {
+		t.Errorf("railWidth = %d/%d/%d, want 36/28/0", railWidth(120), railWidth(80), railWidth(79))
+	}
+	// Selected marker without colour: ▸ on the current screen only.
+	m := wsModel(t, 120)
+	lines := railLines(m, 120, 0)
+	joined := strings.Join(lines, "\n")
+	if !strings.Contains(joined, "PRACA") || !strings.Contains(joined, "EKIPA I PRACE") {
+		t.Errorf("rail missing group headers:\n%s", joined)
+	}
+	if !strings.Contains(joined, "▸ 1") {
+		t.Errorf("rail missing selected marker:\n%s", joined)
+	}
+}
+
+func TestHomeSectionErrorStates(t *testing.T) {
+	m := wsModel(t, 80)
+	lines := m.homeBodyLines(47, 24)
+	if !strings.Contains(strings.Join(lines, "\n"), "Agents: loading…") {
+		t.Errorf("loading agents state missing:\n%s", strings.Join(lines, "\n"))
+	}
+	m2 := m
+	m2.loading, m2.fetched = false, true
+	m2.err = context.DeadlineExceeded
+	m2.wsErr = context.DeadlineExceeded
+	lines = m2.homeBodyLines(47, 24)
+	joined := strings.Join(lines, "\n")
+	if !strings.Contains(joined, "! Błąd wczytywania issue · r retry") || !strings.Contains(joined, "! Błąd wczytywania agentów · r retry") {
+		t.Errorf("section error states missing:\n%s", joined)
+	}
+}
+
 func TestRunsTickRefreshes(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "7")
 	if m.currentScreen != ScreenRuns {

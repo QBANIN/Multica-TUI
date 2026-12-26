@@ -1,4 +1,4 @@
-multicatui — New plan · status: online
+multicatui — New plan
 Runtimes│Autopilots│New plan│Config
 ╭──────────────────────────────────────╮
 │ ┃ Title: e.g. Fix login timeout…     │

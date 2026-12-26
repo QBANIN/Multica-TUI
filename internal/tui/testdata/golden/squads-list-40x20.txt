@@ -1,4 +1,4 @@
-multicatui — Squads · host: https://api…
+multicatui — Squads (6/9)
 Squads│Runs│Projects│Runtimes│Autopilots
 ╭──────────────────────────────────────╮
 │ > SQUADS · 1                         │

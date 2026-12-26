@@ -1,35 +1,35 @@
 multicatui — Runs · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   Home│ > RUNS · 2                                                                                                   │
-│   Issues│ ▌  > r1  a1                                                                              [ip] running      │
-│   Inbox│   > r2  a1                                                                     [failed] failed  1m30s       │
-│   Chat│                                                                                                              │
-│   Agents│                                                                                                            │
-│   Squads│                                                                                                            │
-│ ▸ Runs│                                                                                                              │
-│   Projects│                                                                                                          │
-│   Config│                                                                                                            │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
+│  PRACA                             │ > RUNS · 2                                                                      │
+│   1  Home                          │ ▌  > r1  a1                                                        [ip] running │
+│      Start: statystyki, najnowsze  │   > r2  a1                                               [failed] failed  1m30s │
+│      issue i agenci w jednym…      │                                                                                 │
+│   2  Issues                        │                                                                                 │
+│      Wszystkie issue workspace'u:  │                                                                                 │
+│      lista, filtrowanie i…         │                                                                                 │
+│  WSPÓŁPRACA                        │                                                                                 │
+│   3  Inbox                         │                                                                                 │
+│      Wiadomości i powiadomienia    │                                                                                 │
+│      skierowane do Ciebie.         │                                                                                 │
+│   4  Chat                          │                                                                                 │
+│      Rozmowy z agentami i zespołem │                                                                                 │
+│      w czasie rzeczywistym.        │                                                                                 │
+│  EKIPA I PRACE                     │                                                                                 │
+│   5  Agents                        │                                                                                 │
+│      Agenci: kto jest online,      │                                                                                 │
+│      status i aktywne przebiegi.   │                                                                                 │
+│   6  Squads                        │                                                                                 │
+│      Zespoły agentów: skład i      │                                                                                 │
+│      przydzielone zadania.         │                                                                                 │
+│ ▸ 7  Runs                          │                                                                                 │
+│      Przebiegi agentów: trwające, w│                                                                                 │
+│      kolejce i historia.           │                                                                                 │
+│  ORGANIZACJA                       │                                                                                 │
+│   8  Projects                      │                                                                                 │
+│      Projekty workspace'u i ich    │                                                                                 │
+│      powiązane issue.              │                                                                                 │
+│  USTAWIENIA                        │                                                                                 │
+│   9  Config                        │                                                                                 │
+│      Ustawienia klienta: token,    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q

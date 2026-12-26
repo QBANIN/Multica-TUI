@@ -1,35 +1,35 @@
 multicatui — Issues · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   Home│ > ISSUES · 3                                                                                                 │
-│ ▸ Issues│ ▌  PRIV-1  First issue                                                            [todo] todo  ^ high      │
-│   Inbox│   PRIV-2  Second issue                                                               [ip] in_progress       │
-│   Chat│   PRIV-3  Third issue                                                                     [done] done        │
-│   Agents│                                                                                                            │
-│   Squads│                                                                                                            │
-│   Runs│                                                                                                              │
-│   Projects│                                                                                                          │
-│   Config│                                                                                                            │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
+│  PRACA                             │ > ISSUES · 3                                                                    │
+│   1  Home                          │ ▌  PRIV-1  First issue                                      [todo] todo  ^ high │
+│      Start: statystyki, najnowsze  │   PRIV-2  Second issue                                         [ip] in_progress │
+│      issue i agenci w jednym…      │   PRIV-3  Third issue                                               [done] done │
+│ ▸ 2  Issues                        │                                                                                 │
+│      Wszystkie issue workspace'u:  │                                                                                 │
+│      lista, filtrowanie i…         │                                                                                 │
+│  WSPÓŁPRACA                        │                                                                                 │
+│   3  Inbox                         │                                                                                 │
+│      Wiadomości i powiadomienia    │                                                                                 │
+│      skierowane do Ciebie.         │                                                                                 │
+│   4  Chat                          │                                                                                 │
+│      Rozmowy z agentami i zespołem │                                                                                 │
+│      w czasie rzeczywistym.        │                                                                                 │
+│  EKIPA I PRACE                     │                                                                                 │
+│   5  Agents                        │                                                                                 │
+│      Agenci: kto jest online,      │                                                                                 │
+│      status i aktywne przebiegi.   │                                                                                 │
+│   6  Squads                        │                                                                                 │
+│      Zespoły agentów: skład i      │                                                                                 │
+│      przydzielone zadania.         │                                                                                 │
+│   7  Runs                          │                                                                                 │
+│      Przebiegi agentów: trwające, w│                                                                                 │
+│      kolejce i historia.           │                                                                                 │
+│  ORGANIZACJA                       │                                                                                 │
+│   8  Projects                      │                                                                                 │
+│      Projekty workspace'u i ich    │                                                                                 │
+│      powiązane issue.              │                                                                                 │
+│  USTAWIENIA                        │                                                                                 │
+│   9  Config                        │                                                                                 │
+│      Ustawienia klienta: token,    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q

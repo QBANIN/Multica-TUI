@@ -1,0 +1,20 @@
+multicatui — Home (1/9)
+Work│Issues│Detail│My issues│Inbox│Chat
+╭──────────────────────────────────────╮
+│ > Home · https://api.multica.ai      │
+│ Start workspace'u                    │
+│ My issues: 3                         │
+│ Agents online: 0/0                   │
+│ Active runs: 0                       │
+│                                      │
+│ ── My issues ─────────────────────── │
+│ [n] New issue · Enter otwiera zazna… │
+│ ▌ PRIV-1                             │
+│   First issue [todo]                 │
+│   PRIV-2                             │
+│   Second issue [in_progress]         │
+│   PRIV-3                             │
+│   Third issue [done]                 │
+╰──────────────────────────────────────╯
+↑/↓ j/k move · Enter otwórz · [n] nowe …
+

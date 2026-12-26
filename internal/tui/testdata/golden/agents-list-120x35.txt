@@ -1,35 +1,35 @@
 multicatui — Agents · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   Home│ > AGENTS · 2                                                                                                 │
-│   Issues│ ▌  A Alpha  ● [online]  1 active runs                                                                      │
-│   Inbox│   A Beta  ○ [offline]                                                                                       │
-│   Chat│                                                                                                              │
-│ ▸ Agents│                                                                                                            │
-│   Squads│                                                                                                            │
-│   Runs│                                                                                                              │
-│   Projects│                                                                                                          │
-│   Config│                                                                                                            │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
+│  PRACA                             │ > AGENTS · 2                                                                    │
+│   1  Home                          │ ▌  A Alpha  ● [online]  1 active runs                                           │
+│      Start: statystyki, najnowsze  │   A Beta  ○ [offline]                                                           │
+│      issue i agenci w jednym…      │                                                                                 │
+│   2  Issues                        │                                                                                 │
+│      Wszystkie issue workspace'u:  │                                                                                 │
+│      lista, filtrowanie i…         │                                                                                 │
+│  WSPÓŁPRACA                        │                                                                                 │
+│   3  Inbox                         │                                                                                 │
+│      Wiadomości i powiadomienia    │                                                                                 │
+│      skierowane do Ciebie.         │                                                                                 │
+│   4  Chat                          │                                                                                 │
+│      Rozmowy z agentami i zespołem │                                                                                 │
+│      w czasie rzeczywistym.        │                                                                                 │
+│  EKIPA I PRACE                     │                                                                                 │
+│ ▸ 5  Agents                        │                                                                                 │
+│      Agenci: kto jest online,      │                                                                                 │
+│      status i aktywne przebiegi.   │                                                                                 │
+│   6  Squads                        │                                                                                 │
+│      Zespoły agentów: skład i      │                                                                                 │
+│      przydzielone zadania.         │                                                                                 │
+│   7  Runs                          │                                                                                 │
+│      Przebiegi agentów: trwające, w│                                                                                 │
+│      kolejce i historia.           │                                                                                 │
+│  ORGANIZACJA                       │                                                                                 │
+│   8  Projects                      │                                                                                 │
+│      Projekty workspace'u i ich    │                                                                                 │
+│      powiązane issue.              │                                                                                 │
+│  USTAWIENIA                        │                                                                                 │
+│   9  Config                        │                                                                                 │
+│      Ustawienia klienta: token,    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q
