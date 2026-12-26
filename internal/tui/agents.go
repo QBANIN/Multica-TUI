@@ -101,7 +101,7 @@ func (m Model) agFormCmd(edit bool, a api.Agent, template string) Model {
 	dk.SetValue(a.Description)
 	ik.SetValue(a.Instructions)
 	mk.SetValue(a.Model)
-	m.agName, m.agDesc, m.agInstr, m.agModel = nk, dk, ik, mk
+	m.agName, m.agDesc, m.agInstr, m.agModel = &nk, &dk, &ik, &mk
 	_ = m.agName.Focus()
 	// Runtimes are fetched when the picker opens; the selector uses
 	// whatever is cached by then.
@@ -261,7 +261,7 @@ func (m Model) handleAgentKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		if m.agSaving {
 			return m, nil, true
 		}
-		areas := []*textarea.Model{&m.agName, &m.agDesc, &m.agInstr, &m.agModel}
+		areas := []*textarea.Model{m.agName, m.agDesc, m.agInstr, m.agModel}
 		switch key {
 		case "tab":
 			areas[m.agFormFocus].Blur()
@@ -325,7 +325,7 @@ func (m Model) handleAgentKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			}
 		}
 		var cmd tea.Cmd
-		*areas[m.agFormFocus], cmd = areas[m.agFormFocus].Update(msg)
+		areas[m.agFormFocus], cmd = updTA(areas[m.agFormFocus], msg)
 		return m, cmd, true
 	case wsAgentConfirm:
 		switch key {
@@ -440,7 +440,7 @@ func (m Model) wsAgentFormLines() []string {
 		verb = "Edit agent"
 	}
 	labels := []string{"name", "description", "instructions", "model"}
-	areas := []*textarea.Model{&m.agName, &m.agDesc, &m.agInstr, &m.agModel}
+	areas := []*textarea.Model{m.agName, m.agDesc, m.agInstr, m.agModel}
 	lines := []string{verb}
 	for i, a := range areas {
 		mark := "  "

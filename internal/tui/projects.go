@@ -266,7 +266,7 @@ func (m Model) projFormCmd(edit bool, p api.Project) Model {
 	if p.Description != nil {
 		nd.SetValue(*p.Description)
 	}
-	m.projTitle, m.projDesc = nt, nd
+	m.projTitle, m.projDesc = &nt, &nd
 	m.projTitle.Focus()
 	return m
 }
@@ -416,11 +416,11 @@ func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 		if m.projFormFocus == 0 {
 			var cmd tea.Cmd
-			m.projTitle, cmd = m.projTitle.Update(msg)
+			m.projTitle, cmd = updTA(m.projTitle, msg)
 			return m, cmd, true
 		}
 		var cmd tea.Cmd
-		m.projDesc, cmd = m.projDesc.Update(msg)
+		m.projDesc, cmd = updTA(m.projDesc, msg)
 		return m, cmd, true
 	case wsProjectConfirm:
 		switch key {
@@ -880,7 +880,7 @@ func (m Model) projResFormCmd(edit bool, r api.ProjectResource) Model {
 	if r.Label != nil {
 		nl.SetValue(*r.Label)
 	}
-	m.projResValue, m.projResRef, m.projResLabel = nt, nd, nl
+	m.projResValue, m.projResRef, m.projResLabel = &nt, &nd, &nl
 	m.projResValue.Focus()
 	return m
 }
@@ -922,15 +922,15 @@ func (m Model) handleProjResForm(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	switch m.projResFocus {
 	case 0:
 		var cmd tea.Cmd
-		m.projResValue, cmd = m.projResValue.Update(msg)
+		m.projResValue, cmd = updTA(m.projResValue, msg)
 		return m, cmd, true
 	case 1:
 		var cmd tea.Cmd
-		m.projResRef, cmd = m.projResRef.Update(msg)
+		m.projResRef, cmd = updTA(m.projResRef, msg)
 		return m, cmd, true
 	default:
 		var cmd tea.Cmd
-		m.projResLabel, cmd = m.projResLabel.Update(msg)
+		m.projResLabel, cmd = updTA(m.projResLabel, msg)
 		return m, cmd, true
 	}
 }

@@ -141,7 +141,7 @@ func (m Model) adKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		var cmd tea.Cmd
-		m.adEditor, cmd = m.adEditor.Update(msg)
+		m.adEditor, cmd = updTA(m.adEditor, msg)
 		return m, cmd, true
 	case wsAgentPickSkill:
 		switch key {
@@ -357,7 +357,7 @@ func (m Model) adEditCmd() Model {
 		ta.SetValue(strings.Join(qoderFields(m.wsAgent.RuntimeConfig), "\n"))
 	}
 	ta.Focus()
-	m.adEditor = ta
+	m.adEditor = &ta
 	return m
 }
 

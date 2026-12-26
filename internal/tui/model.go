@@ -183,7 +183,7 @@ type Model struct {
 	detailCursor     int
 	detailOffset     int // first rendered feed line (viewport)
 	detailMode       detailMode
-	composer         textarea.Model
+	composer         *textarea.Model
 	attach           ComposerState
 	upload           UploadFunc
 	deleteAttachment DeleteAttachmentFunc
@@ -237,7 +237,7 @@ type Model struct {
 	chatUpdateFn    UpdateChatSessionFunc
 	chatPinFn       SetChatPinnedFunc
 	chatArchiveFn   SetChatArchivedFunc
-	chatForm        textarea.Model
+	chatForm        *textarea.Model
 	chatFormEdit    bool
 	chatFormID      string
 	chatFormAgent   string
@@ -278,7 +278,7 @@ type Model struct {
 	wsStatusFilter  string
 	wsFilterDraft   string
 	wsSearch        string
-	wsComposer      textarea.Model
+	wsComposer      *textarea.Model
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
@@ -317,8 +317,8 @@ type Model struct {
 	wsProjectResources []api.ProjectResource
 	projFormEdit       bool
 	projFormID         string
-	projTitle          textarea.Model
-	projDesc           textarea.Model
+	projTitle          *textarea.Model
+	projDesc           *textarea.Model
 	projFormFocus      int // 0 title, 1 description
 	projStatus         string
 	projPriority       string
@@ -338,9 +338,9 @@ type Model struct {
 	projResFormEdit    bool
 	projResFormID      string
 	projResType        string // github_repo | local_directory
-	projResValue       textarea.Model
-	projResRef         textarea.Model
-	projResLabel       textarea.Model
+	projResValue       *textarea.Model
+	projResRef         *textarea.Model
+	projResLabel       *textarea.Model
 	projResFocus       int // 0 value, 1 ref, 2 label
 	// Runtimes (PRIV-227, runtimes.go).
 	rtListFn         RuntimesFunc
@@ -359,7 +359,7 @@ type Model struct {
 	rtLimitsErr      error
 	rtLimits         *api.RuntimeRateLimits
 	rtFormID         string
-	rtName, rtMax    textarea.Model
+	rtName, rtMax    *textarea.Model
 	rtFormFocus      int // 0 name, 1 max
 	rtVisibility     string
 	rtFormErr        error
@@ -402,7 +402,7 @@ type Model struct {
 	wsMemDetail     api.Member
 	wsMemInv        api.Invitation
 	memInvMine      bool
-	memEmail        textarea.Model
+	memEmail        *textarea.Model
 	memRole         string
 	memFormID       string
 	memFormMember   api.Member
@@ -423,10 +423,10 @@ type Model struct {
 	wsNeedSwitch       bool
 	wsEditID           string
 	wsEditFocus        int // 0 name, 1 description, 2 context, 3 prefix
-	wsName             textarea.Model
-	wsDesc             textarea.Model
-	wsCtx              textarea.Model
-	wsPrefix           textarea.Model
+	wsName             *textarea.Model
+	wsDesc             *textarea.Model
+	wsCtx              *textarea.Model
+	wsPrefix           *textarea.Model
 	wsEditErr          error
 	wsEditSaving       bool
 	wsEditConfirm      string // delete, leave
@@ -451,10 +451,10 @@ type Model struct {
 	wsSkillVersionNum int
 	skillFormEdit     bool
 	skillFormID       string
-	skillName         textarea.Model
-	skillDesc         textarea.Model
-	skillContent      textarea.Model
-	skillImportURL    textarea.Model
+	skillName         *textarea.Model
+	skillDesc         *textarea.Model
+	skillContent      *textarea.Model
+	skillImportURL    *textarea.Model
 	skillFormFocus    int
 	skillFormErr      error
 	skillSaving       bool
@@ -471,10 +471,10 @@ type Model struct {
 	agRuntime        string
 	agFormEdit       bool
 	agFormID         string
-	agName           textarea.Model
-	agDesc           textarea.Model
-	agInstr          textarea.Model
-	agModel          textarea.Model
+	agName           *textarea.Model
+	agDesc           *textarea.Model
+	agInstr          *textarea.Model
+	agModel          *textarea.Model
 	agFormFocus      int // 0 name, 1 description, 2 instructions, 3 model
 	agVisibility     string
 	agPermission     string
@@ -527,8 +527,8 @@ type Model struct {
 	docFormEdit        bool
 	docFormID          string
 	docFormFolder      *string
-	docTitle           textarea.Model
-	docContent         textarea.Model
+	docTitle           *textarea.Model
+	docContent         *textarea.Model
 	docFormFocus       int
 	docFormErr         error
 	docSaving          bool
@@ -537,8 +537,8 @@ type Model struct {
 	docFolderEdit      bool
 	docFolderID        string
 	docFolderParent    *string
-	docFolderTitle     textarea.Model
-	docCommentBody     textarea.Model
+	docFolderTitle     *textarea.Model
+	docCommentBody     *textarea.Model
 	docPickKind        string
 	docPickID          string
 	// Squads CRUD + members (PRIV-216, squads.go).
@@ -550,9 +550,9 @@ type Model struct {
 	sqRoleFn         SquadMemberRoleFunc
 	sqFormEdit       bool
 	sqFormID         string
-	sqName           textarea.Model
-	sqDesc           textarea.Model
-	sqInstr          textarea.Model
+	sqName           *textarea.Model
+	sqDesc           *textarea.Model
+	sqInstr          *textarea.Model
 	sqFormFocus      int // 0 name, 1 description, 2 instructions
 	sqHandoff        string
 	sqLeaderIdx      int // -1 = target leader not yet resolved
@@ -564,7 +564,7 @@ type Model struct {
 	sqPick           []api.Assignee
 	sqPickCursor     int
 	sqPickLoad       bool
-	sqRole           textarea.Model
+	sqRole           *textarea.Model
 	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
 	sqPending        api.Assignee
 	sqPendingMem     api.SquadMember
@@ -575,7 +575,7 @@ type Model struct {
 	exLoading        bool
 	exWorkspaceID    string
 	exQoder          api.QoderConnection
-	exQForm          [6]textarea.Model
+	exQForm          [6]*textarea.Model
 	exQFocus         int
 	exQEdit          bool
 	exQEnvs          []map[string]any
@@ -585,7 +585,7 @@ type Model struct {
 	exPinned         []api.ChatPinnedAgent
 	exPending        []api.PendingChatTaskItem
 	exChatTab        int
-	exImp            [4]textarea.Model
+	exImp            [4]*textarea.Model
 	exImpFocus       int
 	exImpAgent       int
 	exExportFn       SquadExportFunc
@@ -639,7 +639,7 @@ type Model struct {
 	exWorkflow          api.IssueWorkflow
 	exForm              bool
 	exFormPrompt        string
-	exFormTA            textarea.Model
+	exFormTA            *textarea.Model
 	exConfirm           string
 	exReacIdx           int
 	exReturnDetail      bool // extras opened from detail: Esc returns there
@@ -664,9 +664,9 @@ type Model struct {
 	wsCreateFn     CreateWorkspaceFunc
 	wsSwitchFn     SwitchWorkspaceFunc
 	wsFormOpen     bool
-	wsFormName     textarea.Model
-	wsFormSlug     textarea.Model
-	wsFormDesc     textarea.Model
+	wsFormName     *textarea.Model
+	wsFormSlug     *textarea.Model
+	wsFormDesc     *textarea.Model
 	wsFormFocus    int // 0 name, 1 slug, 2 description
 	wsFormErr      error
 	wsCreating     bool
@@ -686,7 +686,7 @@ type Model struct {
 	wsEnv         api.AgentEnv
 	wsAgentSkills []api.AgentSkillSummary
 	wsAgentApps   []api.AgentApp
-	adEditor      textarea.Model
+	adEditor      *textarea.Model
 	adPick        []api.AgentSkillSummary
 	adPickSet     bool
 	adPickSel     map[string]bool
@@ -713,7 +713,7 @@ type Model struct {
 	codeFormKind     string
 	codeFormFocus    int
 	codeProvider     api.VCSProvider
-	codeF0, codeF1   textarea.Model
+	codeF0, codeF1   *textarea.Model
 	codeConfirm      string
 	codeConfirmID    string
 	codePickRepos    []api.GitHubRepository
@@ -767,15 +767,15 @@ type Model struct {
 	settingsTaxColor    string
 	settingsTaxCategory string
 	settingsTaxType     string
-	settingsName        textarea.Model
-	settingsDesc        textarea.Model
-	settingsTimezone    textarea.Model
-	settingsLanguage    textarea.Model
-	settingsGitName     textarea.Model
-	settingsGitEmail    textarea.Model
-	settingsCode        textarea.Model
-	settingsTaxName     textarea.Model
-	settingsTaxDesc     textarea.Model
+	settingsName        *textarea.Model
+	settingsDesc        *textarea.Model
+	settingsTimezone    *textarea.Model
+	settingsLanguage    *textarea.Model
+	settingsGitName     *textarea.Model
+	settingsGitEmail    *textarea.Model
+	settingsCode        *textarea.Model
+	settingsTaxName     *textarea.Model
+	settingsTaxDesc     *textarea.Model
 
 	// Autopilots (PRIV-217, autopilots.go).
 	autoListFn                                          AutopilotsFunc
@@ -799,7 +799,7 @@ type Model struct {
 	autoFormID                                          string
 	autoFormFocus                                       int
 	autoExecMode, autoStatus                            string
-	autoTitle, autoDesc, autoAssignee, autoWebhookLabel textarea.Model
+	autoTitle, autoDesc, autoAssignee, autoWebhookLabel *textarea.Model
 	autoFormErr                                         error
 	autoSaving                                          bool
 	autoConfirm, autoConfirmTriggerID                   string
@@ -891,9 +891,9 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 	ta.SetHeight(3)
 	ta.ShowLineNumbers = false
 	return Model{
-		settingsName: textarea.New(), settingsDesc: textarea.New(), settingsTimezone: textarea.New(),
-		settingsLanguage: textarea.New(), settingsGitName: textarea.New(), settingsGitEmail: textarea.New(),
-		settingsCode: textarea.New(), settingsTaxName: textarea.New(), settingsTaxDesc: textarea.New(),
+		settingsName: newTA(), settingsDesc: newTA(), settingsTimezone: newTA(),
+		settingsLanguage: newTA(), settingsGitName: newTA(), settingsGitEmail: newTA(),
+		settingsCode: newTA(), settingsTaxName: newTA(), settingsTaxDesc: newTA(),
 		fetch:          fetch,
 		detailFetch:    detail,
 		postComment:    post,
@@ -922,13 +922,13 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		currentScreen:  InitialScreen(),
 		states:         map[ScreenID]screenState{},
 		now:            time.Now,
-		composer:       ta,
-		wsComposer: func() textarea.Model {
+		composer:       &ta,
+		wsComposer: func() *textarea.Model {
 			wc := textarea.New()
 			wc.Placeholder = "Write a message…"
 			wc.SetHeight(3)
 			wc.ShowLineNumbers = false
-			return wc
+			return &wc
 		}(),
 		clipboard: ClipboardImagePath,
 	}
@@ -937,6 +937,10 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 func newModelWithPlan(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, host string, st styles, dumb bool) Model {
 	return newModelWithWrite(fetch, detail, post, create, nil, nil, host, st, dumb)
 }
+
+func newTA() *textarea.Model { t := textarea.New(); return &t }
+
+func updTA(ta *textarea.Model, msg tea.Msg) (*textarea.Model, tea.Cmd) { u, c := ta.Update(msg); return &u, c }
 
 // NewModelWithWrite is NewModelWithDetail plus the M5 write functions.
 func NewModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, update UpdateIssueFunc, assignees AssigneesFunc, host string) Model {

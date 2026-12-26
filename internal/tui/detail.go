@@ -500,11 +500,11 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 				return m, nil
 			}
 			var cmd tea.Cmd
-			m.composer, cmd = m.composer.Update(msg)
+			m.composer, cmd = updTA(m.composer, msg)
 			return m, cmd
 		default:
 			var cmd tea.Cmd
-			m.composer, cmd = m.composer.Update(msg)
+			m.composer, cmd = updTA(m.composer, msg)
 			return m, cmd
 		}
 	}
