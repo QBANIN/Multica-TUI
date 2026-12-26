@@ -292,7 +292,7 @@ func (m Model) codeFormCmd(kind string) Model {
 	} else {
 		f0.Placeholder, f1.Placeholder = "Repository URL (https://…)", "Description (optional)"
 	}
-	m.codeF0, m.codeF1 = f0, f1
+	m.codeF0, m.codeF1 = &f0, &f1
 	m.codeF0.Focus()
 	return m
 }
@@ -407,11 +407,11 @@ func (m Model) handleCodeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 		if m.codeFormFocus == 0 {
 			var cmd tea.Cmd
-			m.codeF0, cmd = m.codeF0.Update(msg)
+			m.codeF0, cmd = updTA(m.codeF0, msg)
 			return m, cmd, true
 		}
 		var cmd tea.Cmd
-		m.codeF1, cmd = m.codeF1.Update(msg)
+		m.codeF1, cmd = updTA(m.codeF1, msg)
 		return m, cmd, true
 	case wsCodeConfirm:
 		switch key {

@@ -1,4 +1,4 @@
-multicatui — New plan · status: online
+multicatui — New plan
 Usage│Code│Members│Apps│Workspaces│New plan│Extras│Settings│Pins│Auth│Config
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ ★ New plan                                                                   │

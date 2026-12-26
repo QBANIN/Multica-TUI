@@ -1,4 +1,4 @@
-multicatui — Home (1/9)
+multicatui — Home
 ╭──────────────────────────────────────╮
 │ > Home · https://api.multica.ai      │
 │ Start workspace'u                    │

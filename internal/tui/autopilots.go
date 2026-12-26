@@ -162,7 +162,7 @@ func (m Model) autoFormCmd(edit bool, a api.Autopilot) Model {
 	na := textarea.New()
 	na.Placeholder = "Assignee ID (agent or squad)"
 	na.SetValue(a.AssigneeID)
-	m.autoTitle, m.autoDesc, m.autoAssignee = nt, nd, na
+	m.autoTitle, m.autoDesc, m.autoAssignee = &nt, &nd, &na
 	m.autoTitle.Focus()
 	return m
 }
@@ -241,7 +241,7 @@ func (m Model) autoDoConfirm() (Model, tea.Cmd) {
 
 func (m Model) autoOpenWebhook() (Model, tea.Cmd) {
 	m.wsMode, m.autoWebhookErr = wsAutoWebhook, nil
-	m.autoWebhookLabel = textarea.New()
+	m.autoWebhookLabel = newTA()
 	m.autoWebhookLabel.Placeholder = "Webhook label (optional)"
 	m.autoWebhookLabel.Focus()
 	return m, nil
@@ -338,15 +338,15 @@ func (m Model) handleAutoKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		switch m.autoFormFocus {
 		case 0:
 			var cmd tea.Cmd
-			m.autoTitle, cmd = m.autoTitle.Update(msg)
+			m.autoTitle, cmd = updTA(m.autoTitle, msg)
 			return m, cmd, true
 		case 1:
 			var cmd tea.Cmd
-			m.autoDesc, cmd = m.autoDesc.Update(msg)
+			m.autoDesc, cmd = updTA(m.autoDesc, msg)
 			return m, cmd, true
 		default:
 			var cmd tea.Cmd
-			m.autoAssignee, cmd = m.autoAssignee.Update(msg)
+			m.autoAssignee, cmd = updTA(m.autoAssignee, msg)
 			return m, cmd, true
 		}
 	case wsAutoConfirm:
@@ -369,7 +369,7 @@ func (m Model) handleAutoKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			return m2, c, true
 		}
 		var cmd tea.Cmd
-		m.autoWebhookLabel, cmd = m.autoWebhookLabel.Update(msg)
+		m.autoWebhookLabel, cmd = updTA(m.autoWebhookLabel, msg)
 		return m, cmd, true
 	case wsAutoRun:
 		if key == "esc" || key == "b" {

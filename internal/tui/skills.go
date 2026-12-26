@@ -116,11 +116,11 @@ func (m Model) applySkillAction(msg skillActionMsg) (Model, tea.Cmd) {
 
 func (m Model) skillFormCmd(edit bool, s api.Skill) Model {
 	m.wsMode, m.skillFormEdit, m.skillFormID, m.skillFormFocus, m.skillFormErr = wsSkillForm, edit, s.ID, 0, nil
-	mk := func(ph, v string) textarea.Model {
+	mk := func(ph, v string) *textarea.Model {
 		t := textarea.New()
 		t.Placeholder = ph
 		t.SetValue(v)
-		return t
+		return &t
 	}
 	m.skillName, m.skillDesc, m.skillContent = mk("Skill name", s.Name), mk("Description (optional)", s.Description), mk("SKILL.md content (optional)", s.Content)
 	m.skillName.Focus()
@@ -192,7 +192,7 @@ func (m Model) skillImportCmd() Model {
 	t := textarea.New()
 	t.Placeholder = "https://… (skill URL)"
 	t.Focus()
-	m.wsMode, m.skillImportURL, m.skillFormErr, m.skillSaving = wsSkillImport, t, nil, false
+	m.wsMode, m.skillImportURL, m.skillFormErr, m.skillSaving = wsSkillImport, &t, nil, false
 	return m
 }
 
@@ -249,7 +249,7 @@ func (m Model) handleSkillKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		if m.skillSaving {
 			return m, nil, true
 		}
-		fields := []*textarea.Model{&m.skillName, &m.skillDesc, &m.skillContent}
+		fields := []*textarea.Model{m.skillName, m.skillDesc, m.skillContent}
 		switch key {
 		case "tab", "shift+tab":
 			dir := 1
@@ -272,7 +272,7 @@ func (m Model) handleSkillKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		var cmd tea.Cmd
-		*fields[m.skillFormFocus], cmd = fields[m.skillFormFocus].Update(msg)
+		fields[m.skillFormFocus], cmd = updTA(fields[m.skillFormFocus], msg)
 		return m, cmd, true
 	case wsSkillImport:
 		if m.skillSaving {
@@ -287,7 +287,7 @@ func (m Model) handleSkillKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		var cmd tea.Cmd
-		m.skillImportURL, cmd = m.skillImportURL.Update(msg)
+		m.skillImportURL, cmd = updTA(m.skillImportURL, msg)
 		return m, cmd, true
 	case wsSkillConfirm:
 		switch key {

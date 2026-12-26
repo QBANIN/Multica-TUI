@@ -18,7 +18,7 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - run: go build ./...
+      - run: make check-size
 
       - run: go vet ./...
 

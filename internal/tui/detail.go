@@ -500,11 +500,11 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 				return m, nil
 			}
 			var cmd tea.Cmd
-			m.composer, cmd = m.composer.Update(msg)
+			m.composer, cmd = updTA(m.composer, msg)
 			return m, cmd
 		default:
 			var cmd tea.Cmd
-			m.composer, cmd = m.composer.Update(msg)
+			m.composer, cmd = updTA(m.composer, msg)
 			return m, cmd
 		}
 	}
@@ -549,9 +549,9 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m2, cmd
 	}
 	switch {
-	case matches(Keys.ScreenNext, key):
+	case key == "ctrl+right":
 		return m.switchRelative(1)
-	case matches(Keys.ScreenPrev, key):
+	case key == "ctrl+left":
 		return m.switchRelative(-1)
 	case key == "m":
 		return m.gotoScreen(ScreenMyIssues)
@@ -567,8 +567,12 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
-	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
+	case len(key) == 1 && ((key[0] >= '1' && key[0] <= '9') || key[0] == '0'):
 		return m.switchByNumber(int(key[0] - '0'))
+	case key == "m" || key == "u" || key == "p":
+		if m2, cmd, ok := m.gotoByKey(key); ok {
+			return m2, cmd
+		}
 	case matches(Keys.Quit, key):
 		return m, tea.Quit
 	case matches(Keys.Help, key):

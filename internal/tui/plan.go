@@ -45,7 +45,7 @@ type planState struct {
 	mode        planMode
 	focus       planField
 	title       string
-	desc        textarea.Model
+	desc        *textarea.Model
 	statusIdx   int // into Statuses, default todo
 	prioIdx     int // into planPriorities, default none
 	fieldErr    map[planField]string
@@ -61,7 +61,7 @@ func newPlanState() planState {
 	ta.ShowLineNumbers = false
 	ta.Prompt = ""
 	return planState{
-		desc:      ta,
+		desc:      &ta,
 		statusIdx: indexOf(Statuses, "todo"),
 		prioIdx:   indexOf(planPriorities, "none"),
 		fieldErr:  map[planField]string{},
@@ -255,10 +255,12 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	// Editing.
 	switch {
-	case matches(Keys.ScreenNext, key):
+	case key == "ctrl+right":
 		return m.switchRelative(1)
-	case matches(Keys.ScreenPrev, key):
+	case key == "ctrl+left":
 		return m.switchRelative(-1)
+	case len(key) == 1 && ((key[0] >= '1' && key[0] <= '9') || key[0] == '0'):
+		return m.switchByNumber(int(key[0] - '0'))
 	case matches(Keys.PlanSubmit, key):
 		if !m.plan.validateTitle() {
 			m.plan.focus = planTitle
@@ -280,7 +282,7 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.planMoveFocus(-1)
 	case m.plan.focus == planDesc:
 		var cmd tea.Cmd
-		m.plan.desc, cmd = m.plan.desc.Update(msg)
+		m.plan.desc, cmd = updTA(m.plan.desc, msg)
 		return m, cmd
 	case m.plan.focus == planTitle:
 		return m.planTitleKey(msg), nil

@@ -325,7 +325,7 @@ func (m Model) settingsAccountFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	}
 	switch key {
 	case "tab", "shift+tab":
-		fields := []*textarea.Model{&m.settingsName, &m.settingsDesc, &m.settingsTimezone, &m.settingsLanguage, &m.settingsGitName, &m.settingsGitEmail}
+		fields := []*textarea.Model{m.settingsName, m.settingsDesc, m.settingsTimezone, m.settingsLanguage, m.settingsGitName, m.settingsGitEmail}
 		for _, f := range fields {
 			f.Blur()
 		}
@@ -352,9 +352,9 @@ func (m Model) settingsAccountFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		m.settingsMode = stBrowse
 		return m, nil, true
 	}
-	fields := []*textarea.Model{&m.settingsName, &m.settingsDesc, &m.settingsTimezone, &m.settingsLanguage, &m.settingsGitName, &m.settingsGitEmail}
+	fields := []*textarea.Model{m.settingsName, m.settingsDesc, m.settingsTimezone, m.settingsLanguage, m.settingsGitName, m.settingsGitEmail}
 	var cmd tea.Cmd
-	*fields[m.settingsFormFocus], cmd = fields[m.settingsFormFocus].Update(msg)
+	fields[m.settingsFormFocus], cmd = updTA(fields[m.settingsFormFocus], msg)
 	return m, cmd, true
 }
 
@@ -403,7 +403,7 @@ func (m Model) settingsCodeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m, nil, true
 	}
 	var cmd tea.Cmd
-	m.settingsCode, cmd = m.settingsCode.Update(msg)
+	m.settingsCode, cmd = updTA(m.settingsCode, msg)
 	return m, cmd, true
 }
 
@@ -531,7 +531,7 @@ func (m Model) settingsTaxFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	}
 	switch key {
 	case "tab", "shift+tab":
-		for _, f := range []*textarea.Model{&m.settingsTaxName, &m.settingsTaxDesc} {
+		for _, f := range []*textarea.Model{m.settingsTaxName, m.settingsTaxDesc} {
 			f.Blur()
 		}
 		if key == "tab" {
@@ -539,7 +539,7 @@ func (m Model) settingsTaxFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		} else {
 			m.settingsTaxFocus = (m.settingsTaxFocus + 1) % 2
 		}
-		([]*textarea.Model{&m.settingsTaxName, &m.settingsTaxDesc})[m.settingsTaxFocus].Focus()
+		([]*textarea.Model{m.settingsTaxName, m.settingsTaxDesc})[m.settingsTaxFocus].Focus()
 		return m, nil, true
 	case "C":
 		m.settingsTaxColor = cycle([]string{"#6b7280", "#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7"}, m.settingsTaxColor, 1)
@@ -586,9 +586,9 @@ func (m Model) settingsTaxFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		m.settingsMode = stBrowse
 		return m, nil, true
 	}
-	fields := []*textarea.Model{&m.settingsTaxName, &m.settingsTaxDesc}
+	fields := []*textarea.Model{m.settingsTaxName, m.settingsTaxDesc}
 	var cmd tea.Cmd
-	*fields[m.settingsTaxFocus], cmd = fields[m.settingsTaxFocus].Update(msg)
+	fields[m.settingsTaxFocus], cmd = updTA(fields[m.settingsTaxFocus], msg)
 	return m, cmd, true
 }
 

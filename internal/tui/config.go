@@ -431,10 +431,22 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	// Editing.
-	if matches(Keys.ScreenNext, key) {
+	if key == "ctrl+right" {
 		return m.switchRelative(1)
 	}
-	if matches(Keys.ScreenPrev, key) {
+	if key == "ctrl+left" {
+		return m.switchRelative(-1)
+	}
+	if id, ok := formGotoKey(key); ok {
+		m.view = viewList
+		return m.gotoScreen(id)
+	}
+	if key == "tab" && m.config.focus == configLogin {
+		m.view = viewList
+		return m.switchRelative(1)
+	}
+	if key == "shift+tab" && m.config.focus == configServer {
+		m.view = viewList
 		return m.switchRelative(-1)
 	}
 	if m.config.focus == configLogin {

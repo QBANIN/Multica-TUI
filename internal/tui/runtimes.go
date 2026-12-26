@@ -185,7 +185,7 @@ func (m Model) rtFormCmd(r api.Runtime) Model {
 	if r.MaxConcurrentTask != nil {
 		mt.SetValue(strconv.Itoa(*r.MaxConcurrentTask))
 	}
-	m.rtName, m.rtMax = nt, mt
+	m.rtName, m.rtMax = &nt, &mt
 	m.rtName.Focus()
 	return m
 }
@@ -286,11 +286,11 @@ func (m Model) handleRuntimeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 		if m.rtFormFocus == 0 {
 			var cmd tea.Cmd
-			m.rtName, cmd = m.rtName.Update(msg)
+			m.rtName, cmd = updTA(m.rtName, msg)
 			return m, cmd, true
 		}
 		var cmd tea.Cmd
-		m.rtMax, cmd = m.rtMax.Update(msg)
+		m.rtMax, cmd = updTA(m.rtMax, msg)
 		return m, cmd, true
 	case wsRuntimeConfirm:
 		switch key {

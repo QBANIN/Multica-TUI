@@ -1,4 +1,4 @@
-multicatui — Issues (2/9)
+multicatui — Issues
 ╭──────────────────────────────────────╮
 │ > ISSUES · 3                         │
 │ ▌  PRIV-1  First issue        [todo] │

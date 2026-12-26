@@ -37,11 +37,11 @@ func TestLetterJumpsToNonRailScreens(t *testing.T) {
 		t.Fatalf("m = %q", m.currentScreen)
 	}
 	m, _ = send(t, m, "u")
-	if m.currentScreen != ScreenRuntimes {
+	if m.currentScreen != ScreenAutopilots {
 		t.Fatalf("u = %q", m.currentScreen)
 	}
 	m, _ = send(t, m, "p")
-	if m.currentScreen != ScreenAutopilots {
+	if m.currentScreen != ScreenPlan {
 		t.Fatalf("p = %q", m.currentScreen)
 	}
 	// Digits still hit the rail.
