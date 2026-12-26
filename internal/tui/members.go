@@ -58,12 +58,18 @@ type memActionMsg struct {
 	toList  bool
 	refresh bool
 	link    *api.ShareLink
+	member  api.Member // returned Member for role/projects refresh
 }
 
 func (m Model) memListCmd() tea.Cmd {
 	return func() tea.Msg {
 		var msg memLoadedMsg
-		call := func(err error) bool { msg.err = err; return err != nil }
+		call := func(err error) bool {
+			if msg.err == nil {
+				msg.err = err
+			}
+			return err != nil
+		}
 		if m.memListFn == nil {
 			call(fmt.Errorf("no members function"))
 		} else if v, err := m.memListFn(context.Background()); err != nil {
@@ -71,28 +77,28 @@ func (m Model) memListCmd() tea.Cmd {
 		} else {
 			msg.members = v
 		}
-		if msg.err == nil && m.memWsInvFn != nil {
+		if m.memWsInvFn != nil {
 			if v, err := m.memWsInvFn(context.Background()); err != nil {
 				call(err)
 			} else {
 				msg.invitations = v
 			}
 		}
-		if msg.err == nil && m.memMyInvFn != nil {
+		if m.memMyInvFn != nil {
 			if v, err := m.memMyInvFn(context.Background()); err != nil {
 				call(err)
 			} else {
 				msg.my = v
 			}
 		}
-		if msg.err == nil && m.memLinksFn != nil {
+		if m.memLinksFn != nil {
 			if v, err := m.memLinksFn(context.Background()); err != nil {
 				call(err)
 			} else {
 				msg.links = v
 			}
 		}
-		if msg.err == nil && m.projListFn != nil {
+		if m.projListFn != nil {
 			if v, err := m.projListFn(context.Background()); err == nil {
 				msg.projects = v
 			}
@@ -124,6 +130,9 @@ func (m Model) applyMemLoaded(msg memLoadedMsg) (Model, tea.Cmd) {
 	if msg.projects != nil {
 		m.wsProjects = msg.projects
 	}
+	if m.wsMode == wsMemberDetail {
+		m, _ = m.memOpenMember(m.wsMemDetail.ID)
+	}
 	m.clampWSList()
 	return m, nil
 }
@@ -145,6 +154,16 @@ func (m Model) applyMemAction(msg memActionMsg) (Model, tea.Cmd) {
 	if msg.refresh {
 		if m.wsMode == wsMyInvDetail {
 			return m.memOpenInv(m.wsMemInv.ID, m.memInvMine)
+		}
+		if msg.member.ID != "" {
+			for i, mb := range m.wsMemList {
+				if mb.ID == msg.member.ID {
+					m.wsMemList[i] = msg.member
+				}
+			}
+			if m.wsMemDetail.ID == msg.member.ID {
+				m.wsMemDetail = msg.member
+			}
 		}
 		return m.memOpenMember(m.wsMemDetail.ID)
 	}
@@ -312,10 +331,11 @@ func (m Model) memSubmitRole() (Model, tea.Cmd) {
 		if role == "guest" {
 			req.ProjectIDs = mb.ProjectIDs
 		}
-		if _, err := f(context.Background(), id, req); err != nil {
+		mb, err := f(context.Background(), id, req)
+		if err != nil {
 			return memActionMsg{err: err}
 		}
-		return memActionMsg{notice: "Role updated", refresh: true}
+		return memActionMsg{notice: "Role updated", refresh: true, member: mb}
 	}
 }
 
@@ -326,10 +346,11 @@ func (m Model) memSubmitProjects() (Model, tea.Cmd) {
 		if f == nil {
 			return memActionMsg{err: fmt.Errorf("no set-projects function")}
 		}
-		if _, err := f(context.Background(), id, ids); err != nil {
+		mb, err := f(context.Background(), id, ids)
+		if err != nil {
 			return memActionMsg{err: err}
 		}
-		return memActionMsg{notice: "Member projects updated", refresh: true}
+		return memActionMsg{notice: "Member projects updated", refresh: true, member: mb}
 	}
 }
 
@@ -395,7 +416,10 @@ func (m Model) handleMemberKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			}
 			return m, nil, true
 		case " ":
-			if m.memRole == "guest" && len(m.wsProjects) > 0 {
+			if m.memRole != "guest" {
+				break
+			}
+			if len(m.wsProjects) > 0 {
 				if len(m.memPick) == 0 {
 					m.memPick = make([]bool, len(m.wsProjects))
 				}
@@ -490,8 +514,10 @@ func (m Model) handleMemberKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			m2, c := m.memConfirmCmd("delete", m.wsMemDetail.ID)
 			return m2, c, true
 		case "l":
-			m2, c := m.memConfirmCmd("leave", m.wsMemDetail.ID)
-			return m2, c, true
+			if m.meID == "" || m.wsMemDetail.UserID == m.meID {
+				m2, c := m.memConfirmCmd("leave", m.wsMemDetail.ID)
+				return m2, c, true
+			}
 		}
 		return m, nil, false
 	case wsMyInvDetail:
@@ -790,6 +816,9 @@ func (m Model) wsMemConfirmLines() []string {
 		"delete": "remove member", "revoke-inv": "revoke invitation", "revoke-link": "revoke share link",
 		"decline": "decline invitation", "leave": "leave workspace",
 	}[m.memConfirm]
+	if m.memConfirm == "leave" {
+		return []string{fmt.Sprintf("Confirm leave workspace as %q? (y/n)", m.wsMemDetail.Name), "y: yes · n/esc: cancel"}
+	}
 	return []string{fmt.Sprintf("Confirm %s %q? (y/n)", verb, m.memConfirmID), "y: yes · n/esc: cancel"}
 }
 

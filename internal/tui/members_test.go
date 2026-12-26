@@ -27,9 +27,9 @@ func memModel(t *testing.T) Model {
 			created = req
 			return api.Invitation{ID: "i1", InviteeEmail: req.Email, Role: req.Role, Status: "pending"}, nil
 		},
-		func(context.Context, string, api.UpdateMemberRequest) (api.Member, error) {
-			updated = api.UpdateMemberRequest{Role: "member"}
-			return api.Member{ID: "m1", Name: "Ann", Email: "a@x.io", Role: "member"}, nil
+		func(_ context.Context, _ string, req api.UpdateMemberRequest) (api.Member, error) {
+			updated = req
+			return api.Member{ID: "m1", Name: "Ann", Email: "a@x.io", Role: req.Role, ProjectIDs: []string{"p1"}}, nil
 		},
 		func(_ context.Context, _ string, ids []string) (api.Member, error) {
 			setIDs = ids
@@ -97,6 +97,9 @@ func TestMembersListDetailAndRole(t *testing.T) {
 	if m.wsMode != wsMemberDetail {
 		t.Fatalf("after role save mode = %v err=%v", m.wsMode, m.memErr)
 	}
+	if m.wsMemDetail.Role != "member" {
+		t.Fatalf("detail role after save = %q (stale)", m.wsMemDetail.Role)
+	}
 	// member projects picker
 	m = wsGo(t, m, "p")
 	if m.wsMode != wsMemberProjects {
@@ -105,6 +108,9 @@ func TestMembersListDetailAndRole(t *testing.T) {
 	m = wsGo(t, m, "enter")
 	if m.wsMode != wsMemberDetail {
 		t.Fatalf("after projects save mode = %v err=%v", m.wsMode, m.memErr)
+	}
+	if len(m.wsMemDetail.ProjectIDs) != 1 || m.wsMemDetail.ProjectIDs[0] != "p1" {
+		t.Fatalf("detail projects after save = %v (stale)", m.wsMemDetail.ProjectIDs)
 	}
 }
 
