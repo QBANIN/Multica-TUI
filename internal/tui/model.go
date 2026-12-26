@@ -317,48 +317,6 @@ type Model struct {
 	agFromDetail     bool
 	agNewErr         error
 	agBuilderSession api.AgentBuilderSession
-	// Docs (PRIV-229, docs.go).
-	docTreeFn          DocTreeFunc
-	docGetFn           DocFunc
-	docCreateFn        CreateDocFunc
-	docUpdateFn        UpdateDocFunc
-	docMoveFn          MoveDocFunc
-	docDeleteFn        DeleteDocFunc
-	docCommentsFn      DocCommentsFunc
-	docCreateCommentFn CreateDocCommentFunc
-	docResolveFn       SetDocCommentResolvedFunc
-	docDeleteCommentFn DeleteDocCommentFunc
-	docVersionsFn      DocVersionsFunc
-	docVersionFn       DocVersionFunc
-	docCreateFolderFn  CreateDocFolderFunc
-	docRenameFolderFn  RenameDocFolderFunc
-	docMoveFolderFn    MoveDocFolderFunc
-	docDeleteFolderFn  DeleteDocFolderFunc
-	docReorderFn       ReorderDocTreeFunc
-	wsDocFolders       []api.DocFolder
-	wsDocs             []api.DocSummary
-	wsDoc              api.Doc
-	wsDocComments      []api.DocComment
-	wsDocVersions      []api.DocVersion
-	wsDocVersion       api.DocVersion
-	docCollapsed       map[string]bool
-	docFormEdit        bool
-	docFormID          string
-	docFormFolder      *string
-	docTitle           textarea.Model
-	docContent         textarea.Model
-	docFormFocus       int
-	docFormErr         error
-	docSaving          bool
-	docConfirm         string
-	docConfirmID       string
-	docFolderEdit      bool
-	docFolderID        string
-	docFolderParent    *string
-	docFolderTitle     textarea.Model
-	docCommentBody     textarea.Model
-	docPickKind        string
-	docPickID          string
 	// Squads CRUD + members (PRIV-216, squads.go).
 	sqCreateFn       SquadCreateFunc
 	sqUpdateFn       SquadUpdateFunc
@@ -522,7 +480,6 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		updateIssue:    update,
 		assigneesFn:    assignees,
 		plan:           newPlanState(),
-		docCollapsed:   map[string]bool{},
 		host:           host,
 		st:             st,
 		dumb:           dumb,
@@ -687,42 +644,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
-	case docLoadedMsg:
-		return m.applyDocLoaded(msg)
-	case docDetailMsg:
-		m.wsDetailLoading = false
-		if msg.err != nil {
-			m.wsDetailErr = msg.err
-		} else {
-			m.wsDetailErr, m.wsDoc = nil, msg.doc
-		}
-		return m, nil
-	case docCommentsMsg:
-		m.wsDetailLoading = false
-		if msg.err != nil {
-			m.wsDetailErr = msg.err
-		} else {
-			m.wsDetailErr, m.wsDocComments = nil, msg.comments
-		}
-		return m, nil
-	case docHistoryMsg:
-		m.wsDetailLoading = false
-		if msg.err != nil {
-			m.wsDetailErr = msg.err
-		} else {
-			m.wsDetailErr, m.wsDocVersions = nil, msg.versions
-		}
-		return m, nil
-	case docVersionMsg:
-		m.wsDetailLoading = false
-		if msg.err != nil {
-			m.wsDetailErr = msg.err
-		} else {
-			m.wsDetailErr, m.wsDocVersion = nil, msg.version
-		}
-		return m, nil
-	case docActionMsg:
-		return m.applyDocAction(msg)
 	case agRuntimesMsg:
 		if msg.err != nil {
 			m.agNewErr = msg.err
