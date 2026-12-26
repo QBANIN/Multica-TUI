@@ -273,38 +273,56 @@ type Model struct {
 	projConfirm     string // delete, archive, restore
 	projAddIssues   []api.Issue
 	projAddLoading  bool
+	// Workspaces (PRIV-221, workspaces.go).
+	wsListFn           WorkspacesFunc
+	wsUpdateFn         UpdateWorkspaceFunc
+	wsDeleteFn         DeleteWorkspaceFunc
+	wsLeaveFn          LeaveWorkspaceFunc
+	wsSwitchFn         SwitchWorkspaceFunc
+	wsWorkspaces       []api.Workspace
+	currentWorkspaceID string
+	wsNeedSwitch       bool
+	wsFormID           string
+	wsFormFocus        int // 0 name, 1 description, 2 context, 3 prefix
+	wsName             textarea.Model
+	wsDesc             textarea.Model
+	wsCtx              textarea.Model
+	wsPrefix           textarea.Model
+	wsFormErr          error
+	wsSaving           bool
+	wsConfirm          string // delete, leave
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
+	sqCreateFn    SquadCreateFunc
+	sqUpdateFn    SquadUpdateFunc
+	sqDeleteFn    SquadDeleteFunc
+	sqAddMemFn    SquadAddMemberFunc
+	sqRemMemFn    SquadRemoveMemberFunc
+	sqRoleFn      SquadMemberRoleFunc
+	sqFormEdit    bool
+	sqFormID      string
+	sqName        textarea.Model
+	sqDesc        textarea.Model
+	sqInstr       textarea.Model
+	sqFormFocus   int // 0 name, 1 description, 2 instructions
+	sqHandoff     string
+	sqLeaderIdx   int
+	sqAgents      []api.Agent
+	sqFormErr     error
+	sqSaving      bool
+	sqConfirm     string // delete, remove-member
+	sqPick        []api.Assignee
+	sqPickCursor  int
+	sqPickLoad    bool
+	sqRole        textarea.Model
+	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
 	sqPending     api.Assignee
 	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	wsNotice      string
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -502,6 +520,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
+	case wsActionMsg:
+		return m.applyWSAction(msg)
 	case projIssuesMsg:
 		m.projAddLoading = false
 		if msg.err != nil {
@@ -759,6 +779,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		if len(m.filtered()) > 0 {
 			m.pushOverlay(overlayConfirm)
 		}
+	case key == "w" && m.currentScreen == ScreenHome && m.overlay == overlayNone:
+		return m.gotoScreen(ScreenWorkspaces)
 	case matches(Keys.Filter, key):
 		if m.currentScreen == ScreenIssues {
 			m.draftFilters = m.filters.clone()

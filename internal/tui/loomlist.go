@@ -117,6 +117,8 @@ func typeRole(kind string) string {
 		return "series5"
 	case "autopilot":
 		return "series4"
+	case "workspace":
+		return "series6"
 	}
 	return "dim"
 }
