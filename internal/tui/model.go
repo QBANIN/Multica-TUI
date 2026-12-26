@@ -377,6 +377,48 @@ type Model struct {
 	quickPrompt       string
 	quickMode         bool
 	editingComment    string // comment id edited in composer, "" = new
+	// Issue relations / tasks / wakeups (PRIV-213, relations.go).
+	relChildren         ChildrenFunc
+	relDups             DuplicatesFunc
+	relSetParent        SetParentFunc
+	relAddBlocker       BinaryIssueFunc
+	relRemoveBlocker    BinaryIssueFunc
+	relAddBlocking      BinaryIssueFunc
+	relRemoveBlocking   BinaryIssueFunc
+	relMarkDup          BinaryIssueFunc
+	relTasks            TasksFunc
+	relRerun            RerunFunc
+	relCancel           CancelTaskFunc
+	relWakeups          WakeupsFunc
+	relSysWakeups       IssueSystemWakeupsFunc
+	relCreateWakeup     CreateWakeupFunc
+	wkEnable            WakeupActionFunc
+	wkDisable           WakeupActionFunc
+	wkRestore           WakeupActionFunc
+	wkTrigger           WakeupActionFunc
+	wkDelete            WakeupActionFunc
+	wkEdit              EditWakeupFunc
+	wkSysUpdate         SystemWakeupUpdateFunc
+	children            []api.Issue
+	dups                api.Duplicates
+	tasks               []api.AgentTask
+	wakeups             []api.IssueWakeup
+	sysWakeups          []api.SystemWakeup
+	relErr              error
+	pickKind            string
+	lastPickKind        string
+	pickCursor          int
+	wakeForm            bool
+	wakeFormFocus       int
+	wakeFormAgent       int
+	wakeFormKind        int
+	wakeFormInstruction string
+	wakeFormValue       string
+	wakeEdit            bool
+	wakeEditSystem      bool
+	wakeEditID          string
+	wakeEditExpected    string
+	wakeEditRevision    int
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -560,6 +602,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyIssueUpdated(msg)
 	case attachmentUploadedMsg:
 		return m.applyAttachmentUploaded(msg)
+	case relLoadedMsg:
+		return m.applyRelLoaded(msg)
+	case relActionMsg:
+		return m.applyRelAction(msg)
 	case planCreatedMsg:
 		return m.applyPlanCreated(msg)
 	case loginSentMsg:

@@ -41,16 +41,17 @@ type planCreatedMsg struct {
 }
 
 type planState struct {
+	parentID    string
 	mode        planMode
 	focus       planField
 	title       string
 	desc        textarea.Model
 	statusIdx   int // into Statuses, default todo
 	prioIdx     int // into planPriorities, default none
-	assigneeIdx int // 0=Unassigned, 1..=m.assignees[i-1]
 	fieldErr    map[planField]string
 	errMsg      string
 	created     api.Issue
+	assigneeIdx int // 0=Unassigned, 1..=m.assignees[i-1]
 }
 
 func newPlanState() planState {
@@ -110,6 +111,14 @@ func (p *planState) validateTitle() bool {
 	return false
 }
 
+func (m Model) openPlanForParent(parentID string) (Model, tea.Cmd) {
+	m.resetPlan()
+	m.plan.parentID = parentID
+	m.view, m.currentScreen = viewPlan, ScreenPlan
+	m.overlay, m.notice = overlayNone, ""
+	return m, nil
+}
+
 func (m Model) openPlan() (Model, tea.Cmd) {
 	m.resetPlan()
 	m.view, m.currentScreen = viewPlan, ScreenPlan
@@ -118,6 +127,12 @@ func (m Model) openPlan() (Model, tea.Cmd) {
 }
 
 func (m Model) planBack() (Model, tea.Cmd) {
+	if m.plan.parentID != "" {
+		iss := m.issueByID(m.plan.parentID)
+		if iss != nil {
+			return m.openDetail(*iss)
+		}
+	}
 	m.view, m.currentScreen = viewList, ScreenIssues
 	m.restoreState()
 	return m, nil
@@ -146,6 +161,9 @@ func (p planState) request() api.CreateIssueRequest {
 		Description: descPtr,
 		Status:      Statuses[p.statusIdx],
 		Priority:    planPriorities[p.prioIdx],
+	}
+	if p.parentID != "" {
+		req.ParentIssueID = &p.parentID
 	}
 	// assigneeIdx is resolved against Model.assignees by openPlan's
 	// assigneesCmd; request() has no Model, so callers set fields via

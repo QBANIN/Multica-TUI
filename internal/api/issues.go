@@ -17,23 +17,25 @@ const DefaultIssueLimit = 100
 // fields the M3 list needs are decoded; the rest of the server payload is
 // ignored. Status is the raw API value (todo, in_progress, …) — no mapping.
 type Issue struct {
-	ID           string       `json:"id"`
-	Identifier   string       `json:"identifier"`
-	Title        string       `json:"title"`
-	Description  string       `json:"description"`
-	Status       string       `json:"status"`
-	Priority     string       `json:"priority"`
-	AssigneeID   *string      `json:"assignee_id"`
-	AssigneeType string       `json:"assignee_type"`
-	UpdatedAt    string       `json:"updated_at"`
-	Attachments  []Attachment `json:"attachments"`
-	ProjectID    *string      `json:"project_id"`
-	CreatorID    string       `json:"creator_id"`
+	ID            string       `json:"id"`
+	Identifier    string       `json:"identifier"`
+	Title         string       `json:"title"`
+	Description   string       `json:"description"`
+	Status        string       `json:"status"`
+	Priority      string       `json:"priority"`
+	AssigneeID    *string      `json:"assignee_id"`
+	AssigneeType  string       `json:"assignee_type"`
+	UpdatedAt     string       `json:"updated_at"`
+	Attachments   []Attachment `json:"attachments"`
+	ProjectID     *string      `json:"project_id"`
+	ParentIssueID *string      `json:"parent_issue_id"`
+	BlockedBy     []Blocker    `json:"blocked_by"`
+	Blocking      []Blocker    `json:"blocking"`
+	BlockedCount  int          `json:"blocked_count"`
+	DuplicateOf   *DuplicateOf `json:"duplicate_of"`
+	CreatorID     string       `json:"creator_id"`
 }
 
-// ListQuery mirrors the upstream listIssues params used by this TUI:
-// pagination (limit/offset), server sort (sort/direction), and the
-// My-issues relations (assignee_id / creator_id / involves_user_id).
 type ListQuery struct {
 	Limit, Offset int
 	Status        string
@@ -278,13 +280,14 @@ var Priorities = []string{"none", "low", "medium", "high", "urgent"}
 // CreateIssueRequest mirrors upstream POST /api/issues. Assignee is omitted
 // when both AssigneeID and AssigneeType are nil.
 type CreateIssueRequest struct {
-	Title        string  `json:"title"`
-	Description  *string `json:"description,omitempty"`
-	Status       string  `json:"status"`
-	Priority     string  `json:"priority"`
-	AssigneeID   *string `json:"assignee_id,omitempty"`
-	AssigneeType *string `json:"assignee_type,omitempty"`
-	ProjectID    *string `json:"project_id"`
+	Title         string  `json:"title"`
+	Description   *string `json:"description,omitempty"`
+	Status        string  `json:"status"`
+	Priority      string  `json:"priority"`
+	AssigneeID    *string `json:"assignee_id,omitempty"`
+	AssigneeType  *string `json:"assignee_type,omitempty"`
+	ProjectID     *string `json:"project_id"`
+	ParentIssueID *string `json:"parent_issue_id,omitempty"`
 }
 
 // CreateIssue creates an issue. Tolerates a bare Issue or an "issue" envelope.

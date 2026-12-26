@@ -44,6 +44,8 @@ func (m Model) openDetail(iss api.Issue) (Model, tea.Cmd) {
 	m.detailTab, m.detailCursor, m.detailOffset = 0, 0, 0
 	m.posting, m.postErr = false, nil
 	m.notice = ""
+	m.children, m.dups, m.tasks, m.wakeups, m.sysWakeups = nil, api.Duplicates{}, nil, nil, nil
+	m.pickKind, m.wakeForm, m.wakeEdit, m.relErr = "", false, false, nil
 	m.attach.Reset()
 	m.picker, m.uploading, m.chipFocus = false, false, false
 	m.composer.Blur()
@@ -314,6 +316,15 @@ func (m Model) applyCommentPosted(msg commentPostedMsg) (Model, tea.Cmd) {
 
 func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	if m.wakeForm {
+		return m.handleWakeFormKey(key)
+	}
+	if m.wakeEdit {
+		return m.handleWakeEditKey(key)
+	}
+	if m.pickKind != "" {
+		return m.handlePickKey(key)
+	}
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
 	}
@@ -424,6 +435,18 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, m.downloadFileCmd()
 		}
 	}
+	if m.wakeForm {
+		return m.handleWakeFormKey(key)
+	}
+	if m.wakeEdit {
+		return m.handleWakeEditKey(key)
+	}
+	if m.pickKind != "" {
+		return m.handlePickKey(key)
+	}
+	if m.detailTab >= detailTabRelations {
+		return m.handleRelTabKey(key)
+	}
 	if m2, cmd, ok := m.handleDetailCoreKey(key); ok {
 		return m2, cmd
 	}
@@ -458,8 +481,7 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.EditIssue, key):
 		return m.openEdit()
 	case matches(Keys.ToggleFeed, key):
-		m.detailTab = 1 - m.detailTab
-		m.detailCursor, m.detailOffset = 0, 0
+		return m.enterDetailTab((m.detailTab + 1) % 5)
 	case matches(Keys.Refresh, key):
 		if m.detailLoading || m.detailRefreshing {
 			return m, nil
@@ -487,6 +509,10 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 }
 
 func (m *Model) moveDetail(delta int) {
+	if m.detailTab >= detailTabRelations {
+		m.moveDetailTab(delta)
+		return
+	}
 	n := m.feedCount()
 	if n == 0 {
 		return
@@ -726,6 +752,14 @@ func (m Model) detailBodyLines(width, height int) []string {
 	}
 	if len(header) >= height {
 		return header[:height]
+	}
+	if m.detailTab >= detailTabRelations {
+		lines := append([]string{}, header...)
+		lines = append(lines, m.detailTabLines()...)
+		if len(lines) > height {
+			lines = lines[:height]
+		}
+		return lines
 	}
 	feedHeight := height - len(header)
 	lines := append([]string{}, header...)
@@ -987,6 +1021,14 @@ func activityHead(a api.ActivityEntry) string {
 }
 
 func (m *Model) clampDetailCursor() {
+	if m.detailTab >= detailTabRelations {
+		if n := m.tabItemCount(); n == 0 || m.detailCursor < 0 {
+			m.detailCursor, m.detailOffset = 0, 0
+		} else if m.detailCursor >= n {
+			m.detailCursor = n - 1
+		}
+		return
+	}
 	if n := m.feedCount(); n == 0 {
 		m.detailCursor, m.detailOffset = 0, 0
 		return

@@ -2,8 +2,8 @@ package tui
 
 import (
 	"context"
-	"os"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
