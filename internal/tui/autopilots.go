@@ -74,7 +74,7 @@ func (m Model) wsFilteredAutopilots() []api.Autopilot {
 }
 
 func (m Model) autoOpen(id string) (Model, tea.Cmd) {
-	m.wsMode, m.wsDetailID, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsAutoDetail, id, 0, 0, true
+	m.wsMode, m.wsDetailID, m.wsCursor, m.wsScroll, m.wsDetailLoading, m.autoTriggerCursor = wsAutoDetail, id, 0, 0, true, 0
 	get, runs, wakeups := m.autoGetFn, m.autoRunsFn, m.autoWakeupsFn
 	return m, func() tea.Msg {
 		var msg autoDetailMsg
@@ -107,7 +107,7 @@ func (m Model) applyAutoDetail(msg autoDetailMsg) (Model, tea.Cmd) {
 	}
 	m.wsDetailErr = nil
 	m.wsAuto, m.wsAutoTriggers, m.wsAutoRuns, m.wsWakeups = msg.auto, msg.triggers, msg.runs, msg.wakeups
-	m.wsCursor = 0
+	m.wsCursor, m.autoTriggerCursor = 0, 0
 	return m, nil
 }
 
@@ -125,6 +125,7 @@ func (m Model) applyAutoRun(msg autoRunMsg) (Model, tea.Cmd) {
 func (m Model) applyAutoAction(msg autoActionMsg) (Model, tea.Cmd) {
 	if msg.err != nil {
 		m.autoFormErr, m.autoSaving = msg.err, false
+		m.wsDetailLoading, m.wsDetailErr = false, msg.err
 		return m, nil
 	}
 	m.wsNotice, m.autoSaving = msg.notice, false
@@ -198,7 +199,7 @@ func (m Model) autoSubmit() (Model, tea.Cmd) {
 			return autoActionMsg{err: fmt.Errorf("no create function")}
 		}
 		if _, err := create(context.Background(), api.CreateAutopilotRequest{
-			Title: title, Description: desc, AssigneeID: assignee, ExecutionMode: mode,
+			Title: title, Description: desc, AssigneeID: assignee, AssigneeType: "agent", ExecutionMode: mode,
 		}); err != nil {
 			return autoActionMsg{err: err}
 		}
@@ -414,8 +415,8 @@ func (m Model) handleAutoKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			return m2, c, true
 		}
 	case "x":
-		if m.wsMode == wsAutoDetail && m.wsCursor < len(m.wsAutoTriggers) {
-			m2, c := m.autoConfirmCmd("delete-trigger", m.wsAutoTriggers[m.wsCursor].ID)
+		if m.wsMode == wsAutoDetail && m.autoTriggerCursor < len(m.wsAutoTriggers) {
+			m2, c := m.autoConfirmCmd("delete-trigger", m.wsAutoTriggers[m.autoTriggerCursor].ID)
 			return m2, c, true
 		}
 	}
@@ -482,6 +483,9 @@ func (m Model) wsAutoLines(width, height int) []string {
 		for _, w := range m.wsWakeups {
 			lines = append(lines, fmt.Sprintf("  %s enabled=%v · customized=%d", w.Rule, w.Enabled, w.Customized))
 		}
+	}
+	if m.autoFormErr != nil {
+		lines = append(lines, "error: "+m.autoFormErr.Error())
 	}
 	lines = append(lines, "", "n new · e edit · d delete · w webhook trigger · T run now · esc back")
 	if len(lines) > height {
@@ -556,4 +560,14 @@ func orDefault(s, def string) string {
 		return def
 	}
 	return s
+}
+
+func clampCursor(cur, n int) int {
+	if cur < 0 {
+		return 0
+	}
+	if cur >= n {
+		return n - 1
+	}
+	return cur
 }

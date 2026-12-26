@@ -534,16 +534,13 @@ func (m *Model) wsMove(delta int) {
 	// Detail lists move the cursor; scroll panes move the scroll.
 	switch m.wsMode {
 	case wsAutoDetail:
-		n := len(m.wsAutoRuns)
-		if n == 0 {
-			return
+		// wsCursor indexes runs, autoTriggerCursor indexes triggers;
+		// advance both, clamp each to its own list.
+		if n := len(m.wsAutoRuns); n > 0 {
+			m.wsCursor = clampCursor(m.wsCursor+delta, n)
 		}
-		m.wsCursor += delta
-		if m.wsCursor < 0 {
-			m.wsCursor = 0
-		}
-		if m.wsCursor >= n {
-			m.wsCursor = n - 1
+		if n := len(m.wsAutoTriggers); n > 0 {
+			m.autoTriggerCursor = clampCursor(m.autoTriggerCursor+delta, n)
 		}
 		m.wsEnsureVisible()
 	case wsAgentDetail, wsSquadDetail:
@@ -1630,7 +1627,7 @@ func (m Model) wsFooter(width int) string {
 		}
 		return m.chatFooter(width)
 	case wsAutoDetail:
-		return "↑/↓ j/k move · Enter open run · e edit · d delete · w webhook · t run now · r refresh · Esc back · ? help · q quit"
+		return "↑/↓ j/k move · Enter open run · e edit · d delete · w webhook · T run now · r refresh · Esc back · ? help · q quit"
 	case wsAutoForm:
 		return "tab switch · E mode · S status · ctrl+s save · esc back"
 	case wsAutoConfirm:

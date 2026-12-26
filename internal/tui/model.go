@@ -328,6 +328,7 @@ type Model struct {
 	autoConfirm, autoConfirmTriggerID                   string
 	autoWebhookErr                                      error
 
+	autoTriggerCursor int
 	// Squads CRUD + members (PRIV-216, squads.go).
 	sqCreateFn    SquadCreateFunc
 	sqUpdateFn    SquadUpdateFunc

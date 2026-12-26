@@ -129,3 +129,43 @@ func TestAutopilotsDeleteAndValidation(t *testing.T) {
 		t.Fatalf("after delete mode=%v", m.wsMode)
 	}
 }
+
+func TestAutopilotsTriggerErrorClearsLoading(t *testing.T) {
+	m := autoModel(t)
+	m.autoTriggerFn = func(context.Context, string) (api.AutopilotRun, error) {
+		return api.AutopilotRun{}, errBoom
+	}
+	m = wsGo(t, m, "enter")
+	m = wsGo(t, m, "T")
+	if m.wsDetailLoading || m.wsDetailErr == nil {
+		t.Fatalf("loading=%v detailErr=%v", m.wsDetailLoading, m.wsDetailErr)
+	}
+}
+
+func TestAutopilotsTriggerCursorIndependent(t *testing.T) {
+	m := autoModel(t)
+	// Two triggers, one run: j then x must target the second trigger.
+	m.autoGetFn = func(context.Context, string) (api.Autopilot, []api.AutopilotTrigger, error) {
+		return api.Autopilot{ID: "a1", Title: "Nightly"}, []api.AutopilotTrigger{
+			{ID: "t1", Kind: "webhook", Enabled: true}, {ID: "t2", Kind: "webhook", Enabled: true},
+		}, nil
+	}
+	var deleted string
+	m.autoDeleteTrigFn = func(_ context.Context, _, trigID string) error { deleted = trigID; return nil }
+	m = wsGo(t, m, "enter")
+	m = wsGo(t, m, "j")
+	if m.autoTriggerCursor != 1 {
+		t.Fatalf("triggerCursor=%d", m.autoTriggerCursor)
+	}
+	m = wsGo(t, m, "x")
+	m = wsGo(t, m, "y")
+	if deleted != "t2" {
+		t.Fatalf("deleted=%q", deleted)
+	}
+}
+
+var errBoom = &boomErr{}
+
+type boomErr struct{}
+
+func (*boomErr) Error() string { return "boom" }
