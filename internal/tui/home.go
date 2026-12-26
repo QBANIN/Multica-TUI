@@ -100,7 +100,7 @@ func (m Model) wsActiveRunsForAgent(id string) int {
 
 func isSimpleScreen(id ScreenID) bool {
 	switch id {
-	case ScreenProjects, ScreenRuntimes, ScreenAutopilots:
+	case ScreenRuntimes:
 		return true
 	}
 	return false
@@ -127,8 +127,6 @@ func (m Model) simpleBodyLines(width, height int) []string {
 				lines = append(lines, fmt.Sprintf(" %s · %d agents", id, n))
 			}
 		}
-	case ScreenAutopilots:
-		lines = []string{"No autopilots — upstream has no autopilot endpoint yet.", "Press r to retry."}
 	default: // Projects
 		counts := map[string]int{}
 		for _, iss := range m.issues {
