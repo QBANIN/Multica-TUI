@@ -297,14 +297,52 @@ type Model struct {
 	sqPickLoad   bool
 	sqRole       textarea.Model
 	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	sqPending    api.Assignee
+	sqPendingMem api.SquadMember
+	// P2 extras (PRIV-238, extras.go).
+	exView        string // "", qoder, skills, chat, import
+	exCursor      int
+	exErr         error
+	exNotice      string
+	exLoading     bool
+	exWorkspaceID string
+	exQoder       api.QoderConnection
+	exQForm       [6]textarea.Model // name, base_url, environment_id, token, concurrency, timeout
+	exQFocus      int
+	exSkills      []api.RuntimeLocalSkillSummary
+	exRuntimeID   string
+	exWakeups     []api.ChatWakeup
+	exPinned      []api.ChatPinnedAgent
+	exPending     []api.PendingChatTaskItem
+	exChatTab     int               // 0 wakeups, 1 pinned agents, 2 pending tasks
+	exImp         [4]textarea.Model // file, github url, squad name, customization
+	exImpFocus    int
+	exImpAgent    int
+	exExportFn    SquadExportFunc
+	exImportFn    SquadImportFunc
+	exQGetFn      QoderGetFunc
+	exQSaveFn     QoderSaveFunc
+	exQResumeFn   QoderResumeFunc
+	exQCheckFn    QoderCheckFunc
+	exQStopFn     QoderStopFunc
+	exQDiscFn     QoderDisconnectFunc
+	exQEnvFn      QoderEnvsFunc
+	exSkillListFn SkillListFunc
+	exSkillImpFn  SkillImportFunc
+	exWakeFn      ChatWakeupsFunc
+	exMyWakeFn    MyChatWakeupsFunc
+	exWakeActFn   ChatWakeupActionFunc
+	exPinListFn   ChatPinnedListFunc
+	exPinFn       ChatPinFunc
+	exUnpinFn     ChatUnpinFunc
+	exPendFn      PendingTasksFunc
+	exPendClearFn ClearPendingFunc
+	wsNotice      string
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -512,6 +550,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case sqActionMsg:
 		return m.applySqAction(msg)
+	case exQoderMsg, exSkillsMsg, exChatMsg, exActionMsg, exImportMsg:
+		return m.exApply(msg)
 	case sqPickMsg:
 		m.sqPickLoad = false
 		if msg.err != nil {
@@ -566,7 +606,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.overlay == overlayTheme {
 			return m.handleThemeKey(msg.String())
 		}
-		if msg.String() == "t" && !themeEditing(m) {
+		if msg.String() == "t" && m.exView == "" && !themeEditing(m) {
 			m.openThemePicker()
 			return m, nil
 		}
@@ -616,8 +656,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.view == viewPlan {
 			return m.handlePlanKey(msg)
 		}
+		if m.currentScreen == ScreenRuntimes && (msg.String() == "q" || msg.String() == "s") {
+			view := "qoder"
+			if msg.String() == "s" {
+				view = "skills"
+			}
+			return m.exOpen(view)
+		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
+		}
+		if m.exView != "" {
+			return m.handleExtrasKey(msg)
 		}
 		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 			if m.overlay != overlayNone {
@@ -1799,6 +1849,9 @@ func (m Model) renderFooter(width int) string {
 
 func (m Model) renderBody(width, height int) string {
 	var lines []string
+	if m.exView != "" {
+		return joinLines(m.extrasLines(width, height))
+	}
 	switch {
 	case m.view == viewConfig && m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)

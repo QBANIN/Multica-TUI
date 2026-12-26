@@ -239,13 +239,14 @@ var Priorities = []string{"none", "low", "medium", "high", "urgent"}
 // CreateIssueRequest mirrors upstream POST /api/issues. Assignee is omitted
 // when both AssigneeID and AssigneeType are nil.
 type CreateIssueRequest struct {
-	Title        string  `json:"title"`
-	Description  *string `json:"description,omitempty"`
-	Status       string  `json:"status"`
-	Priority     string  `json:"priority"`
-	AssigneeID   *string `json:"assignee_id,omitempty"`
-	AssigneeType *string `json:"assignee_type,omitempty"`
-	ProjectID    *string `json:"project_id"`
+	Title         string   `json:"title"`
+	Description   *string  `json:"description,omitempty"`
+	Status        string   `json:"status"`
+	Priority      string   `json:"priority"`
+	AssigneeID    *string  `json:"assignee_id,omitempty"`
+	AssigneeType  *string  `json:"assignee_type,omitempty"`
+	ProjectID     *string  `json:"project_id"`
+	AttachmentIDs []string `json:"attachment_ids,omitempty"`
 }
 
 // CreateIssue creates an issue. Tolerates a bare Issue or an "issue" envelope.

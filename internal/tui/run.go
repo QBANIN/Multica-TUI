@@ -3,6 +3,9 @@ package tui
 import (
 	"context"
 	"os"
+	"strconv"
+	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -109,6 +112,69 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m = m.WithProjects(func(ctx context.Context) ([]api.Project, error) { return client.ListProjects(ctx, true) }, client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject, client.ArchiveProject, client.RestoreProject, func(ctx context.Context, id string) ([]api.Issue, error) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 	}, client.SetIssueProject)
+	m = m.WithSquads(client.CreateSquad, client.UpdateSquad, client.DeleteSquad, client.AddSquadMember, client.RemoveSquadMember, client.UpdateSquadMemberRole)
+	m = m.WithExtras(
+		func(ctx context.Context, id string) (string, []byte, error) { return client.ExportSquad(ctx, id, nil) }, client.ImportSquad,
+		client.GetQoderConnection, client.SaveQoderConnection, client.ResumeQoderConnection, client.CheckQoderConnection,
+		client.StopQoderConnection, client.DisconnectQoderConnection, client.ListQoderEnvironments,
+		func(ctx context.Context, runtimeID string) ([]api.RuntimeLocalSkillSummary, error) {
+			req, err := client.InitiateListLocalSkills(ctx, runtimeID)
+			if err != nil {
+				return nil, err
+			}
+			for i := 0; i < 10; i++ {
+				time.Sleep(100 * time.Millisecond)
+				req, err = client.GetListLocalSkillsResult(ctx, runtimeID, req.ID)
+				if err != nil {
+					return nil, err
+				}
+				if req.Status == "completed" || req.Status == "failed" || req.Status == "timeout" {
+					return req.Skills, nil
+				}
+			}
+			return req.Skills, nil
+		},
+		func(ctx context.Context, runtimeID, skillKey string) (string, error) {
+			req, err := client.InitiateImportLocalSkill(ctx, runtimeID, api.ImportLocalSkillRequest{SkillKey: skillKey, Action: "overwrite"})
+			if err != nil {
+				return "", err
+			}
+			for i := 0; i < 10; i++ {
+				time.Sleep(100 * time.Millisecond)
+				req, err = client.GetImportLocalSkillResult(ctx, runtimeID, req.ID)
+				if err != nil {
+					return "", err
+				}
+				if req.Status == "completed" || req.Status == "failed" || req.Status == "timeout" {
+					return req.Status, nil
+				}
+			}
+			return req.Status, nil
+		},
+		client.ListChatSessionWakeups, client.ListMyChatWakeups,
+		func(ctx context.Context, sessionID, wakeupID, action string) error {
+			if strings.HasPrefix(action, "reschedule:") {
+				iv, _ := strconv.Atoi(strings.TrimPrefix(action, "reschedule:"))
+				return client.RescheduleChatWakeup(ctx, sessionID, wakeupID, api.ChatWakeupTiming{IntervalSeconds: &iv})
+			}
+			switch action {
+			case "cancel":
+				return client.CancelChatWakeup(ctx, sessionID, wakeupID)
+			case "restore":
+				return client.RestoreChatWakeup(ctx, sessionID, wakeupID)
+			case "retry":
+				return client.RetryChatWakeup(ctx, sessionID, wakeupID)
+			case "fire":
+				return client.FireChatWakeup(ctx, sessionID, wakeupID)
+			}
+			return nil
+		},
+		client.ListChatPinnedAgents, func(ctx context.Context, id string) error { _, err := client.PinChatAgent(ctx, id); return err }, client.UnpinChatAgent,
+		func(ctx context.Context) ([]api.PendingChatTaskItem, error) {
+			r, err := client.ListPendingChatTasks(ctx)
+			return r.Tasks, err
+		}, client.ClearQueuedChatTasks,
+		cfg.WorkspaceID)
 	m.host = cfg.ServerURL
 	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()
