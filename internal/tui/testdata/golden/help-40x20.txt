@@ -1,5 +1,4 @@
-multicatui — Issues · host: https://api…
-Work│Issues│Detail│My issues│Inbox│Chat
+multicatui — Issues (2/9)
 ╭──────────────────────────────────────╮
 │ Help                                 │
 │                                      │
@@ -16,5 +15,6 @@ Work│Issues│Detail│My issues│Inbox│Chat
 │   c                              cl… │
 │   b / B                          ba… │
 │   ?                              to… │
+│   q / ctrl+c                     qu… │
 ╰──────────────────────────────────────╯
 Esc / ? / q close

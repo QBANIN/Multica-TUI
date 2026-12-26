@@ -1,35 +1,35 @@
 multicatui — Issues · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   Home│ > ISSUES · 3                                                                                                 │
-│ ▸ Issues│ ▌  PRIV-1  First issue                                                            [todo] todo  ^ high      │
-│   Inbox│   PRIV-2  Second issue                                                               [ip] in_progress       │
-│   Chat│   PRIV-3  Third issue                                                                     [done] done        │
-│   Agents│                                                                                                            │
-│   Squads│                                                                                                            │
-│   Runs│                                                                                                              │
-│   Projects│                                                                                                          │
-│   Config│                                                                                                            │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
+│  PRACA                             │ > ISSUES · 3                                                                    │
+│   1  Home · Start: statystyki, naj…│ ▌  PRIV-1  First issue                                      [todo] todo  ^ high │
+│ ▸ 2  Issues · Wszystkie issue work…│   PRIV-2  Second issue                                         [ip] in_progress │
+│  WSPÓŁPRACA                        │   PRIV-3  Third issue                                               [done] done │
+│   3  Inbox · Wiadomości i powiadom…│                                                                                 │
+│   4  Chat · Rozmowy z agentami i z…│                                                                                 │
+│  EKIPA I PRACE                     │                                                                                 │
+│   5  Agents · Agenci: kto jest onl…│                                                                                 │
+│   6  Squads · Zespoły agentów: skł…│                                                                                 │
+│   7  Runs · Przebiegi agentów: trw…│                                                                                 │
+│  ORGANIZACJA                       │                                                                                 │
+│   8  Projects · Projekty workspace…│                                                                                 │
+│  USTAWIENIA                        │                                                                                 │
+│   9  Config · Ustawienia klienta: …│                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q

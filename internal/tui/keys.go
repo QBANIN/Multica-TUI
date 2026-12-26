@@ -297,8 +297,14 @@ func (m Model) helpLines() []string {
 		"",
 		"Screens (Tab / Shift+Tab cycle all; digits jump to 1-9 only):",
 	)
-	for i, id := range railScreens {
-		lines = append(lines, "  "+keyLabel(fmt.Sprint(i+1), nil)+" "+screenTitle(id))
+	n := 0
+	for _, g := range railGroups {
+		lines = append(lines, "  "+g.title+":")
+		for _, e := range g.entries {
+			n++
+			s, _ := screenByID(e.id)
+			lines = append(lines, fmt.Sprintf("    %d %s — %s", n, s.Title, e.desc))
+		}
 	}
 	for _, s := range RegisteredScreens() {
 		inRail := false

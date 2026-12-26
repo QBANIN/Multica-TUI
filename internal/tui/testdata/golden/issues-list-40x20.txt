@@ -1,10 +1,10 @@
-multicatui — Issues · host: https://api…
-Work│Issues│Detail│My issues│Inbox│Chat
+multicatui — Issues (2/9)
 ╭──────────────────────────────────────╮
 │ > ISSUES · 3                         │
 │ ▌  PRIV-1  First issue        [todo] │
 │   PRIV-2  Second issue          [ip] │
 │   PRIV-3  Third issue         [done] │
+│                                      │
 │                                      │
 │                                      │
 │                                      │

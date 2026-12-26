@@ -2221,8 +2221,9 @@ func (m Model) bodyTop() int {
 	return top
 }
 
-// showTabBar: hidden below 40 cols; from 40 the tabbar shows (PRIV-168).
-func (m Model) showTabBar() bool { return m.view != viewConfig && m.width >= 40 }
+// showTabBar: hidden below 80 cols (rail takes over at >=80; below
+// 80 there is no rail and no tabbar, the menu lives in `?` — PRIV-249).
+func (m Model) showTabBar() bool { return m.view != viewConfig && m.width >= 80 }
 
 func (m Model) tabLabel(s screen) string { return m.tabLabelAt(s, m.width) }
 
@@ -2538,8 +2539,11 @@ func (m Model) viewBody() string {
 		return out + footer
 	}
 	if rw > 0 {
-		rail := railLines(m, width)
+		rail := railLines(m, width, bodyHeight)
 		blines := strings.Split(body, "\n")
+		for len(blines) < len(rail) {
+			blines = append(blines, "")
+		}
 		for i := range blines {
 			r := " " + strings.Repeat(" ", rw-1) + "│"
 			if i < len(rail) {
@@ -2614,8 +2618,13 @@ func (m Model) renderHeader(width int) string {
 		return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · status: %s", ident, m.statusText()), width))
 	}
 	var line string
-	if width < 40 {
+	if width < 80 {
+		// No rail below 80: header carries the current position (n/9)
+		// and host/status move out of the way (PRIV-249 spec).
 		line = "multicatui — " + screenTitle(m.currentScreen)
+		if idx := railIndex(railScreens, m.currentScreen); idx >= 0 {
+			line += fmt.Sprintf(" (%d/9)", idx+1)
+		}
 	} else if m.host != "" {
 		line = fmt.Sprintf("multicatui — %s · host: %s · status: %s", screenTitle(m.currentScreen), m.host, m.statusText())
 	} else {
@@ -2678,7 +2687,7 @@ func (m Model) renderFooter(width int) string {
 		case m.currentScreen == ScreenHome:
 		case m.currentScreen == ScreenHome && m.wsFormOpen:
 			line = "tab switch field · ctrl+s create · esc back"
-			line = "1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit"
+			line = "↑/↓ j/k move · Enter otwórz · [n] nowe issue · [w] następne okno · r odśwież · ? pomoc · q"
 		case m.currentScreen == ScreenSettingsExtras:
 			line = "h/l tab · j/k move · n new · d delete · r refresh · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):

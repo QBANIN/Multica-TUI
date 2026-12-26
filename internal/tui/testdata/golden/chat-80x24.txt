@@ -1,24 +1,24 @@
 multicatui — Chat · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│  Ho│ user · 2026-12-23                                                       │
-│  Is│ hi there                                                                │
-│  In│                                                                         │
-│ ▸Ch│                                                                         │
-│  Ag│                                                                         │
-│  Sq│                                                                         │
-│  Ru│                                                                         │
-│  Pr│                                                                         │
-│  Cf│                                                                         │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
-│     │                                                                        │
+│  PRACA                     │ user · 2026-12-23                               │
+│   1  Home · Start i statys…│ hi there                                        │
+│   2  Issues · Lista i szcz…│                                                 │
+│  WSPÓŁPRACA                │                                                 │
+│   3  Inbox · Twoje powiado…│                                                 │
+│ ▸ 4  Chat · Czat z agentami│                                                 │
+│  EKIPA I PRACE             │                                                 │
+│   5  Agents · Status agent…│                                                 │
+│   6  Squads · Zespoły agen…│                                                 │
+│   7  Runs · Przebiegi agen…│                                                 │
+│  ORGANIZACJA               │                                                 │
+│   8  Projects · Projekty   │                                                 │
+│  USTAWIENIA                │                                                 │
+│   9  Config · Token i usta…│                                                 │
+│                            │                                                 │
+│                            │                                                 │
+│                            │                                                 │
+│                            │                                                 │
+│                            │                                                 │
+│                            │                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ scroll · c write · 1-9 quick action · g refresh actions · v voice · n resta…

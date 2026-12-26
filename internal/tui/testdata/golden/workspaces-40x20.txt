@@ -1,13 +1,9 @@
-multicatui — Workspaces · host: https:/…
-<<<<<<< HEAD
-Workspaces│New plan│Settings│Pins│Auth
-=======
-Workspaces│New plan│Extras│Settings│Pins
->>>>>>> origin/main
+multicatui — Workspaces
 ╭──────────────────────────────────────╮
 │ > WORKSPACES · 2                     │
 │ ▌  W Acme  ● current                 │
 │   W Beta                             │
+│                                      │
 │                                      │
 │                                      │
 │                                      │

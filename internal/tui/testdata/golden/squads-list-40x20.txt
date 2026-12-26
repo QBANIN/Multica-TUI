@@ -1,8 +1,8 @@
-multicatui — Squads · host: https://api…
-Agents│Squads│Runs│Projects│Docs│Skills
+multicatui — Squads (6/9)
 ╭──────────────────────────────────────╮
 │ > SQUADS · 1                         │
 │ ▌  S Squad One  *                    │
+│                                      │
 │                                      │
 │                                      │
 │                                      │

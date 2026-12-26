@@ -1,10 +1,10 @@
-multicatui — Docs · host: https://api.m…
-Docs│Skills│Runtimes│Autopilots│Usage
+multicatui — Docs
 ╭──────────────────────────────────────╮
 │ >  DOCS · 3                          │
 │ ▌  ▾ Guides                          │
 │     Getting started                  │
 │   Root doc                           │
+│                                      │
 │                                      │
 │                                      │
 │                                      │

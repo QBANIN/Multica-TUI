@@ -1,21 +1,21 @@
 multicatui — Usage · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│  Ho│ > Usage · last 30 days                                                  │
-│  Is│ > Daily     Agents     Squads     Storage & app calls                   │
-│  In│                                                                         │
-│  Ch│ Totals: 15 input · 27 output tokens · 4 tasks                           │
-│  Ag│                                                                         │
-│  Sq│  2026-12-25  claude/sonnet  in 5 · out 7 · cache 0/0 · 1 tasks          │
-│  Ru│  2026-12-24  claude/opus  in 10 · out 20 · cache 0/0 · 3 tasks · $1.50  │
-│  Pr│                                                                         │
-│  Cf│ h/l tabs · r reload · +/− period                                        │
+│  PRACA                     │ > Usage · last 30 days                          │
+│   1  Home · Start i statys…│ > Daily     Agents     Squads     Storage & ap… │
+│   2  Issues · Lista i szcz…│                                                 │
+│  WSPÓŁPRACA                │ Totals: 15 input · 27 output tokens · 4 tasks   │
+│   3  Inbox · Twoje powiado…│                                                 │
+│   4  Chat · Czat z agentami│  2026-12-25  claude/sonnet  in 5 · out 7 · cac… │
+│  EKIPA I PRACE             │  2026-12-24  claude/opus  in 10 · out 20 · cac… │
+│   5  Agents · Status agent…│                                                 │
+│   6  Squads · Zespoły agen…│ h/l tabs · r reload · +/− period                │
+│   7  Runs · Przebiegi agen…│                                                 │
+│  ORGANIZACJA               │                                                 │
+│   8  Projects · Projekty   │                                                 │
+│  USTAWIENIA                │                                                 │
+│   9  Config · Token i usta…│                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 1-9/Tab switch · b/B back/fwd · ? help · q quit
-
-
-
-
-
 
 
 

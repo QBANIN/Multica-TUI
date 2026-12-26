@@ -1,5 +1,4 @@
-multicatui — Usage · host: https://api.…
-Usage│Code│Members│Apps│Workspaces
+multicatui — Usage
 ╭──────────────────────────────────────╮
 │ > Usage · last 30 days               │
 │ > Daily     Agents     Squads     S… │
@@ -12,6 +11,7 @@ Usage│Code│Members│Apps│Workspaces
 │ h/l tabs · r reload · +/− period     │
 ╰──────────────────────────────────────╯
 1-9/Tab switch · b/B back/fwd · ? help …
+
 
 
 

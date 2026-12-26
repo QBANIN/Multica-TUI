@@ -159,15 +159,19 @@ func TestMouseNonActionableNoOp(t *testing.T) {
 	}
 }
 
-func TestTabBarAbsentAt39PresentAt40(t *testing.T) {
+func TestTabBarAbsentBelow80PresentAt80(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 39, Height: 24})
 	if v := m.View(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
 		t.Errorf("39-col view should have no tab bar:\n%s", v)
 	}
-	m = apply(m, tea.WindowSizeMsg{Width: 41, Height: 24})
-	if !strings.Contains(stripANSIForTest(m.View()), "Issues│Detail") {
-		t.Errorf("41-col view should have a tab bar:\n%s", m.View())
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24})
+	if v := m.View(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
+		t.Errorf("79-col view should have no tab bar:\n%s", v)
+	}
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	if v := m.View(); !strings.Contains(stripANSIForTest(v), "▸") || strings.Contains(stripANSIForTest(v), "Issues│Detail") {
+		t.Errorf("80-col view should have rail, not tab bar:\n%s", v)
 	}
 }
 
@@ -195,7 +199,7 @@ func TestEveryScreenClickableAt80(t *testing.T) {
 
 func TestTabWindowSlidesAtNarrowWidth(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m = apply(m, tea.WindowSizeMsg{Width: 45, Height: 24})
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	for _, want := range RegisteredScreens()[1:] {
 		found := false
 		for _, r := range m.tabRects() {
