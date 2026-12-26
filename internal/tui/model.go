@@ -217,6 +217,8 @@ type Model struct {
 	wsCreateSessionFn CreateChatSessionFunc      // PRIV-228 restart
 	wsVoiceFn         VoiceTranscribeFunc        // PRIV-228 voice
 	wsChatErr         error                      // PRIV-228 quick/voice/restart error
+	wsQuickBase       string                     // PRIV-228 signature before regenerate
+	wsQuickPoll       int                        // PRIV-228 remaining history re-polls
 	wsAgents          []api.Agent
 	wsAgent           api.Agent
 	wsSquads          []api.Squad
@@ -531,6 +533,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyWSSent(msg)
 	case wsQuickMsg:
 		return m.applyWSQuick(msg)
+	case wsQuickTickMsg:
+		return m.wsQuickTick()
 	case wsRestartMsg:
 		return m.applyWSRestart(msg)
 	case wsVoiceMsg:

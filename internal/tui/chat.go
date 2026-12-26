@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -34,6 +35,14 @@ type wsVoiceMsg struct {
 	err  error
 }
 
+// wsQuickTickMsg re-polls history after a quick-actions regenerate:
+// upstream runs the daemon suggestion pass asynchronously, so the
+// first reload usually still shows the old pills.
+type wsQuickTickMsg struct{}
+
+// wsQuickTick is tea.Tick, a var so tests poll without waiting.
+var wsQuickTick = func(d time.Duration) tea.Cmd { return tea.Tick(d, func(time.Time) tea.Msg { return wsQuickTickMsg{} }) }
+
 // WithChatExtras wires the PRIV-228 funcs (pattern: WithProjects).
 func (m Model) WithChatExtras(regen RegenerateQuickActionsFunc, create CreateChatSessionFunc, voice VoiceTranscribeFunc) Model {
 	m.wsRegenFn, m.wsCreateSessionFn, m.wsVoiceFn = regen, create, voice
@@ -46,9 +55,43 @@ func (m Model) WithChatExtras(regen RegenerateQuickActionsFunc, create CreateCha
 // endpoint, so the TUI delegates transcription to a local command.
 func VoiceCommand() []string {
 	if cmd := strings.TrimSpace(os.Getenv("MULTICATUI_VOICE_CMD")); cmd != "" {
-		return strings.Fields(cmd)
+		if f := splitVoiceCommand(cmd); len(f) > 0 {
+			return f
+		}
 	}
 	return nil
+}
+
+// splitVoiceCommand splits like a shell: single/double quotes keep
+// spaces (so `sh -c '…'` works), backslash escapes outside quotes.
+func splitVoiceCommand(cmd string) []string {
+	var out []string
+	var cur strings.Builder
+	var quote rune
+	flush := func() {
+		if cur.Len() > 0 {
+			out = append(out, cur.String())
+			cur.Reset()
+		}
+	}
+	for i := 0; i < len(cmd); i++ {
+		c := rune(cmd[i])
+		switch {
+		case quote != 0 && c == quote:
+			quote = 0
+		case quote == 0 && (c == '\'' || c == '"'):
+			quote = c
+		case quote == 0 && c == '\\' && i+1 < len(cmd):
+			i++
+			cur.WriteRune(rune(cmd[i]))
+		case quote == 0 && (c == ' ' || c == '\t'):
+			flush()
+		default:
+			cur.WriteRune(c)
+		}
+	}
+	flush()
+	return out
 }
 
 // TranscribeVoice runs VoiceCommand and returns its trimmed stdout.
@@ -56,6 +99,11 @@ func TranscribeVoice(ctx context.Context) (string, error) {
 	cmd := VoiceCommand()
 	if cmd == nil {
 		return "", fmt.Errorf("voice unavailable — set MULTICATUI_VOICE_CMD to a dictation command")
+	}
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 60*time.Second)
+		defer cancel()
 	}
 	out, err := exec.CommandContext(ctx, cmd[0], cmd[1:]...).Output()
 	if err != nil {
@@ -102,14 +150,41 @@ func (m Model) wsRegenerateQuickActions() (Model, tea.Cmd) {
 	}
 }
 
+func (m Model) wsQuickSignature() string {
+	var b strings.Builder
+	for _, a := range m.wsQuickActions() {
+		b.WriteString(a.Label + "\x00" + a.Prompt + "\x01")
+	}
+	return b.String()
+}
+
 func (m Model) applyWSQuick(msg wsQuickMsg) (Model, tea.Cmd) {
 	if msg.err != nil {
 		m.wsChatErr = msg.err
 		return m, nil
 	}
 	m.wsChatErr = nil
+	m.wsQuickBase, m.wsQuickPoll = m.wsQuickSignature(), 3
 	m.wsWasAtBottom = true
-	return m.wsOpenChat(m.wsChatID)
+	open, cmd := m.wsOpenChat(m.wsChatID)
+	return open, tea.Batch(cmd, wsQuickTick(500*time.Millisecond))
+}
+
+// wsQuickTick reloads history; applyWSDetail stops polling once the
+// quick actions changed (or the budget in wsQuickPoll ran out).
+func (m Model) wsQuickTick() (Model, tea.Cmd) {
+	if m.wsQuickPoll <= 0 || m.wsMode != wsChatHistory {
+		m.wsQuickPoll = 0
+		return m, nil
+	}
+	m.wsQuickPoll--
+	if m.wsQuickPoll == 0 {
+		m.wsWasAtBottom = true
+		return m.wsOpenChat(m.wsChatID)
+	}
+	m.wsWasAtBottom = true
+	open, cmd := m.wsOpenChat(m.wsChatID)
+	return open, tea.Batch(cmd, wsQuickTick(500*time.Millisecond))
 }
 
 // wsPickQuickAction prefills the composer with the action's prompt;

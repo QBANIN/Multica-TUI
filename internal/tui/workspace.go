@@ -360,6 +360,9 @@ func (m Model) applyWSDetail(msg wsDetailLoadedMsg) (Model, tea.Cmd) {
 		}
 		chatCmd := m.chatCmd(m.wsMessages, msg.messages)
 		m.wsMessages = msg.messages
+		if m.wsQuickPoll > 0 && m.wsQuickSignature() != m.wsQuickBase {
+			m.wsQuickPoll = 0 // daemon pass landed; stop re-polling
+		}
 		if chatCmd != nil {
 			return m, chatCmd
 		}
@@ -721,11 +724,9 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		switch key {
 		case "y":
 			return m.wsRestartChat()
-		case "n", "esc":
-		default:
-			return m, nil
+		default: // n, esc and anything else: back to history
+			m.wsMode = wsChatHistory
 		}
-		m.wsMode = wsChatHistory
 		return m, nil
 	}
 	// PRIV-228 chat-history actions, before the generic digit/screen
@@ -737,6 +738,7 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			if len(m.wsQuickActions()) > 0 {
 				return m.wsPickQuickAction(int(key[0] - '1'))
 			}
+			return m, nil // no actions: stay, don't switch screens
 		case key == "g":
 			return m.wsRegenerateQuickActions()
 		case key == "v":
@@ -1584,7 +1586,7 @@ func (m Model) wsFooter(width int) string {
 			return "! " + m.wsChatErr.Error()
 		}
 		if width < 40 {
-			return "c write · r refresh · Esc back · ? help · q quit"
+			return "c write · 1-9 · g · v · n · ? help"
 		}
 		return "↑/↓ scroll · c write · 1-9 quick action · g refresh actions · v voice · n restart · ? help · q quit"
 	case wsAgentDetail, wsSquadDetail, wsRunDetail:

@@ -3,6 +3,9 @@ package tui
 import (
 	"context"
 	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
 	"testing"
 
 	"github.com/QBANIN/multicatui/internal/api"
@@ -89,5 +92,83 @@ func TestChatVoiceNoCommand(t *testing.T) {
 	text, err := TranscribeVoice(context.Background())
 	if err != nil || text != "hello" {
 		t.Fatalf("transcribe = %q err=%v", text, err)
+	}
+}
+
+func TestChatQuickActionRegenPollsUntilChanged(t *testing.T) {
+	old := wsQuickTick
+	wsQuickTick = func(time.Duration) tea.Cmd {
+		return func() tea.Msg { return wsQuickTickMsg{} }
+	}
+	defer func() { wsQuickTick = old }()
+
+	m := wsModel(t, 120)
+	calls := 0
+	m.wsMessagesFn = func(context.Context, string) ([]api.ChatMessage, error) {
+		calls++
+		label := "Old"
+		if calls >= 3 { // daemon pass "lands" on the 2nd poll
+			label = "New"
+		}
+		return []api.ChatMessage{{ID: "m2", Role: "assistant", Content: "done",
+			QuickActions: []api.ChatQuickAction{{Label: label, Prompt: "p-" + label}}}}, nil
+	}
+	m = m.WithChatExtras(func(context.Context, string, string) error { return nil }, nil, nil)
+	m = wsGo(t, m, "4")
+	m = wsGo(t, m, "enter") // call 1
+	// drain follows BatchMsg fully (wsGo only drains the first element),
+	// so the fake tick fires: reload 2 (old), poll 3 (new) -> stop.
+	m2, cmd := send(t, m, "g")
+	m = drainAll(t, m2, cmd)
+	if calls != 3 {
+		t.Fatalf("message fetches = %d, want 3 (initial + reload + poll)", calls)
+	}
+	if !strings.Contains(m.View(), "1. New") || m.wsQuickPoll != 0 {
+		t.Errorf("poll should stop on changed actions: poll=%d\n%s", m.wsQuickPoll, m.View())
+	}
+}
+
+// drainAll follows every element of a BatchMsg, unlike drain.
+func drainAll(t *testing.T, m Model, cmd tea.Cmd) Model {
+	t.Helper()
+	if cmd == nil {
+		return m
+	}
+	msg := cmd()
+	if batch, ok := msg.(tea.BatchMsg); ok {
+		for _, c := range batch {
+			if c != nil {
+				m = drainAll(t, m, c)
+			}
+		}
+		return m
+	}
+	if msg == nil {
+		return m
+	}
+	m2, cmd2 := m.Update(msg)
+	return drainAll(t, m2.(Model), cmd2)
+}
+
+func TestChatDigitWithoutQuickActionsStays(t *testing.T) {
+	m := chatExtrasModel(t)
+	m.wsMessages = []api.ChatMessage{{ID: "m1", Role: "user", Content: "hi"}}
+	m = wsGo(t, m, "1")
+	if m.currentScreen != ScreenChat || m.wsMode != wsChatHistory {
+		t.Fatalf("digit without actions: screen=%q mode=%v", m.currentScreen, m.wsMode)
+	}
+}
+
+func TestTranscribeVoiceQuotesAndTimeout(t *testing.T) {
+	t.Setenv("MULTICATUI_VOICE_CMD", `sh -c 'echo "a b"'`)
+	text, err := TranscribeVoice(context.Background())
+	if err != nil || text != "a b" {
+		t.Fatalf("quoted cmd = %q err=%v", text, err)
+	}
+	t.Setenv("MULTICATUI_VOICE_CMD", "sleep 2")
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if _, err := TranscribeVoice(ctx); err == nil {
+		t.Fatal("sleep 2 with 100ms deadline should error")
 	}
 }
