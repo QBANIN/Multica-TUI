@@ -11,23 +11,6 @@ import (
 // Settings endpoints (matrix rows 84, 85, 90, 91), verified against
 // upstream packages/core/api/client.ts at rev 5090dcb.
 
-// User is GET/PATCH /api/me (only fields the TUI renders/sets).
-type User struct {
-	ID                 string  `json:"id"`
-	Name               string  `json:"name"`
-	Email              string  `json:"email"`
-	AvatarURL          *string `json:"avatar_url"`
-	ProfileDescription string  `json:"profile_description"`
-	Timezone           *string `json:"timezone"`
-	Language           *string `json:"language"`
-	GitHubLogin        *string `json:"github_login"`
-	GitHubNoreplyEmail *string `json:"github_noreply_email"`
-	GitName            *string `json:"git_name"`
-	GitEmail           *string `json:"git_email"`
-	CreatedAt          string  `json:"created_at"`
-	UpdatedAt          string  `json:"updated_at"`
-}
-
 // UpdateMeRequest mirrors upstream UpdateMeRequest; empty string clears
 // a field, omitted leaves it untouched.
 type UpdateMeRequest struct {
@@ -38,12 +21,6 @@ type UpdateMeRequest struct {
 	Timezone           string `json:"timezone,omitempty"`
 	GitName            string `json:"git_name,omitempty"`
 	GitEmail           string `json:"git_email,omitempty"`
-}
-
-func (c *Client) GetMe(ctx context.Context) (User, error) {
-	var u User
-	err := c.GetJSON(ctx, "/api/me", &u)
-	return u, err
 }
 
 func (c *Client) UpdateMe(ctx context.Context, req UpdateMeRequest) (User, error) {

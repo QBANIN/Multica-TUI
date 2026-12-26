@@ -89,6 +89,8 @@ func TestSettingsAccountAndTabs(t *testing.T) {
 	if m.settingsTab != settingsTabNotifications || !strings.Contains(m.View(), "comments: muted") {
 		t.Errorf("notifications tab %d:\n%s", m.settingsTab, m.View())
 	}
+	m = wsGo(t, m, "down")
+	m = wsGo(t, m, "down") // cursor on comments (index 2)
 	m = wsGo(t, m, " ")
 	if m.settingsNotifDraft["comments"] != "all" {
 		t.Errorf("draft toggle = %v", m.settingsNotifDraft)
@@ -121,7 +123,7 @@ func TestSettingsAccountEditAndTotp(t *testing.T) {
 	if m.settingsNotice != "Profile saved" {
 		t.Errorf("notice=%q err=%v", m.settingsNotice, m.settingsErr)
 	}
-	m = wsGo(t, m, "2")
+	m = wsGo(t, m, "f")
 	if m.settingsMode != stTotpSetup {
 		t.Fatalf("mode=%v", m.settingsMode)
 	}

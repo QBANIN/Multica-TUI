@@ -36,7 +36,7 @@ var registry = []screen{
 	{ID: ScreenHome, Title: "Home", Short: "Work"},
 	{ID: ScreenIssues, Title: "Issues", Short: "Issues"},
 	{ID: ScreenIssueDetail, Title: "Issue detail", Short: "Detail"},
-	{ID: ScreenMyIssues, Title: "My issues", Short: "My issues", Milestone: "PRIV-113 (M6)"},
+	{ID: ScreenMyIssues, Title: "My issues", Short: "My issues"},
 	{ID: ScreenInbox, Title: "Inbox", Short: "Inbox", Milestone: "PRIV-113 (M6)"},
 	{ID: ScreenChat, Title: "Chat", Short: "Chat"},
 	{ID: ScreenAgents, Title: "Agents", Short: "Agents"},
@@ -46,8 +46,8 @@ var registry = []screen{
 	{ID: ScreenRuntimes, Title: "Runtimes", Short: "Runtimes"},
 	{ID: ScreenAutopilots, Title: "Autopilots", Short: "Autopilots"},
 	{ID: ScreenPlan, Title: "New plan", Short: "New plan"},
-	{ID: ScreenConfig, Title: "Config", Short: "Config"},
 	{ID: ScreenSettings, Title: "Settings", Short: "Settings"},
+	{ID: ScreenConfig, Title: "Config", Short: "Config"},
 }
 
 // railScreens is the spec §2 rail order: digits 1-9 and the rail.

@@ -191,7 +191,8 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case stTaxConfirm:
 		switch key {
 		case "y":
-			return m.settingsTaxDoConfirm()
+			m2, c := m.settingsTaxDoConfirm()
+			return m2, c, true
 		case "n", "esc":
 			m.settingsMode = stBrowse
 		}
@@ -206,8 +207,8 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case key == "shift+tab":
 		m.settingsTab = (m.settingsTab + 3) % 4
 		m.settingsCursor = 0
-	case key >= "1" && key <= "4":
-		m.settingsTab = int(key - '1')
+	case len(key) == 1 && key >= "1" && key <= "4":
+		m.settingsTab = int(key[0] - '1')
 		m.settingsCursor = 0
 	case key == "up" || key == "k":
 		if m.settingsCursor > 0 {
@@ -262,7 +263,7 @@ func (m Model) settingsAccountKey(key string) (Model, tea.Cmd, bool) {
 				return settingsActionMsg{notice: "GitHub connect URL: " + r.URL}, nil
 			}), true
 		}
-	case "2":
+	case "f":
 		if m.settingsTF.TotpEnabled {
 			m.settingsMode = stTotpDisable
 			m.settingsCode.SetValue("")
@@ -647,7 +648,7 @@ func (m Model) settingsLines(width, height int) []string {
 			lines = append(lines, "Recovery codes (shown once):")
 			lines = append(lines, m.settingsRecovery...)
 		}
-		return append(lines, "e edit · g GitHub connect/disconnect · 2 setup/disable TOTP · d delete account")
+		return append(lines, "e edit · g GitHub connect/disconnect · f 2FA setup/disable TOTP · d delete account")
 	case settingsTabPrefs:
 		theme := m.themeCfg.Theme
 		if theme == "" {

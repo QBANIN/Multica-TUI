@@ -38,10 +38,6 @@ const (
 	wsProjectAddIssue
 )
 
-type projLoadedMsg struct {
-	projects []api.Project
-	err      error
-}
 type projDetailMsg struct {
 	project api.Project
 	issues  []api.Issue
@@ -72,17 +68,6 @@ func (m Model) wsFilteredProjects() []api.Project {
 	return out
 }
 
-func (m Model) projListCmd() tea.Cmd {
-	f := m.projListFn
-	return func() tea.Msg {
-		if f == nil {
-			return projLoadedMsg{err: fmt.Errorf("no projects function")}
-		}
-		p, err := f(context.Background())
-		return projLoadedMsg{projects: p, err: err}
-	}
-}
-
 func (m Model) projOpen(id string) (Model, tea.Cmd) {
 	m.wsMode, m.wsDetailID, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsProjectDetail, id, 0, 0, true
 	get, issues := m.projGetFn, m.projIssuesFn
@@ -98,21 +83,6 @@ func (m Model) projOpen(id string) (Model, tea.Cmd) {
 		}
 		return msg
 	}
-}
-
-func (m Model) applyProjLoaded(msg projLoadedMsg) (Model, tea.Cmd) {
-	m.wsLoading, m.wsRefreshing = false, false
-	if msg.err != nil {
-		m.wsErr = msg.err
-		return m, nil
-	}
-	m.wsFetched, m.wsErr = true, nil
-	m.wsProjects = msg.projects
-	if m.wsProjects == nil {
-		m.wsProjects = []api.Project{}
-	}
-	m.clampWSList()
-	return m, nil
 }
 
 func (m Model) applyProjDetailMsg(msg projDetailMsg) (Model, tea.Cmd) {
@@ -194,10 +164,13 @@ func (m Model) projSubmit() (Model, tea.Cmd) {
 			p, err := update(context.Background(), id, api.UpdateProjectRequest{
 				Title: api.StrPtr(title), Description: api.StrPtr(desc), Status: api.StrPtr(status), Priority: api.StrPtr(priority),
 			})
-			if err == nil && p.ID != "" {
-				return projActionMsg{notice: "Project updated", refresh: true}
+			if err != nil {
+				return projActionMsg{err: err}
 			}
-			return projActionMsg{err: err}
+			if p.ID == "" {
+				return projActionMsg{err: fmt.Errorf("update returned empty project")}
+			}
+			return projActionMsg{notice: "Project updated", refresh: true}
 		}
 		if create == nil {
 			return projActionMsg{err: fmt.Errorf("no create function")}
@@ -314,12 +287,13 @@ func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case wsProjectConfirm:
 		switch key {
 		case "y":
+			m.projFormErr = nil
 			{
 				m2, c := m.projDoConfirm()
 				return m2, c, true
 			}
 		case "n", "esc":
-			if m.wsDetailID != "" {
+			if m.projConfirmDetail && m.wsDetailID != "" {
 				{
 					m2, c := m.projOpen(m.wsDetailID)
 					return m2, c, true
@@ -368,9 +342,7 @@ func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	cur := m.projCursor()
 	switch key {
 	case "n":
-		if m.wsMode == wsList {
-			return m.projFormCmd(false, api.Project{}), nil, true
-		}
+		return m.projFormCmd(false, api.Project{}), nil, true
 	case "e":
 		if p, ok := cur(); ok {
 			return m.projFormCmd(true, p), nil, true
@@ -378,6 +350,7 @@ func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case "d":
 		if p, ok := cur(); ok {
 			m.wsDetailID = p.ID
+			m.projConfirmDetail = m.wsMode == wsProjectDetail
 			{
 				m2, c := m.projConfirmCmd("delete")
 				return m2, c, true
@@ -386,6 +359,7 @@ func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case "a":
 		if p, ok := cur(); ok {
 			m.wsDetailID = p.ID
+			m.projConfirmDetail = m.wsMode == wsProjectDetail
 			if p.Archived() {
 				{
 					m2, c := m.projConfirmCmd("restore")
@@ -475,10 +449,14 @@ func (m Model) wsProjectFormLines() []string {
 }
 
 func (m Model) wsProjectConfirmLines() []string {
-	return []string{
+	lines := []string{
 		fmt.Sprintf("Confirm %s project %q? (y/n)", m.projConfirm, m.wsDetailID),
 		"y: yes · n/esc: cancel",
 	}
+	if m.projFormErr != nil {
+		lines = append(lines, "Error: "+m.projFormErr.Error())
+	}
+	return lines
 }
 
 func (m Model) wsProjectAddLines() []string {
@@ -501,5 +479,8 @@ func (m Model) wsProjectAddLines() []string {
 		lines = append(lines, fmt.Sprintf("%s%s %s [%s]%s", mark, displayIdent(iss), iss.Title, iss.Status, in))
 	}
 	lines = append(lines, "enter: add · esc: back")
+	if m.projFormErr != nil {
+		lines = append(lines, "Error: "+m.projFormErr.Error())
+	}
 	return lines
 }
