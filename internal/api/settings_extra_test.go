@@ -50,7 +50,7 @@ func TestSettingsExtraEndpoints(t *testing.T) {
 		case r.URL.Path == "/api/oauth/mcp/grants/g1":
 			w.WriteHeader(http.StatusNoContent)
 		case r.URL.Path == "/api/oauth/mcp/authorize":
-			_, _ = w.Write([]byte(`{"redirect_uri":"https://x/cb?code=1","code":"1"}`))
+			_, _ = w.Write([]byte(`{"redirect_to":"https://x/cb?code=1"}`))
 		case r.URL.Path == "/api/mcp/logs":
 			_, _ = w.Write([]byte(`{"logs":[{"id":"l1","client_name":"Cli","action":"read","status":"ok"}]}`))
 		case r.URL.Path == "/api/tokens":
@@ -145,13 +145,13 @@ func TestSettingsExtraEndpoints(t *testing.T) {
 		t.Fatal(err)
 	}
 	gr, err := c.ListMcpOAuthGrants(ctx)
-	if err != nil || len(gr) != 1 || gr[0].ClientName != "Cli" {
+	if err != nil || len(gr) != 1 || gr[0].ClientID != "c1" {
 		t.Fatalf("grants = %+v err=%v", gr, err)
 	}
 	if err := c.RevokeMcpOAuthGrant(ctx, "g1"); err != nil {
 		t.Fatal(err)
 	}
-	if auth, err := c.AuthorizeMcpOAuth(ctx, AuthorizeMcpOAuthRequest{ClientID: "c1", RedirectURI: "https://x/cb"}); err != nil || auth.Code != "1" {
+	if auth, err := c.AuthorizeMcpOAuth(ctx, AuthorizeMcpOAuthRequest{ClientID: "c1", RedirectURI: "https://x/cb", Access: "rw"}); err != nil || auth.RedirectTo != "https://x/cb?code=1" {
 		t.Fatalf("AuthorizeMcpOAuth = %+v err=%v", auth, err)
 	}
 	if logs, err := c.ListMcpCallLogs(ctx); err != nil || len(logs) != 1 {

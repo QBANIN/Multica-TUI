@@ -40,7 +40,7 @@ func Run(flags config.Flags) error {
 	if loadErr == nil && cfg.Validate() == nil {
 		// Valid startup config: main screen, no config gate.
 		// Init re-issues the first fetch.
-		m, _ = m.applyClient(cfg)
+		m, _ = m.applyClientAt(cfg, path)
 		opts := []tea.ProgramOption{tea.WithAltScreen()}
 		if os.Getenv("TERM") != "dumb" {
 			opts = append(opts, tea.WithMouseAllMotion())
@@ -60,6 +60,10 @@ func Run(flags config.Flags) error {
 // switches to the main screen with a first fetch. On client construction
 // failure it stays on the config screen with the error shown.
 func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
+	return m.applyClientAt(cfg, config.SavePath(config.Flags{}))
+}
+
+func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	client, err := api.New(cfg)
 	if err != nil {
 		m.config.mode, m.config.errMsg = configEditing, err.Error()
@@ -258,6 +262,14 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 		return client.CreateChatSession(ctx, agentID, "")
 	}, TranscribeVoice)
 	m = m.WithSkills(client.ListSkillSummaries, client.GetSkill, client.CreateSkill, client.UpdateSkill, client.DeleteSkill, client.ImportSkill, client.RefreshSkill, client.ListSkillVersions, client.GetSkillVersion, client.RestoreSkillVersion)
+	m = m.WithAuth(authFuncs{
+		Logout: client.Logout, Refresh: client.RefreshSession, CliToken: client.IssueCliToken,
+		CliLoginCode: client.CreateCliLoginCode, AuthorizeMCP: client.AuthorizeMcpOAuth, GoogleLogin: client.GoogleLogin,
+		Checkout: client.CreateWorkspaceSubscriptionCheckoutRequest, Onboard: client.MarkOnboardingComplete,
+		Redeem:  client.RedeemBinding,
+		Current: func() config.Config { return cfg },
+		Save:    func(c config.Config) error { return config.Save(path, c) },
+	})
 	m.host = cfg.ServerURL
 	m.workspaceID = cfg.WorkspaceID
 	m.stGetMe, m.stUpdateMe = client.GetMe, client.UpdateMe

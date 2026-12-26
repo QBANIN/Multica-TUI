@@ -1,5 +1,5 @@
 multicatui — New plan · status: online
-Usage│Code│Members│Apps│Workspaces│New plan│Extras│Settings│Pins│Config
+Usage│Code│Members│Apps│Workspaces│New plan│Extras│Settings│Pins│Auth│Config
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ ★ New plan                                                                   │
 │                                                                              │

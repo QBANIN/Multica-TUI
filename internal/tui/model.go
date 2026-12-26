@@ -167,6 +167,8 @@ type Model struct {
 	themeCfg      config.Config
 	themeSave     func(config.Config) error
 
+	auth             authState
+	authFn           authFuncs
 	detailID         string
 	detailIssue      api.Issue
 	comments         []api.Comment
@@ -1053,6 +1055,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case projDetailMsg:
 		return m.applyProjDetailMsg(msg)
+	case authDoneMsg:
+		return m.applyAuthDone(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
 	case docLoadedMsg:
@@ -1313,6 +1317,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.KeyMsg:
+		if m.currentScreen == ScreenAuth && m.view == viewList && m.auth.mode == authForm {
+			return m.handleAuthKey(msg)
+		}
 		if m.overlay == overlayTheme {
 			return m.handleThemeKey(msg.String())
 		}
@@ -1405,6 +1412,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.exView != "" {
 			return m.handleExtrasKey(msg)
+		}
+		if m.currentScreen == ScreenAuth && m.view == viewList {
+			return m.handleAuthKey(msg)
 		}
 		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 			if m.overlay != overlayNone {
@@ -2706,6 +2716,9 @@ func (m Model) renderBody(width, height int) string {
 		lines = []string{"Quick-create — prompt for an agent (Enter dispatch · Esc cancel)", "> " + m.quickPrompt + cursorIcon()}
 	case m.currentScreen == ScreenHome:
 		lines = m.homeBodyLines(width, height)
+	case m.currentScreen == ScreenAuth:
+		lines = m.authBodyLines(width, height)
+	case m.currentScreen == ScreenHome:
 	case m.currentScreen == ScreenSettingsExtras:
 		lines = m.extrasBodyLines(width, height)
 	case isSimpleScreen(m.currentScreen):

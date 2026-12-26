@@ -1,5 +1,5 @@
 multicatui — New plan · status: online
-New plan│Extras│Settings│Pins│Config
+New plan│Extras│Settings│Pins│Auth
 ╭──────────────────────────────────────╮
 │ ┃ Title: e.g. Fix login timeout…     │
 │ · Description: Add details…          │

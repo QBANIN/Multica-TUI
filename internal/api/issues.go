@@ -478,6 +478,7 @@ type User struct {
 	GitEmail           *string `json:"git_email"`
 	CreatedAt          string  `json:"created_at"`
 	UpdatedAt          string  `json:"updated_at"`
+	OnboardedAt        *string `json:"onboarded_at"`
 }
 
 func (c *Client) GetMe(ctx context.Context) (User, error) {

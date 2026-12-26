@@ -1,5 +1,5 @@
 [2J[Hmulticatui — Pins · host: https://api.m…
-New plan│Extras│Settings│Pins│Config    
+Extras│Settings│Pins│Auth│Config        
 ╭──────────────────────────────────────╮
 │ > PINS · 3                           │
 │ ▌  issue i1 · pos 1                  │

@@ -321,7 +321,7 @@ func (m Model) extrasRows() []extrasRow {
 			rows = append(rows, extrasRow{"mcp", s.ID, s.Name, s.Transport})
 		}
 		for _, g := range m.extras.grants {
-			rows = append(rows, extrasRow{"grant", g.ID, extrasFirst(g.ClientName, g.ClientID), strings.Join(g.Scopes, ",")})
+			rows = append(rows, extrasRow{"grant", g.ID, g.ClientID, g.Access})
 		}
 	case 3:
 		for _, t := range m.extras.tokens {
@@ -603,8 +603,8 @@ func (m Model) extrasSubmitForm() (Model, tea.Cmd) {
 	case "mcp-oauth":
 		if fn.AuthorizeMcp != nil {
 			return m, func() tea.Msg {
-				resp, err := fn.AuthorizeMcp(context.Background(), api.AuthorizeMcpOAuthRequest{ClientID: v(0), RedirectURI: v(1)})
-				return extrasActionMsg{err: err, notice: "MCP OAuth authorized", url: resp.RedirectURI}
+				resp, err := fn.AuthorizeMcp(context.Background(), api.AuthorizeMcpOAuthRequest{ClientID: v(0), RedirectURI: v(1), Access: "rw"})
+				return extrasActionMsg{err: err, notice: "MCP OAuth authorized", url: resp.RedirectTo}
 			}
 		}
 	case "token":

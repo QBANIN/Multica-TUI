@@ -29,6 +29,7 @@ const (
 	ScreenPins           ScreenID = "pins"
 	ScreenSettings       ScreenID = "settings"
 	ScreenSettingsExtras ScreenID = "settings-extras"
+	ScreenAuth           ScreenID = "auth"
 )
 
 // screen is one entry in the screens registry.
@@ -68,6 +69,7 @@ var registry = []screen{
 	{ID: ScreenSettingsExtras, Title: "Settings extras", Short: "Extras"},
 	{ID: ScreenSettings, Title: "Settings", Short: "Settings"},
 	{ID: ScreenPins, Title: "Pins", Short: "Pins"},
+	{ID: ScreenAuth, Title: "Auth", Short: "Auth"},
 	{ID: ScreenConfig, Title: "Config", Short: "Config"},
 }
 

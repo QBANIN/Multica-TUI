@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"time"
 )
 
 // Settings extras (PRIV-239, matrix rows 89, 92–97). Endpoints verified
@@ -244,59 +243,6 @@ func (c *Client) DeleteWorkspaceMcpServer(ctx context.Context, workspaceID, id s
 	return c.DeleteJSON(ctx, "/api/workspaces/"+url.PathEscape(workspaceID)+"/mcp-servers/"+url.PathEscape(id), nil)
 }
 
-// McpOAuthGrant mirrors upstream McpOAuthGrantSchema.
-type McpOAuthGrant struct {
-	ID          string   `json:"id"`
-	ClientID    string   `json:"client_id"`
-	ClientName  string   `json:"client_name"`
-	WorkspaceID string   `json:"workspace_id"`
-	Scopes      []string `json:"scopes"`
-	LastUsedAt  *string  `json:"last_used_at"`
-	CreatedAt   string   `json:"created_at"`
-}
-
-// ListMcpOAuthGrants fetches MCP OAuth grants (GET /api/oauth/mcp/grants).
-func (c *Client) ListMcpOAuthGrants(ctx context.Context) ([]McpOAuthGrant, error) {
-	var grants []McpOAuthGrant
-	if err := c.GetJSON(ctx, "/api/oauth/mcp/grants", &grants); err != nil {
-		return nil, err
-	}
-	if grants == nil {
-		grants = []McpOAuthGrant{}
-	}
-	return grants, nil
-}
-
-// RevokeMcpOAuthGrant revokes one grant.
-func (c *Client) RevokeMcpOAuthGrant(ctx context.Context, id string) error {
-	return c.DeleteJSON(ctx, "/api/oauth/mcp/grants/"+url.PathEscape(id), nil)
-}
-
-// AuthorizeMcpOAuthRequest mirrors upstream authorizeMcpOAuth data.
-type AuthorizeMcpOAuthRequest struct {
-	ClientID    string   `json:"client_id"`
-	RedirectURI string   `json:"redirect_uri"`
-	Resource    string   `json:"resource,omitempty"`
-	Scope       string   `json:"scope,omitempty"`
-	Code        string   `json:"code,omitempty"`
-	Scopes      []string `json:"scopes,omitempty"`
-}
-
-// AuthorizeMcpOAuthResponse mirrors the authorize response.
-type AuthorizeMcpOAuthResponse struct {
-	RedirectURI string `json:"redirect_uri"`
-	Code        string `json:"code"`
-}
-
-// AuthorizeMcpOAuth authorizes a Multica MCP OAuth client.
-func (c *Client) AuthorizeMcpOAuth(ctx context.Context, req AuthorizeMcpOAuthRequest) (AuthorizeMcpOAuthResponse, error) {
-	var resp AuthorizeMcpOAuthResponse
-	if err := c.PostJSON(ctx, "/api/oauth/mcp/authorize", req, &resp); err != nil {
-		return AuthorizeMcpOAuthResponse{}, err
-	}
-	return resp, nil
-}
-
 // McpCallLog mirrors one entry of GET /api/mcp/logs.
 type McpCallLog struct {
 	ID         string `json:"id"`
@@ -365,17 +311,6 @@ func (c *Client) RevokePersonalAccessToken(ctx context.Context, id string) error
 	return c.DeleteJSON(ctx, "/api/tokens/"+url.PathEscape(id), nil)
 }
 
-// IssueCliToken mints a CLI token (POST /api/cli-token).
-func (c *Client) IssueCliToken(ctx context.Context) (string, error) {
-	var resp struct {
-		Token string `json:"token"`
-	}
-	if err := c.PostJSON(ctx, "/api/cli-token", nil, &resp); err != nil {
-		return "", err
-	}
-	return resp.Token, nil
-}
-
 // SubscriptionSummary mirrors the fields the TUI renders of
 // GET /api/cloud-subscriptions/summary.
 type SubscriptionSummary struct {
@@ -421,21 +356,21 @@ func (c *Client) GetCloudBillingBalance(ctx context.Context) (BillingBalance, er
 	return b, nil
 }
 
+// CreateWorkspaceSubscriptionCheckout starts a checkout session
+// (wrapper over the authmisc version, plan/interval form).
+func (c *Client) CreateWorkspaceSubscriptionCheckout(ctx context.Context, plan, interval string) (SubscriptionCheckout, error) {
+	resp, err := c.CreateWorkspaceSubscriptionCheckoutRequest(ctx, SubscriptionCheckoutRequest{Plan: plan, Interval: interval})
+	if err != nil {
+		return SubscriptionCheckout{}, err
+	}
+	return SubscriptionCheckout{RequestID: resp.RequestID, SessionID: resp.SessionID, URL: resp.URL}, nil
+}
+
 // SubscriptionCheckout mirrors the checkout-session response.
 type SubscriptionCheckout struct {
 	RequestID string `json:"request_id"`
 	SessionID string `json:"session_id"`
 	URL       string `json:"url"`
-}
-
-// CreateWorkspaceSubscriptionCheckout starts a checkout session.
-func (c *Client) CreateWorkspaceSubscriptionCheckout(ctx context.Context, plan, interval string) (SubscriptionCheckout, error) {
-	var out SubscriptionCheckout
-	body := map[string]any{"plan": plan, "interval": interval, "idempotency_key": fmt.Sprintf("tui-%d-%s-%s", time.Now().UnixNano(), plan, interval)}
-	if err := c.PostJSON(ctx, "/api/cloud-subscriptions/checkout-sessions", body, &out); err != nil {
-		return SubscriptionCheckout{}, err
-	}
-	return out, nil
 }
 
 // CreateWorkspaceSubscriptionPortal opens the billing portal.
