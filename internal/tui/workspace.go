@@ -1670,9 +1670,7 @@ func (m Model) wsListFooter(width int) string {
 	case ScreenRuns:
 		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q"
 	case ScreenChat:
-		return "↑/↓ j/k move · Enter open · / search · r refresh · ? help · q"
-	case ScreenProjects:
-		return "↑/↓ j/k move · Enter open · n new · e edit · d delete · / search · r refresh · ? help · q"
+		return m.chatFooter(width)
 	case ScreenAutopilots:
 		return "↑/↓ j/k move · Enter open · n new · e edit · d delete · f filter · / search · r refresh · ? help · q"
 	}

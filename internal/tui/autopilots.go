@@ -34,7 +34,7 @@ func (m Model) WithAutopilots(list AutopilotsFunc, get AutopilotFunc, create Cre
 }
 
 const (
-	wsAutoDetail wsMode = 200 + iota
+	wsAutoDetail wsMode = 210 + iota
 	wsAutoForm
 	wsAutoConfirm
 	wsAutoWebhook
