@@ -116,6 +116,8 @@ func typeRole(kind string) string {
 		return "warning"
 	case "project":
 		return "series3"
+	case "skill":
+		return "series4"
 	case "runtime":
 		return "series5"
 	case "autopilot":

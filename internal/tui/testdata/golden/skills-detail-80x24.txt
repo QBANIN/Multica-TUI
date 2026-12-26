@@ -1,0 +1,24 @@
+multicatui — Skills · host: https://api.multica.ai · status: loading
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  Ho│ Deploy                                                                  │
+│  Is│ Ship it                                                                 │
+│  In│ visibility: workspace · 1 versions                                      │
+│  Ch│                                                                         │
+│  Ag│ SKILL.md:                                                               │
+│  Sq│   # Deploy                                                              │
+│  Ru│                                                                         │
+│  Pr│ e edit · d delete · v versions · u refresh · esc back                   │
+╰──────────────────────────────────────────────────────────────────────────────╯
+↑/↓ scroll · e edit · d delete · v versions · u refresh · esc back · ? help · q
+
+
+
+
+
+
+
+
+
+
+
+
