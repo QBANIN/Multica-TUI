@@ -182,6 +182,8 @@ func typeIcon(kind string) string {
 			return "@"
 		case "autopilot":
 			return "~"
+		case "workspace":
+			return "W"
 		}
 		return ""
 	}
@@ -198,6 +200,8 @@ func typeIcon(kind string) string {
 		return "◎"
 	case "autopilot":
 		return "↻"
+	case "workspace":
+		return "▣"
 	}
 	return ""
 }
