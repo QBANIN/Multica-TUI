@@ -1,23 +1,23 @@
-multicatui — Home · status: online
+multicatui — Home · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│ ▸Ho│ > Home · https://api.multica.ai                                         │
-│  Is│ My issues: 3 · Agents online: 0/0 · Active runs: 0                      │
-│  In│                                                                         │
-│  Ch│ > My issues                                                             │
-│  Ag│ ▌ PRIV-1 First issue [todo]                                             │
-│  Sq│   PRIV-2 Second issue [in_progress]                                     │
-│  Ru│   PRIV-3 Third issue [done]                                             │
-│  Pr│                                                                         │
-│  Cf│ > Agents                                                                │
-│     │                                                                        │
-│     │ Agents: loading…                                                       │
+│  PRACA                     │ > Home · https://api.multica.ai                 │
+│ ▸ 1  Home · Start i statys…│ Start workspace'u                               │
+│   2  Issues · Lista i szcz…│ My issues: 3                                    │
+│  WSPÓŁPRACA                │ Agents online: 0/0                              │
+│   3  Inbox · Twoje powiado…│ Active runs: 0                                  │
+│   4  Chat · Czat z agentami│                                                 │
+│  EKIPA I PRACE             │ ── My issues ────────────────────────────────── │
+│   5  Agents · Status agent…│ [n] New issue · Enter otwiera zaznaczony        │
+│   6  Squads · Zespoły agen…│ ▌ PRIV-1                                        │
+│   7  Runs · Przebiegi agen…│   First issue [todo]                            │
+│  ORGANIZACJA               │   PRIV-2                                        │
+│   8  Projects · Projekty   │   Second issue [in_progress]                    │
+│  USTAWIENIA                │   PRIV-3                                        │
+│   9  Config · Token i usta…│   Third issue [done]                            │
+│                            │                                                 │
+│                            │ ── Agents ───────────────────────────────────── │
+│                            │ Agents: loading…                                │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-Ctrl+←/→ screens · m/u/p · Enter Issues · Ctrl+W workspace · ? help · q quit
-
-
-
-
-
 
 
 

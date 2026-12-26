@@ -1,8 +1,8 @@
-multicatui — Squads · status: loading
-Squads│Runs│Projects│Runtimes│Autopilots
+multicatui — Squads (6/9)
 ╭──────────────────────────────────────╮
 │ > SQUADS · 1                         │
 │ ▌  S Squad One  *                    │
+│                                      │
 │                                      │
 │                                      │
 │                                      │

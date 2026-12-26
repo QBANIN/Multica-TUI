@@ -1,35 +1,35 @@
-multicatui — Agents · status: loading
+multicatui — Agents · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   Home│ > AGENTS · 2                                                                                                 │
-│   Issues│ ▌  A Alpha  ● [online]  1 active runs                                                                      │
-│   Inbox│   A Beta  ○ [offline]                                                                                       │
-│   Chat│                                                                                                              │
-│ ▸ Agents│                                                                                                            │
-│   Squads│                                                                                                            │
-│   Runs│                                                                                                              │
-│   Projects│                                                                                                          │
-│   Config│                                                                                                            │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
+│  PRACA                             │ > AGENTS · 2                                                                    │
+│   1  Home · Start: statystyki, naj…│ ▌  A Alpha  ● [online]  1 active runs                                           │
+│   2  Issues · Wszystkie issue work…│   A Beta  ○ [offline]                                                           │
+│  WSPÓŁPRACA                        │                                                                                 │
+│   3  Inbox · Wiadomości i powiadom…│                                                                                 │
+│   4  Chat · Rozmowy z agentami i z…│                                                                                 │
+│  EKIPA I PRACE                     │                                                                                 │
+│ ▸ 5  Agents · Agenci: kto jest onl…│                                                                                 │
+│   6  Squads · Zespoły agentów: skł…│                                                                                 │
+│   7  Runs · Przebiegi agentów: trw…│                                                                                 │
+│  ORGANIZACJA                       │                                                                                 │
+│   8  Projects · Projekty workspace…│                                                                                 │
+│  USTAWIENIA                        │                                                                                 │
+│   9  Config · Ustawienia klienta: …│                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q

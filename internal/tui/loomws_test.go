@@ -27,7 +27,9 @@ func TestLoomWSBreakpoints(t *testing.T) {
 		not   []string
 	}{
 		{39, []string{"Alpha"}, []string{"[online]", "claude"}},
-		{80, []string{"Alpha", "online"}, []string{"claude"}},
+		// 80: 28-col rail leaves a 47-col body, so agents use glyph-only
+		// status (PRIV-249); the bracket returns at >=120.
+		{80, []string{"Alpha"}, []string{"[online]", "claude"}},
 		{120, []string{"Alpha", "online"}, []string{"claude"}},
 	} {
 		v := wsViewAt(t, wsGo(t, wsModel(t, tc.width), "5"), tc.width, 24)

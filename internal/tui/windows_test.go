@@ -43,7 +43,7 @@ func TestWindowRectHitTest(t *testing.T) {
 		if rect, ok := m.windows.Rect(WinBody); !ok || rect.Min.Y != m.bodyTop()-1 || rect.Max.X != tc.width {
 			t.Errorf("%dx%d: body rect %+v ok=%v, want y=%d width=%d", tc.width, tc.height, rect, ok, m.bodyTop(), tc.width)
 		}
-		if tc.width < 40 {
+		if tc.width < 80 {
 			if _, ok := m.windows.Rect(WinTabbar); ok {
 				t.Errorf("%d: tabbar rect should be absent", tc.width)
 			}

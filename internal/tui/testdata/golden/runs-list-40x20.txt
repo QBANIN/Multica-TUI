@@ -1,9 +1,9 @@
-multicatui — Runs · status: loading
-Squads│Runs│Projects│Runtimes│Autopilots
+multicatui — Runs (7/9)
 ╭──────────────────────────────────────╮
 │ > RUNS · 2                           │
 │ ▌  > r1  [ip]                        │
 │   > r2  [failed]                     │
+│                                      │
 │                                      │
 │                                      │
 │                                      │

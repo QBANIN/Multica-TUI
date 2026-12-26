@@ -1,8 +1,8 @@
 multicatui — Issue PRIV-1 · status: online
-Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots
+Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects│Docs│Skills│Runtimes
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ PRIV-1 First issue                                                           │
-│ [in_progress] · high · user-1 · 2026-12-23                                   │
+│ [in_progress] · unread · high · user-1 · 2026-12-23                          │
 │ Long description here.                                                       │
 │ > u-1 · 2026-12-23                                                           │
 │ first comment                                                                │
@@ -21,4 +21,4 @@ Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · c comment · e edit · a activity · r refresh · Esc/b back · ? hel…
+↑/↓ j/k move · c comment · R resolve · P pin · U restore · u edit · x del · e e…

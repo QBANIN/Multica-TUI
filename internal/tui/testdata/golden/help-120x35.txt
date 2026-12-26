@@ -1,4 +1,5 @@
-multicatui — Issues · status: online
+multicatui — Issues · host: https://api.multica.ai · status: online
+ Home │ Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Docs │ Skills │ Runtimes
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Help                                                                                                                 │
 │                                                                                                                      │
@@ -21,6 +22,8 @@ multicatui — Issues · status: online
 │   q / ctrl+c                     quit                                                                                │
 │   Esc                            back (or close overlay)                                                             │
 │   ,                            open config (save writes the config file only; flags/env still win)                   │
+│   Ctrl+K                          global search (issues / projects / docs)                                           │
+│   Ctrl+N                          global actions: new issue / new project / search                                   │
 │ Windows / split:                                                                                                     │
 │   Enter (list)               open detail as floating window                                                          │
 │   \                          toggle split (≥80 columns)                                                              │
@@ -28,8 +31,5 @@ multicatui — Issues · status: online
 │   Alt+1..9                   jump to visible window                                                                  │
 │   x                          close focused window/pane                                                               │
 │   z                          maximize/restore or collapse split                                                      │
-│   m / Shift+M                minimize / restore floating window                                                      │
-│   Ctrl+←/→                   resize split by 2 columns                                                               │
-│   Alt+←/→/↑/↓                move floating window by 2                                                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 Esc / ? / q close

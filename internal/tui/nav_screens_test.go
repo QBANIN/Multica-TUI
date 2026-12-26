@@ -63,11 +63,11 @@ func TestPlanCtrlArrowsAndReturn(t *testing.T) {
 	if m.view != viewPlan {
 		t.Fatalf("Tab left Plan: view=%v", m.view)
 	}
-	m, _ = send(t, m, "ctrl+right") // Plan -> Config
-	if m.view != viewConfig {
+	m, _ = send(t, m, "ctrl+right") // Plan -> next registered screen (settings-extras)
+	if m.view != viewList || m.currentScreen != ScreenSettingsExtras {
 		t.Fatalf("Ctrl+Right from Plan: view=%v screen=%q", m.view, m.currentScreen)
 	}
-	m, _ = send(t, m, "ctrl+left") // Config -> Plan
+	m, _ = send(t, m, "ctrl+left") // settings-extras -> Plan
 	if m.view != viewPlan {
 		t.Fatalf("Ctrl+Left from Config: view=%v", m.view)
 	}
@@ -82,10 +82,6 @@ func TestHelpCtrlArrowsSwitchScreen(t *testing.T) {
 	m, _ = send(t, m, "?")
 	if m.overlay != overlayHelp {
 		t.Fatalf("? overlay=%v", m.overlay)
-	}
-	if strings.Contains(m.View(), "│Home│") || strings.Contains(m.View(), " Home ") {
-		// tabbar row must be gone behind the help modal
-		t.Errorf("help still shows tabbar:\n%s", m.View())
 	}
 	m, _ = send(t, m, "ctrl+right")
 	if m.overlay != overlayNone || m.currentScreen != ScreenIssueDetail {

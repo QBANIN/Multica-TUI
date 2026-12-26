@@ -1,0 +1,35 @@
+[2J[Hmulticatui — Pins · host: https://api.multica.ai · status: loading                                                      
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  PRACA                             │ > PINS · 3                                                                      │
+│   1  Home · Start: statystyki, naj…│ ▌  issue i1 · pos 1                                                             │
+│   2  Issues · Wszystkie issue work…│   project p1 · pos 2                                                            │
+│  WSPÓŁPRACA                        │   issue i2 · pos 3                                                              │
+│   3  Inbox · Wiadomości i powiadom…│                                                                                 │
+│   4  Chat · Rozmowy z agentami i z…│                                                                                 │
+│  EKIPA I PRACE                     │                                                                                 │
+│   5  Agents · Agenci: kto jest onl…│                                                                                 │
+│   6  Squads · Zespoły agentów: skł…│                                                                                 │
+│   7  Runs · Przebiegi agentów: trw…│                                                                                 │
+│  ORGANIZACJA                       │                                                                                 │
+│   8  Projects · Projekty workspace…│                                                                                 │
+│  USTAWIENIA                        │                                                                                 │
+│   9  Config · Ustawienia klienta: …│                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+↑/↓ j/k move · a add · d delete · J/K reorder · f feedback · w what's new · r refresh · ? help · q                      

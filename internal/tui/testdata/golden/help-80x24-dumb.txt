@@ -1,4 +1,5 @@
-multicatui — Issues · status: online
+multicatui — Issues · host: https://api.multica.ai · status: online
+Work│Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects│Docs│Skills
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Help                                                                         │
 │                                                                              │
@@ -19,6 +20,5 @@ multicatui — Issues · status: online
 │   b / B                          back / forward in history                   │
 │   ?                              toggle this help                            │
 │   q / ctrl+c                     quit                                        │
-│   Esc                            back (or close overlay)                     │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 Esc / ? / q close

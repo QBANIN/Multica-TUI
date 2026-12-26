@@ -1,5 +1,4 @@
-multicatui — Issues · status: online
-Work│Issues│Detail│My issues│Inbox│Chat
+multicatui — Issues (2/9)
 ╭──────────────────────────────────────╮
 │ > ISSUES · 3                         │
 │ ▌  PRIV-1  First issue        [todo] │
@@ -16,5 +15,6 @@ Work│Issues│Detail│My issues│Inbox│Chat
 │                                      │
 │                                      │
 │                                      │
+│                                      │
 ╰──────────────────────────────────────╯
-↑/↓ j/k move · f filter · / search · r …
+↑/↓ move · f filter · s sort · ]/[ page…
