@@ -1,0 +1,559 @@
+package tui
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/charmbracelet/bubbles/textarea"
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/QBANIN/multicatui/internal/api"
+)
+
+// Autopilots screen (PRIV-217, matrix rows 67, 68, 70): list/details,
+// CRUD with a webhook trigger, runs and workspace system wakeups.
+// Reuses the workspace list machinery, with dedicated modes.
+
+type AutopilotsFunc func(ctx context.Context, status string) ([]api.Autopilot, error)
+type AutopilotFunc func(ctx context.Context, id string) (api.Autopilot, []api.AutopilotTrigger, error)
+type CreateAutopilotFunc func(ctx context.Context, req api.CreateAutopilotRequest) (api.Autopilot, error)
+type UpdateAutopilotFunc func(ctx context.Context, id string, req api.UpdateAutopilotRequest) (api.Autopilot, error)
+type DeleteAutopilotFunc func(ctx context.Context, id string) error
+type CreateTriggerFunc func(ctx context.Context, autopilotID string, req api.CreateAutopilotTriggerRequest) (api.AutopilotTrigger, error)
+type DeleteTriggerFunc func(ctx context.Context, autopilotID, triggerID string) error
+type AutopilotRunsFunc func(ctx context.Context, id string, limit int) ([]api.AutopilotRun, error)
+type AutopilotRunFunc func(ctx context.Context, autopilotID, runID string) (api.AutopilotRun, error)
+type TriggerAutopilotFunc func(ctx context.Context, id string) (api.AutopilotRun, error)
+type SystemWakeupsFunc func(ctx context.Context) ([]api.WorkspaceSystemWakeup, error)
+
+func (m Model) WithAutopilots(list AutopilotsFunc, get AutopilotFunc, create CreateAutopilotFunc, update UpdateAutopilotFunc, del DeleteAutopilotFunc, createTrig CreateTriggerFunc, delTrig DeleteTriggerFunc, runs AutopilotRunsFunc, run AutopilotRunFunc, trigger TriggerAutopilotFunc, wakeups SystemWakeupsFunc) Model {
+	m.autoListFn, m.autoGetFn, m.autoCreateFn, m.autoUpdateFn, m.autoDeleteFn = list, get, create, update, del
+	m.autoCreateTrigFn, m.autoDeleteTrigFn, m.autoRunsFn, m.autoRunFn, m.autoTriggerFn, m.autoWakeupsFn = createTrig, delTrig, runs, run, trigger, wakeups
+	return m
+}
+
+const (
+	wsAutoDetail wsMode = 200 + iota
+	wsAutoForm
+	wsAutoConfirm
+	wsAutoWebhook
+	wsAutoRun
+)
+
+type autoDetailMsg struct {
+	auto     api.Autopilot
+	triggers []api.AutopilotTrigger
+	runs     []api.AutopilotRun
+	wakeups  []api.WorkspaceSystemWakeup
+	err      error
+}
+type autoRunMsg struct {
+	run api.AutopilotRun
+	err error
+}
+type autoActionMsg struct {
+	err     error
+	notice  string
+	toList  bool
+	refresh bool
+}
+
+func (m Model) wsFilteredAutopilots() []api.Autopilot {
+	var out []api.Autopilot
+	for _, a := range m.wsAutopilots {
+		if m.wsStatusFilter != "" && a.Status != m.wsStatusFilter {
+			continue
+		}
+		if m.wsSearch != "" && !strings.Contains(strings.ToLower(a.Title), strings.ToLower(m.wsSearch)) {
+			continue
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+func (m Model) autoOpen(id string) (Model, tea.Cmd) {
+	m.wsMode, m.wsDetailID, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsAutoDetail, id, 0, 0, true
+	get, runs, wakeups := m.autoGetFn, m.autoRunsFn, m.autoWakeupsFn
+	return m, func() tea.Msg {
+		var msg autoDetailMsg
+		if get == nil {
+			msg.err = fmt.Errorf("no autopilot function")
+			return msg
+		}
+		msg.auto, msg.triggers, msg.err = get(context.Background(), id)
+		if msg.err == nil && runs != nil {
+			msg.runs, msg.err = runs(context.Background(), id, api.DefaultIssueLimit)
+		}
+		if msg.err == nil && wakeups != nil {
+			msg.wakeups, _ = wakeups(context.Background())
+		}
+		if msg.triggers == nil {
+			msg.triggers = []api.AutopilotTrigger{}
+		}
+		if msg.runs == nil {
+			msg.runs = []api.AutopilotRun{}
+		}
+		return msg
+	}
+}
+
+func (m Model) applyAutoDetail(msg autoDetailMsg) (Model, tea.Cmd) {
+	m.wsDetailLoading = false
+	if msg.err != nil {
+		m.wsDetailErr = msg.err
+		return m, nil
+	}
+	m.wsDetailErr = nil
+	m.wsAuto, m.wsAutoTriggers, m.wsAutoRuns, m.wsWakeups = msg.auto, msg.triggers, msg.runs, msg.wakeups
+	m.wsCursor = 0
+	return m, nil
+}
+
+func (m Model) applyAutoRun(msg autoRunMsg) (Model, tea.Cmd) {
+	m.wsMode, m.wsDetailLoading = wsAutoRun, false
+	if msg.err != nil {
+		m.wsDetailErr = msg.err
+		return m, nil
+	}
+	m.wsDetailErr = nil
+	m.wsAutoRun = msg.run
+	return m, nil
+}
+
+func (m Model) applyAutoAction(msg autoActionMsg) (Model, tea.Cmd) {
+	if msg.err != nil {
+		m.autoFormErr, m.autoSaving = msg.err, false
+		return m, nil
+	}
+	m.wsNotice, m.autoSaving = msg.notice, false
+	if msg.toList {
+		m.wsMode, m.wsDetailErr = wsList, nil
+		return m, m.wsListCmd(ScreenAutopilots)
+	}
+	if msg.refresh {
+		return m.autoOpen(m.wsDetailID)
+	}
+	return m, m.wsListCmd(ScreenAutopilots)
+}
+
+func (m Model) autoFormCmd(edit bool, a api.Autopilot) Model {
+	m.wsMode, m.autoFormEdit, m.autoFormID, m.autoFormFocus, m.autoFormErr = wsAutoForm, edit, a.ID, 0, nil
+	m.autoExecMode, m.autoStatus = "create_issue", "active"
+	if edit {
+		m.autoExecMode, m.autoStatus = a.ExecutionMode, a.Status
+		if m.autoExecMode == "" {
+			m.autoExecMode = "create_issue"
+		}
+		if m.autoStatus == "" {
+			m.autoStatus = "active"
+		}
+	}
+	nt := textarea.New()
+	nt.Placeholder = "Autopilot title"
+	nt.SetValue(a.Title)
+	nd := textarea.New()
+	nd.Placeholder = "Description (optional)"
+	if a.Description != nil {
+		nd.SetValue(*a.Description)
+	}
+	na := textarea.New()
+	na.Placeholder = "Assignee ID (agent or squad)"
+	na.SetValue(a.AssigneeID)
+	m.autoTitle, m.autoDesc, m.autoAssignee = nt, nd, na
+	m.autoTitle.Focus()
+	return m
+}
+
+func (m Model) autoSubmit() (Model, tea.Cmd) {
+	title := strings.TrimSpace(m.autoTitle.Value())
+	assignee := strings.TrimSpace(m.autoAssignee.Value())
+	if title == "" {
+		m.autoFormErr = fmt.Errorf("title is required")
+		return m, nil
+	}
+	if assignee == "" {
+		m.autoFormErr = fmt.Errorf("assignee ID is required")
+		return m, nil
+	}
+	m.autoSaving = true
+	create, update, edit, id := m.autoCreateFn, m.autoUpdateFn, m.autoFormEdit, m.autoFormID
+	desc, mode, status := strings.TrimSpace(m.autoDesc.Value()), m.autoExecMode, m.autoStatus
+	return m, func() tea.Msg {
+		if edit {
+			if update == nil {
+				return autoActionMsg{err: fmt.Errorf("no update function")}
+			}
+			if _, err := update(context.Background(), id, api.UpdateAutopilotRequest{
+				Title: api.StrPtr(title), Description: api.StrPtr(desc),
+				AssigneeID: api.StrPtr(assignee), Status: api.StrPtr(status),
+				ExecutionMode: api.StrPtr(mode),
+			}); err != nil {
+				return autoActionMsg{err: err}
+			}
+			return autoActionMsg{notice: "Autopilot updated", refresh: true}
+		}
+		if create == nil {
+			return autoActionMsg{err: fmt.Errorf("no create function")}
+		}
+		if _, err := create(context.Background(), api.CreateAutopilotRequest{
+			Title: title, Description: desc, AssigneeID: assignee, ExecutionMode: mode,
+		}); err != nil {
+			return autoActionMsg{err: err}
+		}
+		return autoActionMsg{notice: "Autopilot created", toList: true}
+	}
+}
+
+func (m Model) autoConfirmCmd(action, triggerID string) (Model, tea.Cmd) {
+	m.wsMode, m.autoConfirm, m.autoConfirmTriggerID = wsAutoConfirm, action, triggerID
+	return m, nil
+}
+
+func (m Model) autoDoConfirm() (Model, tea.Cmd) {
+	action, id, trigID := m.autoConfirm, m.wsDetailID, m.autoConfirmTriggerID
+	del, delTrig := m.autoDeleteFn, m.autoDeleteTrigFn
+	return m, func() tea.Msg {
+		var err error
+		switch action {
+		case "delete":
+			if del != nil {
+				err = del(context.Background(), id)
+			}
+			if err != nil {
+				return autoActionMsg{err: err}
+			}
+			return autoActionMsg{notice: "Autopilot deleted", toList: true}
+		case "delete-trigger":
+			if delTrig != nil {
+				err = delTrig(context.Background(), id, trigID)
+			}
+			if err != nil {
+				return autoActionMsg{err: err}
+			}
+			return autoActionMsg{notice: "Trigger deleted", refresh: true}
+		}
+		return autoActionMsg{notice: "Done", refresh: true}
+	}
+}
+
+func (m Model) autoOpenWebhook() (Model, tea.Cmd) {
+	m.wsMode, m.autoWebhookErr = wsAutoWebhook, nil
+	m.autoWebhookLabel = textarea.New()
+	m.autoWebhookLabel.Placeholder = "Webhook label (optional)"
+	m.autoWebhookLabel.Focus()
+	return m, nil
+}
+
+func (m Model) autoSubmitWebhook() (Model, tea.Cmd) {
+	f, id := m.autoCreateTrigFn, m.wsDetailID
+	label := strings.TrimSpace(m.autoWebhookLabel.Value())
+	return m, func() tea.Msg {
+		if f == nil {
+			return autoActionMsg{err: fmt.Errorf("no create-trigger function")}
+		}
+		if _, err := f(context.Background(), id, api.CreateAutopilotTriggerRequest{Kind: "webhook", Label: label}); err != nil {
+			return autoActionMsg{err: err}
+		}
+		return autoActionMsg{notice: "Webhook trigger added", refresh: true}
+	}
+}
+
+func (m Model) autoOpenRun(runID string) (Model, tea.Cmd) {
+	m.wsMode, m.wsScroll, m.wsDetailLoading = wsAutoRun, 0, true
+	f := m.autoRunFn
+	return m, func() tea.Msg {
+		if f == nil {
+			return autoRunMsg{err: fmt.Errorf("no autopilot run function")}
+		}
+		r, err := f(context.Background(), m.wsDetailID, runID)
+		return autoRunMsg{run: r, err: err}
+	}
+}
+
+func (m Model) autoTriggerNow() (Model, tea.Cmd) {
+	m.wsDetailLoading, m.wsNotice = true, ""
+	f, id := m.autoTriggerFn, m.wsDetailID
+	return m, func() tea.Msg {
+		if f == nil {
+			return autoActionMsg{err: fmt.Errorf("no trigger function")}
+		}
+		r, err := f(context.Background(), id)
+		if err != nil {
+			return autoActionMsg{err: err}
+		}
+		return autoRunMsg{run: r, err: nil} // land on the new run
+	}
+}
+
+func (m Model) handleAutoKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+	key := msg.String()
+	switch m.wsMode {
+	case wsAutoForm:
+		if m.autoSaving {
+			return m, nil, true
+		}
+		switch key {
+		case "tab", "shift+tab":
+			dir := 1
+			if key == "shift+tab" {
+				dir = -1
+			}
+			m.autoFormFocus = (m.autoFormFocus + dir + 3) % 3
+			m.autoTitle.Blur()
+			m.autoDesc.Blur()
+			m.autoAssignee.Blur()
+			switch m.autoFormFocus {
+			case 0:
+				m.autoTitle.Focus()
+			case 1:
+				m.autoDesc.Focus()
+			case 2:
+				m.autoAssignee.Focus()
+			}
+			return m, nil, true
+		case "ctrl+s", "ctrl+enter":
+			m2, c := m.autoSubmit()
+			return m2, c, true
+		case "E":
+			if m.autoFormFocus == 0 {
+				m.autoExecMode = cycle(api.AutopilotExecutionModes, m.autoExecMode, 1)
+				return m, nil, true
+			}
+		case "S":
+			if m.autoFormFocus == 0 && m.autoFormEdit {
+				m.autoStatus = cycle(api.AutopilotStatuses, m.autoStatus, 1)
+				return m, nil, true
+			}
+		case "esc":
+			if m.autoFormEdit {
+				m2, c := m.autoOpen(m.autoFormID)
+				return m2, c, true
+			}
+			m.wsMode = wsList
+			return m, nil, true
+		}
+		switch m.autoFormFocus {
+		case 0:
+			var cmd tea.Cmd
+			m.autoTitle, cmd = m.autoTitle.Update(msg)
+			return m, cmd, true
+		case 1:
+			var cmd tea.Cmd
+			m.autoDesc, cmd = m.autoDesc.Update(msg)
+			return m, cmd, true
+		default:
+			var cmd tea.Cmd
+			m.autoAssignee, cmd = m.autoAssignee.Update(msg)
+			return m, cmd, true
+		}
+	case wsAutoConfirm:
+		switch key {
+		case "y":
+			m2, c := m.autoDoConfirm()
+			return m2, c, true
+		case "n", "esc":
+			m2, c := m.autoOpen(m.wsDetailID)
+			return m2, c, true
+		}
+		return m, nil, true
+	case wsAutoWebhook:
+		switch key {
+		case "ctrl+s", "ctrl+enter", "enter":
+			m2, c := m.autoSubmitWebhook()
+			return m2, c, true
+		case "esc":
+			m2, c := m.autoOpen(m.wsDetailID)
+			return m2, c, true
+		}
+		var cmd tea.Cmd
+		m.autoWebhookLabel, cmd = m.autoWebhookLabel.Update(msg)
+		return m, cmd, true
+	case wsAutoRun:
+		if key == "esc" || key == "b" {
+			m2, c := m.autoOpen(m.wsDetailID)
+			return m2, c, true
+		}
+		return m, nil, true
+	}
+	// List / detail actions; other keys fall through to generic handling.
+	cur := func() (api.Autopilot, bool) {
+		if m.wsMode == wsAutoDetail {
+			return m.wsAuto, m.wsAuto.ID != ""
+		}
+		f := m.wsFilteredAutopilots()
+		if m.wsCursor < len(f) {
+			return f[m.wsCursor], true
+		}
+		return api.Autopilot{}, false
+	}
+	switch key {
+	case "n":
+		if m.wsMode == wsList {
+			return m.autoFormCmd(false, api.Autopilot{}), nil, true
+		}
+	case "e":
+		if a, ok := cur(); ok {
+			return m.autoFormCmd(true, a), nil, true
+		}
+	case "d":
+		if a, ok := cur(); ok {
+			m.wsDetailID = a.ID
+			m2, c := m.autoConfirmCmd("delete", "")
+			return m2, c, true
+		}
+	case "w":
+		if m.wsMode == wsAutoDetail && m.wsAuto.ID != "" {
+			m2, c := m.autoOpenWebhook()
+			return m2, c, true
+		}
+	case "T":
+		if m.wsMode == wsAutoDetail && m.wsAuto.ID != "" {
+			m2, c := m.autoTriggerNow()
+			return m2, c, true
+		}
+	case "x":
+		if m.wsMode == wsAutoDetail && m.wsCursor < len(m.wsAutoTriggers) {
+			m2, c := m.autoConfirmCmd("delete-trigger", m.wsAutoTriggers[m.wsCursor].ID)
+			return m2, c, true
+		}
+	}
+	return m, nil, false
+}
+
+func (m Model) wsAutoRow(a api.Autopilot, width int) string {
+	line := a.Title
+	if line == "" {
+		line = a.ID
+	}
+	line += fmt.Sprintf(" · [%s]", a.Status)
+	if len(a.TriggerKinds) > 0 {
+		line += " · " + strings.Join(a.TriggerKinds, ",")
+	}
+	if a.NextRunAt != nil && *a.NextRunAt != "" {
+		line += " · next " + formatUpdated(*a.NextRunAt)
+	}
+	if width >= 100 && a.UpdatedAt != "" {
+		line += " · " + formatUpdated(a.UpdatedAt)
+	}
+	return line
+}
+
+func (m Model) wsAutoLines(width, height int) []string {
+	a := m.wsAuto
+	var lines []string
+	lines = append(lines, a.Title)
+	if a.Description != nil && *a.Description != "" {
+		lines = append(lines, *a.Description)
+	}
+	lines = append(lines, fmt.Sprintf("status: %s · %s: %s · mode: %s", a.Status, orDefault(a.AssigneeType, "agent"), a.AssigneeID, a.ExecutionMode))
+	if a.LastRunAt != nil && *a.LastRunAt != "" {
+		lines = append(lines, "last run: "+formatUpdated(*a.LastRunAt))
+	}
+	lines = append(lines, "", "Triggers (↑/↓, x delete, w add webhook):")
+	if len(m.wsAutoTriggers) == 0 {
+		lines = append(lines, "  No triggers yet. Press w to add a webhook trigger.")
+	}
+	for _, t := range m.wsAutoTriggers {
+		loc := ""
+		if t.WebhookURL != nil && *t.WebhookURL != "" {
+			loc = *t.WebhookURL
+		} else if t.WebhookPath != nil && *t.WebhookPath != "" {
+			loc = *t.WebhookPath
+		} else if t.CronExpression != nil && *t.CronExpression != "" {
+			loc = *t.CronExpression
+		}
+		label := ""
+		if t.Label != nil {
+			label = *t.Label
+		}
+		lines = append(lines, fmt.Sprintf("  %s %s %s%s", t.Kind, label, loc, map[bool]string{true: " (disabled)", false: ""}[!t.Enabled]))
+	}
+	lines = append(lines, "", "Runs (Enter opens):")
+	if len(m.wsAutoRuns) == 0 {
+		lines = append(lines, "  No runs yet. Press T to run now.")
+	}
+	for _, r := range m.wsAutoRuns {
+		lines = append(lines, fmt.Sprintf("  %s %s · %s", r.Status, r.Source, formatUpdated(r.TriggeredAt)))
+	}
+	if len(m.wsWakeups) > 0 {
+		lines = append(lines, "", "Workspace system wakeups:")
+		for _, w := range m.wsWakeups {
+			lines = append(lines, fmt.Sprintf("  %s enabled=%v · customized=%d", w.Rule, w.Enabled, w.Customized))
+		}
+	}
+	lines = append(lines, "", "n new · e edit · d delete · w webhook trigger · T run now · esc back")
+	if len(lines) > height {
+		lines = lines[:height]
+	}
+	return lines
+}
+
+func (m Model) wsAutoFormLines() []string {
+	verb := "New autopilot"
+	if m.autoFormEdit {
+		verb = "Edit autopilot"
+	}
+	fields := []struct {
+		label, value string
+	}{{"title", m.autoTitle.Value()}, {"description", m.autoDesc.Value()}, {"assignee ID", m.autoAssignee.Value()}}
+	lines := []string{verb}
+	for i, f := range fields {
+		prefix := "  "
+		if i == m.autoFormFocus {
+			prefix = "> "
+		}
+		lines = append(lines, prefix+f.label+": "+f.value)
+	}
+	lines = append(lines, fmt.Sprintf("  execution mode: %s (E to cycle)", m.autoExecMode))
+	if m.autoFormEdit {
+		lines = append(lines, fmt.Sprintf("  status: %s (S to cycle)", m.autoStatus))
+	}
+	lines = append(lines, "  tab: switch field · ctrl+s: save · esc: back")
+	if m.autoFormErr != nil {
+		lines = append(lines, "  "+m.autoFormErr.Error())
+	}
+	return lines
+}
+
+func (m Model) wsAutoConfirmLines() []string {
+	if m.autoConfirm == "delete-trigger" {
+		return []string{"Confirm delete trigger " + m.autoConfirmTriggerID + "? (y/n)", "y: yes · n/esc: cancel"}
+	}
+	return []string{fmt.Sprintf("Confirm delete autopilot %q? (y/n)", m.wsDetailID), "y: yes · n/esc: cancel"}
+}
+
+func (m Model) wsAutoWebhookLines() []string {
+	return []string{
+		"New webhook trigger",
+		"> label: " + m.autoWebhookLabel.Value(),
+		"enter/ctrl+s: create · esc: cancel",
+	}
+}
+
+func (m Model) wsAutoRunLines(width, height int) []string {
+	r := m.wsAutoRun
+	lines := []string{fmt.Sprintf("Run %s · %s", r.ID, r.Status)}
+	lines = append(lines, fmt.Sprintf("source: %s · triggered %s", r.Source, formatUpdated(r.TriggeredAt)))
+	if r.CompletedAt != nil && *r.CompletedAt != "" {
+		lines = append(lines, "completed: "+formatUpdated(*r.CompletedAt))
+	}
+	if r.FailureReason != nil && *r.FailureReason != "" {
+		lines = append(lines, "failure: "+*r.FailureReason)
+	}
+	if r.IssueID != nil && *r.IssueID != "" {
+		lines = append(lines, "issue: "+*r.IssueID)
+	}
+	if len(lines) > height {
+		lines = lines[:height]
+	}
+	return lines
+}
+
+func orDefault(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
+}

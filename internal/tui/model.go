@@ -264,6 +264,7 @@ type Model struct {
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
+
 	projListFn        ProjectsFunc
 	projGetFn         ProjectFunc
 	projCreateFn      CreateProjectFunc
@@ -299,6 +300,34 @@ type Model struct {
 	wsFormFocus int // 0 name, 1 slug, 2 description
 	wsFormErr   error
 	wsCreating  bool
+	// Autopilots (PRIV-217, autopilots.go).
+	autoListFn                                          AutopilotsFunc
+	autoGetFn                                           AutopilotFunc
+	autoCreateFn                                        CreateAutopilotFunc
+	autoUpdateFn                                        UpdateAutopilotFunc
+	autoDeleteFn                                        DeleteAutopilotFunc
+	autoCreateTrigFn                                    CreateTriggerFunc
+	autoDeleteTrigFn                                    DeleteTriggerFunc
+	autoRunsFn                                          AutopilotRunsFunc
+	autoRunFn                                           AutopilotRunFunc
+	autoTriggerFn                                       TriggerAutopilotFunc
+	autoWakeupsFn                                       SystemWakeupsFunc
+	wsAutopilots                                        []api.Autopilot
+	wsAuto                                              api.Autopilot
+	wsAutoTriggers                                      []api.AutopilotTrigger
+	wsAutoRuns                                          []api.AutopilotRun
+	wsWakeups                                           []api.WorkspaceSystemWakeup
+	wsAutoRun                                           api.AutopilotRun
+	autoFormEdit                                        bool
+	autoFormID                                          string
+	autoFormFocus                                       int
+	autoExecMode, autoStatus                            string
+	autoTitle, autoDesc, autoAssignee, autoWebhookLabel textarea.Model
+	autoFormErr                                         error
+	autoSaving                                          bool
+	autoConfirm, autoConfirmTriggerID                   string
+	autoWebhookErr                                      error
+
 	// Squads CRUD + members (PRIV-216, squads.go).
 	sqCreateFn    SquadCreateFunc
 	sqUpdateFn    SquadUpdateFunc
@@ -321,6 +350,10 @@ type Model struct {
 	sqPick        []api.Assignee
 	sqPickCursor  int
 	sqPickLoad    bool
+	sqRole        textarea.Model
+	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
+	sqPending     api.Assignee
+	sqPendingMem  api.SquadMember
 	wsNotice      string
 	wsAtBottom    bool
 	wsWasAtBottom bool
@@ -524,6 +557,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyProjAction(msg)
 	case wsCreatedMsg:
 		return m.applyWSCreated(msg)
+	case autoDetailMsg:
+		return m.applyAutoDetail(msg)
+	case autoRunMsg:
+		return m.applyAutoRun(msg)
+	case autoActionMsg:
+		return m.applyAutoAction(msg)
 	case projIssuesMsg:
 		m.projAddLoading = false
 		if msg.err != nil {
