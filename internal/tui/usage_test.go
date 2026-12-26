@@ -27,7 +27,6 @@ func usageSample() UsageFunc {
 	}
 }
 
-
 func TestUsageScreen(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
 	m2, cmd := m.gotoScreen(ScreenUsage)

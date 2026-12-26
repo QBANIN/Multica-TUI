@@ -1,5 +1,5 @@
 multicatui — New plan · status: online
- Runtimes │ Autopilots │ Usage │ Code │ Members │ Apps │ Workspaces │ New plan │ Settings extras │ Settings │ Config
+ Autopilots │ Usage │ Code │ Members │ Apps │ Workspaces │ New plan │ Settings extras │ Settings │ Pins │ Config
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ★ New plan                                                                                                           │
 │                                                                                                                      │

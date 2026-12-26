@@ -41,6 +41,10 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, r := range m.docRows() {
 			rows = append(rows, m.docLoomRow(r, width))
 		}
+	case ScreenPins:
+		for _, pn := range m.pinsFiltered() {
+			rows = append(rows, loomRow{cells: []loomCell{{text: m.pinRow(pn, width)}}})
+		}
 	case ScreenProjects:
 		for _, p := range m.wsFilteredProjects() {
 			rows = append(rows, projectLoomRow(p, width))

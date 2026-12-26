@@ -1,0 +1,20 @@
+[2J[Hmulticatui — Pins · host: https://api.m…
+Workspaces│New plan│Settings│Pins│Config
+╭──────────────────────────────────────╮
+│ > PINS · 3                           │
+│ ▌  issue i1 · pos 1                  │
+│   project p1 · pos 2                 │
+│   issue i2 · pos 3                   │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+↑/↓ j/k move · a add · d delete · J/K r…
