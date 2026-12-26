@@ -30,6 +30,17 @@ type Agent struct {
 	Model               string `json:"model"`
 	CreatedAt           string `json:"created_at"`
 	UpdatedAt           string `json:"updated_at"`
+	// Detail-only (GetAgentDetail): list rows omit these upstream.
+	Instructions       string              `json:"instructions"`
+	SystemInstructions string              `json:"system_instructions"`
+	RuntimeConfig      json.RawMessage     `json:"runtime_config"`
+	CustomArgs         []string            `json:"custom_args"`
+	MCPConfig          json.RawMessage     `json:"mcp_config"`
+	Skills             []AgentSkillSummary `json:"skills"`
+	HasCustomEnv       bool                `json:"has_custom_env"`
+	CustomEnvKeyCount  int                 `json:"custom_env_key_count"`
+	Visibility         string              `json:"visibility"`
+	MaxConcurrentTasks int                 `json:"max_concurrent_tasks"`
 }
 
 // StatusText prefers runtime availability, then the raw status.
@@ -100,17 +111,17 @@ func (c *Client) GetAgent(ctx context.Context, id string) (Agent, error) {
 // MemberPreview are upstream fields; active-run counts are not, so the
 // UI derives them from the task snapshot instead of inventing a field.
 type Squad struct {
-	ID           string `json:"id"`
-	WorkspaceID  string `json:"workspace_id"`
-	Name         string `json:"name"`
-	Description  string `json:"description"`
-	Instructions string `json:"instructions"`
+	ID           string  `json:"id"`
+	WorkspaceID  string  `json:"workspace_id"`
+	Name         string  `json:"name"`
+	Description  string  `json:"description"`
+	Instructions string  `json:"instructions"`
 	AvatarURL    *string `json:"avatar_url"`
-	LeaderID     string `json:"leader_id"`
-	MemberCount  int    `json:"member_count"`
-	HandoffMode  string `json:"handoff_mode"`
-	CreatedAt    string `json:"created_at"`
-	UpdatedAt    string `json:"updated_at"`
+	LeaderID     string  `json:"leader_id"`
+	MemberCount  int     `json:"member_count"`
+	HandoffMode  string  `json:"handoff_mode"`
+	CreatedAt    string  `json:"created_at"`
+	UpdatedAt    string  `json:"updated_at"`
 }
 
 // ListSquads fetches squads. Upstream requires workspace_id as a URL
