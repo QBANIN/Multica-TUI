@@ -38,16 +38,6 @@ var AgentVisibilities = []string{"workspace", "private"}
 var AgentPermissionModes = []string{"private", "public_to"}
 var AgentStatuses = []string{"idle", "working", "blocked", "error", "offline"}
 
-// Runtime is one runtime as returned by GET /api/runtimes (upstream
-// AgentRuntimeSchema). Only picker fields are decoded.
-type Runtime struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Provider    string `json:"provider"`
-	Status      string `json:"status"`
-	RuntimeMode string `json:"runtime_mode"`
-}
-
 // Label is the picker text for a runtime.
 func (r Runtime) Label() string {
 	if r.Name != "" {
@@ -99,21 +89,6 @@ func (c *Client) CancelAgentTasks(ctx context.Context, id string) (CancelTasksRe
 		return CancelTasksResponse{}, err
 	}
 	return r, nil
-}
-
-func (c *Client) ListRuntimes(ctx context.Context) ([]Runtime, error) {
-	path := "/api/runtimes"
-	if c.WorkspaceID != "" {
-		path += "?workspace_id=" + url.QueryEscape(c.WorkspaceID)
-	}
-	var runtimes []Runtime
-	if err := c.GetListJSON(ctx, path, "runtimes", &runtimes); err != nil {
-		return nil, err
-	}
-	if runtimes == nil {
-		runtimes = []Runtime{}
-	}
-	return runtimes, nil
 }
 
 // AgentBuilderSession is the AI-creation session created by

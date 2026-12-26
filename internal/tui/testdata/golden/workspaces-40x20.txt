@@ -1,0 +1,20 @@
+multicatui — Workspaces · host: https:/…
+Members│Apps│Workspaces│New plan│Config
+╭──────────────────────────────────────╮
+│ > WORKSPACES · 2                     │
+│ ▌  W Acme  ● current                 │
+│   W Beta                             │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+1-9/Tab switch · b/B back/fwd · ? help …

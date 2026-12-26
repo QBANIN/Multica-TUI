@@ -1,5 +1,5 @@
 multicatui — New plan · status: online
-Autopilots│New plan│Settings│Config
+Apps│Workspaces│New plan│Settings│Config
 ╭──────────────────────────────────────╮
 │ ┃ Title: e.g. Fix login timeout…     │
 │ · Description: Add details…          │

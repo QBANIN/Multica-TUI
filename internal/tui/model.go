@@ -35,6 +35,10 @@ type DetailFetchFunc func(ctx context.Context, issueID string) (Detail, error)
 // PostCommentFunc posts a comment and returns the created one.
 type PostCommentFunc func(ctx context.Context, issueID, body string, attachmentIDs []string) (api.Comment, error)
 
+// CommentActionFunc applies one state change to a comment and returns it.
+// action is "resolve", "unresolve", "pin", "unpin" or "restore".
+type CommentActionFunc func(ctx context.Context, id, action string) (api.Comment, error)
+
 // UploadFunc uploads one local file for an issue; injected for tests.
 type UploadFunc func(ctx context.Context, path, issueID string) (api.Attachment, error)
 
@@ -145,19 +149,21 @@ type Model struct {
 	now          func() time.Time
 	lastClick    clickMark
 
-	detailFetch  DetailFetchFunc
-	postComment  PostCommentFunc
-	createIssue  CreateIssueFunc
-	plan         planState
-	notifBackend notify.Backend
-	notifCfg     config.Notifications
-	lastAPIKey   string
-	lastAPITime  time.Time
-	config       configState
-	view         viewKind
-	themePicker  themePickerState
-	themeCfg     config.Config
-	themeSave    func(config.Config) error
+	detailFetch   DetailFetchFunc
+	postComment   PostCommentFunc
+	commentAction CommentActionFunc
+	commentBusy   bool
+	createIssue   CreateIssueFunc
+	plan          planState
+	notifBackend  notify.Backend
+	notifCfg      config.Notifications
+	lastAPIKey    string
+	lastAPITime   time.Time
+	config        configState
+	view          viewKind
+	themePicker   themePickerState
+	themeCfg      config.Config
+	themeSave     func(config.Config) error
 
 	detailID         string
 	detailIssue      api.Issue
@@ -205,15 +211,21 @@ type Model struct {
 	editSaving   bool
 	editErr      error
 	// M6 workspace screens (workspace.go).
-	wsAgentsFn    AgentsFunc
-	wsAgentRunsFn AgentRunsFunc
-	wsSquadsFn    SquadsFunc
-	wsMembersFn   SquadMembersFunc
-	wsRunsFn      RunsFunc
-	wsRunMsgsFn   RunMessagesFunc
-	wsSessionsFn  ChatSessionsFunc
-	wsMessagesFn  ChatMessagesFunc
-	wsSendFn      SendChatFunc
+	wsAgentsFn        AgentsFunc
+	wsAgentRunsFn     AgentRunsFunc
+	wsSquadsFn        SquadsFunc
+	wsMembersFn       SquadMembersFunc
+	wsRunsFn          RunsFunc
+	wsRunMsgsFn       RunMessagesFunc
+	wsSessionsFn      ChatSessionsFunc
+	wsMessagesFn      ChatMessagesFunc
+	wsSendFn          SendChatFunc
+	wsRegenFn         RegenerateQuickActionsFunc // PRIV-228
+	wsCreateSessionFn RestartChatSessionFunc     // PRIV-228 restart
+	wsVoiceFn         VoiceTranscribeFunc        // PRIV-228 voice
+	wsChatErr         error                      // PRIV-228 quick/voice/restart error
+	wsQuickBase       string                     // PRIV-228 signature before regenerate
+	wsQuickPoll       int                        // PRIV-228 remaining history re-polls
 	// Chat session CRUD (PRIV-218, chat.go).
 	chatCreateFn    CreateChatSessionFunc
 	chatDeleteFn    DeleteChatSessionFunc
@@ -265,31 +277,146 @@ type Model struct {
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
-	projListFn        ProjectsFunc
-	projGetFn         ProjectFunc
-	projCreateFn      CreateProjectFunc
-	projUpdateFn      UpdateProjectFunc
-	projDeleteFn      DeleteProjectFunc
-	projArchiveFn     ArchiveProjectFunc
-	projRestoreFn     RestoreProjectFunc
-	projIssuesFn      ProjectIssuesFunc
-	projSetIssueFn    SetIssueProjectFunc
-	wsProjects        []api.Project
-	wsProject         api.Project
-	wsProjectIssues   []api.Issue
-	projFormEdit      bool
-	projFormID        string
-	projTitle         textarea.Model
-	projDesc          textarea.Model
-	projFormFocus     int // 0 title, 1 description
-	projStatus        string
-	projPriority      string
-	projFormErr       error
-	projSaving        bool
-	projConfirm       string // delete, archive, restore
-	projConfirmDetail bool   // confirm opened from detail (cancel returns there)
-	projAddIssues     []api.Issue
-	projAddLoading    bool
+	projListFn         ProjectsFunc
+	projGetFn          ProjectFunc
+	projCreateFn       CreateProjectFunc
+	projUpdateFn       UpdateProjectFunc
+	projDeleteFn       DeleteProjectFunc
+	projArchiveFn      ArchiveProjectFunc
+	projRestoreFn      RestoreProjectFunc
+	projIssuesFn       ProjectIssuesFunc
+	projSetIssueFn     SetIssueProjectFunc
+	projMembersFn      ProjectMembersFunc
+	projAddMembersFn   AddProjectMembersFunc
+	projRemoveMemberFn RemoveProjectMemberFunc
+	projWSMembersFn    WorkspaceMembersFunc
+	projResourcesFn    ProjectResourcesFunc
+	projCreateResFn    CreateProjectResourceFunc
+	projUpdateResFn    UpdateProjectResourceFunc
+	projDeleteResFn    DeleteProjectResourceFunc
+	wsProjects         []api.Project
+	wsProject          api.Project
+	wsProjectIssues    []api.Issue
+	wsProjectMembers   []api.ProjectMember
+	wsProjectResources []api.ProjectResource
+	projFormEdit       bool
+	projFormID         string
+	projTitle          textarea.Model
+	projDesc           textarea.Model
+	projFormFocus      int // 0 title, 1 description
+	projStatus         string
+	projPriority       string
+	projFormErr        error
+	projSaving         bool
+	projConfirm        string // delete, archive, restore, remove-member, delete-resource
+	projConfirmTarget  string // member user_id or resource id
+	projConfirmReturn  string // "members" | "resources" | "" (cancel destination)
+	projConfirmDetail  bool   // confirm opened from detail (cancel returns there)
+	projAddIssues      []api.Issue
+	projAddLoading     bool
+	// Project members/resources (PRIV-225).
+	projMembersLoading bool
+	projResLoading     bool
+	projWSLoading      bool
+	projWSMembers      []api.WorkspaceMember
+	projResFormEdit    bool
+	projResFormID      string
+	projResType        string // github_repo | local_directory
+	projResValue       textarea.Model
+	projResRef         textarea.Model
+	projResLabel       textarea.Model
+	projResFocus       int // 0 value, 1 ref, 2 label
+	// Runtimes (PRIV-227, runtimes.go).
+	rtListFn         RuntimesFunc
+	rtGetFn          RuntimeFunc
+	rtUpdateFn       UpdateRuntimeFunc
+	rtDeleteFn       DeleteRuntimeFunc
+	rtUnbindFn       UnbindRuntimeFunc
+	rtUsageFn        RuntimeUsageFunc
+	rtUsageByAgentFn RuntimeUsageByAgentFunc
+	rtLimitsFn       RuntimeRateLimitsFunc
+	wsRuntimes       []api.Runtime
+	wsRuntime        api.Runtime
+	rtUsage          []api.RuntimeUsage
+	rtUsageByAgent   []api.RuntimeUsage
+	rtUsageErr       error
+	rtLimitsErr      error
+	rtLimits         *api.RuntimeRateLimits
+	rtFormID         string
+	rtName, rtMax    textarea.Model
+	rtFormFocus      int // 0 name, 1 max
+	rtVisibility     string
+	rtFormErr        error
+	rtSaving         bool
+	rtConfirm        string // delete, unbind
+	rtConflictIDs    []string
+	rtConflictNames  []string
+	// Apps (PRIV-231, apps.go).
+	appOverviewFn        AppsOverviewFunc
+	appCatalogFn         AppCatalogFunc
+	appConnectTeamFn     ConnectAppFunc
+	appConnectPersonalFn ConnectAppFunc
+	appDisconnectFn      DisconnectAppFunc
+	appRequestFn         RequestTeamAppFunc
+	appDismissFn         DismissTeamAppFunc
+	wsApps               api.AppsOverview
+	wsAppCatalog         []api.AppCatalogEntry
+	wsAppSlug            string
+	appErr               error
+	// Members & invitations (PRIV-222, members.go).
+	memListFn       MembersFunc
+	memCreateFn     CreateMemberFunc
+	memUpdateFn     UpdateMemberFunc
+	memSetProjFn    SetMemberProjectsFunc
+	memDeleteFn     DeleteMemberFunc
+	memLeaveFn      LeaveCurrentWorkspaceFunc
+	memWsInvFn      WorkspaceInvitationsFunc
+	memRevokeInvFn  RevokeInvitationFunc
+	memMyInvFn      MyInvitationsFunc
+	memGetInvFn     GetInvitationFunc
+	memAcceptFn     AcceptInvitationFunc
+	memDeclineFn    DeclineInvitationFunc
+	memCreateLinkFn CreateShareLinkFunc
+	memLinksFn      ShareLinksFunc
+	memRevokeLinkFn RevokeShareLinkFunc
+	wsMemList       []api.Member
+	wsInvitations   []api.Invitation
+	wsMyInvitations []api.Invitation
+	wsShareLinks    []api.ShareLink
+	wsMemDetail     api.Member
+	wsMemInv        api.Invitation
+	memInvMine      bool
+	memEmail        textarea.Model
+	memRole         string
+	memFormID       string
+	memFormMember   api.Member
+	memPick         []bool
+	memPickCursor   int
+	memConfirm      string
+	memConfirmID    string
+	memErr          error
+	memSaving       bool
+	// Workspaces (PRIV-221, workspaces.go).
+	wsListFn           WorkspacesFunc
+	wsUpdateFn         UpdateWorkspaceFunc
+	wsDeleteFn         DeleteWorkspaceFunc
+	wsLeaveFn          LeaveWorkspaceFunc
+	wsListSwitchFn     SwitchWorkspaceFunc
+	wsWorkspaces       []api.Workspace
+	currentWorkspaceID string
+	wsNeedSwitch       bool
+	wsEditID           string
+	wsEditFocus        int // 0 name, 1 description, 2 context, 3 prefix
+	wsName             textarea.Model
+	wsDesc             textarea.Model
+	wsCtx              textarea.Model
+	wsPrefix           textarea.Model
+	wsEditErr          error
+	wsEditSaving       bool
+	wsEditConfirm      string // delete, leave
+	wsCreateSwitchFn   SwitchWorkspaceFunc
+	wsCreateFocus      int // 0 name, 1 slug, 2 description
+	wsCreateErr        error
 	// Agents CRUD (PRIV-215, agents.go).
 	agCreateFn       CreateAgentFunc
 	agUpdateFn       UpdateAgentFunc
@@ -331,7 +458,7 @@ type Model struct {
 	sqInstr          textarea.Model
 	sqFormFocus      int // 0 name, 1 description, 2 instructions
 	sqHandoff        string
-	sqLeaderIdx      int
+	sqLeaderIdx      int // -1 = target leader not yet resolved
 	sqLeaderIDTarget string
 	sqAgents         []api.Agent
 	sqFormErr        error
@@ -683,6 +810,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyDetailLoaded(msg)
 	case commentPostedMsg:
 		return m.applyCommentPosted(msg)
+	case commentActionMsg:
+		return m.applyCommentAction(msg)
 	case assigneesLoadedMsg:
 		return m.applyAssigneesLoaded(msg)
 	case issueUpdatedMsg:
@@ -699,12 +828,28 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginSent(msg)
 	case loginVerifiedMsg:
 		return m.applyLoginVerified(msg)
+	case loginFirstMsg:
+		return m.applyLoginFirst(msg)
+	case loginConfigMsg:
+		return m.applyLoginConfig(msg)
+	case loginPasskeyBeginMsg:
+		return m.applyLoginPasskeyBegin(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
 	case projDetailMsg:
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
+	case memLoadedMsg:
+		return m.applyMemLoaded(msg)
+	case memInvMsg:
+		return m.applyMemInv(msg)
+	case memActionMsg:
+		return m.applyMemAction(msg)
+	case wsActionMsg:
+		return m.applyWSAction(msg)
+	case appActionMsg:
+		return m.applyAppAction(msg)
 	case agRuntimesMsg:
 		if msg.err != nil {
 			m.agNewErr = msg.err
@@ -754,6 +899,38 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projAddIssues = msg.issues
 		}
 		return m, nil
+	case projMembersMsg:
+		m.projMembersLoading = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.wsProjectMembers = msg.members
+			m.wsCursor = 0
+		}
+		return m, nil
+	case projWSMembersMsg:
+		m.projWSLoading = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.projWSMembers = msg.members
+		}
+		return m, nil
+	case projResourcesMsg:
+		m.projResLoading = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.wsProjectResources = msg.resources
+			m.wsCursor = 0
+		}
+		return m, nil
+	case rtLoadedMsg:
+		return m.applyRtLoaded(msg)
+	case rtDetailMsg:
+		return m.applyRtDetailMsg(msg)
+	case rtActionMsg:
+		return m.applyRtAction(msg)
 	case sqActionMsg:
 		return m.applySqAction(msg)
 	case sqPickMsg:
@@ -787,6 +964,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyWSDetail(msg)
 	case wsChatSentMsg:
 		return m.applyWSSent(msg)
+	case wsQuickMsg:
+		return m.applyWSQuick(msg)
+	case wsQuickTickMsg:
+		return m.wsQuickTick()
+	case wsRestartMsg:
+		return m.applyWSRestart(msg)
+	case wsVoiceMsg:
+		return m.applyWSVoice(msg)
 	case chatPickMsg:
 		return m.applyChatPick(msg)
 	case chatActionMsg:
@@ -873,7 +1058,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m.handleDetailKey(msg)
 				}
 				switch msg.String() {
-				case "c", "e", "a", "v", "o", "d", "r", "esc", "b":
+				case "c", "e", "a", "v", "o", "d", "r", "esc", "b", "R", "P", "U":
 					return m.handleDetailKey(msg)
 				}
 			}
@@ -1055,6 +1240,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		if len(m.filtered()) > 0 {
 			m.pushOverlay(overlayConfirm)
 		}
+	case key == "W" && m.currentScreen == ScreenHome && m.overlay == overlayNone:
+		return m.gotoScreen(ScreenWorkspaces)
 	case matches(Keys.Filter, key):
 		if m.currentScreen == ScreenIssues {
 			m.draftFilters = m.filters.clone()
@@ -1186,10 +1373,7 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		return m, m.fetchQueryCmd()
 	case ScreenRuntimes:
 		m.currentScreen, m.view = id, viewList
-		if m.wsAgentsFn != nil {
-			return m, m.wsListCmd(ScreenAgents)
-		}
-		return m, nil
+		return m.wsEnterScreen()
 	default:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
