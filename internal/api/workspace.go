@@ -18,18 +18,23 @@ import (
 // upstream value; RuntimeAvailability is the coarse liveness projection
 // ("online"/"offline") when the runtime row itself is hidden.
 type Agent struct {
-	ID                  string `json:"id"`
-	WorkspaceID         string `json:"workspace_id"`
-	RuntimeID           string `json:"runtime_id"`
-	RuntimeBound        bool   `json:"runtime_bound"`
-	RuntimeAvailability string `json:"runtime_availability"`
-	Name                string `json:"name"`
-	Description         string `json:"description"`
-	RuntimeMode         string `json:"runtime_mode"`
-	Status              string `json:"status"`
-	Model               string `json:"model"`
-	CreatedAt           string `json:"created_at"`
-	UpdatedAt           string `json:"updated_at"`
+	ID                  string  `json:"id"`
+	WorkspaceID         string  `json:"workspace_id"`
+	RuntimeID           string  `json:"runtime_id"`
+	RuntimeBound        bool    `json:"runtime_bound"`
+	RuntimeAvailability string  `json:"runtime_availability"`
+	Name                string  `json:"name"`
+	Description         string  `json:"description"`
+	Instructions        string  `json:"instructions"`
+	Status              string  `json:"status"`
+	Model               string  `json:"model"`
+	RuntimeMode         string  `json:"runtime_mode"`
+	Visibility          string  `json:"visibility"`
+	PermissionMode      string  `json:"permission_mode"`
+	MaxConcurrentTasks  int     `json:"max_concurrent_tasks"`
+	ArchivedAt          *string `json:"archived_at"`
+	CreatedAt           string  `json:"created_at"`
+	UpdatedAt           string  `json:"updated_at"`
 }
 
 // StatusText prefers runtime availability, then the raw status.
@@ -39,6 +44,9 @@ func (a Agent) StatusText() string {
 	}
 	return a.Status
 }
+
+// Archived reports whether the agent is archived (upstream archived_at).
+func (a Agent) Archived() bool { return a.ArchivedAt != nil && *a.ArchivedAt != "" }
 
 // GetListJSON decodes a bare JSON array or an envelope {"<key>":[...]}.
 func (c *Client) GetListJSON(ctx context.Context, path, key string, out any) error {
@@ -73,9 +81,10 @@ func (c *Client) GetListJSON(ctx context.Context, path, key string, out any) err
 // ListAgents fetches agents (bare array upstream). Workspace is passed
 // as a query param only when the client has one.
 func (c *Client) ListAgents(ctx context.Context) ([]Agent, error) {
-	path := "/api/agents"
+	// include_archived so archived agents can be restored from the list.
+	path := "/api/agents?include_archived=true"
 	if c.WorkspaceID != "" {
-		path += "?workspace_id=" + url.QueryEscape(c.WorkspaceID)
+		path += "&workspace_id=" + url.QueryEscape(c.WorkspaceID)
 	}
 	var agents []Agent
 	if err := c.GetListJSON(ctx, path, "agents", &agents); err != nil {

@@ -290,6 +290,33 @@ type Model struct {
 	projConfirmDetail bool   // confirm opened from detail (cancel returns there)
 	projAddIssues     []api.Issue
 	projAddLoading    bool
+	// Agents CRUD (PRIV-215, agents.go).
+	agCreateFn       CreateAgentFunc
+	agUpdateFn       UpdateAgentFunc
+	agArchiveFn      ArchiveAgentFunc
+	agRestoreFn      RestoreAgentFunc
+	agCancelFn       CancelAgentTasksFunc
+	agRuntimesFn     RuntimesFunc
+	agBuilderFn      BuilderSessionFunc
+	agRuntimes       []api.Runtime
+	agRuntime        string
+	agFormEdit       bool
+	agFormID         string
+	agName           textarea.Model
+	agDesc           textarea.Model
+	agInstr          textarea.Model
+	agModel          textarea.Model
+	agFormFocus      int // 0 name, 1 description, 2 instructions, 3 model
+	agVisibility     string
+	agPermission     string
+	agMaxConc        int
+	agTemplate       string
+	agFormErr        error
+	agSaving         bool
+	agConfirm        string // archive, restore, cancel-tasks
+	agFromDetail     bool
+	agNewErr         error
+	agBuilderSession api.AgentBuilderSession
 	// Squads CRUD + members (PRIV-216, squads.go).
 	sqCreateFn       SquadCreateFunc
 	sqUpdateFn       SquadUpdateFunc
@@ -304,7 +331,7 @@ type Model struct {
 	sqInstr          textarea.Model
 	sqFormFocus      int // 0 name, 1 description, 2 instructions
 	sqHandoff        string
-	sqLeaderIdx      int // -1 = target leader not yet resolved
+	sqLeaderIdx      int
 	sqLeaderIDTarget string
 	sqAgents         []api.Agent
 	sqFormErr        error
@@ -323,16 +350,15 @@ type Model struct {
 	homeCursor       int
 	deleteIssue      DeleteIssueFunc
 	wsCursor2        int // workspace-switcher cursor
-	// Workspaces: create (PRIV-219, workspaces.go).
-	wsCreateFn  CreateWorkspaceFunc
-	wsSwitchFn  SwitchWorkspaceFunc
-	wsFormOpen  bool
-	wsFormName  textarea.Model
-	wsFormSlug  textarea.Model
-	wsFormDesc  textarea.Model
-	wsFormFocus int // 0 name, 1 slug, 2 description
-	wsFormErr   error
-	wsCreating  bool
+	wsCreateFn       CreateWorkspaceFunc
+	wsSwitchFn       SwitchWorkspaceFunc
+	wsFormOpen       bool
+	wsFormName       textarea.Model
+	wsFormSlug       textarea.Model
+	wsFormDesc       textarea.Model
+	wsFormFocus      int // 0 name, 1 slug, 2 description
+	wsFormErr        error
+	wsCreating       bool
 	// Autopilots (PRIV-217, autopilots.go).
 	autoListFn                                          AutopilotsFunc
 	autoGetFn                                           AutopilotFunc
@@ -618,6 +644,39 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
+	case agRuntimesMsg:
+		if msg.err != nil {
+			m.agNewErr = msg.err
+			return m, nil
+		}
+		m.agRuntimes = msg.runtimes
+		if m.agRuntime == "" && len(m.agRuntimes) > 0 {
+			m.agRuntime = m.agRuntimes[0].ID
+		}
+		return m, nil
+	case agActionMsg:
+		m.agSaving = false
+		if msg.err != nil {
+			m.agFormErr = msg.err
+			return m, nil
+		}
+		m.wsNotice = msg.notice
+		if msg.toList {
+			m.wsMode = wsList
+			return m, m.wsListCmd(ScreenAgents)
+		}
+		if msg.refresh && m.wsDetailID != "" {
+			return m.wsOpenAgent(m.wsDetailID)
+		}
+		m.wsMode = wsList
+		return m, m.wsListCmd(ScreenAgents)
+	case agBuilderMsg:
+		m.wsMode = wsAgentBuilder
+		if msg.err != nil {
+			m.agNewErr = msg.err
+		}
+		m.agBuilderSession = msg.session
+		return m, nil
 	case wsCreatedMsg:
 		return m.applyWSCreated(msg)
 	case autoDetailMsg:
@@ -721,7 +780,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.overlay == overlayTheme {
 			return m.handleThemeKey(msg.String())
 		}
-		if msg.String() == "t" && !themeEditing(m) {
+		if msg.String() == "t" && !themeEditing(m) && m.wsMode != wsAgentForm {
 			m.openThemePicker()
 			return m, nil
 		}

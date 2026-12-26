@@ -217,7 +217,7 @@ func (m Model) helpLines() []string {
 		)
 		switch m.currentScreen {
 		case ScreenAgents:
-			lines = append(lines, "Agents:", "  f filter by status · / search by name")
+			lines = append(lines, "Agents:", "  f filter by status · / search by name · n new · e edit · a/A archive/restore · x cancel tasks")
 		case ScreenSquads:
 			lines = append(lines, "Squads:", "  n new · e edit · d delete · Enter open · / search by name · detail: + add member · r role · x remove member")
 		case ScreenRuns:
