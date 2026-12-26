@@ -363,6 +363,39 @@ type Model struct {
 	wsAppCatalog         []api.AppCatalogEntry
 	wsAppSlug            string
 	appErr               error
+	// Members & invitations (PRIV-222, members.go).
+	memListFn       MembersFunc
+	memCreateFn     CreateMemberFunc
+	memUpdateFn     UpdateMemberFunc
+	memSetProjFn    SetMemberProjectsFunc
+	memDeleteFn     DeleteMemberFunc
+	memLeaveFn      LeaveCurrentWorkspaceFunc
+	memWsInvFn      WorkspaceInvitationsFunc
+	memRevokeInvFn  RevokeInvitationFunc
+	memMyInvFn      MyInvitationsFunc
+	memGetInvFn     GetInvitationFunc
+	memAcceptFn     AcceptInvitationFunc
+	memDeclineFn    DeclineInvitationFunc
+	memCreateLinkFn CreateShareLinkFunc
+	memLinksFn      ShareLinksFunc
+	memRevokeLinkFn RevokeShareLinkFunc
+	wsMemList       []api.Member
+	wsInvitations   []api.Invitation
+	wsMyInvitations []api.Invitation
+	wsShareLinks    []api.ShareLink
+	wsMemDetail     api.Member
+	wsMemInv        api.Invitation
+	memInvMine      bool
+	memEmail        textarea.Model
+	memRole         string
+	memFormID       string
+	memFormMember   api.Member
+	memPick         []bool
+	memPickCursor   int
+	memConfirm      string
+	memConfirmID    string
+	memErr          error
+	memSaving       bool
 	// Workspaces (PRIV-221, workspaces.go).
 	wsListFn           WorkspacesFunc
 	wsUpdateFn         UpdateWorkspaceFunc
@@ -746,6 +779,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
+	case memLoadedMsg:
+		return m.applyMemLoaded(msg)
+	case memInvMsg:
+		return m.applyMemInv(msg)
+	case memActionMsg:
+		return m.applyMemAction(msg)
 	case wsActionMsg:
 		return m.applyWSAction(msg)
 	case appActionMsg:

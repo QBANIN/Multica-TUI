@@ -30,7 +30,7 @@ func (m Model) WithApps(overview AppsOverviewFunc, catalog AppCatalogFunc, conne
 }
 
 const (
-	wsAppDetail wsMode = 104 + iota
+	wsAppDetail wsMode = 500 + iota
 	wsAppConfirm
 )
 

@@ -46,6 +46,13 @@ const (
 	wsProjectForm
 	wsProjectConfirm
 	wsProjectAddIssue
+	wsMemberDetail
+	wsMemberForm
+	wsMemberRole
+	wsMemberProjects
+	wsMemberConfirm
+	wsMyInvDetail
+	wsShareForm
 	wsProjectMembers // PRIV-225 row 47
 	wsProjectAddMember
 	wsProjectResources // PRIV-225 row 48
