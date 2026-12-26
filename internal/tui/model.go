@@ -650,6 +650,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginSent(msg)
 	case loginVerifiedMsg:
 		return m.applyLoginVerified(msg)
+	case loginFirstMsg:
+		return m.applyLoginFirst(msg)
+	case loginConfigMsg:
+		return m.applyLoginConfig(msg)
+	case loginPasskeyBeginMsg:
+		return m.applyLoginPasskeyBegin(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
 	case projDetailMsg:
