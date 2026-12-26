@@ -46,13 +46,14 @@ const (
 )
 
 type wsLoadedMsg struct {
-	screen   ScreenID
-	agents   []api.Agent
-	squads   []api.Squad
-	runs     []api.Run
-	sessions []api.ChatSession
-	projects []api.Project
-	err      error
+	screen     ScreenID
+	agents     []api.Agent
+	squads     []api.Squad
+	runs       []api.Run
+	sessions   []api.ChatSession
+	projects   []api.Project
+	autopilots []api.Autopilot
+	err        error
 }
 
 type wsDetailLoadedMsg struct {
@@ -73,7 +74,7 @@ type wsChatSentMsg struct{ err error }
 
 func isWorkspaceScreen(id ScreenID) bool {
 	switch id {
-	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects:
+	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenAutopilots:
 		return true
 	}
 	return false
@@ -91,6 +92,8 @@ func wsScreenName(id ScreenID) string {
 		return "chat"
 	case ScreenProjects:
 		return "projects"
+	case ScreenAutopilots:
+		return "autopilots"
 	}
 	return string(id)
 }
@@ -128,6 +131,12 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 			msg.sessions, msg.err = callSessions(sessions)
 		case ScreenProjects:
 			msg.projects, msg.err = callProjects(m.projListFn)
+		case ScreenAutopilots:
+			if m.autoListFn == nil {
+				msg.err = fmt.Errorf("no autopilots function")
+			} else {
+				msg.autopilots, msg.err = m.autoListFn(context.Background(), m.wsStatusFilter)
+			}
 		}
 		return msg
 	}
@@ -199,6 +208,8 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		m.wsSessions = msg.sessions
 	case ScreenProjects:
 		m.wsProjects = msg.projects
+	case ScreenAutopilots:
+		m.wsAutopilots = msg.autopilots
 	}
 	m.wsErr = nil
 	if first {
@@ -215,6 +226,9 @@ func (m Model) wsRefresh() (Model, tea.Cmd) {
 	case wsProjectDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
 		return m.projOpen(m.wsDetailID)
+	case wsAutoDetail:
+		m.wsDetailLoading, m.wsNotice = true, ""
+		return m.autoOpen(m.wsDetailID)
 	case wsAgentDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
 		tab := m.wsTab
@@ -468,6 +482,8 @@ func (m Model) wsListCount() int {
 		return len(m.wsFilteredSessions())
 	case ScreenProjects:
 		return len(m.wsFilteredProjects())
+	case ScreenAutopilots:
+		return len(m.wsFilteredAutopilots())
 	}
 	return 0
 }
@@ -517,6 +533,16 @@ func (m *Model) wsMove(delta int) {
 	}
 	// Detail lists move the cursor; scroll panes move the scroll.
 	switch m.wsMode {
+	case wsAutoDetail:
+		// wsCursor indexes runs, autoTriggerCursor indexes triggers;
+		// advance both, clamp each to its own list.
+		if n := len(m.wsAutoRuns); n > 0 {
+			m.wsCursor = clampCursor(m.wsCursor+delta, n)
+		}
+		if n := len(m.wsAutoTriggers); n > 0 {
+			m.autoTriggerCursor = clampCursor(m.autoTriggerCursor+delta, n)
+		}
+		m.wsEnsureVisible()
 	case wsAgentDetail, wsSquadDetail:
 		n := m.wsDetailCount()
 		if n == 0 {
@@ -638,12 +664,20 @@ func (m Model) wsFilterValues() []string {
 		return append([]string{""}, api.RunStatuses...)
 	case ScreenProjects:
 		return append([]string{""}, api.ProjectStatuses...)
+	case ScreenAutopilots:
+		return append([]string{""}, api.AutopilotStatuses...)
 	}
 	return []string{""}
 }
 
 func (m Model) wsBack() (Model, tea.Cmd) {
 	switch m.wsMode {
+	case wsAutoRun:
+		return m.autoOpen(m.wsDetailID)
+	case wsAutoDetail, wsAutoForm, wsAutoConfirm, wsAutoWebhook:
+		m.wsMode, m.wsDetailErr = wsList, nil
+		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
+		return m, nil
 	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue:
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
@@ -754,6 +788,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m2, cmd
 		}
 	}
+	if m.currentScreen == ScreenAutopilots {
+		if m2, cmd, ok := m.handleAutoKey(msg); ok {
+			return m2, cmd
+		}
+	}
 	if m.wsMode == wsChatHistory && (key == "tab" || key == "shift+tab") {
 		dir := 1
 		if key == "shift+tab" {
@@ -812,7 +851,7 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.Refresh, key):
 		return m.wsRefresh()
 	case matches(Keys.Filter, key):
-		if m.currentScreen == ScreenAgents || m.currentScreen == ScreenRuns {
+		if m.currentScreen == ScreenAgents || m.currentScreen == ScreenRuns || m.currentScreen == ScreenProjects || m.currentScreen == ScreenAutopilots {
 			m.wsFilterDraft = m.wsStatusFilter
 			m.filterCursor = m.wsFilterCursor()
 			m.overlay = overlayFilter
@@ -900,6 +939,14 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 			if f := m.wsFilteredProjects(); len(f) > 0 && m.wsCursor < len(f) {
 				return m.projOpen(f[m.wsCursor].ID)
 			}
+		case ScreenAutopilots:
+			if f := m.wsFilteredAutopilots(); len(f) > 0 && m.wsCursor < len(f) {
+				return m.autoOpen(f[m.wsCursor].ID)
+			}
+		}
+	case wsAutoDetail:
+		if m.wsCursor < len(m.wsAutoRuns) {
+			return m.autoOpenRun(m.wsAutoRuns[m.wsCursor].ID)
 		}
 	case wsAgentDetail:
 		if m.wsCursor < len(m.wsAgentRuns) {
@@ -947,6 +994,8 @@ func wsLoadingText(id ScreenID) string {
 		return "Loading chat…"
 	case ScreenProjects:
 		return "Loading projects…"
+	case ScreenAutopilots:
+		return "Loading autopilots…"
 	}
 	return "Loading…"
 }
@@ -963,6 +1012,8 @@ func wsEmptyText(id ScreenID) string {
 		return "No chats yet."
 	case ScreenProjects:
 		return "No projects yet."
+	case ScreenAutopilots:
+		return "No autopilots yet."
 	}
 	return "Nothing here yet."
 }
@@ -987,6 +1038,16 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return []string{"Unavailable — press r to retry."}
 	}
 	switch m.wsMode {
+	case wsAutoDetail:
+		return m.wsAutoLines(width, height)
+	case wsAutoForm:
+		return m.wsAutoFormLines()
+	case wsAutoConfirm:
+		return m.wsAutoConfirmLines()
+	case wsAutoWebhook:
+		return m.wsAutoWebhookLines()
+	case wsAutoRun:
+		return m.wsAutoRunLines(width, height)
 	case wsProjectDetail:
 		return m.wsProjectLines(width, height)
 	case wsProjectForm:
@@ -1066,6 +1127,16 @@ func (m Model) wsListLines(width, height int) []string {
 		}
 		if len(rows) == 0 {
 			return []string{"No chats match.", "Press c to clear."}
+		}
+	case ScreenAutopilots:
+		if len(m.wsAutopilots) == 0 {
+			return []string{"No autopilots yet. Press n to create one."}
+		}
+		for _, a := range m.wsFilteredAutopilots() {
+			rows = append(rows, m.wsAutoRow(a, width))
+		}
+		if len(rows) == 0 {
+			return []string{"No autopilots match.", "Press c to clear."}
 		}
 	case ScreenProjects:
 		if len(m.wsProjects) == 0 {
@@ -1569,6 +1640,16 @@ func (m Model) wsFooter(width int) string {
 			return "c write · r refresh · Esc back · ? help · q quit"
 		}
 		return m.chatFooter(width)
+	case wsAutoDetail:
+		return "↑/↓ j/k move · Enter open run · e edit · d delete · w webhook · T run now · r refresh · Esc back · ? help · q quit"
+	case wsAutoForm:
+		return "tab switch · E mode · S status · ctrl+s save · esc back"
+	case wsAutoConfirm:
+		return "y confirm · n/esc cancel"
+	case wsAutoWebhook:
+		return "enter create · esc cancel"
+	case wsAutoRun:
+		return "esc back · ? help · q quit"
 	case wsAgentDetail, wsSquadDetail, wsRunDetail:
 		if m.wsDetailLoading {
 			return "Loading…"
@@ -1604,6 +1685,8 @@ func (m Model) wsListFooter(width int) string {
 		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q"
 	case ScreenChat:
 		return m.chatFooter(width)
+	case ScreenAutopilots:
+		return "↑/↓ j/k move · Enter open · n new · e edit · d delete · f filter · / search · r refresh · ? help · q"
 	}
 	return placeholderFooterText()
 }

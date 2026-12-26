@@ -100,7 +100,7 @@ func (m Model) wsActiveRunsForAgent(id string) int {
 
 func isSimpleScreen(id ScreenID) bool {
 	switch id {
-	case ScreenProjects, ScreenRuntimes, ScreenAutopilots:
+	case ScreenRuntimes:
 		return true
 	}
 	return false
@@ -127,8 +127,6 @@ func (m Model) simpleBodyLines(width, height int) []string {
 				lines = append(lines, fmt.Sprintf(" %s · %d agents", id, n))
 			}
 		}
-	case ScreenAutopilots:
-		lines = []string{"No autopilots — upstream has no autopilot endpoint yet.", "Press r to retry."}
 	default: // Projects
 		counts := map[string]int{}
 		for _, iss := range m.issues {
@@ -158,6 +156,13 @@ func (m Model) confirmLines(width int) []string {
 	ident := ""
 	if f := m.filtered(); len(f) > 0 && m.cursor < len(f) {
 		ident = f[m.cursor].Identifier
+	}
+	if m.batchPending {
+		return []string{
+			"> Delete issues?",
+			fmt.Sprintf("Usunąć %d zaznaczonych? [y] tak [n] nie", len(m.selected)),
+			"Enter does not confirm. Deletion needs y.",
+		}
 	}
 	return []string{
 		"> Delete issue?",
