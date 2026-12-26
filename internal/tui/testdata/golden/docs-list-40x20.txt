@@ -1,5 +1,5 @@
 multicatui — Docs · host: https://api.m…
-Docs│Runtimes│Autopilots│Code│Members
+Docs│Runtimes│Autopilots│Usage│Code
 ╭──────────────────────────────────────╮
 │ >  DOCS · 3                          │
 │ ▌  ▾ Guides                          │

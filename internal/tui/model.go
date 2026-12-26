@@ -85,6 +85,8 @@ const (
 	overlayConfirm   // destructive y/n (PRIV-200 §2)
 	overlayWorkspace // Ctrl+W workspace switcher (PRIV-200 §5.9)
 	overlayQuick     // quick-create prompt (PRIV-212)
+	overlayGlobalActions
+	overlayGlobalSearch
 )
 
 type issuesLoadedMsg struct {
@@ -446,6 +448,19 @@ type Model struct {
 	agFromDetail     bool
 	agNewErr         error
 	agBuilderSession api.AgentBuilderSession
+	// Usage dashboard (PRIV-232, usage.go).
+	usageFn       UsageFunc
+	usageDaily    []api.UsageDaily
+	usageByAgent  []api.UsageByAgent
+	usageBySquad  []api.UsageBySquad
+	usageStorage  api.StorageUsage
+	usageAppCalls api.AppCallUsage
+	usageTab      int
+	usageDays     int
+	usageLoading  bool
+	usageSeq      int // generation counter; stale usageLoadedMsg is dropped
+	usageFetched  bool
+	usageErr      error
 	// Docs (PRIV-229, docs.go).
 	docTreeFn          DocTreeFunc
 	docGetFn           DocFunc
@@ -515,6 +530,32 @@ type Model struct {
 	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
 	sqPending        api.Assignee
 	sqPendingMem     api.SquadMember
+	wsNotice         string
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
+	// Global actions + search (PRIV-223).
+	globalSearchFn SearchFunc
+	gsQuery        string
+	gsSeq          int
+	gsCursor       int
+	gsLoading      bool
+	gsErr          error
+	gsIssues       []api.SearchIssueResult
+	gsProjects     []api.SearchProjectResult
+	gsDocs         []api.SearchDocResult
+	gaCursor       int
+	wsCreateFn     CreateWorkspaceFunc
+	wsSwitchFn     SwitchWorkspaceFunc
+	wsFormOpen     bool
+	wsFormName     textarea.Model
+	wsFormSlug     textarea.Model
+	wsFormDesc     textarea.Model
+	wsFormFocus    int // 0 name, 1 slug, 2 description
+	wsFormErr      error
+	wsCreating     bool
 	// Agent details (PRIV-226, agentdetail.go).
 	adGetFn       AgentDetailFunc
 	adUpdFn       AgentUpdateFunc
@@ -538,12 +579,6 @@ type Model struct {
 	adPickLoading bool
 	adSaving      bool
 	adErr         error
-	wsNotice      string
-	wsAtBottom    bool
-	wsWasAtBottom bool
-	homeCursor    int
-	deleteIssue   DeleteIssueFunc
-	wsCursor2     int // workspace-switcher cursor
 	// Code settings (PRIV-234, code.go).
 	codeWsFn         CurrentWorkspaceFunc
 	codeUpdFn        UpdateWorkspaceFunc
@@ -628,15 +663,6 @@ type Model struct {
 	settingsTaxName     textarea.Model
 	settingsTaxDesc     textarea.Model
 
-	wsCreateFn  CreateWorkspaceFunc
-	wsSwitchFn  SwitchWorkspaceFunc
-	wsFormOpen  bool
-	wsFormName  textarea.Model
-	wsFormSlug  textarea.Model
-	wsFormDesc  textarea.Model
-	wsFormFocus int // 0 name, 1 slug, 2 description
-	wsFormErr   error
-	wsCreating  bool
 	// Autopilots (PRIV-217, autopilots.go).
 	autoListFn                                          AutopilotsFunc
 	autoGetFn                                           AutopilotFunc
@@ -922,6 +948,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginSent(msg)
 	case loginVerifiedMsg:
 		return m.applyLoginVerified(msg)
+	case globalSearchMsg:
+		return m.applyGlobalSearch(msg)
 	case loginFirstMsg:
 		return m.applyLoginFirst(msg)
 	case loginConfigMsg:
@@ -930,6 +958,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginPasskeyBegin(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
+	case usageLoadedMsg:
+		return m.applyUsageLoaded(msg)
 	case codeLoadedMsg:
 		return m.applyCodeLoaded(msg)
 	case codeActionMsg:
@@ -1184,6 +1214,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.overlay == overlayTheme {
 			return m.handleThemeKey(msg.String())
 		}
+		if m.overlay == overlayGlobalActions || m.overlay == overlayGlobalSearch {
+			return m.globalKey(msg)
+		}
+		if m.overlay == overlayNone {
+			switch {
+			case matches(Keys.GlobalSearch, msg.String()):
+				return m.openGlobalSearch()
+			case matches(Keys.GlobalActions, msg.String()):
+				m.gaCursor = 0
+				m.pushOverlay(overlayGlobalActions)
+				return m, nil
+			}
+		}
 		if msg.String() == "t" && !themeEditing(m) && m.wsMode != wsAgentForm {
 			m.openThemePicker()
 			return m, nil
@@ -1365,6 +1408,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
 	}
+	if m.currentScreen == ScreenUsage {
+		if m2, cmd, ok := m.handleUsageKey(key); ok {
+			return m2, cmd
+		}
+	}
 	if m2, cmd, ok := m.handleIssueCoreKey(key); ok {
 		return m2, cmd
 	}
@@ -1513,6 +1561,14 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
 		return m, nil
+	case ScreenUsage:
+		m.currentScreen, m.view = id, viewList
+		if m.usageDays == 0 {
+			m.usageDays = 30
+		}
+		m.usageLoading = true
+		m, cmd := m.usageCmd()
+		return m, cmd
 	case ScreenMyIssues:
 		m.currentScreen, m.view = id, viewList
 		if m.myScope == "" {
@@ -2402,6 +2458,10 @@ func (m Model) renderFooter(width int) string {
 	} else if m.view == viewPlan {
 		line = m.st.footer.Render(truncateRunes(planFooterText(width, m), width))
 		return line
+	} else if m.overlay == overlayGlobalActions {
+		line = "↑/↓ move · Enter select · Esc close"
+	} else if m.overlay == overlayGlobalSearch {
+		line = "Type to search · ↑/↓ move · Enter open · Esc close"
 	} else if m.currentScreen == ScreenSettings && m.view == viewList {
 		return m.st.footer.Render(truncateRunes("1-4/tab tabs · ↑/↓ move · r refresh · esc back · q quit", width))
 	} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
@@ -2467,6 +2527,10 @@ func (m Model) renderFooter(width int) string {
 func (m Model) renderBody(width, height int) string {
 	var lines []string
 	switch {
+	case m.overlay == overlayGlobalActions:
+		lines = m.globalActionsLines()
+	case m.overlay == overlayGlobalSearch:
+		lines = m.globalSearchLines(width)
 	case m.view == viewConfig && m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
 	case m.view == viewConfig:
@@ -2507,6 +2571,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.confirmLines(width)
 	case m.overlay == overlayWorkspace:
 		lines = m.workspaceLines(width)
+	case m.currentScreen == ScreenUsage:
+		lines = m.usageBodyLines(width, height)
 	case m.currentScreen == ScreenMyIssues && m.overlay == overlayNone:
 		return m.loomListBody(width, height)
 	case m.overlay == overlayQuick:

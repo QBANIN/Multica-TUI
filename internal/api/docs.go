@@ -101,12 +101,6 @@ type DocVersion struct {
 	Content   string `json:"content,omitempty"`
 }
 
-type SearchDocResult struct {
-	DocSummary
-	MatchSource    string  `json:"match_source"`
-	MatchedSnippet *string `json:"matched_snippet"`
-}
-
 type CreateDocRequest struct {
 	Title      string  `json:"title"`
 	Content    string  `json:"content,omitempty"`
@@ -158,24 +152,6 @@ func (c *Client) ListDocTree(ctx context.Context) (DocTree, error) {
 		tree.Docs = []DocSummary{}
 	}
 	return tree, nil
-}
-
-// SearchDocs searches doc titles/content (upstream searchDocs, row #22).
-func (c *Client) SearchDocs(ctx context.Context, q string, limit int) ([]SearchDocResult, error) {
-	qp := url.Values{"q": {q}}
-	if limit > 0 {
-		qp.Set("limit", fmt.Sprint(limit))
-	}
-	var env struct {
-		Docs []SearchDocResult `json:"docs"`
-	}
-	if err := c.GetJSON(ctx, "/api/docs/search?"+qp.Encode(), &env); err != nil {
-		return nil, err
-	}
-	if env.Docs == nil {
-		return []SearchDocResult{}, nil
-	}
-	return env.Docs, nil
 }
 
 func (c *Client) GetDoc(ctx context.Context, id string) (Doc, error) {
