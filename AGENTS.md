@@ -31,3 +31,10 @@ checks. Do not migrate to `charm.land/bubbletea/v2`, `vt` or
 Loom/tml/swatch/shot are pinned exactly (loom v0.2.2, tml v0.1.1,
 swatch v0.1.1, shot v0.2.1 test-only); bump = separate PR with golden
 diff. List screens go through `loomRowsBody`; host owns cursor/keys/mouse.
+
+## Handoff (PRIV-263)
+
+One dispatch per handoff: `assign` once (last action, only when the
+assignee changes) **or** one mention — never both, never "precz i z
+powrotem". `assign` cancels existing runs ("Cancelled by …" = last
+assigner). Full rule: `docs/handoff.md`.
