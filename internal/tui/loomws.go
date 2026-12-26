@@ -41,6 +41,25 @@ func (m Model) loomWSBody(width, height int) string {
 		for _, s := range m.wsFilteredSessions() {
 			rows = append(rows, sessionLoomRow(s, width))
 		}
+	case ScreenMembers:
+		switch m.wsTab {
+		case 1:
+			for _, inv := range m.wsFilteredInvitations() {
+				rows = append(rows, loomRow{cells: []loomCell{{text: wsInvitationRow(inv, width), role: "fg"}}})
+			}
+		case 2:
+			for _, inv := range m.wsFilteredMyInvitations() {
+				rows = append(rows, loomRow{cells: []loomCell{{text: wsInvitationRow(inv, width), role: "fg"}}})
+			}
+		case 3:
+			for _, l := range m.wsFilteredShareLinks() {
+				rows = append(rows, loomRow{cells: []loomCell{{text: wsShareLinkRow(l, width), role: "fg"}}})
+			}
+		default:
+			for _, mb := range m.wsFilteredMembers() {
+				rows = append(rows, loomRow{cells: []loomCell{{text: m.wsMemberRow(mb, width), role: "fg"}}})
+			}
+		}
 	default:
 		return joinLines(m.workspaceBodyLines(width, height))
 	}

@@ -36,6 +36,13 @@ const (
 	wsProjectForm
 	wsProjectConfirm
 	wsProjectAddIssue
+	wsMemberDetail
+	wsMemberForm
+	wsMemberRole
+	wsMemberProjects
+	wsMemberConfirm
+	wsMyInvDetail
+	wsShareForm
 )
 
 type projLoadedMsg struct {
