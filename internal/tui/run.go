@@ -56,6 +56,10 @@ func Run(flags config.Flags) error {
 // switches to the main screen with a first fetch. On client construction
 // failure it stays on the config screen with the error shown.
 func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
+	return m.applyClientAt(cfg, config.SavePath(config.Flags{}))
+}
+
+func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	client, err := api.New(cfg)
 	if err != nil {
 		m.config.mode, m.config.errMsg = configEditing, err.Error()
@@ -109,6 +113,14 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m = m.WithProjects(func(ctx context.Context) ([]api.Project, error) { return client.ListProjects(ctx, true) }, client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject, client.ArchiveProject, client.RestoreProject, func(ctx context.Context, id string) ([]api.Issue, error) {
 		return client.ListProjectIssues(ctx, id, api.DefaultIssueLimit)
 	}, client.SetIssueProject)
+	m = m.WithAuth(authFuncs{
+		Logout: client.Logout, Refresh: client.RefreshSession, CliToken: client.IssueCliToken,
+		CliLoginCode: client.CreateCliLoginCode, AuthorizeMCP: client.AuthorizeMcpOAuth,
+		Checkout: client.CreateWorkspaceSubscriptionCheckout, Onboard: client.MarkOnboardingComplete,
+		Redeem:  client.RedeemBinding,
+		Current: func() config.Config { return cfg },
+		Save:    func(c config.Config) error { return config.Save(path, c) },
+	})
 	m.host = cfg.ServerURL
 	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()
