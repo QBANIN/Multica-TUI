@@ -178,10 +178,14 @@ func typeIcon(kind string) string {
 			return ">"
 		case "project":
 			return "#"
+		case "skill":
+			return "✦"
 		case "runtime":
 			return "@"
 		case "autopilot":
 			return "~"
+		case "workspace":
+			return "W"
 		}
 		return ""
 	}
@@ -194,10 +198,14 @@ func typeIcon(kind string) string {
 		return "▶"
 	case "project":
 		return "■"
+	case "skill":
+		return "✦"
 	case "runtime":
 		return "◎"
 	case "autopilot":
 		return "↻"
+	case "workspace":
+		return "▣"
 	}
 	return ""
 }

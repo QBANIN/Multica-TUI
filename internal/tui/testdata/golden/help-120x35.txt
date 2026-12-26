@@ -4,7 +4,7 @@ multicatui — Issues
 │ Keys: ↑/↓ j/k move · g/G first/last · PgUp/PgDn page · Enter open                                                    │
 │   f filter · / search · n new plan · r refresh · c clear filters (Issues)                                            │
 │   1-9/0 screens · m My issues · i Detail · u Autopilots · p Plan                                                     │
-│   Tab / Shift+Tab cycle all 14 screens · b/B back/forward · ? help · q quit                                          │
+│   Tab / Shift+Tab cycle all 25 screens · b/B back/forward · ? help · q quit                                          │
 │   Esc back · , config · Ctrl+S save in forms · Ctrl+digit jump in forms                                              │
 │   Tab on a form's last field leaves the form to the next screen                                                      │
 │                                                                                                                      │

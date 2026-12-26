@@ -1,5 +1,4 @@
 multicatui — Chat
-Inbox│Chat│Agents│Squads│Runs│Projects
 ╭──────────────────────────────────────╮
 │ user · 2026-12-23                    │
 │ hi there                             │
@@ -16,5 +15,6 @@ Inbox│Chat│Agents│Squads│Runs│Projects
 │                                      │
 │                                      │
 │                                      │
+│                                      │
 ╰──────────────────────────────────────╯
-↑/↓ scroll · c write · r refresh · Esc/…
+↑/↓ scroll · c write · 1-9 quick action…

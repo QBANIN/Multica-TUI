@@ -1,35 +1,35 @@
 multicatui — Chat
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   Home│ user · 2026-12-23                                                                                            │
-│   Issues│ hi there                                                                                                   │
-│   Inbox│                                                                                                             │
-│ ▸ Chat│                                                                                                              │
-│   Agents│                                                                                                            │
-│   Squads│                                                                                                            │
-│   Runs│                                                                                                              │
-│   Projects│                                                                                                          │
-│   Config│                                                                                                            │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
-│               │                                                                                                      │
+│  PRACA                             │ user · 2026-12-23                                                               │
+│   1  Home · Start: statystyki, naj…│ hi there                                                                        │
+│   2  Issues · Wszystkie issue work…│                                                                                 │
+│  WSPÓŁPRACA                        │                                                                                 │
+│   3  Inbox · Wiadomości i powiadom…│                                                                                 │
+│ ▸ 4  Chat · Rozmowy z agentami i z…│                                                                                 │
+│  EKIPA I PRACE                     │                                                                                 │
+│   5  Agents · Agenci: kto jest onl…│                                                                                 │
+│   6  Squads · Zespoły agentów: skł…│                                                                                 │
+│   7  Runs · Przebiegi agentów: trw…│                                                                                 │
+│  ORGANIZACJA                       │                                                                                 │
+│   8  Projects · Projekty workspace…│                                                                                 │
+│  USTAWIENIA                        │                                                                                 │
+│   9  Config · Ustawienia klienta: …│                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-↑/↓ scroll · c write · r refresh · Esc/b back · ? help · q quit
+↑/↓ scroll · c write · 1-9 quick action · g refresh actions · v voice · n restart · ? help · q quit

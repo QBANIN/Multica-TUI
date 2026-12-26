@@ -112,11 +112,17 @@ func TestAgentsListAndDetail(t *testing.T) {
 	if m.wsMode != wsAgentDetail || m.wsAgent.Name != "Alpha" {
 		t.Fatalf("agent detail: mode=%v agent=%+v", m.wsMode, m.wsAgent)
 	}
-	if !strings.Contains(m.View(), "Runs") || !strings.Contains(m.View(), "r1") {
+	if !strings.Contains(m.View(), "General") {
 		t.Errorf("agent detail view:\n%s", m.View())
 	}
 	m, _ = send(t, m, "a")
-	if m.wsTab != 1 || !strings.Contains(m.View(), "Activity") {
+	if m.wsTab != 1 || !strings.Contains(m.View(), "Instructions") {
+		t.Errorf("agent instructions tab: tab=%d view:\n%s", m.wsTab, m.View())
+	}
+	for range agentTabs[2:] {
+		m, _ = send(t, m, "a")
+	}
+	if m.wsTab != 9 || !strings.Contains(m.View(), "Activity") || !strings.Contains(m.View(), "[running]") {
 		t.Errorf("agent activity tab: tab=%d view:\n%s", m.wsTab, m.View())
 	}
 	m, _ = send(t, m, "j") // move detail cursor

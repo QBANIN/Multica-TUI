@@ -1,0 +1,24 @@
+multicatui — Skills
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  PRACA                     │ Deploy                                          │
+│   1  Home · Start i statys…│ Ship it                                         │
+│   2  Issues · Lista i szcz…│ visibility: workspace · 1 versions              │
+│  WSPÓŁPRACA                │                                                 │
+│   3  Inbox · Twoje powiado…│ SKILL.md:                                       │
+│   4  Chat · Czat z agentami│   # Deploy                                      │
+│  EKIPA I PRACE             │                                                 │
+│   5  Agents · Status agent…│ e edit · d delete · v versions · u refresh · e… │
+│   6  Squads · Zespoły agen…│                                                 │
+│   7  Runs · Przebiegi agen…│                                                 │
+│  ORGANIZACJA               │                                                 │
+│   8  Projects · Projekty   │                                                 │
+│  USTAWIENIA                │                                                 │
+│   9  Config · Token i usta…│                                                 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+↑/↓ scroll · e edit · d delete · v versions · u refresh · esc back · ? help · q
+
+
+
+
+
+

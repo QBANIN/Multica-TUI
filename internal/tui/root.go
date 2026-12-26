@@ -262,11 +262,20 @@ func (m Model) rootView() string {
 		(m.view == viewList || m.view == viewDetail) {
 		lines = m.multiComposite()
 	} else if body := m.renderBody(max(1, rootBodyWidth(width, rw)), bodyH); body != "" {
-		for ri, l := range strings.Split(body, "\n") {
+		bodyLines := strings.Split(body, "\n")
+		var rail []string
+		if rw > 0 {
+			rail = railLines(m, width, bodyH)
+			// Pad short bodies so the grouped rail is fully visible
+			// (PRIV-249 spec) instead of being clipped to body length.
+			for len(bodyLines) < len(rail) {
+				bodyLines = append(bodyLines, "")
+			}
+		}
+		for ri, l := range bodyLines {
 			l = truncateCells(stripANSI(l), max(1, rootBodyWidth(width, rw)))
 			if rw > 0 {
-				rail := railLines(m, width)
-				r := " " + strings.Repeat(" ", rw-1) + "│"
+				r := strings.Repeat(" ", rw-1) + "│"
 				if ri < len(rail) {
 					r = rail[ri]
 				}

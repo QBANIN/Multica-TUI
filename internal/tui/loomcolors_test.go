@@ -128,7 +128,14 @@ func TestIssuesViewDistinctColors(t *testing.T) {
 	if header == "" || footer == "" || header == footer {
 		t.Errorf("header/footer SGR not distinct: header=%q footer=%q", header, footer)
 	}
-	if rail := sgrBefore(lines[3], "▸"); rail == "" || rail == header || rail == footer {
+	rail := ""
+	for _, l := range lines {
+		if strings.Contains(l, "▸") {
+			rail = sgrBefore(l, "▸")
+			break
+		}
+	}
+	if rail == "" || rail == header || rail == footer {
 		t.Errorf("active rail SGR not distinct: rail=%q header=%q footer=%q", rail, header, footer)
 	}
 	if !strings.Contains(v, "╭") || !strings.Contains(v, "╮") {

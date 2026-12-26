@@ -4,7 +4,7 @@ multicatui — Issues
 │ Keys: ↑/↓ j/k move · g/G first/last… │
 │   f filter · / search · n new plan … │
 │   1-9/0 screens · m My issues · i D… │
-│   Tab / Shift+Tab cycle all 14 scre… │
+│   Tab / Shift+Tab cycle all 25 scre… │
 │   Esc back · , config · Ctrl+S save… │
 │   Tab on a form's last field leaves… │
 │                                      │

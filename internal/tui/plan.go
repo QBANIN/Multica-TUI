@@ -41,15 +41,17 @@ type planCreatedMsg struct {
 }
 
 type planState struct {
-	mode      planMode
-	focus     planField
-	title     string
-	desc      textarea.Model
-	statusIdx int // into Statuses, default todo
-	prioIdx   int // into planPriorities, default none
-	fieldErr  map[planField]string
-	errMsg    string
-	created   api.Issue
+	parentID    string
+	mode        planMode
+	focus       planField
+	title       string
+	desc        textarea.Model
+	statusIdx   int // into Statuses, default todo
+	prioIdx     int // into planPriorities, default none
+	fieldErr    map[planField]string
+	errMsg      string
+	created     api.Issue
+	assigneeIdx int // 0=Unassigned, 1..=m.assignees[i-1]
 }
 
 func newPlanState() planState {
@@ -109,21 +111,35 @@ func (p *planState) validateTitle() bool {
 	return false
 }
 
-func (m Model) openPlan() (Model, tea.Cmd) {
+func (m Model) openPlanForParent(parentID string) (Model, tea.Cmd) {
 	m.resetPlan()
+	m.plan.parentID = parentID
 	m.view, m.currentScreen = viewPlan, ScreenPlan
 	m.overlay, m.notice = overlayNone, ""
 	return m, nil
 }
 
+func (m Model) openPlan() (Model, tea.Cmd) {
+	m.resetPlan()
+	m.view, m.currentScreen = viewPlan, ScreenPlan
+	m.overlay, m.notice = overlayNone, ""
+	return m, m.assigneesCmd()
+}
+
 func (m Model) planBack() (Model, tea.Cmd) {
+	if m.plan.parentID != "" {
+		iss := m.issueByID(m.plan.parentID)
+		if iss != nil {
+			return m.openDetail(*iss)
+		}
+	}
 	m.view, m.currentScreen = viewList, ScreenIssues
 	m.restoreState()
 	return m, nil
 }
 
 func (m Model) planCreateCmd() tea.Cmd {
-	create, req := m.createIssue, m.plan.request()
+	create, req := m.createIssue, m.plan.withAssignees(m.assignees)
 	return func() tea.Msg {
 		if create == nil {
 			return planCreatedMsg{err: fmt.Errorf("no create function")}
@@ -140,12 +156,29 @@ func (p planState) request() api.CreateIssueRequest {
 	if desc != "" {
 		descPtr = &desc
 	}
-	return api.CreateIssueRequest{
+	req := api.CreateIssueRequest{
 		Title:       strings.TrimSpace(p.title),
 		Description: descPtr,
 		Status:      Statuses[p.statusIdx],
 		Priority:    planPriorities[p.prioIdx],
 	}
+	if p.parentID != "" {
+		req.ParentIssueID = &p.parentID
+	}
+	// assigneeIdx is resolved against Model.assignees by openPlan's
+	// assigneesCmd; request() has no Model, so callers set fields via
+	// planRequestWithAssignees. Kept here for the no-assignee path.
+	return req
+}
+
+// planRequestWithAssignees fills assignee from the loaded list.
+func (p *planState) withAssignees(assignees []api.Assignee) api.CreateIssueRequest {
+	req := p.request()
+	if p.assigneeIdx > 0 && p.assigneeIdx-1 < len(assignees) {
+		a := assignees[p.assigneeIdx-1]
+		req.AssigneeID, req.AssigneeType = &a.ID, &a.Type
+	}
+	return req
 }
 
 func (m Model) applyPlanCreated(msg planCreatedMsg) (Model, tea.Cmd) {
@@ -211,10 +244,6 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m2, m2.fetchCmd()
 	}
 	// Editing.
-	if id, ok := formGotoKey(key); ok {
-		m.view = viewList
-		return m.gotoScreen(id)
-	}
 	switch {
 	case matches(Keys.PlanSubmit, key):
 		if !m.plan.validateTitle() {
@@ -232,16 +261,8 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.Help, key):
 		m.overlay = overlayHelp
 	case matches(Keys.Next, key): // Tab
-		if m.plan.focus == planPriority { // last field: Tab leaves the form
-			m.view = viewList
-			return m.switchRelative(1)
-		}
 		m.planMoveFocus(1)
 	case matches(Keys.Prev, key): // Shift+Tab
-		if m.plan.focus == planTitle { // first field: leave backwards
-			m.view = viewList
-			return m.switchRelative(-1)
-		}
 		m.planMoveFocus(-1)
 	case m.plan.focus == planDesc:
 		var cmd tea.Cmd
@@ -249,7 +270,7 @@ func (m Model) handlePlanKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, cmd
 	case m.plan.focus == planTitle:
 		return m.planTitleKey(msg), nil
-	case m.plan.focus == planStatus || m.plan.focus == planPriority:
+	case m.plan.focus == planStatus || m.plan.focus == planPriority || m.plan.focus == planAssignee:
 		return m.planPickerKey(key), nil
 	}
 	return m, nil
@@ -261,9 +282,9 @@ func (m *Model) planMoveFocus(delta int) {
 	}
 	f := int(m.plan.focus) + delta
 	if f < 0 {
-		f = 3 // wrap-around; Assignee is disabled (v1 Unassigned only), not a Tab stop
+		f = 4
 	}
-	if f > 3 {
+	if f > 4 {
 		f = 0
 	}
 	m.plan.focus = planField(f)
@@ -301,7 +322,30 @@ func (m Model) planTitleKey(msg tea.KeyMsg) Model {
 	return m
 }
 
+// planAssigneeLabel is the selectable assignee (0=Unassigned).
+func (m Model) planAssigneeLabel() string {
+	if m.plan.assigneeIdx <= 0 || m.plan.assigneeIdx-1 >= len(m.assignees) {
+		return "Unassigned"
+	}
+	return m.assignees[m.plan.assigneeIdx-1].Label
+}
+
 func (m Model) planPickerKey(key string) Model {
+	if m.plan.focus == planAssignee {
+		switch {
+		case matches(Keys.Up, key):
+			if m.plan.assigneeIdx > 0 {
+				m.plan.assigneeIdx--
+			}
+		case matches(Keys.Down, key):
+			if m.plan.assigneeIdx < len(m.assignees) {
+				m.plan.assigneeIdx++
+			}
+		case matches(Keys.Enter, key):
+			m.planMoveFocus(1)
+		}
+		return m
+	}
 	list := Statuses
 	idx := &m.plan.statusIdx
 	if m.plan.focus == planPriority {

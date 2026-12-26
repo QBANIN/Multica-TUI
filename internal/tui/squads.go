@@ -328,11 +328,11 @@ func (m Model) handleSquadKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		case "esc":
 			m2, c := m.wsOpenSquad(m.wsDetailID)
 			return m2, c, true
-		case "up":
+		case "up", "k":
 			if m.sqPickCursor > 0 {
 				m.sqPickCursor--
 			}
-		case "down":
+		case "down", "j":
 			if m.sqPickCursor < len(pick)-1 {
 				m.sqPickCursor++
 			}

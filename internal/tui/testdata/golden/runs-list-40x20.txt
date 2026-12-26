@@ -1,9 +1,9 @@
 multicatui — Runs
-Squads│Runs│Projects│Runtimes│Autopilots
 ╭──────────────────────────────────────╮
 │ > RUNS · 2                           │
 │ ▌  > r1  [ip]                        │
 │   > r2  [failed]                     │
+│                                      │
 │                                      │
 │                                      │
 │                                      │

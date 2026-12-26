@@ -7,69 +7,83 @@ import (
 // KeyMap is the single source of truth for keybindings. The footer and the
 // help overlay are generated from it, so they cannot drift from Update.
 type KeyMap struct {
-	Up         []string
-	Down       []string
-	Top        []string
-	Bottom     []string
-	PageUp     []string
-	PageDown   []string
-	Enter      []string
-	Filter     []string
-	Search     []string
-	Refresh    []string
-	Help       []string
-	Quit       []string
-	Close      []string // overlay close (Esc); help/filter add their own keys
-	Back       []string // history back (b; Esc also; detail: return to list)
-	Forward    []string // history forward
-	Next       []string // next registered screen
-	Prev       []string // previous registered screen
-	Comment    []string // detail: open composer (c)
-	ToggleFeed []string // detail: comments <-> activity (a)
-	Send       []string // composer/form: send (Ctrl+S)
-	EditIssue  []string // detail: open edit bar (e)
-	FormNext   []string // form/edit: next field (Tab)
-	FormPrev   []string // form/edit: previous field (Shift+Tab)
-	NewPlan    []string // list: open plan-setup screen (n)
-	PlanSubmit []string // plan: submit (reuse Send)
-	PlanCancel []string // plan: cancel (reuse Close)
-	Preview    []string // detail: preview selected attachment (v; Enter too)
-	Open       []string // detail/preview: open attachment externally (o)
-	Download   []string // detail/preview: download attachment (d)
-	OpenConfig []string // any screen: open config editor (,)
+	Up             []string
+	Down           []string
+	Left           []string
+	Right          []string
+	Top            []string
+	Bottom         []string
+	PageUp         []string
+	PageDown       []string
+	Enter          []string
+	Filter         []string
+	Search         []string
+	Refresh        []string
+	Help           []string
+	Quit           []string
+	Close          []string // overlay close (Esc); help/filter add their own keys
+	Back           []string // history back (b; Esc also; detail: return to list)
+	Forward        []string // history forward
+	Next           []string // next registered screen
+	Prev           []string // previous registered screen
+	Comment        []string // detail: open composer (c)
+	ResolveComment []string // detail: resolve/unresolve selected comment (R)
+	PinComment     []string // detail: pin/unpin selected comment (P)
+	RestoreComment []string // detail: unresolve+unpin selected comment (U)
+	ToggleFeed     []string // detail: comments <-> activity (a)
+	Send           []string // composer/form: send (Ctrl+S)
+	EditIssue      []string // detail: open edit bar (e)
+	FormNext       []string // form/edit: next field (Tab)
+	FormPrev       []string // form/edit: previous field (Shift+Tab)
+	NewPlan        []string // list: open plan-setup screen (n)
+	PlanSubmit     []string // plan: submit (reuse Send)
+	PlanCancel     []string // plan: cancel (reuse Close)
+	Preview        []string // detail: preview selected attachment (v; Enter too)
+	Open           []string // detail/preview: open attachment externally (o)
+	Download       []string // detail/preview: download attachment (d)
+	OpenConfig     []string // any screen: open config editor (,)
+	GlobalSearch   []string // any screen: global search (Ctrl+K)
+	GlobalActions  []string // any screen: global actions menu (Ctrl+N)
 }
 
 var Keys = KeyMap{
-	Up:         []string{"up", "k"},
-	Down:       []string{"down", "j"},
-	Top:        []string{"g", "home"},
-	Bottom:     []string{"G", "end"},
-	PageUp:     []string{"pgup", "ctrl+u"},
-	PageDown:   []string{"pgdn", "pgdown", "ctrl+d"},
-	Enter:      []string{"enter"},
-	Filter:     []string{"f"},
-	Search:     []string{"/"},
-	Refresh:    []string{"r"},
-	Help:       []string{"?"},
-	Quit:       []string{"q", "ctrl+c"},
-	Close:      []string{"esc"},
-	Back:       []string{"b"},
-	Forward:    []string{"B"},
-	Next:       []string{"tab"},
-	Prev:       []string{"shift+tab"},
-	Comment:    []string{"c"},
-	ToggleFeed: []string{"a"},
-	Send:       []string{"ctrl+s", "ctrl+enter", "ctrl+j"}, // ctrl+j = LF, what real terminals send for Ctrl+Enter
-	EditIssue:  []string{"e"},
-	FormNext:   []string{"tab"},
-	FormPrev:   []string{"shift+tab"},
-	NewPlan:    []string{"n"},
-	PlanSubmit: []string{"ctrl+s", "ctrl+enter", "ctrl+j"},
-	PlanCancel: []string{"esc"},
-	Preview:    []string{"v"},
-	Open:       []string{"o"},
-	Download:   []string{"d"},
-	OpenConfig: []string{","},
+	Up:             []string{"up", "k"},
+	Down:           []string{"down", "j"},
+	Left:           []string{"left", "h"},
+	Right:          []string{"right", "l"},
+	Top:            []string{"g", "home"},
+	Bottom:         []string{"G", "end"},
+	PageUp:         []string{"pgup", "ctrl+u"},
+	PageDown:       []string{"pgdn", "pgdown", "ctrl+d"},
+	Enter:          []string{"enter"},
+	Filter:         []string{"f"},
+	Search:         []string{"/"},
+	Refresh:        []string{"r"},
+	Help:           []string{"?"},
+	Quit:           []string{"q", "ctrl+c"},
+	Close:          []string{"esc"},
+	Back:           []string{"b"},
+	Forward:        []string{"B"},
+	Next:           []string{"tab"},
+	Prev:           []string{"shift+tab"},
+	Comment:        []string{"c"},
+	ResolveComment: []string{"R"},
+	PinComment:     []string{"P"},
+	RestoreComment: []string{"U"},
+	ToggleFeed:     []string{"a"},
+	Send:           []string{"ctrl+s", "ctrl+enter", "ctrl+j"}, // ctrl+j = LF, what real terminals send for Ctrl+Enter
+	EditIssue:      []string{"e"},
+	FormNext:       []string{"tab"},
+	FormPrev:       []string{"shift+tab"},
+	NewPlan:        []string{"n"},
+	PlanSubmit:     []string{"ctrl+s", "ctrl+enter", "ctrl+j"},
+	PlanCancel:     []string{"esc"},
+	Preview:        []string{"v"},
+	Open:           []string{"o"},
+	Download:       []string{"d"},
+	OpenConfig:     []string{","},
+	GlobalSearch:   []string{"ctrl+k"},
+	GlobalActions:  []string{"ctrl+n"},
 }
 
 func matches(keys []string, s string) bool {
@@ -123,7 +137,7 @@ func sendLabel() string {
 // footerText is the normal-mode footer. The key names mirror Keys above;
 // footer and help both live in keys.go as the single keybinding source.
 func footerText() string {
-	return "↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q"
+	return "↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q"
 }
 
 // placeholderFooterText is the footer for not-yet-available screens.
@@ -132,7 +146,7 @@ func placeholderFooterText() string {
 }
 
 func detailFooterText() string {
-	return "↑/↓ j/k move · c comment · e edit · a activity · r refresh · Esc/b back · ? help · q quit"
+	return "↑/↓ j/k move · c comment · R resolve · P pin · U restore · u edit · x del · e edit · a tabs · r refresh · Esc/b back · ? help · q quit"
 }
 
 func configFooterText(width int, m Model) string {
@@ -178,7 +192,7 @@ func (m Model) helpLines() []string {
 		"Keys: ↑/↓ j/k move · g/G first/last · PgUp/PgDn page · Enter open",
 		"  f filter · / search · n new plan · r refresh · c clear filters (Issues)",
 		"  1-9/0 screens · m My issues · i Detail · u Autopilots · p Plan",
-		"  Tab / Shift+Tab cycle all 14 screens · b/B back/forward · ? help · q quit",
+		"  Tab / Shift+Tab cycle all 25 screens · b/B back/forward · ? help · q quit",
 		"  Esc back · , config · Ctrl+S save in forms · Ctrl+digit jump in forms",
 		"  Tab on a form's last field leaves the form to the next screen",
 		"",
@@ -195,13 +209,4 @@ func (m Model) helpLines() []string {
 		"Statuses: [todo] [in_progress] [in_review] [done]",
 		"  [blocked] [backlog] [cancelled]",
 	}
-}
-
-// bracketed renders statuses as [todo] [in_progress] … for the help legend.
-func bracketed(vals []string) []string {
-	out := make([]string, len(vals))
-	for i, v := range vals {
-		out[i] = "[" + v + "]"
-	}
-	return out
 }

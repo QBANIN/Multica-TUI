@@ -1,0 +1,35 @@
+multicatui — Settings
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  PRACA                             │ > Settings · tab: 1 Account 2 Preferences 3 Notifications 4 Taxonomy            │
+│   1  Home · Start: statystyki, naj…│ Name: Qba · Email: q@e                                                          │
+│   2  Issues · Wszystkie issue work…│ GitHub: qba                                                                     │
+│  WSPÓŁPRACA                        │ Profile:                                                                        │
+│   3  Inbox · Wiadomości i powiadom…│ Timezone:  · Language:                                                          │
+│   4  Chat · Rozmowy z agentami i z…│ Git:  <>                                                                        │
+│  EKIPA I PRACE                     │ 2FA (TOTP): disabled                                                            │
+│   5  Agents · Agenci: kto jest onl…│ e edit · g GitHub connect/disconnect · f 2FA setup/disable TOTP · d delete acc… │
+│   6  Squads · Zespoły agentów: skł…│                                                                                 │
+│   7  Runs · Przebiegi agentów: trw…│                                                                                 │
+│  ORGANIZACJA                       │                                                                                 │
+│   8  Projects · Projekty workspace…│                                                                                 │
+│  USTAWIENIA                        │                                                                                 │
+│   9  Config · Ustawienia klienta: …│                                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+1-4/tab tabs · ↑/↓ move · r refresh · esc back · q quit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
