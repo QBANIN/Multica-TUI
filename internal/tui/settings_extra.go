@@ -98,7 +98,7 @@ type extrasState struct {
 	voiceText   string
 }
 
-type extrasLoadedMsg struct {
+type seLoadedMsg struct {
 	tab       int
 	eeSection int
 	status    string
@@ -119,7 +119,7 @@ type extrasLoadedMsg struct {
 	pluginInv   []api.PluginInvocation
 	pluginInvID string
 }
-type extrasActionMsg struct {
+type seActionMsg struct {
 	err    error
 	notice string
 	secret string // newly created token value, shown once
@@ -129,14 +129,14 @@ type extrasActionMsg struct {
 
 func (m Model) WithSettingsExtra(f SettingsExtraFuncs) Model { m.extrasFn = f; return m }
 
-func (m Model) extrasLoadCmd() tea.Cmd {
+func (m Model) seLoadCmd() tea.Cmd {
 	fn := m.extrasFn
 	tab, eeSection, status := m.extras.tab, m.extras.eeSection, m.extras.scanStatus
 	if status == "" {
 		status = "open"
 	}
 	return func() tea.Msg {
-		msg := extrasLoadedMsg{tab: tab, eeSection: eeSection, status: status}
+		msg := seLoadedMsg{tab: tab, eeSection: eeSection, status: status}
 		if fn.Channels == nil && tab == 0 {
 			msg.err = fmt.Errorf("no channels function")
 			return msg
@@ -236,7 +236,7 @@ func (m Model) extrasLoadCmd() tea.Cmd {
 	}
 }
 
-func (m Model) applyExtrasLoaded(msg extrasLoadedMsg) (Model, tea.Cmd) {
+func (m Model) applySeLoaded(msg seLoadedMsg) (Model, tea.Cmd) {
 	if msg.tab != m.extras.tab || (msg.tab == 5 && msg.eeSection != m.extras.eeSection) || (msg.tab == 5 && msg.eeSection == 0 && msg.status != m.extras.scanStatus && m.extras.scanStatus != "") {
 		return m, nil // stale: a newer load owns the screen
 	}
@@ -274,7 +274,7 @@ func (m Model) applyExtrasLoaded(msg extrasLoadedMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) applyExtrasAction(msg extrasActionMsg) (Model, tea.Cmd) {
+func (m Model) applySeAction(msg seActionMsg) (Model, tea.Cmd) {
 	if msg.err != nil {
 		m.notice = "Settings: " + msg.err.Error()
 		return m, nil
@@ -290,7 +290,7 @@ func (m Model) applyExtrasAction(msg extrasActionMsg) (Model, tea.Cmd) {
 	}
 	if msg.reload {
 		m.extras.loading = true
-		return m, m.extrasLoadCmd()
+		return m, m.seLoadCmd()
 	}
 	return m, nil
 }
@@ -380,20 +380,20 @@ func (m Model) extrasKey(key string) (Model, tea.Cmd) {
 			m.extras.eeSection = 1 - m.extras.eeSection
 			m.extras.cursor = 0
 			m.extras.loading = true
-			return m, m.extrasLoadCmd()
+			return m, m.seLoadCmd()
 		}
 		return m.switchRelative(1)
 	case "h", "left":
 		if m.extras.tab > 0 {
 			m.extras.tab--
 			m.extras.cursor, m.extras.loading = 0, true
-			return m, m.extrasLoadCmd()
+			return m, m.seLoadCmd()
 		}
 	case "l", "right":
 		if m.extras.tab < len(extrasTabs)-1 {
 			m.extras.tab++
 			m.extras.cursor, m.extras.loading = 0, true
-			return m, m.extrasLoadCmd()
+			return m, m.seLoadCmd()
 		}
 	case "j", "down":
 		if n := len(m.extrasRows()); m.extras.cursor < n-1 {
@@ -409,7 +409,7 @@ func (m Model) extrasKey(key string) (Model, tea.Cmd) {
 		m.extras.cursor = max(0, len(m.extrasRows())-1)
 	case "r":
 		m.extras.loading = true
-		return m, m.extrasLoadCmd()
+		return m, m.seLoadCmd()
 	case "n":
 		return m.extrasNewForm(), nil
 	case "d":
@@ -421,7 +421,7 @@ func (m Model) extrasKey(key string) (Model, tea.Cmd) {
 			fn := m.extrasFn
 			return m, func() tea.Msg {
 				tok, err := fn.CliToken(context.Background())
-				return extrasActionMsg{err: err, notice: "CLI token issued", secret: tok, reload: false}
+				return seActionMsg{err: err, notice: "CLI token issued", secret: tok, reload: false}
 			}
 		}
 	case "a":
@@ -434,7 +434,7 @@ func (m Model) extrasKey(key string) (Model, tea.Cmd) {
 			fn := m.extrasFn
 			return m, func() tea.Msg {
 				co, err := fn.Portal(context.Background())
-				return extrasActionMsg{err: err, notice: "Billing portal", url: co.URL}
+				return seActionMsg{err: err, notice: "Billing portal", url: co.URL}
 			}
 		}
 	case "v":
@@ -464,14 +464,14 @@ func (m Model) extrasKey(key string) (Model, tea.Cmd) {
 			}
 			m.extras.scanStatus = vals[(idx+1)%len(vals)]
 			m.extras.loading = true
-			return m, m.extrasLoadCmd()
+			return m, m.seLoadCmd()
 		}
 	case "t":
 		if m.extras.tab == 5 {
 			m.extras.eeSection = 1 - m.extras.eeSection
 			m.extras.cursor = 0
 			m.extras.loading = true
-			return m, m.extrasLoadCmd()
+			return m, m.seLoadCmd()
 		}
 	case "enter":
 		return m.extrasEnter()
@@ -568,13 +568,13 @@ func (m Model) extrasSubmitForm() (Model, tea.Cmd) {
 		if v(0) == "dingtalk" && fn.DingTalkBYO != nil {
 			return m, func() tea.Msg {
 				_, err := fn.DingTalkBYO(context.Background(), fn.WorkspaceID, v(1), v(2), v(3))
-				return extrasActionMsg{err: err, notice: "DingTalk channel installed", reload: true}
+				return seActionMsg{err: err, notice: "DingTalk channel installed", reload: true}
 			}
 		}
 		if v(0) == "slack" && fn.SlackBYO != nil {
 			return m, func() tea.Msg {
 				_, err := fn.SlackBYO(context.Background(), fn.WorkspaceID, v(1), v(2), v(3))
-				return extrasActionMsg{err: err, notice: "Slack channel installed", reload: true}
+				return seActionMsg{err: err, notice: "Slack channel installed", reload: true}
 			}
 		}
 		m.notice = "Provider " + v(0) + " installs via OAuth/QR in the browser; TUI lists/deletes it (n supports slack|dingtalk BYO)"
@@ -583,56 +583,56 @@ func (m Model) extrasSubmitForm() (Model, tea.Cmd) {
 		if fn.RunQuick != nil {
 			return m, func() tea.Msg {
 				cm, err := fn.RunQuick(context.Background(), v(0), f.id)
-				return extrasActionMsg{err: err, notice: "Quick action ran: " + cm.Body}
+				return seActionMsg{err: err, notice: "Quick action ran: " + cm.Body}
 			}
 		}
 	case "quick":
 		if fn.CreateQuick != nil {
 			return m, func() tea.Msg {
 				_, err := fn.CreateQuick(context.Background(), api.CreateQuickActionRequest{Name: v(0), AssigneeType: "agent", AssigneeID: v(1), Prompt: v(2)})
-				return extrasActionMsg{err: err, notice: "Quick action created", reload: true}
+				return seActionMsg{err: err, notice: "Quick action created", reload: true}
 			}
 		}
 	case "mcp":
 		if fn.CreateMcp != nil {
 			return m, func() tea.Msg {
 				_, err := fn.CreateMcp(context.Background(), fn.WorkspaceID, v(0), map[string]any{"url": v(1)})
-				return extrasActionMsg{err: err, notice: "MCP server added", reload: true}
+				return seActionMsg{err: err, notice: "MCP server added", reload: true}
 			}
 		}
 	case "mcp-oauth":
 		if fn.AuthorizeMcp != nil {
 			return m, func() tea.Msg {
 				resp, err := fn.AuthorizeMcp(context.Background(), api.AuthorizeMcpOAuthRequest{ClientID: v(0), RedirectURI: v(1), Access: "rw"})
-				return extrasActionMsg{err: err, notice: "MCP OAuth authorized", url: resp.RedirectTo}
+				return seActionMsg{err: err, notice: "MCP OAuth authorized", url: resp.RedirectTo}
 			}
 		}
 	case "token":
 		if fn.CreateToken != nil {
 			return m, func() tea.Msg {
 				tok, err := fn.CreateToken(context.Background(), api.CreatePersonalAccessTokenRequest{Name: v(0)})
-				return extrasActionMsg{err: err, notice: "Token created — shown once below", secret: tok.Token, reload: true}
+				return seActionMsg{err: err, notice: "Token created — shown once below", secret: tok.Token, reload: true}
 			}
 		}
 	case "checkout":
 		if fn.Checkout != nil {
 			return m, func() tea.Msg {
 				co, err := fn.Checkout(context.Background(), v(0), v(1))
-				return extrasActionMsg{err: err, notice: "Checkout", url: co.URL}
+				return seActionMsg{err: err, notice: "Checkout", url: co.URL}
 			}
 		}
 	case "folder":
 		if fn.CreateFolder != nil {
 			return m, func() tea.Msg {
 				_, err := fn.CreateFolder(context.Background(), v(0), nil)
-				return extrasActionMsg{err: err, notice: "Folder created", reload: true}
+				return seActionMsg{err: err, notice: "Folder created", reload: true}
 			}
 		}
 	case "folder-rename":
 		if fn.RenameFolder != nil {
 			return m, func() tea.Msg {
 				_, err := fn.RenameFolder(context.Background(), f.id, v(0))
-				return extrasActionMsg{err: err, notice: "Folder renamed", reload: true}
+				return seActionMsg{err: err, notice: "Folder renamed", reload: true}
 			}
 		}
 	}
@@ -649,49 +649,49 @@ func (m Model) extrasDelete() (Model, tea.Cmd) {
 	case "channel":
 		if fn.DeleteChannel != nil {
 			return m, func() tea.Msg {
-				return extrasActionMsg{err: fn.DeleteChannel(context.Background(), fn.WorkspaceID, strings.Split(row.text, " · ")[0], row.id), notice: "Channel removed", reload: true}
+				return seActionMsg{err: fn.DeleteChannel(context.Background(), fn.WorkspaceID, strings.Split(row.text, " · ")[0], row.id), notice: "Channel removed", reload: true}
 			}
 		}
 	case "quick":
 		if fn.DeleteQuick != nil {
 			return m, func() tea.Msg {
-				return extrasActionMsg{err: fn.DeleteQuick(context.Background(), row.id), notice: "Quick action deleted", reload: true}
+				return seActionMsg{err: fn.DeleteQuick(context.Background(), row.id), notice: "Quick action deleted", reload: true}
 			}
 		}
 	case "plugin":
 		if fn.UninstallPlugin != nil {
 			return m, func() tea.Msg {
-				return extrasActionMsg{err: fn.UninstallPlugin(context.Background(), fn.WorkspaceID, row.id), notice: "Plugin uninstalled", reload: true}
+				return seActionMsg{err: fn.UninstallPlugin(context.Background(), fn.WorkspaceID, row.id), notice: "Plugin uninstalled", reload: true}
 			}
 		}
 	case "mcp":
 		if fn.DeleteMcp != nil {
 			return m, func() tea.Msg {
-				return extrasActionMsg{err: fn.DeleteMcp(context.Background(), fn.WorkspaceID, row.id), notice: "MCP server removed", reload: true}
+				return seActionMsg{err: fn.DeleteMcp(context.Background(), fn.WorkspaceID, row.id), notice: "MCP server removed", reload: true}
 			}
 		}
 	case "grant":
 		if fn.RevokeGrant != nil {
 			return m, func() tea.Msg {
-				return extrasActionMsg{err: fn.RevokeGrant(context.Background(), row.id), notice: "Grant revoked", reload: true}
+				return seActionMsg{err: fn.RevokeGrant(context.Background(), row.id), notice: "Grant revoked", reload: true}
 			}
 		}
 	case "token":
 		if fn.RevokeToken != nil {
 			return m, func() tea.Msg {
-				return extrasActionMsg{err: fn.RevokeToken(context.Background(), row.id), notice: "Token revoked", reload: true}
+				return seActionMsg{err: fn.RevokeToken(context.Background(), row.id), notice: "Token revoked", reload: true}
 			}
 		}
 	case "finding":
 		if fn.Dismiss != nil {
 			return m, func() tea.Msg {
-				return extrasActionMsg{err: fn.Dismiss(context.Background(), []string{row.id}), notice: "Finding dismissed", reload: true}
+				return seActionMsg{err: fn.Dismiss(context.Background(), []string{row.id}), notice: "Finding dismissed", reload: true}
 			}
 		}
 	case "folder":
 		if fn.DeleteFolder != nil {
 			return m, func() tea.Msg {
-				return extrasActionMsg{err: fn.DeleteFolder(context.Background(), row.id), notice: "Folder deleted", reload: true}
+				return seActionMsg{err: fn.DeleteFolder(context.Background(), row.id), notice: "Folder deleted", reload: true}
 			}
 		}
 	}
@@ -713,7 +713,7 @@ func (m Model) extrasRun() (Model, tea.Cmd) {
 	case "finding":
 		if fn.Redact != nil {
 			return m, func() tea.Msg {
-				return extrasActionMsg{err: fn.Redact(context.Background(), []string{row.id}), notice: "Finding redacted", reload: true}
+				return seActionMsg{err: fn.Redact(context.Background(), []string{row.id}), notice: "Finding redacted", reload: true}
 			}
 		}
 	}
@@ -729,14 +729,14 @@ func (m Model) extrasEnter() (Model, tea.Cmd) {
 		id := row.id
 		return m, func() tea.Msg {
 			inv, err := fn.PluginInvocations(context.Background(), fn.WorkspaceID, id)
-			return extrasLoadedMsg{tab: 2, pluginInv: inv, pluginInvID: id, err: err}
+			return seLoadedMsg{tab: 2, pluginInv: inv, pluginInvID: id, err: err}
 		}
 	}
 	if row.kind == "folder" && fn.MoveFolder != nil {
 		id := row.id
 		return m, func() tea.Msg {
 			_, err := fn.MoveFolder(context.Background(), id, nil)
-			return extrasActionMsg{err: err, notice: "Folder moved to root", reload: true}
+			return seActionMsg{err: err, notice: "Folder moved to root", reload: true}
 		}
 	}
 	m.notice = row.text
@@ -754,7 +754,7 @@ func (m Model) extrasMode() (Model, tea.Cmd) {
 	fn := m.extrasFn
 	return m, func() tea.Msg {
 		st, err := fn.SetScanMode(context.Background(), next)
-		return extrasActionMsg{err: err, notice: "Secret-scan mode: " + st.Mode, reload: true}
+		return seActionMsg{err: err, notice: "Secret-scan mode: " + st.Mode, reload: true}
 	}
 }
 

@@ -17,23 +17,26 @@ const DefaultIssueLimit = 100
 // fields the M3 list needs are decoded; the rest of the server payload is
 // ignored. Status is the raw API value (todo, in_progress, …) — no mapping.
 type Issue struct {
-	ID            string       `json:"id"`
-	Identifier    string       `json:"identifier"`
-	Title         string       `json:"title"`
-	Description   string       `json:"description"`
-	Status        string       `json:"status"`
-	Priority      string       `json:"priority"`
-	AssigneeID    *string      `json:"assignee_id"`
-	AssigneeType  string       `json:"assignee_type"`
-	UpdatedAt     string       `json:"updated_at"`
-	Attachments   []Attachment `json:"attachments"`
-	ProjectID     *string      `json:"project_id"`
-	ParentIssueID *string      `json:"parent_issue_id"`
-	BlockedBy     []Blocker    `json:"blocked_by"`
-	Blocking      []Blocker    `json:"blocking"`
-	BlockedCount  int          `json:"blocked_count"`
-	DuplicateOf   *DuplicateOf `json:"duplicate_of"`
-	CreatorID     string       `json:"creator_id"`
+	ID            string          `json:"id"`
+	Identifier    string          `json:"identifier"`
+	Title         string          `json:"title"`
+	Description   string          `json:"description"`
+	Status        string          `json:"status"`
+	Priority      string          `json:"priority"`
+	AssigneeID    *string         `json:"assignee_id"`
+	AssigneeType  string          `json:"assignee_type"`
+	UpdatedAt     string          `json:"updated_at"`
+	Read          bool            `json:"read"`
+	Subscribed    bool            `json:"subscribed"`
+	Reactions     []IssueReaction `json:"reactions"`
+	Attachments   []Attachment    `json:"attachments"`
+	ProjectID     *string         `json:"project_id"`
+	ParentIssueID *string         `json:"parent_issue_id"`
+	BlockedBy     []Blocker       `json:"blocked_by"`
+	Blocking      []Blocker       `json:"blocking"`
+	BlockedCount  int             `json:"blocked_count"`
+	DuplicateOf   *DuplicateOf    `json:"duplicate_of"`
+	CreatorID     string          `json:"creator_id"`
 }
 
 type ListQuery struct {
@@ -147,6 +150,7 @@ type Comment struct {
 	PinnedAt    *string      `json:"pinned_at"`
 	UpdatedAt   string       `json:"updated_at"`
 	CreatedAt   string       `json:"created_at"`
+	Reactions   []Reaction   `json:"reactions"`
 	Attachments []Attachment `json:"attachments"`
 }
 

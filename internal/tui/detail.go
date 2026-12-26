@@ -537,6 +537,9 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m2, cmd, ok := m.handleDetailCoreKey(key); ok {
 		return m2, cmd
 	}
+	if m2, cmd, ok := m.extrasDetailKey(key); ok {
+		return m2, cmd
+	}
 	switch {
 	case matches(Keys.OpenConfig, key):
 		return m.openConfig()
@@ -992,6 +995,17 @@ func (m Model) detailHeaderLines(width int) []string {
 
 func detailSecondarySegments(iss api.Issue) []string {
 	var segs []string
+	if iss.Read {
+		segs = append(segs, "read")
+	} else {
+		segs = append(segs, "unread")
+	}
+	if iss.Subscribed {
+		segs = append(segs, "subscribed")
+	}
+	for _, r := range iss.Reactions {
+		segs = append(segs, r.Emoji)
+	}
 	if iss.Priority != "" {
 		segs = append(segs, iss.Priority)
 	}

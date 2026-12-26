@@ -64,6 +64,7 @@ const (
 	viewDetail
 	viewPlan
 	viewConfig
+	viewExtras
 )
 
 type detailMode int
@@ -614,6 +615,41 @@ type Model struct {
 	homeCursor       int
 	deleteIssue      DeleteIssueFunc
 	wsCursor2        int // workspace-switcher cursor
+	// Issue extras (PRIV-237, extras.go).
+	exMarkRead          MarkReadFunc
+	exMarkUnread        MarkUnreadFunc
+	exSubscribe         SubscribeFunc
+	exUnsubscribe       UnsubscribeFunc
+	exAddIssueReac      AddIssueReactionFunc
+	exAddCommentReac    AddCommentReactionFunc
+	exRemoveIssueReac   RemoveIssueReactionFunc
+	exRemoveCommentReac RemoveCommentReactionFunc
+	exListViews         ListIssueViewsFunc
+	exCreateView        CreateIssueViewFunc
+	exUpdateView        UpdateIssueViewFunc
+	exDeleteView        DeleteIssueViewFunc
+	exListWorkflows     ListWorkflowsFunc
+	exCreateWorkflow    CreateWorkflowFunc
+	exDeleteWorkflow    DeleteWorkflowFunc
+	exSetHandoff        SetHandoffFunc
+	exPreviewHandoff    PreviewHandoffFunc
+	exKind              int
+	exViews             []api.IssueView
+	exWorkflows         []api.IssueWorkflow
+	exWorkflow          api.IssueWorkflow
+	exForm              bool
+	exFormPrompt        string
+	exFormTA            textarea.Model
+	exConfirm           string
+	exReacIdx           int
+	exReturnDetail      bool // extras opened from detail: Esc returns there
+	exExportConfirm     bool // x on an existing issues.csv: y/n first
+	exListSubscribers   ListSubscribersFunc
+	exListCommentReacts ListCommentReactionsFunc
+	exUnsubSubtree      UnsubscribeFunc
+	exSubscribers       []api.Subscriber
+	exCommentReacts     []api.Reaction
+	exCommentID         string
 	// Global actions + search (PRIV-223).
 	globalSearchFn SearchFunc
 	gsQuery        string
@@ -1220,6 +1256,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applySettingsLoaded(msg)
 	case settingsActionMsg:
 		return m.applySettingsAction(msg)
+	case seLoadedMsg:
+		return m.applySeLoaded(msg)
+	case seActionMsg:
+		return m.applySeAction(msg)
 	case sqAgentsMsg:
 		if msg.err == nil {
 			m.sqAgents = msg.agents
@@ -1392,6 +1432,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.view == viewConfig {
 			return m.handleConfigKey(msg)
 		}
+		if m.view == viewExtras {
+			return m.handleExtrasKey(msg)
+		}
 		if m.view == viewPlan {
 			return m.handlePlanKey(msg)
 		}
@@ -1411,7 +1454,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		if m.exView != "" {
-			return m.handleExtrasKey(msg)
+			return m.exViewKey(msg)
 		}
 		if m.currentScreen == ScreenAuth && m.view == viewList {
 			return m.handleAuthKey(msg)
@@ -1558,6 +1601,22 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
+	case m.exExportConfirm:
+		switch key {
+		case "y":
+			m.exExportConfirm = false
+			return m.writeIssuesCSV()
+		case "n", "esc":
+			m.exExportConfirm = false
+			m.notice = ""
+		}
+		return m, nil
+	case key == "x" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		return m.exportIssuesCSV()
+	case key == "V" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		return m.openExtras(exViews)
+	case key == "W" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		return m.openExtras(exWorkflows)
 	case key == "ctrl+w":
 		m.wsCursor2 = 0
 		m.pushOverlay(overlayWorkspace)
@@ -1712,7 +1771,7 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 			m.extras.scanStatus = "open"
 		}
 		m.extras.loading = true
-		return m, m.extrasLoadCmd()
+		return m, m.seLoadCmd()
 	default:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
@@ -2668,6 +2727,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.globalActionsLines()
 	case m.overlay == overlayGlobalSearch:
 		lines = m.globalSearchLines(width)
+	case m.view == viewExtras:
+		return m.extrasBody(width, height)
 	case m.view == viewConfig && m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
 	case m.view == viewConfig:

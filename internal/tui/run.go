@@ -123,6 +123,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	m.updateIssue, m.assigneesFn = client.UpdateIssue, client.ListAssignees
 	m.upload, m.deleteAttachment = upload, del
 	m.deleteIssue = client.DeleteIssue
+	m = m.WithExtras(client.MarkIssueRead, client.MarkIssueUnread, client.SubscribeToIssue, client.UnsubscribeFromIssue, client.AddIssueReaction, client.RemoveIssueReaction, client.AddCommentReaction, client.RemoveCommentReaction, client.ListIssueViews, client.CreateIssueView, client.UpdateIssueView, client.DeleteIssueView, client.ListIssueWorkflows, client.CreateIssueWorkflow, client.DeleteIssueWorkflow, client.SetWorkflowHandoff, client.PreviewWorkflowHandoff, client.ListIssueSubscribers, client.ListCommentReactions, client.UnsubscribeFromIssueSubtree)
 	m.fetchQuery, m.moveIssue, m.batchDelete, m.quickCreate = client.ListIssuesQuery, client.MoveIssue, client.BatchDeleteIssues, client.QuickCreateIssue
 	m.updateCommentFn, m.deleteCommentFn, m.meFn = client.UpdateComment, client.DeleteComment, client.GetMe
 	m.download, m.openFn, m.saveFn = download, OpenExternal, SaveDownload
@@ -177,7 +178,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	m = m.WithWakeups(client.ListIssueWakeups, client.ListIssueSystemWakeups, client.CreateIssueWakeup, client.EnableIssueWakeup, func(ctx context.Context, id, w string, _ int) error { return client.DisableIssueWakeup(ctx, id, w) }, client.RestoreIssueWakeup, func(ctx context.Context, id, w string, _ int) error { return client.TriggerIssueWakeup(ctx, id, w) }, func(ctx context.Context, id, w string, _ int) error { return client.DeleteIssueWakeup(ctx, id, w) }, client.EditIssueWakeupInstruction, client.UpdateIssueSystemWakeup)
 	m = m.WithAgents(client.CreateAgent, client.UpdateAgent, client.ArchiveAgent, client.RestoreAgent, client.CancelAgentTasks, client.ListRuntimes, client.CreateAgentBuilderSession)
 	m = m.WithSquads(client.CreateSquad, client.UpdateSquad, client.DeleteSquad, client.AddSquadMember, client.RemoveSquadMember, client.UpdateSquadMemberRole)
-	m = m.WithExtras(
+	m = m.WithSquadExtras(
 		func(ctx context.Context, id string) (string, []byte, error) { return client.ExportSquad(ctx, id, nil) }, client.ImportSquad,
 		client.GetQoderConnection, client.SaveQoderConnection, client.ResumeQoderConnection, client.CheckQoderConnection,
 		client.StopQoderConnection, client.DisconnectQoderConnection, client.ListQoderEnvironments,

@@ -10,7 +10,7 @@ import (
 	"github.com/QBANIN/multicatui/internal/api"
 )
 
-func extrasModel(t *testing.T, f SettingsExtraFuncs) Model {
+func seExtrasModel(t *testing.T, f SettingsExtraFuncs) Model {
 	t.Helper()
 	m := loadedModel(t, []api.Issue{{ID: "i1", Identifier: "PRIV-1", Title: "One"}}, nil)
 	m = m.WithSettingsExtra(f)
@@ -41,7 +41,7 @@ func extrasKeyPress(m Model, s string) Model {
 
 func TestExtrasChannelsLoadAndDelete(t *testing.T) {
 	var deleted string
-	m := extrasModel(t, SettingsExtraFuncs{
+	m := seExtrasModel(t, SettingsExtraFuncs{
 		WorkspaceID: "ws-1",
 		Channels: func(ctx context.Context, ws, provider string) ([]api.ChannelInstallation, error) {
 			if provider == "slack" {
@@ -51,7 +51,7 @@ func TestExtrasChannelsLoadAndDelete(t *testing.T) {
 		},
 		DeleteChannel: func(ctx context.Context, ws, provider, id string) error { deleted = provider + "/" + id; return nil },
 	})
-	if cmd := m.extrasLoadCmd(); cmd != nil {
+	if cmd := m.seLoadCmd(); cmd != nil {
 		m = apply(m, cmd())
 	}
 	if !strings.Contains(m.View(), "slack") || m.extrasRows()[0].id != "s1" {
@@ -68,7 +68,7 @@ func TestExtrasChannelsLoadAndDelete(t *testing.T) {
 
 func TestExtrasTabsQuickCreateAndVoice(t *testing.T) {
 	var created api.CreateQuickActionRequest
-	m := extrasModel(t, SettingsExtraFuncs{
+	m := seExtrasModel(t, SettingsExtraFuncs{
 		QuickActions: func(ctx context.Context) ([]api.QuickAction, error) {
 			return []api.QuickAction{{ID: "q1", Name: "Ship", AssigneeType: "agent", AssigneeID: "a1"}}, nil
 		},
@@ -111,7 +111,7 @@ func TestExtrasTabsQuickCreateAndVoice(t *testing.T) {
 
 func TestExtrasTokensBillingEE(t *testing.T) {
 	var revoked, redacted string
-	m := extrasModel(t, SettingsExtraFuncs{
+	m := seExtrasModel(t, SettingsExtraFuncs{
 		Tokens: func(ctx context.Context) ([]api.PersonalAccessToken, error) {
 			return []api.PersonalAccessToken{{ID: "t1", Name: "ci", Prefix: "mul_"}}, nil
 		},
@@ -142,7 +142,7 @@ func TestExtrasTokensBillingEE(t *testing.T) {
 	if m.extras.tab != 3 {
 		t.Fatalf("tab=%d", m.extras.tab)
 	}
-	m = apply(m, m.extrasLoadCmd()())
+	m = apply(m, m.seLoadCmd()())
 	m2, cmd := m.extrasKey("d")
 	if cmd != nil {
 		m2 = apply(m2, cmd())
@@ -152,13 +152,13 @@ func TestExtrasTokensBillingEE(t *testing.T) {
 	}
 	// Billing
 	m = extrasKeyPress(m, "l")
-	m = apply(m, m.extrasLoadCmd()())
+	m = apply(m, m.seLoadCmd()())
 	if !strings.Contains(m.View(), "pro") || !strings.Contains(m.View(), "3.00 usd") {
 		t.Fatalf("billing view missing: %s", m.View())
 	}
 	// EE findings
 	m = extrasKeyPress(m, "l")
-	m = apply(m, m.extrasLoadCmd()())
+	m = apply(m, m.seLoadCmd()())
 	m2, cmd = m.extrasKey("x")
 	if cmd != nil {
 		m2 = apply(m2, cmd())
@@ -169,7 +169,7 @@ func TestExtrasTokensBillingEE(t *testing.T) {
 }
 
 func TestExtrasEnterPluginKeepsLists(t *testing.T) {
-	m := extrasModel(t, SettingsExtraFuncs{
+	m := seExtrasModel(t, SettingsExtraFuncs{
 		Channels: func(ctx context.Context, ws, provider string) ([]api.ChannelInstallation, error) { return nil, nil },
 		Plugins: func(ctx context.Context, ws string) ([]api.PluginInstallation, error) {
 			return []api.PluginInstallation{{ID: "p1", Name: "Plug"}}, nil
@@ -179,7 +179,7 @@ func TestExtrasEnterPluginKeepsLists(t *testing.T) {
 		},
 	})
 	m.extras.tab = 2
-	m = apply(m, m.extrasLoadCmd()())
+	m = apply(m, m.seLoadCmd()())
 	if len(m.extras.plugins) != 1 {
 		t.Fatalf("plugins=%v", m.extras.plugins)
 	}
@@ -193,7 +193,7 @@ func TestExtrasEnterPluginKeepsLists(t *testing.T) {
 }
 
 func TestExtrasStaleEELoadDropped(t *testing.T) {
-	m := extrasModel(t, SettingsExtraFuncs{
+	m := seExtrasModel(t, SettingsExtraFuncs{
 		ScanSettings: func(ctx context.Context) (api.SecretScanSettings, error) {
 			return api.SecretScanSettings{Mode: "notify"}, nil
 		},
@@ -203,14 +203,14 @@ func TestExtrasStaleEELoadDropped(t *testing.T) {
 		},
 	})
 	m.extras.tab, m.extras.eeSection, m.extras.scanStatus = 5, 1, "open"
-	m = apply(m, extrasLoadedMsg{tab: 5, eeSection: 0, status: "open", findings: api.SecretFindings{Findings: []api.SecretFinding{{ID: "stale"}}}})
+	m = apply(m, seLoadedMsg{tab: 5, eeSection: 0, status: "open", findings: api.SecretFindings{Findings: []api.SecretFinding{{ID: "stale"}}}})
 	if len(m.extras.folders.Folders) != 0 || len(m.extras.findings.Findings) != 0 {
 		t.Fatalf("stale EE load applied: %+v %+v", m.extras.folders, m.extras.findings)
 	}
 }
 
 func TestExtrasRunQuickAsksIssueID(t *testing.T) {
-	m := extrasModel(t, SettingsExtraFuncs{
+	m := seExtrasModel(t, SettingsExtraFuncs{
 		QuickActions: func(ctx context.Context) ([]api.QuickAction, error) {
 			return []api.QuickAction{{ID: "q1", Name: "Ship"}}, nil
 		},
@@ -222,7 +222,7 @@ func TestExtrasRunQuickAsksIssueID(t *testing.T) {
 		},
 	})
 	m.extras.tab = 1
-	m = apply(m, m.extrasLoadCmd()())
+	m = apply(m, m.seLoadCmd()())
 	m2, _ := m.extrasKey("x")
 	if m2.extras.form == nil || m2.extras.form.kind != "quick-run" {
 		t.Fatalf("form=%+v", m2.extras.form)
