@@ -136,7 +136,7 @@ func TestWakeupsTabToggleTriggerAndSystem(t *testing.T) {
 	if m.notice != "Wakeup disabled" {
 		t.Fatalf("notice=%q", m.notice)
 	}
-	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("t")})
+	m = pressCmd(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("T")})
 	if m.notice != "Wakeup triggered" {
 		t.Fatalf("notice=%q", m.notice)
 	}

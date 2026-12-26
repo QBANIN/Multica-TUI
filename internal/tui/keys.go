@@ -233,7 +233,7 @@ func (m Model) helpLines() []string {
 			"  a                              cycle tabs: comments / activity / relations / tasks / wakeups",
 			"  relations: n new child · p parent · + blocker · * blocking · d duplicate · x remove · Enter open",
 			"  tasks: R rerun · x cancel",
-			"  wakeups: n new · x enable/disable · t trigger · d delete · u restore · i edit instruction",
+			"  wakeups: n new · x enable/disable · T trigger · d delete · u restore · i edit instruction",
 			"  Ctrl+S / Ctrl+Enter            send comment",
 			"  e                              edit status / priority / assignee",
 			"  Ctrl+S / Ctrl+Enter           send comment",

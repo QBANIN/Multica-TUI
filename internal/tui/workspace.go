@@ -22,6 +22,12 @@ type AgentsFunc func(ctx context.Context) ([]api.Agent, error)
 type AgentRunsFunc func(ctx context.Context, agentID string) ([]api.Run, error)
 type SquadsFunc func(ctx context.Context) ([]api.Squad, error)
 type SquadMembersFunc func(ctx context.Context, squadID string) ([]api.SquadMember, error)
+type SquadCreateFunc func(ctx context.Context, req api.CreateSquadRequest) (api.Squad, error)
+type SquadUpdateFunc func(ctx context.Context, id string, req api.UpdateSquadRequest) (api.Squad, error)
+type SquadDeleteFunc func(ctx context.Context, id string) error
+type SquadAddMemberFunc func(ctx context.Context, squadID string, req api.AddSquadMemberRequest) (api.SquadMember, error)
+type SquadRemoveMemberFunc func(ctx context.Context, squadID string, req api.RemoveSquadMemberRequest) error
+type SquadMemberRoleFunc func(ctx context.Context, squadID string, req api.UpdateSquadMemberRoleRequest) (api.SquadMember, error)
 type RunsFunc func(ctx context.Context) ([]api.Run, error)
 type RunMessagesFunc func(ctx context.Context, runID string) ([]api.RunMessage, error)
 type ChatSessionsFunc func(ctx context.Context) ([]api.ChatSession, error)

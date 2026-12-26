@@ -446,7 +446,7 @@ func (m Model) handleWakeupsKey(key string) (Model, tea.Cmd) {
 			return act(m.wkDisable, rev, "wakeups", "Wakeup disabled")
 		}
 		return act(m.wkEnable, rev, "wakeups", "Wakeup enabled")
-	case "t":
+	case "T":
 		return act(m.wkTrigger, rev, "wakeups", "Wakeup triggered")
 	case "d":
 		return act(m.wkDelete, rev, "wakeups", "Wakeup deleted")
@@ -687,7 +687,7 @@ func (m Model) wakeupsLines() []string {
 		lines = append(lines, strings.Split(m.composer.View(), "\n")...)
 		return lines
 	}
-	lines := []string{"Wakeups — n new · x enable/disable · t trigger · d delete · u restore · i edit instruction"}
+	lines := []string{"Wakeups — n new · x enable/disable · T trigger · d delete · u restore · i edit instruction"}
 	if len(m.wakeupItems()) == 0 {
 		lines = append(lines, "No wakeups yet.")
 	}
