@@ -1,5 +1,5 @@
 multicatui — New plan · status: online
- Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots │ Members │ Apps │ Workspaces │ New plan │ Settings │ Config
+ Squads │ Runs │ Projects │ Runtimes │ Autopilots │ Code │ Members │ Apps │ Workspaces │ New plan │ Settings │ Config
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ★ New plan                                                                                                           │
 │                                                                                                                      │

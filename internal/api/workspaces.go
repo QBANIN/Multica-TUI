@@ -10,14 +10,16 @@ import (
 // (server/internal/handler/workspace.go). Only fields the TUI renders
 // or edits are decoded.
 type Workspace struct {
-	ID          string  `json:"id"`
-	Name        string  `json:"name"`
-	Slug        string  `json:"slug"`
-	Description *string `json:"description"`
-	Context     *string `json:"context"`
-	IssuePrefix string  `json:"issue_prefix"`
-	CreatedAt   string  `json:"created_at"`
-	UpdatedAt   string  `json:"updated_at"`
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	Slug        string          `json:"slug"`
+	Description *string         `json:"description"`
+	Context     *string         `json:"context"`
+	IssuePrefix string          `json:"issue_prefix"`
+	Settings    map[string]any  `json:"settings"`
+	Repos       []WorkspaceRepo `json:"repos"`
+	CreatedAt   string          `json:"created_at"`
+	UpdatedAt   string          `json:"updated_at"`
 }
 
 // CreateWorkspaceRequest mirrors upstream CreateWorkspaceRequest. Name
@@ -34,10 +36,13 @@ type CreateWorkspaceRequest struct {
 // UpdateWorkspaceRequest mirrors upstream UpdateWorkspaceRequest. Nil
 // fields are omitted so unset fields stay untouched upstream.
 type UpdateWorkspaceRequest struct {
-	Name        *string `json:"name,omitempty"`
-	Description *string `json:"description,omitempty"`
-	Context     *string `json:"context,omitempty"`
-	IssuePrefix *string `json:"issue_prefix,omitempty"`
+	Name        *string          `json:"name,omitempty"`
+	Description *string          `json:"description,omitempty"`
+	Context     *string          `json:"context,omitempty"`
+	IssuePrefix *string          `json:"issue_prefix,omitempty"`
+	Settings    map[string]any   `json:"settings,omitempty"`
+	Repos       *[]WorkspaceRepo `json:"repos,omitempty"`
+	AvatarURL   string           `json:"avatar_url,omitempty"`
 }
 
 // CreateWorkspace creates a workspace (upstream createWorkspace,
@@ -83,7 +88,7 @@ func (c *Client) GetWorkspace(ctx context.Context, id string) (Workspace, error)
 // admin/owner only).
 func (c *Client) UpdateWorkspace(ctx context.Context, id string, req UpdateWorkspaceRequest) (Workspace, error) {
 	var raw json.RawMessage
-	if err := c.PutJSON(ctx, "/api/workspaces/"+url.PathEscape(id), req, &raw); err != nil {
+	if err := c.PatchJSON(ctx, "/api/workspaces/"+url.PathEscape(id), req, &raw); err != nil {
 		return Workspace{}, err
 	}
 	var ws Workspace

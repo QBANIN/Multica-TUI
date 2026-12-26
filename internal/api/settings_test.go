@@ -75,7 +75,7 @@ func TestSettingsEndpoints(t *testing.T) {
 	if u, err := c.UpdateMe(ctx, UpdateMeRequest{Name: "Qba2", Timezone: "Europe/Warsaw"}); err != nil || u.Name != "Qba2" {
 		t.Fatalf("UpdateMe %+v %v", u, err)
 	}
-	if r, err := c.GitHubConnectURL(ctx); err != nil || r.URL != "https://gh/cb" {
+	if r, err := c.MeGitHubConnectURL(ctx); err != nil || r.URL != "https://gh/cb" {
 		t.Fatalf("GitHubConnectURL %+v %v", r, err)
 	}
 	if _, err := c.DisconnectGitHub(ctx); err != nil {

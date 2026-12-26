@@ -20,7 +20,7 @@ func TestWorkspacesEndpoints(t *testing.T) {
 			_, _ = w.Write([]byte(`[{"id":"ws-1","name":"Acme","slug":"acme","issue_prefix":"ACME"}]`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/workspaces/ws-1":
 			_, _ = w.Write([]byte(`{"id":"ws-1","name":"Acme","slug":"acme","issue_prefix":"ACME"}`))
-		case r.Method == http.MethodPut && r.URL.Path == "/api/workspaces/ws-1":
+		case r.Method == http.MethodPatch && r.URL.Path == "/api/workspaces/ws-1":
 			_, _ = w.Write([]byte(`{"id":"ws-1","name":"Acme Renamed","slug":"acme","issue_prefix":"ACME"}`))
 		case r.Method == http.MethodDelete && r.URL.Path == "/api/workspaces/ws-1":
 			w.WriteHeader(http.StatusNoContent)
