@@ -644,6 +644,10 @@ func (m Model) wsFilterValues() []string {
 
 func (m Model) wsBack() (Model, tea.Cmd) {
 	switch m.wsMode {
+	case wsAgentNew, wsAgentForm, wsAgentConfirm, wsAgentBuilder:
+		m.wsMode, m.wsDetailErr = wsList, nil
+		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
+		return m, nil
 	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue:
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
@@ -728,6 +732,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.wsComposer.Focus()
 		}
 		return m, nil
+	}
+	if m.currentScreen == ScreenAgents {
+		if m2, cmd, ok := m.handleAgentKey(msg); ok {
+			return m2, cmd
+		}
 	}
 	if m.currentScreen == ScreenProjects {
 		if m2, cmd, ok := m.handleProjectKey(msg); ok {
@@ -975,6 +984,14 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsProjectConfirmLines()
 	case wsProjectAddIssue:
 		return m.wsProjectAddLines()
+	case wsAgentNew:
+		return m.wsAgentNewLines()
+	case wsAgentForm:
+		return m.wsAgentFormLines()
+	case wsAgentConfirm:
+		return m.wsAgentConfirmLines()
+	case wsAgentBuilder:
+		return m.wsAgentBuilderLines()
 	case wsAgentDetail:
 		return m.wsAgentDetailLines(width, height)
 	case wsSquadDetail:
@@ -1092,6 +1109,9 @@ func (m Model) wsAgentRow(a api.Agent, width int) string {
 	}
 	if n := m.wsActiveRunsForAgent(a.ID); n > 0 {
 		line += fmt.Sprintf(" · %d active runs", n)
+	}
+	if a.Archived() {
+		line += " · ARCHIVED"
 	}
 	return truncateRunes(line, width-2)
 }
@@ -1227,13 +1247,24 @@ func (m Model) wsAgentDetailLines(width, height int) []string {
 	}
 	lines = append(lines, truncateRunes(head, width))
 	for _, kv := range []struct{ k, v string }{
-		{"runtime", a.RuntimeID}, {"model", a.Model}, {"workspace", a.WorkspaceID},
+		{"runtime", a.RuntimeID}, {"model", a.Model}, {"visibility", a.Visibility},
+		{"permission", a.PermissionMode}, {"workspace", a.WorkspaceID},
 		{"created", formatUpdated(a.CreatedAt)}, {"updated", formatUpdated(a.UpdatedAt)},
 	} {
 		if kv.v != "" {
 			lines = append(lines, truncateRunes(kv.k+": "+kv.v, width))
 		}
 	}
+	if a.Description != "" {
+		lines = append(lines, truncateRunes("description: "+a.Description, width))
+	}
+	if a.Instructions != "" {
+		lines = append(lines, truncateRunes("instructions: "+a.Instructions, width))
+	}
+	if a.Archived() {
+		lines = append(lines, "ARCHIVED")
+	}
+	lines = append(lines, "n new · e edit · A archive/restore · x cancel tasks · t Runs/Activity · esc back")
 	tab := "Runs"
 	if m.wsTab == 1 {
 		tab = "Activity"

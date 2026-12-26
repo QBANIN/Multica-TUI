@@ -273,38 +273,65 @@ type Model struct {
 	projConfirm     string // delete, archive, restore
 	projAddIssues   []api.Issue
 	projAddLoading  bool
+	// Agents CRUD (PRIV-215, agents.go).
+	agCreateFn       CreateAgentFunc
+	agUpdateFn       UpdateAgentFunc
+	agArchiveFn      ArchiveAgentFunc
+	agRestoreFn      RestoreAgentFunc
+	agCancelFn       CancelAgentTasksFunc
+	agRuntimesFn     RuntimesFunc
+	agBuilderFn      BuilderSessionFunc
+	agRuntimes       []api.Runtime
+	agRuntime        string
+	agFormEdit       bool
+	agFormID         string
+	agName           textarea.Model
+	agDesc           textarea.Model
+	agInstr          textarea.Model
+	agModel          textarea.Model
+	agFormFocus      int // 0 name, 1 description, 2 instructions, 3 model
+	agVisibility     string
+	agPermission     string
+	agMaxConc        int
+	agTemplate       string
+	agFormErr        error
+	agSaving         bool
+	agConfirm        string // archive, restore, cancel-tasks
+	agFromDetail     bool
+	agNewErr         error
+	agBuilderSession api.AgentBuilderSession
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
+	sqCreateFn    SquadCreateFunc
+	sqUpdateFn    SquadUpdateFunc
+	sqDeleteFn    SquadDeleteFunc
+	sqAddMemFn    SquadAddMemberFunc
+	sqRemMemFn    SquadRemoveMemberFunc
+	sqRoleFn      SquadMemberRoleFunc
+	sqFormEdit    bool
+	sqFormID      string
+	sqName        textarea.Model
+	sqDesc        textarea.Model
+	sqInstr       textarea.Model
+	sqFormFocus   int // 0 name, 1 description, 2 instructions
+	sqHandoff     string
+	sqLeaderIdx   int
+	sqAgents      []api.Agent
+	sqFormErr     error
+	sqSaving      bool
+	sqConfirm     string // delete, remove-member
+	sqPick        []api.Assignee
+	sqPickCursor  int
+	sqPickLoad    bool
+	sqRole        textarea.Model
+	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
 	sqPending     api.Assignee
 	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	wsNotice      string
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -502,6 +529,34 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyProjDetailMsg(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
+	case agRuntimesMsg:
+		if msg.err == nil {
+			m.agRuntimes = msg.runtimes
+		}
+		return m, nil
+	case agActionMsg:
+		m.agSaving = false
+		if msg.err != nil {
+			m.agFormErr = msg.err
+			return m, nil
+		}
+		m.wsNotice = msg.notice
+		if msg.toList {
+			m.wsMode = wsList
+			return m, m.wsListCmd(ScreenAgents)
+		}
+		if msg.refresh && m.wsDetailID != "" {
+			return m.wsOpenAgent(m.wsDetailID)
+		}
+		m.wsMode = wsList
+		return m, m.wsListCmd(ScreenAgents)
+	case agBuilderMsg:
+		m.wsMode = wsAgentBuilder
+		if msg.err != nil {
+			m.agNewErr = msg.err
+		}
+		m.agBuilderSession = msg.session
+		return m, nil
 	case projIssuesMsg:
 		m.projAddLoading = false
 		if msg.err != nil {
@@ -566,7 +621,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.overlay == overlayTheme {
 			return m.handleThemeKey(msg.String())
 		}
-		if msg.String() == "t" && !themeEditing(m) {
+		if msg.String() == "t" && !themeEditing(m) && m.wsMode != wsAgentForm {
 			m.openThemePicker()
 			return m, nil
 		}
