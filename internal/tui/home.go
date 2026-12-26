@@ -105,7 +105,7 @@ func (m Model) homeBodyLines(width, height int) []string {
 		lines = append(lines, truncateRunes(stale, width))
 	}
 	if len(m.issues) > 3 {
-		lines = append(lines, fmt.Sprintf("  … and %d more — Enter opens Issues", len(m.issues)-3))
+		lines = append(lines, fmt.Sprintf("  … and %d more — Enter opens the selected issue", len(m.issues)-3))
 	}
 	lines = append(lines, "", sectionHeader("Agents", width))
 	switch {

@@ -198,10 +198,9 @@ func (m Model) helpLines() []string {
 		"  " + keyLabel("PgUp", Keys.PageUp) + " / PgDn     page by viewport",
 		"  Enter                          open issue detail",
 		"  f                              filter by status/assignee/priority",
-		"  n                              create new plan (issue)",
 		"  r                              refresh issue list",
 		"  1-9                            jump to numbered rail screen below",
-		"  Ctrl+← / Ctrl+→                next / previous screen (all 14, any view)",
+		"  Ctrl+← / Ctrl+→                next / previous screen (all 25, any view)",
 		"  Tab / Shift+Tab                cycle window focus, then screens at tabbar",
 		"  m / u / p                      My issues / Runtimes / Autopilots",
 		"  n                              create new plan (any list)",
@@ -305,7 +304,7 @@ func (m Model) helpLines() []string {
 		"  multicatui completion <shell>  generate shell completion",
 		"  --server-url / --token / --workspace  override config (env: MULTICA_*)",
 		"",
-		"Screens (Ctrl+←/→ cycles all 14 from any view; digits jump to rail screens):",
+		"Screens (Ctrl+←/→ cycles all 25 from any view; digits jump to rail screens):",
 	)
 	n := 0
 	for _, g := range railGroups {

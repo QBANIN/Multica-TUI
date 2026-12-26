@@ -9,10 +9,9 @@ Work│Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Pro
 │   PgUp / pgup ctrl+u / PgDn     page by viewport                             │
 │   Enter                          open issue detail                           │
 │   f                              filter by status/assignee/priority          │
-│   n                              create new plan (issue)                     │
 │   r                              refresh issue list                          │
 │   1-9                            jump to numbered rail screen below          │
-│   Ctrl+← / Ctrl+→                next / previous screen (all 14, any view)   │
+│   Ctrl+← / Ctrl+→                next / previous screen (all 25, any view)   │
 │   Tab / Shift+Tab                cycle window focus, then screens at tabbar  │
 │   m / u / p                      My issues / Runtimes / Autopilots           │
 │   n                              create new plan (any list)                  │
@@ -20,5 +19,6 @@ Work│Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Pro
 │   b / B                          back / forward in history                   │
 │   ?                              toggle this help                            │
 │   q / ctrl+c                     quit                                        │
+│   Esc                            back (or close overlay)                     │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 Esc / ? / q close

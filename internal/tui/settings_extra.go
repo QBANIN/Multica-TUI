@@ -357,8 +357,12 @@ func extrasFirst(vals ...string) string {
 }
 
 func (m Model) extrasKey(key string) (Model, tea.Cmd) {
-	if matches(Keys.ScreenNext, key) { return m.switchRelative(1) }
-	if matches(Keys.ScreenPrev, key) { return m.switchRelative(-1) }
+	if matches(Keys.ScreenNext, key) {
+		return m.switchRelative(1)
+	}
+	if matches(Keys.ScreenPrev, key) {
+		return m.switchRelative(-1)
+	}
 	if m.extras.form != nil {
 		return m.extrasFormKey(key)
 	}

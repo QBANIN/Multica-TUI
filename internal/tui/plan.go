@@ -123,6 +123,9 @@ func (m Model) openPlanForParent(parentID string) (Model, tea.Cmd) {
 }
 
 func (m Model) openPlan() (Model, tea.Cmd) {
+	if m.view == viewList {
+		m.planReturn = m.currentScreen // `n` sets the origin; Ctrl+arrows keep it
+	}
 	m.resetPlan()
 	m.view, m.currentScreen = viewPlan, ScreenPlan
 	m.overlay, m.notice = overlayNone, ""
@@ -136,7 +139,11 @@ func (m Model) planBack() (Model, tea.Cmd) {
 			return m.openDetail(*iss)
 		}
 	}
-	m.view, m.currentScreen = viewList, ScreenIssues
+	target := m.planReturn
+	if target == "" || target == ScreenPlan {
+		target = ScreenIssues
+	}
+	m.view, m.currentScreen = viewList, target
 	m.restoreState()
 	return m, nil
 }

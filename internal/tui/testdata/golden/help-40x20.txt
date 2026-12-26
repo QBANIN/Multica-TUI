@@ -8,7 +8,6 @@ multicatui — Issues (2/9)
 │   PgUp / pgup ctrl+u / PgDn     pag… │
 │   Enter                          op… │
 │   f                              fi… │
-│   n                              cr… │
 │   r                              re… │
 │   1-9                            ju… │
 │   Ctrl+← / Ctrl+→                ne… │
@@ -16,5 +15,6 @@ multicatui — Issues (2/9)
 │   m / u / p                      My… │
 │   n                              cr… │
 │   c                              cl… │
+│   b / B                          ba… │
 ╰──────────────────────────────────────╯
 Esc / ? / q close

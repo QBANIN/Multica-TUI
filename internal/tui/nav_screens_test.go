@@ -8,7 +8,7 @@ import (
 )
 
 // PRIV-260: every registered screen must be reachable by keyboard
-// without Tab-focus cycling: Ctrl+Right/Left cycles all 14, m/u/p
+// without Tab-focus cycling: Ctrl+Right/Left cycles all 25, m/u/p
 // jump to the non-rail screens, n opens Plan from any list.
 
 func TestCtrlArrowsCycleAllScreens(t *testing.T) {
@@ -120,5 +120,21 @@ func TestFrameInvariantNarrowAndWide(t *testing.T) {
 		if lines[tc.h-1] == "" {
 			t.Errorf("%dx%d: footer missing", tc.w, tc.h)
 		}
+	}
+}
+
+func TestPlanEscReturnsToOriginScreen(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	m, _ = send(t, m, "7") // Runs (rail digit)
+	if m.currentScreen != ScreenRuns {
+		t.Fatalf("7 = %q, want runs", m.currentScreen)
+	}
+	m, _ = send(t, m, "n")
+	if m.view != viewPlan {
+		t.Fatalf("n from Runs: view=%v", m.view)
+	}
+	m, _ = send(t, m, "esc")
+	if m.view != viewList || m.currentScreen != ScreenRuns {
+		t.Fatalf("Esc from Plan: view=%v screen=%q, want Runs", m.view, m.currentScreen)
 	}
 }
