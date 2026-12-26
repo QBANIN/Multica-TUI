@@ -81,8 +81,13 @@ func TestExtrasQoder(t *testing.T) {
 	if v := m.View(); !strings.Contains(v, "QODER") {
 		t.Fatalf("qoder view:\n%s", v)
 	}
-	m = exKey(t, m, "s") // save
-	if m.exQoder.Name != "Q" || !m.exQoder.Enabled {
+	m = exKey(t, m, "s") // edit mode: typing, no save
+	if m.exQForm[0].Value() != "Qs" {
+		t.Fatalf("typing hijacked: %q", m.exQForm[0].Value())
+	}
+	m = exKey(t, m, "enter") // action mode
+	m = exKey(t, m, "s")     // save
+	if m.exQoder.Name != "Qs" || !m.exQoder.Enabled {
 		t.Fatalf("qoder save: %+v", m.exQoder)
 	}
 }

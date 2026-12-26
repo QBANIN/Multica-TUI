@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/charmbracelet/bubbles/textarea"
 	tea "github.com/charmbracelet/bubbletea"
@@ -91,6 +90,8 @@ type exActionMsg struct {
 	notice string
 	err    error
 }
+type exEnvsMsg struct{ envs []map[string]any }
+
 type exImportMsg struct {
 	issue api.Issue
 	err   error
@@ -100,6 +101,11 @@ func (m Model) exOpen(view string) (Model, tea.Cmd) {
 	m.exView, m.exCursor, m.exErr, m.exNotice, m.exLoading = view, 0, nil, "", true
 	switch view {
 	case "qoder":
+		m.exQEdit = true
+		for i := range m.exQForm {
+			m.exQForm[i].SetWidth(48)
+		}
+		m.exQForm[0].Focus()
 		f := m.exQGetFn
 		return m, func() tea.Msg {
 			if f == nil {
@@ -155,10 +161,10 @@ func (m Model) exChatCmd() tea.Cmd {
 		if myWake != nil {
 			msg.wakeups, msg.err = myWake(context.Background())
 		}
-		if msg.err == nil && pinList != nil {
+		if pinList != nil {
 			msg.pinned, msg.err = pinList(context.Background())
 		}
-		if msg.err == nil && pend != nil {
+		if pend != nil {
 			msg.pending, msg.err = pend(context.Background())
 		}
 		return msg
@@ -195,7 +201,10 @@ func (m Model) exExportCmd(id string) tea.Cmd {
 		home, _ := os.UserHomeDir()
 		dir := filepath.Join(home, ".multica", "exports")
 		_ = os.MkdirAll(dir, 0o755)
-		path := filepath.Join(dir, name)
+		path := filepath.Join(dir, filepath.Base(name))
+		if filepath.Base(name) == "." || filepath.Base(name) == "/" {
+			path = filepath.Join(dir, "squad.squad")
+		}
 		if err := os.WriteFile(path, blob, 0o644); err != nil {
 			return exActionMsg{err: fmt.Errorf("write export: %w", err)}
 		}
@@ -242,6 +251,10 @@ func (m Model) exApply(msg tea.Msg) (Model, tea.Cmd) {
 		} else {
 			m.exNotice = msg.notice
 		}
+	case exEnvsMsg:
+		m.exLoading = false
+		m.exQEnvs = msg.envs
+		m.exNotice = fmt.Sprintf("%d environments", len(msg.envs))
 	case exImportMsg:
 		m.exLoading = false
 		if msg.err != nil {
@@ -282,7 +295,21 @@ func (m Model) handleExtrasKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 
 func (m Model) exQoderKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	if m.exQEdit {
+		if key == "enter" {
+			m.exQEdit = false
+			m.exQForm[m.exQFocus].Blur()
+			return m, nil
+		}
+		var cmd tea.Cmd
+		m.exQForm[m.exQFocus], cmd = m.exQForm[m.exQFocus].Update(msg)
+		return m, cmd
+	}
 	switch key {
+	case "enter":
+		m.exQEdit = true
+		m.exQForm[m.exQFocus].Focus()
+		return m, nil
 	case "tab":
 		m.exQForm[m.exQFocus].Blur()
 		m.exQFocus = (m.exQFocus + 1) % len(m.exQForm)
@@ -309,7 +336,11 @@ func (m Model) exQoderKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		f := m.exQDiscFn
 		ws := m.exWorkspaceID
 		m.exLoading = true
-		return m, func() tea.Msg { q, err := f(context.Background(), ws, nil); return exQoderMsg{q: q, err: err} }
+		ids := make([]string, 0, len(m.wsAgents))
+		for _, a := range m.wsAgents {
+			ids = append(ids, a.ID)
+		}
+		return m, func() tea.Msg { q, err := f(context.Background(), ws, ids); return exQoderMsg{q: q, err: err} }
 	case "t":
 		f := m.exQCheckFn
 		in := m.exQoderInput()
@@ -322,12 +353,14 @@ func (m Model) exQoderKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		f := m.exQEnvFn
 		ws := m.exWorkspaceID
 		m.exLoading = true
+		m2 := m
 		return m, func() tea.Msg {
 			envs, err := f(context.Background(), ws, m.exQForm[3].Value(), m.exQForm[1].Value())
 			if err != nil {
 				return exActionMsg{err: err}
 			}
-			return exActionMsg{notice: fmt.Sprintf("%d environments", len(envs))}
+			_ = m2
+			return exEnvsMsg{envs: envs}
 		}
 	case "r":
 		return m.exOpen("qoder")
@@ -518,7 +551,17 @@ func (m Model) extrasLines(width, height int) []string {
 			}
 			lines = append(lines, marker+l+": "+m.exQForm[i].Value())
 		}
-		lines = append(lines, "tab field · s save · u resume · x stop · d disconnect · t test · e environments · r refresh · esc back")
+		if len(m.exQEnvs) > 0 {
+			lines = append(lines, "environments:")
+			for _, e := range m.exQEnvs {
+				lines = append(lines, truncateRunes(fmt.Sprintf("  %v", e), width))
+			}
+		}
+		if m.exQEdit {
+			lines = append(lines, "edit mode: type in field · enter = action mode · esc back")
+		} else {
+			lines = append(lines, "action mode: s save · u resume · x stop · d disconnect · t test · e environments · r refresh · enter = edit · esc back")
+		}
 	case "skills":
 		lines = append(lines, "runtime: "+m.exRuntimeID)
 		if len(m.exSkills) == 0 && !m.exLoading {
@@ -604,5 +647,3 @@ func (m Model) extrasLines(width, height int) []string {
 	}
 	return lines
 }
-
-var _ = time.Second

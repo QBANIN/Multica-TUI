@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -128,7 +129,10 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 				if err != nil {
 					return nil, err
 				}
-				if req.Status == "completed" || req.Status == "failed" || req.Status == "timeout" {
+				if req.Status == "failed" || req.Status == "timeout" {
+					return nil, fmt.Errorf("local skills list %s: %s", req.Status, req.Error)
+				}
+				if req.Status == "completed" {
 					return req.Skills, nil
 				}
 			}
@@ -145,7 +149,10 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 				if err != nil {
 					return "", err
 				}
-				if req.Status == "completed" || req.Status == "failed" || req.Status == "timeout" {
+				if req.Status == "failed" || req.Status == "timeout" {
+					return "", fmt.Errorf("local skill import %s: %s", req.Status, req.Error)
+				}
+				if req.Status == "completed" {
 					return req.Status, nil
 				}
 			}

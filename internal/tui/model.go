@@ -309,6 +309,8 @@ type Model struct {
 	exQoder       api.QoderConnection
 	exQForm       [6]textarea.Model // name, base_url, environment_id, token, concurrency, timeout
 	exQFocus      int
+	exQEdit       bool // true: typing goes to field; enter switches to action mode
+	exQEnvs       []map[string]any
 	exSkills      []api.RuntimeLocalSkillSummary
 	exRuntimeID   string
 	exWakeups     []api.ChatWakeup
@@ -550,7 +552,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case sqActionMsg:
 		return m.applySqAction(msg)
-	case exQoderMsg, exSkillsMsg, exChatMsg, exActionMsg, exImportMsg:
+	case exQoderMsg, exSkillsMsg, exChatMsg, exActionMsg, exImportMsg, exEnvsMsg:
 		return m.exApply(msg)
 	case sqPickMsg:
 		m.sqPickLoad = false
@@ -656,7 +658,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.view == viewPlan {
 			return m.handlePlanKey(msg)
 		}
-		if m.currentScreen == ScreenRuntimes && (msg.String() == "q" || msg.String() == "s") {
+		if m.exView == "" && m.currentScreen == ScreenRuntimes && (msg.String() == "q" || msg.String() == "s") {
 			view := "qoder"
 			if msg.String() == "s" {
 				view = "skills"
