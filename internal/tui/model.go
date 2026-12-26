@@ -204,15 +204,30 @@ type Model struct {
 	editSaving   bool
 	editErr      error
 	// M6 workspace screens (workspace.go).
-	wsAgentsFn      AgentsFunc
-	wsAgentRunsFn   AgentRunsFunc
-	wsSquadsFn      SquadsFunc
-	wsMembersFn     SquadMembersFunc
-	wsRunsFn        RunsFunc
-	wsRunMsgsFn     RunMessagesFunc
-	wsSessionsFn    ChatSessionsFunc
-	wsMessagesFn    ChatMessagesFunc
-	wsSendFn        SendChatFunc
+	wsAgentsFn    AgentsFunc
+	wsAgentRunsFn AgentRunsFunc
+	wsSquadsFn    SquadsFunc
+	wsMembersFn   SquadMembersFunc
+	wsRunsFn      RunsFunc
+	wsRunMsgsFn   RunMessagesFunc
+	wsSessionsFn  ChatSessionsFunc
+	wsMessagesFn  ChatMessagesFunc
+	wsSendFn      SendChatFunc
+	// Chat session CRUD (PRIV-218, chat.go).
+	chatCreateFn    CreateChatSessionFunc
+	chatDeleteFn    DeleteChatSessionFunc
+	chatUpdateFn    UpdateChatSessionFunc
+	chatPinFn       SetChatPinnedFunc
+	chatArchiveFn   SetChatArchivedFunc
+	chatForm        textarea.Model
+	chatFormEdit    bool
+	chatFormID      string
+	chatFormAgent   string
+	chatSaving      bool
+	chatErr         error
+	chatDeleteID    string
+	chatPickAgents  []api.Agent
+	chatPickErr     error
 	wsAgents        []api.Agent
 	wsAgent         api.Agent
 	wsSquads        []api.Squad
@@ -248,12 +263,63 @@ type Model struct {
 	wsComposer      textarea.Model
 	wsSending       bool
 	wsSendErr       error
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	// Projects (PRIV-214, projects.go).
+	projListFn      ProjectsFunc
+	projGetFn       ProjectFunc
+	projCreateFn    CreateProjectFunc
+	projUpdateFn    UpdateProjectFunc
+	projDeleteFn    DeleteProjectFunc
+	projArchiveFn   ArchiveProjectFunc
+	projRestoreFn   RestoreProjectFunc
+	projIssuesFn    ProjectIssuesFunc
+	projSetIssueFn  SetIssueProjectFunc
+	wsProjects      []api.Project
+	wsProject       api.Project
+	wsProjectIssues []api.Issue
+	projFormEdit    bool
+	projFormID      string
+	projTitle       textarea.Model
+	projDesc        textarea.Model
+	projFormFocus   int // 0 title, 1 description
+	projStatus      string
+	projPriority    string
+	projFormErr     error
+	projSaving      bool
+	projConfirm     string // delete, archive, restore
+	projAddIssues   []api.Issue
+	projAddLoading  bool
+	// Squads CRUD + members (PRIV-216, squads.go).
+	sqCreateFn    SquadCreateFunc
+	sqUpdateFn    SquadUpdateFunc
+	sqDeleteFn    SquadDeleteFunc
+	sqAddMemFn    SquadAddMemberFunc
+	sqRemMemFn    SquadRemoveMemberFunc
+	sqRoleFn      SquadMemberRoleFunc
+	sqFormEdit    bool
+	sqFormID      string
+	sqName        textarea.Model
+	sqDesc        textarea.Model
+	sqInstr       textarea.Model
+	sqFormFocus   int // 0 name, 1 description, 2 instructions
+	sqHandoff     string
+	sqLeaderIdx   int
+	sqAgents      []api.Agent
+	sqFormErr     error
+	sqSaving      bool
+	sqConfirm     string // delete, remove-member
+	sqPick        []api.Assignee
+	sqPickCursor  int
+	sqPickLoad    bool
+	sqRole        textarea.Model
+	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
+	sqPending     api.Assignee
+	sqPendingMem  api.SquadMember
+	wsNotice      string
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -445,10 +511,38 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginVerified(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
+	case projLoadedMsg:
+		return m.applyProjLoaded(msg)
+	case projDetailMsg:
+		return m.applyProjDetailMsg(msg)
+	case projActionMsg:
+		return m.applyProjAction(msg)
+	case projIssuesMsg:
+		m.projAddLoading = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.projAddIssues = msg.issues
+		}
+		return m, nil
+	case sqActionMsg:
+		return m.applySqAction(msg)
+	case sqPickMsg:
+		m.sqPickLoad = false
+		if msg.err != nil {
+			m.sqFormErr = msg.err
+		} else {
+			m.sqPick = msg.assignees
+		}
+		return m, nil
 	case wsDetailLoadedMsg:
 		return m.applyWSDetail(msg)
 	case wsChatSentMsg:
 		return m.applyWSSent(msg)
+	case chatPickMsg:
+		return m.applyChatPick(msg)
+	case chatActionMsg:
+		return m.applyChatAction(msg)
 	case runsTickMsg:
 		if m.currentScreen != ScreenRuns || m.wsMode != wsList {
 			return m, nil
