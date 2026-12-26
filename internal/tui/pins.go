@@ -29,7 +29,7 @@ func (m Model) WithPins(list PinsFunc, create CreatePinFunc, del DeletePinFunc, 
 }
 
 const (
-	wsPinsForm wsMode = 200 + iota
+	wsPinsForm wsMode = 900 + iota
 	wsFeedback
 	wsWhatsNew
 )
@@ -47,9 +47,14 @@ var whatsNewReleases = []struct{ version, date, note string }{
 	{"0.1.0", "2026-10-01", "Initial TUI release"},
 }
 
-func (m Model) pinsFiltered() []api.Pin {
+func (m Model) pinsFilteredFull() []api.Pin {
 	out := append([]api.Pin(nil), m.wsPins...)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Position < out[j].Position })
+	return out
+}
+
+func (m Model) pinsFiltered() []api.Pin {
+	out := m.pinsFilteredFull()
 	if m.wsSearch == "" {
 		return out
 	}
@@ -217,19 +222,29 @@ func (m Model) handlePinsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		if len(f) < 2 || m.wsCursor >= len(f) {
 			return m, nil, true
 		}
-		j := m.wsCursor + 1
+		// Reorder the FULL sorted list, mapping the filtered cursor
+		// back to its full-list index, so hidden pins keep positions.
+		full := m.pinsFilteredFull()
+		cur := -1
+		for i, p := range full {
+			if p.ID == f[m.wsCursor].ID {
+				cur = i
+				break
+			}
+		}
+		j := cur + 1
 		if key == "K" {
-			if m.wsCursor == 0 {
+			if cur <= 0 {
 				return m, nil, true
 			}
-			j = m.wsCursor - 1
+			j = cur - 1
 		}
-		if j < 0 || j >= len(f) {
+		if cur < 0 || j < 0 || j >= len(full) {
 			return m, nil, true
 		}
-		f[m.wsCursor], f[j] = f[j], f[m.wsCursor]
-		m.wsPins = f
-		return m, m.pinReorderCmd(f), true
+		full[cur], full[j] = full[j], full[cur]
+		m.wsPins = full
+		return m, m.pinReorderCmd(full), true
 	case "f":
 		m.wsComposer = textarea.New()
 		m.wsComposer.Focus()

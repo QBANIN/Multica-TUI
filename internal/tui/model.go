@@ -298,6 +298,16 @@ type Model struct {
 	projUpdateResFn    UpdateProjectResourceFunc
 	projDeleteResFn    DeleteProjectResourceFunc
 	wsProjects         []api.Project
+	pinListFn          PinsFunc
+	pinCreateFn        CreatePinFunc
+	pinDeleteFn        DeletePinFunc
+	pinReorderFn       ReorderPinsFunc
+	feedbackFn         FeedbackFunc
+	whatsNewSeenFn     WhatsNewSeenFunc
+	wsPins             []api.Pin
+	pinForm            [2]string
+	pinFormFocus       int
+	feedbackKind       string
 	wsProject          api.Project
 	wsProjectIssues    []api.Issue
 	wsProjectMembers   []api.ProjectMember
@@ -421,31 +431,31 @@ type Model struct {
 	wsCreateFocus      int // 0 name, 1 slug, 2 description
 	wsCreateErr        error
 	// Skills (PRIV-230, skills.go).
-	skillListFn     SkillsFunc
-	skillGetFn      SkillFunc
-	skillCreateFn   CreateSkillFunc
-	skillUpdateFn   UpdateSkillFunc
-	skillDeleteFn   DeleteSkillFunc
-	skillImportFn   ImportSkillFunc
-	skillRefreshFn  RefreshSkillFunc
-	skillVersionsFn SkillVersionsFunc
-	skillVersionFn  SkillVersionFunc
-	skillRestoreFn  RestoreSkillVersionFunc
-	wsSkills        []api.SkillSummary
-	wsSkill         api.Skill
-	wsSkillVersions []api.SkillVersionSummary
-	wsSkillVersion  api.SkillVersion
+	skillListFn       SkillsFunc
+	skillGetFn        SkillFunc
+	skillCreateFn     CreateSkillFunc
+	skillUpdateFn     UpdateSkillFunc
+	skillDeleteFn     DeleteSkillFunc
+	skillImportFn     ImportSkillFunc
+	skillRefreshFn    RefreshSkillFunc
+	skillVersionsFn   SkillVersionsFunc
+	skillVersionFn    SkillVersionFunc
+	skillRestoreFn    RestoreSkillVersionFunc
+	wsSkills          []api.SkillSummary
+	wsSkill           api.Skill
+	wsSkillVersions   []api.SkillVersionSummary
+	wsSkillVersion    api.SkillVersion
 	wsSkillVersionNum int
-	skillFormEdit   bool
-	skillFormID     string
-	skillName       textarea.Model
-	skillDesc       textarea.Model
-	skillContent    textarea.Model
-	skillImportURL  textarea.Model
-	skillFormFocus  int
-	skillFormErr    error
-	skillSaving     bool
-	skillConfirm    string // delete, restore-version
+	skillFormEdit     bool
+	skillFormID       string
+	skillName         textarea.Model
+	skillDesc         textarea.Model
+	skillContent      textarea.Model
+	skillImportURL    textarea.Model
+	skillFormFocus    int
+	skillFormErr      error
+	skillSaving       bool
+	skillConfirm      string // delete, restore-version
 	// Agents CRUD (PRIV-215, agents.go).
 	agCreateFn       CreateAgentFunc
 	agUpdateFn       UpdateAgentFunc
@@ -983,6 +993,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginPasskeyBegin(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
+	case pinActionMsg:
+		if msg.err != nil {
+			m.notice = msg.err.Error()
+		} else {
+			m.notice = msg.notice
+			return m, m.pinLoad()
+		}
+		return m, nil
 	case usageLoadedMsg:
 		return m.applyUsageLoaded(msg)
 	case codeLoadedMsg:
