@@ -464,9 +464,19 @@ func (c *Client) ListAssignees(ctx context.Context) ([]Assignee, error) {
 
 // User is the current authenticated user (GET /api/me).
 type User struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
+	ID                 string  `json:"id"`
+	Name               string  `json:"name"`
+	Email              string  `json:"email"`
+	AvatarURL          *string `json:"avatar_url"`
+	ProfileDescription string  `json:"profile_description"`
+	Timezone           *string `json:"timezone"`
+	Language           *string `json:"language"`
+	GitHubLogin        *string `json:"github_login"`
+	GitHubNoreplyEmail *string `json:"github_noreply_email"`
+	GitName            *string `json:"git_name"`
+	GitEmail           *string `json:"git_email"`
+	CreatedAt          string  `json:"created_at"`
+	UpdatedAt          string  `json:"updated_at"`
 }
 
 func (c *Client) GetMe(ctx context.Context) (User, error) {
