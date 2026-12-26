@@ -18,23 +18,30 @@ import (
 // upstream value; RuntimeAvailability is the coarse liveness projection
 // ("online"/"offline") when the runtime row itself is hidden.
 type Agent struct {
-	ID                  string  `json:"id"`
-	WorkspaceID         string  `json:"workspace_id"`
-	RuntimeID           string  `json:"runtime_id"`
-	RuntimeBound        bool    `json:"runtime_bound"`
-	RuntimeAvailability string  `json:"runtime_availability"`
-	Name                string  `json:"name"`
-	Description         string  `json:"description"`
-	Instructions        string  `json:"instructions"`
-	Status              string  `json:"status"`
-	Model               string  `json:"model"`
-	RuntimeMode         string  `json:"runtime_mode"`
-	Visibility          string  `json:"visibility"`
-	PermissionMode      string  `json:"permission_mode"`
-	MaxConcurrentTasks  int     `json:"max_concurrent_tasks"`
-	ArchivedAt          *string `json:"archived_at"`
-	CreatedAt           string  `json:"created_at"`
-	UpdatedAt           string  `json:"updated_at"`
+	ID                  string              `json:"id"`
+	WorkspaceID         string              `json:"workspace_id"`
+	RuntimeID           string              `json:"runtime_id"`
+	RuntimeBound        bool                `json:"runtime_bound"`
+	RuntimeAvailability string              `json:"runtime_availability"`
+	Name                string              `json:"name"`
+	Description         string              `json:"description"`
+	Instructions        string              `json:"instructions"`
+	Status              string              `json:"status"`
+	Model               string              `json:"model"`
+	RuntimeMode         string              `json:"runtime_mode"`
+	Visibility          string              `json:"visibility"`
+	PermissionMode      string              `json:"permission_mode"`
+	MaxConcurrentTasks  int                 `json:"max_concurrent_tasks"`
+	SystemInstructions  string              `json:"system_instructions"`
+	RuntimeConfig       json.RawMessage     `json:"runtime_config"`
+	CustomArgs          []string            `json:"custom_args"`
+	MCPConfig           json.RawMessage     `json:"mcp_config"`
+	Skills              []AgentSkillSummary `json:"skills"`
+	HasCustomEnv        bool                `json:"has_custom_env"`
+	CustomEnvKeyCount   int                 `json:"custom_env_key_count"`
+	ArchivedAt          *string             `json:"archived_at"`
+	CreatedAt           string              `json:"created_at"`
+	UpdatedAt           string              `json:"updated_at"`
 }
 
 // StatusText prefers runtime availability, then the raw status.
