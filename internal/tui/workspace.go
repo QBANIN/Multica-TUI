@@ -78,7 +78,7 @@ type wsChatSentMsg struct{ err error }
 
 func isWorkspaceScreen(id ScreenID) bool {
 	switch id {
-	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenAutopilots, ScreenApps, ScreenWorkspaces:
+	case ScreenAgents, ScreenSquads, ScreenRuns, ScreenChat, ScreenProjects, ScreenAutopilots, ScreenApps, ScreenWorkspaces, ScreenRuntimes:
 		return true
 	}
 	return false
@@ -102,6 +102,8 @@ func wsScreenName(id ScreenID) string {
 		return "autopilots"
 	case ScreenWorkspaces:
 		return "workspaces"
+	case ScreenRuntimes:
+		return "runtimes"
 	}
 	return string(id)
 }
@@ -1194,6 +1196,12 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsAutoRunLines(width, height)
 	case wsProjectDetail:
 		return m.wsProjectLines(width, height)
+	case wsRuntimeDetail:
+		return m.wsRuntimeDetailLines(width, height)
+	case wsRuntimeForm:
+		return m.wsRuntimeFormLines()
+	case wsRuntimeConfirm:
+		return m.wsRuntimeConfirmLines()
 	case wsProjectForm:
 		return m.wsProjectFormLines()
 	case wsProjectConfirm:
