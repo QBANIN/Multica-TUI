@@ -42,7 +42,7 @@ func (m Model) WithProjects(list ProjectsFunc, get ProjectFunc, create CreatePro
 }
 
 const (
-	wsProjectDetail wsMode = 100 + iota
+	wsProjectDetail wsMode = 108 + iota
 	wsProjectForm
 	wsProjectConfirm
 	wsProjectAddIssue
@@ -904,6 +904,8 @@ func (m Model) handleProjResForm(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case "T":
 		if m.projResFocus == 0 {
 			m.projResType = cycle(api.ProjectResourceTypes, m.projResType, 1)
+			m.projResValue.SetValue("")
+			m.projResRef.SetValue("")
 			return m, nil, true
 		}
 	case "esc":
