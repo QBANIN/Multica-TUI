@@ -274,37 +274,38 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	sqCreateFn       SquadCreateFunc
+	sqUpdateFn       SquadUpdateFunc
+	sqDeleteFn       SquadDeleteFunc
+	sqAddMemFn       SquadAddMemberFunc
+	sqRemMemFn       SquadRemoveMemberFunc
+	sqRoleFn         SquadMemberRoleFunc
+	sqLeaderIDTarget string
+	sqFormEdit       bool
+	sqFormID         string
+	sqName           textarea.Model
+	sqDesc           textarea.Model
+	sqInstr          textarea.Model
+	sqFormFocus      int // 0 name, 1 description, 2 instructions
+	sqHandoff        string
+	sqLeaderIdx      int
+	sqAgents         []api.Agent
+	sqFormErr        error
+	sqSaving         bool
+	sqConfirm        string // delete, remove-member
+	sqPick           []api.Assignee
+	sqPickCursor     int
+	sqPickLoad       bool
+	sqRole           textarea.Model
+	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
+	sqPending        api.Assignee
+	sqPendingMem     api.SquadMember
+	wsNotice         string
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -512,6 +513,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case sqActionMsg:
 		return m.applySqAction(msg)
+	case sqAgentsMsg:
+		if msg.err == nil {
+			m.sqAgents = msg.agents
+			m.sqLeaderIdx = -1
+			for i, a := range m.sqAgents {
+				if a.ID == m.sqLeaderIDTarget {
+					m.sqLeaderIdx = i
+					break
+				}
+			}
+			if m.sqLeaderIdx < 0 && !m.sqFormEdit && len(m.sqAgents) > 0 {
+				m.sqLeaderIdx = 0
+			}
+		}
+		return m, nil
 	case sqPickMsg:
 		m.sqPickLoad = false
 		if msg.err != nil {
@@ -672,8 +688,8 @@ func (m *Model) scrollHelp(key string) bool {
 }
 
 func (m Model) helpHeight() int {
-	h := m.height - 2 // header + footer
-	if m.showTabBar() {
+	h := m.height - 2 // header + footer (tab bar is hidden under help)
+	if m.showTabBar() && m.overlay != overlayHelp {
 		h--
 	}
 	h -= 2 // root <modal> border rows (rootView renders innerH lines)
@@ -753,8 +769,12 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case key == "ctrl+w":
 		m.wsCursor2 = 0
 		m.pushOverlay(overlayWorkspace)
-	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
+	case len(key) == 1 && ((key[0] >= '1' && key[0] <= '9') || key[0] == '0'):
 		return m.switchByNumber(int(key[0] - '0'))
+	case key == "m" || key == "i" || key == "u" || key == "p":
+		if m2, cmd, ok := m.gotoByKey(key); ok {
+			return m2, cmd
+		}
 	case key == "d" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
 		if len(m.filtered()) > 0 {
 			m.pushOverlay(overlayConfirm)
@@ -904,11 +924,24 @@ func (m Model) gotoScreen(id ScreenID) (Model, tea.Cmd) {
 }
 
 func (m Model) switchByNumber(n int) (Model, tea.Cmd) {
+	if n == 0 {
+		return m.gotoScreen(ScreenRuntimes)
+	}
 	if n < 1 || n > len(railScreens) {
 		m.notice = fmt.Sprintf("No screen %d", n)
 		return m, nil
 	}
 	return m.gotoScreen(railScreens[n-1])
+}
+
+// gotoByKey jumps to the screen gotoKey maps key to, if any.
+func (m Model) gotoByKey(key string) (Model, tea.Cmd, bool) {
+	id, ok := gotoKey(key)
+	if !ok {
+		return m, nil, false
+	}
+	m2, cmd := m.gotoScreen(id)
+	return m2, cmd, true
 }
 
 func (m Model) switchRelative(delta int) (Model, tea.Cmd) {
@@ -1700,24 +1733,27 @@ func (m Model) renderHeader(width int) string {
 		if ident == "" {
 			ident = m.detailIssue.ID
 		}
-		if width < 40 {
-			return m.st.header.Render(truncateRunes("multicatui — Issue "+ident, width))
-		}
-		if m.host != "" {
-			return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · host: %s · status: %s", ident, m.host, m.statusText()), width))
-		}
-		return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · status: %s", ident, m.statusText()), width))
+		_ = width
+		return m.st.header.Render(truncateRunes("multicatui — Issue "+ident, width))
 	}
-	var line string
-	if width < 40 {
-		line = "multicatui — " + screenTitle(m.currentScreen)
-	} else if m.host != "" {
-		line = fmt.Sprintf("multicatui — %s · host: %s · status: %s", screenTitle(m.currentScreen), m.host, m.statusText())
-	} else {
-		line = fmt.Sprintf("multicatui — %s · status: %s", screenTitle(m.currentScreen), m.statusText())
-	}
+	// Host/status live in the footer (PRIV-261): the header stays one
+	// short title that fits 40 cols.
+	line := "multicatui — " + screenTitle(m.currentScreen)
 	if active := m.activeFilterText(); active != "" && m.view == viewList && m.currentScreen == ScreenIssues {
 		line += " · Filters: " + active + fmt.Sprintf(" (%d)", len(m.filtered()))
+	}
+	if m.view == viewList && isWorkspaceScreen(m.currentScreen) && m.currentScreen != ScreenRuns && (m.wsStatusFilter != "" || m.wsSearch != "") {
+		chip := ""
+		if m.wsStatusFilter != "" {
+			chip = "status:" + m.wsStatusFilter
+		}
+		if m.wsSearch != "" {
+			if chip != "" {
+				chip += ","
+			}
+			chip += fmt.Sprintf("search:%q", m.wsSearch)
+		}
+		line += " · Filters: " + chip
 	}
 	if m.view == viewList && m.currentScreen == ScreenRuns {
 		if m.wsStatusFilter != "" || m.wsSearch != "" {
@@ -1765,9 +1801,9 @@ func (m Model) renderFooter(width int) string {
 		case m.overlay == overlayWorkspace:
 			line = "Enter select · Esc close · Ctrl+W workspaces"
 		case m.currentScreen == ScreenHome:
-			line = "1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit"
+			line = "1-9/0 · m/i · Tab cycles all · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):
-			line = "1–9 rail · r refresh · ? help · q quit"
+			line = "1-9/0 screens · m/i/u/p · r refresh · ? help · q quit"
 		case width < 40 && m.overlay == overlayNone:
 			line = "? help · q quit"
 		case m.overlay == overlayHelp:
@@ -1790,6 +1826,9 @@ func (m Model) renderFooter(width int) string {
 		if active := m.activeFilterText(); active != "" {
 			line += fmt.Sprintf(" · Filter: %s · %d issues", active, len(m.filtered()))
 		}
+	}
+	if width >= 60 && m.overlay == overlayNone && m.host != "" {
+		line += fmt.Sprintf(" · host: %s · status: %s", m.host, m.statusText())
 	}
 	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone && len(m.issues) >= api.DefaultIssueLimit {
 		line += fmt.Sprintf(" · Showing first %d issues", api.DefaultIssueLimit)

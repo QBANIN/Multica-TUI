@@ -53,15 +53,25 @@ func TestPlanOpensAndEscEmptyReturns(t *testing.T) {
 func TestPlanTabOrderAndPicker(t *testing.T) {
 	m := planModel(t, nil, 80, newStyles(false), false)
 	// Assignee is disabled: not a Tab stop (spec §3 v1).
-	for i, want := range []planField{planDesc, planStatus, planPriority, planTitle} {
+	for i, want := range []planField{planDesc, planStatus, planPriority} {
 		m, _ = send(t, m, "tab")
 		if m.plan.focus != want {
 			t.Fatalf("Tab %d focus=%v want %v", i, m.plan.focus, want)
 		}
 	}
-	m, _ = send(t, m, "shift+tab") // wrap to Priority
+	m, _ = send(t, m, "tab") // 4th Tab leaves the form
+	if m.currentScreen != ScreenConfig {
+		t.Fatalf("Tab from last field screen=%q", m.currentScreen)
+	}
+	m, _ = send(t, m, "ctrl+p") // back to Plan
+	if m.currentScreen != ScreenPlan {
+		t.Fatalf("ctrl+p screen=%q", m.currentScreen)
+	}
+	for m.plan.focus != planPriority && m.currentScreen == ScreenPlan {
+		m, _ = send(t, m, "tab") // back to Priority
+	}
 	if m.plan.focus != planPriority {
-		t.Fatalf("Shift+Tab wrap focus=%v", m.plan.focus)
+		t.Fatalf("Tab to Priority focus=%v", m.plan.focus)
 	}
 	m, _ = send(t, m, "k") // none -> low (up: idx 4 -> 3)
 	if m.plan.prioIdx != 3 || planPriorities[m.plan.prioIdx] != "low" {
@@ -217,7 +227,7 @@ func TestPlanHelpSection(t *testing.T) {
 	m := planModel(t, nil, 80, newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 40}) // help grew with Config
 	m, _ = send(t, m, "?")
-	if !strings.Contains(m.View(), "New plan:") || !strings.Contains(m.View(), "create plan") {
+	if !strings.Contains(m.View(), "Tab on a form's last field") || !strings.Contains(m.View(), "p Plan") {
 		t.Errorf("help missing plan section:\n%s", m.View())
 	}
 }

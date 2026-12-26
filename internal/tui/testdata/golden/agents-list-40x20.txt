@@ -1,4 +1,4 @@
-multicatui — Agents · host: https://api…
+multicatui — Agents
 Agents│Squads│Runs│Projects│Runtimes
 ╭──────────────────────────────────────╮
 │ > AGENTS · 2                         │
