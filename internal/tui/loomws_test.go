@@ -204,6 +204,7 @@ func TestLoomWSPersistentSurface(t *testing.T) {
 	if ls.surf.Version() != ver {
 		t.Errorf("no-change View patched: version %d -> %d", ver, ls.surf.Version())
 	}
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: Down moves cursor, not rail
 	m2 := apply(m, tea.KeyMsg{Type: tea.KeyDown})
 	_ = m2.View()
 	if ls.surf.Version() != ver+1 {

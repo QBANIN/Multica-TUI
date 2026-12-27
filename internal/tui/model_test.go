@@ -133,6 +133,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 
 func TestNavigationKeys(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	if m.cursor != 1 {
 		t.Fatalf("after j cursor = %d, want 1", m.cursor)

@@ -274,37 +274,37 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
+	sqCreateFn    SquadCreateFunc
+	sqUpdateFn    SquadUpdateFunc
+	sqDeleteFn    SquadDeleteFunc
+	sqAddMemFn    SquadAddMemberFunc
+	sqRemMemFn    SquadRemoveMemberFunc
+	sqRoleFn      SquadMemberRoleFunc
+	sqFormEdit    bool
+	sqFormID      string
+	sqName        textarea.Model
+	sqDesc        textarea.Model
+	sqInstr       textarea.Model
+	sqFormFocus   int // 0 name, 1 description, 2 instructions
+	sqHandoff     string
+	sqLeaderIdx   int
+	sqAgents      []api.Agent
+	sqFormErr     error
+	sqSaving      bool
+	sqConfirm     string // delete, remove-member
+	sqPick        []api.Assignee
+	sqPickCursor  int
+	sqPickLoad    bool
+	sqRole        textarea.Model
+	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
 	sqPending     api.Assignee
 	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	wsNotice      string
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -801,6 +801,16 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m2.backStack = append(m2.backStack, ScreenIssues)
 			return m2, cmd
 		}
+	case m.railVisible() && (matches(Keys.Left, key) || matches(Keys.Right, key)):
+		return m, nil // rail takes Up/Down; Left/Right are no-ops here
+	case !m.railVisible() && matches(Keys.Left, key):
+		return m.switchRelative(-1)
+	case !m.railVisible() && matches(Keys.Right, key):
+		return m.switchRelative(1)
+	case m.railVisible() && matches(Keys.Up, key):
+		return m.switchRail(-1)
+	case m.railVisible() && matches(Keys.Down, key):
+		return m.switchRail(1)
 	case matches(Keys.Up, key):
 		if m.currentScreen == ScreenHome {
 			if m.homeCursor > 0 {
@@ -909,6 +919,26 @@ func (m Model) switchByNumber(n int) (Model, tea.Cmd) {
 		return m, nil
 	}
 	return m.gotoScreen(railScreens[n-1])
+}
+
+// railVisible reports the rail navigation state: list view at >=80 cols
+// with no overlay (detail view never reaches handleKey).
+func (m Model) railVisible() bool {
+	return m.view == viewList && m.overlay == overlayNone && railWidth(m.width) > 0
+}
+
+// switchRail cycles railScreens only, wrapping at both ends. A screen
+// outside the rail enters at the first (Down) or last (Up) entry.
+func (m Model) switchRail(delta int) (Model, tea.Cmd) {
+	for i, id := range railScreens {
+		if id == m.currentScreen {
+			return m.gotoScreen(railScreens[(i+delta+len(railScreens))%len(railScreens)])
+		}
+	}
+	if delta > 0 {
+		return m.gotoScreen(railScreens[0])
+	}
+	return m.gotoScreen(railScreens[len(railScreens)-1])
 }
 
 func (m Model) switchRelative(delta int) (Model, tea.Cmd) {

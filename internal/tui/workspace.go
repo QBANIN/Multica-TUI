@@ -807,6 +807,16 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.wsMode = wsChatComposer
 	case matches(Keys.Enter, key):
 		return m.wsEnter()
+	case m.railVisible() && m.wsMode == wsList && (matches(Keys.Left, key) || matches(Keys.Right, key)):
+		return m, nil
+	case !m.railVisible() && m.wsMode == wsList && matches(Keys.Left, key):
+		return m.switchRelative(-1)
+	case !m.railVisible() && m.wsMode == wsList && matches(Keys.Right, key):
+		return m.switchRelative(1)
+	case m.railVisible() && m.wsMode == wsList && matches(Keys.Up, key):
+		return m.switchRail(-1)
+	case m.railVisible() && m.wsMode == wsList && matches(Keys.Down, key):
+		return m.switchRail(1)
 	case matches(Keys.Up, key):
 		m.wsMove(-1)
 	case matches(Keys.Down, key):

@@ -102,6 +102,7 @@ func TestWindowFocusCycle(t *testing.T) {
 
 func TestWindowOverlayPreservesBodyState(t *testing.T) {
 	m := windowedModel(t, 80, 24)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
 	m = apply(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
 	if m.cursor != 2 {

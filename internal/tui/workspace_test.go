@@ -219,6 +219,7 @@ func TestChatHistoryComposerConfirm(t *testing.T) {
 	}
 	// Plain thread sends immediately.
 	m, _ = send(t, m, "esc")
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m = wsGo(t, m, "enter")
 	m, _ = send(t, m, "c")
@@ -337,6 +338,7 @@ func TestAgentDetailDoesNotClobberSnapshot(t *testing.T) {
 
 func TestCursorRestoreNonzero(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "5")
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m = wsGo(t, m, "enter")
 	m, _ = send(t, m, "esc")

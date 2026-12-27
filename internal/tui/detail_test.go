@@ -233,6 +233,7 @@ func TestDetailBackPreservesListCursor(t *testing.T) {
 		t.Fatal("b should return to list")
 	}
 	// Open second issue: cursor preserved on return.
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m, _ = send(t, m, "2")
 	m, cmd := send(t, m, "enter")

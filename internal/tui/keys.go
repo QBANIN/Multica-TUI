@@ -23,6 +23,8 @@ type KeyMap struct {
 	Close      []string // overlay close (Esc); help/filter add their own keys
 	Back       []string // history back (b; Esc also; detail: return to list)
 	Forward    []string // history forward
+	Left       []string // <80 cols: previous registered screen
+	Right      []string // <80 cols: next registered screen
 	Next       []string // next registered screen
 	Prev       []string // previous registered screen
 	Comment    []string // detail: open composer (c)
@@ -57,6 +59,8 @@ var Keys = KeyMap{
 	Back:       []string{"b"},
 	Forward:    []string{"B"},
 	Next:       []string{"tab"},
+	Left:       []string{"left", "h"},
+	Right:      []string{"right", "l"},
 	Prev:       []string{"shift+tab"},
 	Comment:    []string{"c"},
 	ToggleFeed: []string{"a"},
@@ -175,7 +179,7 @@ func (m Model) helpLines() []string {
 		"Help",
 		"",
 		"Keys:",
-		"  " + keyLabel("↑/↓", Keys.Up) + "              move one row",
+		"  " + keyLabel("↑/↓", Keys.Up) + "              move one row (<80 cols) / switch rail screens (≥80 cols)",
 		"  " + keyLabel("g", Keys.Top) + " / G / End      first / last row",
 		"  " + keyLabel("PgUp", Keys.PageUp) + " / PgDn     page by viewport",
 		"  Enter                          open issue detail",
@@ -183,7 +187,7 @@ func (m Model) helpLines() []string {
 		"  n                              create new plan (issue)",
 		"  r                              refresh issue list",
 		"  1-9                            jump to numbered screen below",
-		"  Tab / Shift+Tab                cycle all screens",
+		"  Tab / Shift+Tab                cycle all screens (<80 cols: ←/→ h/l too)",
 		"  c                              clear filters and search (Issues list)",
 		"  " + keyLabel("b", Keys.Back) + " / B                          back / forward in history",
 		"  " + keyLabel("?", Keys.Help) + "                              toggle this help",
@@ -277,7 +281,7 @@ func (m Model) helpLines() []string {
 		"  multicatui completion <shell>  generate shell completion",
 		"  --server-url / --token / --workspace  override config (env: MULTICA_*)",
 		"",
-		"Screens (Tab / Shift+Tab cycle all; digits jump to 1-9 only):",
+		"Screens (↑/↓ cycle rail at ≥80 cols; Tab / Shift+Tab cycle all; digits jump to 1-9 only):",
 	)
 	for i, id := range railScreens {
 		lines = append(lines, "  "+keyLabel(fmt.Sprint(i+1), nil)+" "+screenTitle(id))
