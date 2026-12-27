@@ -99,6 +99,8 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	}
 	m.fetch, m.detailFetch, m.postComment, m.createIssue = fetch, detail, post, create
 	m.updateIssue, m.assigneesFn = client.UpdateIssue, client.ListAssignees
+	m.labelsFn, m.issueLabelsFn, m.propsFn = client.ListLabels, client.ListIssueLabels, client.ListProperties
+	m.setLabelsFn, m.setPropFn, m.unsetPropFn = client.SetIssueLabels, client.SetIssueProperty, client.UnsetIssueProperty
 	m.upload, m.deleteAttachment = upload, del
 	m.deleteIssue = client.DeleteIssue
 	m.download, m.openFn, m.saveFn = download, OpenExternal, SaveDownload

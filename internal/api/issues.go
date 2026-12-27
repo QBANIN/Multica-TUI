@@ -17,17 +17,23 @@ const DefaultIssueLimit = 100
 // fields the M3 list needs are decoded; the rest of the server payload is
 // ignored. Status is the raw API value (todo, in_progress, …) — no mapping.
 type Issue struct {
-	ID           string       `json:"id"`
-	Identifier   string       `json:"identifier"`
-	Title        string       `json:"title"`
-	Description  string       `json:"description"`
-	Status       string       `json:"status"`
-	Priority     string       `json:"priority"`
-	AssigneeID   *string      `json:"assignee_id"`
-	AssigneeType string       `json:"assignee_type"`
-	UpdatedAt    string       `json:"updated_at"`
-	Attachments  []Attachment `json:"attachments"`
-	ProjectID    *string      `json:"project_id"`
+	ID            string         `json:"id"`
+	Identifier    string         `json:"identifier"`
+	Title         string         `json:"title"`
+	Description   string         `json:"description"`
+	Status        string         `json:"status"`
+	Priority      string         `json:"priority"`
+	AssigneeID    *string        `json:"assignee_id"`
+	AssigneeType  string         `json:"assignee_type"`
+	UpdatedAt     string         `json:"updated_at"`
+	Attachments   []Attachment   `json:"attachments"`
+	ProjectID     *string        `json:"project_id"`
+	ParentIssueID *string        `json:"parent_issue_id"`
+	Stage         *int           `json:"stage"`
+	StartDate     *string        `json:"start_date"`
+	DueDate       *string        `json:"due_date"`
+	Properties    map[string]any `json:"properties"`
+	Labels        []Label        `json:"labels"`
 }
 
 // ListIssues fetches the first page of workspace issues. limit <= 0 uses
@@ -257,9 +263,10 @@ func (c *Client) CreateIssue(ctx context.Context, req CreateIssueRequest) (Issue
 	return decodeIssue(raw)
 }
 
-// UpdateIssue mirrors upstream PUT /api/issues/{id} (not PATCH). All three
-// fields are always sent; a nil assignee sends explicit nulls to unassign.
-func (c *Client) UpdateIssue(ctx context.Context, id string, status, priority string, assigneeID *string, assigneeType string) (Issue, error) {
+// UpdateIssue mirrors upstream PUT /api/issues/{id} (not PATCH). All fields
+// are always sent; nil assignee/dates/stage send explicit nulls to unassign
+// or clear (subtask stage is only meaningful with a parent, upstream).
+func (c *Client) UpdateIssue(ctx context.Context, id string, status, priority string, assigneeID *string, assigneeType string, startDate, dueDate *string, stage *int) (Issue, error) {
 	body := map[string]any{"status": status, "priority": priority}
 	if assigneeID == nil {
 		body["assignee_id"] = nil
@@ -267,6 +274,21 @@ func (c *Client) UpdateIssue(ctx context.Context, id string, status, priority st
 	} else {
 		body["assignee_id"] = *assigneeID
 		body["assignee_type"] = assigneeType
+	}
+	if startDate == nil {
+		body["start_date"] = nil
+	} else {
+		body["start_date"] = *startDate
+	}
+	if dueDate == nil {
+		body["due_date"] = nil
+	} else {
+		body["due_date"] = *dueDate
+	}
+	if stage == nil {
+		body["stage"] = nil
+	} else {
+		body["stage"] = *stage
 	}
 	var raw json.RawMessage
 	if err := c.PutJSON(ctx, "/api/issues/"+url.PathEscape(id), body, &raw); err != nil {

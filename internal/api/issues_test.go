@@ -154,7 +154,7 @@ func TestCreateAndUpdateIssue(t *testing.T) {
 	if gotMethod != http.MethodPost || gotPath != "/api/issues" || !strings.Contains(gotBody, `"assignee_type":"member"`) {
 		t.Errorf("create request = %s %s %s", gotMethod, gotPath, gotBody)
 	}
-	iss, err = c.UpdateIssue(context.Background(), "9", "done", "urgent", nil, "")
+	iss, err = c.UpdateIssue(context.Background(), "9", "done", "urgent", nil, "", nil, nil, nil)
 	if err != nil || iss.Status != "done" {
 		t.Fatalf("UpdateIssue() = %+v, err %v", iss, err)
 	}

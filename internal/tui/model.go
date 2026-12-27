@@ -47,8 +47,17 @@ type ClipboardFunc func() (string, error)
 // CreateIssueFunc creates an issue (M5 write path).
 type CreateIssueFunc func(ctx context.Context, req api.CreateIssueRequest) (api.Issue, error)
 
-// UpdateIssueFunc updates status/priority/assignee (M5 write path).
-type UpdateIssueFunc func(ctx context.Context, id, status, priority string, assigneeID *string, assigneeType string) (api.Issue, error)
+// UpdateIssueFunc updates status/priority/assignee/dates/stage (M5 write path).
+type UpdateIssueFunc func(ctx context.Context, id, status, priority string, assigneeID *string, assigneeType string, startDate, dueDate *string, stage *int) (api.Issue, error)
+
+// LabelsFunc loads the issue-label catalog; IssueLabelsFunc loads an issue's
+// attached labels; PropertiesFunc loads the custom-property catalog.
+type LabelsFunc func(ctx context.Context) ([]api.Label, error)
+type IssueLabelsFunc func(ctx context.Context, issueID string) ([]api.Label, error)
+type PropertiesFunc func(ctx context.Context) ([]api.IssueProperty, error)
+type SetIssueLabelsFunc func(ctx context.Context, issueID string, labelIDs []string) ([]api.Label, error)
+type SetIssuePropertyFunc func(ctx context.Context, issueID, propertyID string, value any) (map[string]any, error)
+type UnsetIssuePropertyFunc func(ctx context.Context, issueID, propertyID string) (map[string]any, error)
 
 // AssigneesFunc loads selectable assignees (members + agents).
 type AssigneesFunc func(ctx context.Context) ([]api.Assignee, error)
@@ -188,6 +197,12 @@ type Model struct {
 
 	updateIssue     UpdateIssueFunc
 	assigneesFn     AssigneesFunc
+	labelsFn        LabelsFunc
+	issueLabelsFn   IssueLabelsFunc
+	propsFn         PropertiesFunc
+	setLabelsFn     SetIssueLabelsFunc
+	setPropFn       SetIssuePropertyFunc
+	unsetPropFn     UnsetIssuePropertyFunc
 	assignees       []api.Assignee
 	assigneeErr     error
 	selectCreatedID string
@@ -196,13 +211,26 @@ type Model struct {
 	saveFn          SaveFunc
 	preview         previewState
 	previewClear    string // Kitty delete emitted while closing
-	// Detail edit bar (write.go): 0 status, 1 priority, 2 assignee.
-	editFocus    int
-	editStatus   int
-	editPriority int
-	editAssignee int
-	editSaving   bool
-	editErr      error
+	// Detail edit bar (write.go): 0 status, 1 priority, 2 assignee,
+	// 3 start date, 4 due date, 5 stage, 6 labels, 7 property.
+	editFocus        int
+	editStatus       int
+	editPriority     int
+	editAssignee     int
+	editStart        string // YYYY-MM-DD or ""
+	editDue          string
+	editStage        int // 0 = none (null), else 1..5
+	editLabels       []api.Label
+	editCurrent      []api.Label
+	editLabelSel     map[string]bool
+	editLabelCursor  int
+	editLabelTouched bool
+	editProps        []api.IssueProperty
+	editPropValues   map[string]string
+	editPropOrig     map[string]string
+	editPropIdx      int
+	editSaving       bool
+	editErr          error
 	// M6 workspace screens (workspace.go).
 	wsAgentsFn      AgentsFunc
 	wsAgentRunsFn   AgentRunsFunc
@@ -274,37 +302,38 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	sqCreateFn       SquadCreateFunc
+	sqUpdateFn       SquadUpdateFunc
+	sqDeleteFn       SquadDeleteFunc
+	sqAddMemFn       SquadAddMemberFunc
+	sqRemMemFn       SquadRemoveMemberFunc
+	sqRoleFn         SquadMemberRoleFunc
+	sqFormEdit       bool
+	sqFormID         string
+	sqName           textarea.Model
+	sqDesc           textarea.Model
+	sqInstr          textarea.Model
+	sqFormFocus      int // 0 name, 1 description, 2 instructions
+	sqHandoff        string
+	sqLeaderIdx      int
+	sqLeaderIDTarget string
+	sqAgents         []api.Agent
+	sqFormErr        error
+	sqSaving         bool
+	sqConfirm        string // delete, remove-member
+	sqPick           []api.Assignee
+	sqPickCursor     int
+	sqPickLoad       bool
+	sqRole           textarea.Model
+	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
+	sqPending        api.Assignee
+	sqPendingMem     api.SquadMember
+	wsNotice         string
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -484,8 +513,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyCommentPosted(msg)
 	case assigneesLoadedMsg:
 		return m.applyAssigneesLoaded(msg)
+	case editMetaLoadedMsg:
+		return m.applyEditMetaLoaded(msg)
 	case issueUpdatedMsg:
 		return m.applyIssueUpdated(msg)
+	case issueExtrasMsg:
+		return m.applyIssueExtras(msg)
 	case attachmentUploadedMsg:
 		return m.applyAttachmentUploaded(msg)
 	case planCreatedMsg:
