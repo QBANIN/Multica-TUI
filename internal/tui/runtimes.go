@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -36,6 +37,7 @@ const (
 	wsRuntimeDetail wsMode = 220 + iota
 	wsRuntimeForm
 	wsRuntimeConfirm
+	wsRuntimeConnect
 )
 
 type rtLoadedMsg struct {
@@ -251,8 +253,19 @@ func (m Model) rtDoConfirm() (Model, tea.Cmd) {
 	}
 }
 
+func (m Model) rtConnectCmd() Model {
+	m.wsMode = wsRuntimeConnect
+	return m
+}
+
 func (m Model) handleRuntimeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
+	if m.wsMode == wsRuntimeConnect {
+		if key == "esc" {
+			m.wsMode = wsList
+		}
+		return m, nil, true
+	}
 	switch m.wsMode {
 	case wsRuntimeForm:
 		if m.rtSaving {
@@ -308,6 +321,10 @@ func (m Model) handleRuntimeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	}
 	cur := m.rtCursor
 	switch key {
+	case "n":
+		if m.wsMode == wsList {
+			return m.rtConnectCmd(), nil, true
+		}
 	case "e":
 		if r, ok := cur(); ok {
 			if m.wsMode != wsRuntimeDetail {
@@ -435,8 +452,61 @@ func (m Model) wsRuntimeDetailLines(width, height int) []string {
 	} else {
 		lines = append(lines, "Rate limits: not reported yet.")
 	}
-	lines = append(lines, "", "e edit · d delete · r refresh · esc back")
+	lines = append(lines, "", "e edit · d delete · n connect remote · r refresh · esc back")
+	lines = append(lines, rtUsageHeatmap(m.rtUsage)...)
 	return lines
+}
+
+// rtUsageHeatmap renders a text heatmap: one bar per day (tasks), so
+// usage is scannable without a chart library.
+func rtUsageHeatmap(usage []api.RuntimeUsage) []string {
+	byDay := map[string]int{}
+	for _, u := range usage {
+		if u.Date != "" {
+			byDay[u.Date] += u.TaskCount
+		}
+	}
+	if len(byDay) == 0 {
+		return nil
+	}
+	days := make([]string, 0, len(byDay))
+	for d := range byDay {
+		days = append(days, d)
+	}
+	sort.Strings(days)
+	max := 1
+	for _, d := range days {
+		if byDay[d] > max {
+			max = byDay[d]
+		}
+	}
+	lines := []string{"Usage heatmap (tasks/day, 30 days):"}
+	for _, d := range days {
+		n := int(float64(byDay[d]) / float64(max) * 20)
+		if n == 0 && byDay[d] > 0 {
+			n = 1
+		}
+		lines = append(lines, fmt.Sprintf("  %s %s %d", d, strings.Repeat("█", n), byDay[d]))
+	}
+	return lines
+}
+
+func (m Model) wsRuntimeConnectLines() []string {
+	return []string{
+		"Connect a remote machine",
+		"Runtimes register themselves when the Multica daemon starts —",
+		"there is no create POST. On the remote machine run:",
+		"",
+		"  1. Install the CLI (see release notes)",
+		"  2. multica daemon start",
+		"  3. multica daemon status --output json",
+		"  4. multica daemon logs -f   (troubleshooting)",
+		"",
+		"Then press r to refresh the list; the new runtime appears online.",
+		"Existing runtime offline?  multica daemon restart",
+		"",
+		"esc back",
+	}
 }
 
 func (m Model) wsRuntimeFormLines() []string {

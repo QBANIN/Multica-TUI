@@ -374,6 +374,20 @@ func (m Model) wsRefresh() (Model, tea.Cmd) {
 	}
 }
 
+type runActionMsg struct {
+	err    error
+	notice string
+}
+
+func (m Model) applyRunAction(msg runActionMsg) (Model, tea.Cmd) {
+	if msg.err != nil {
+		m.wsDetailErr = msg.err
+		return m, nil
+	}
+	m.wsNotice = msg.notice
+	return m.wsOpenRun(m.wsRunID)
+}
+
 func (m Model) wsOpenAgent(id string) (Model, tea.Cmd) {
 	return m.adOpen(id)
 }
@@ -805,7 +819,7 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 	case wsAppDetail, wsAppConfirm:
 	case wsAutoRun:
 		return m.autoOpen(m.wsDetailID)
-	case wsAutoDetail, wsAutoForm, wsAutoConfirm, wsAutoWebhook:
+	case wsAutoDetail, wsAutoForm, wsAutoConfirm, wsAutoWebhook, wsAutoSchedule:
 	case wsAgentNew, wsAgentForm, wsAgentConfirm, wsAgentBuilder:
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
@@ -836,7 +850,7 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 	case wsPinsForm, wsFeedback, wsWhatsNew:
 		m.wsMode = wsList
 		return m, nil
-	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue, wsRuntimeDetail, wsRuntimeForm, wsRuntimeConfirm:
+	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue, wsRuntimeDetail, wsRuntimeForm, wsRuntimeConfirm, wsRuntimeConnect:
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
 		return m, nil
@@ -974,6 +988,28 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 
+	if m.wsMode == wsRunDetail {
+		switch key {
+		case "c":
+			if m.wsRun.IssueID != "" && m.relCancel != nil {
+				issueID, runID, fn := m.wsRun.IssueID, m.wsRun.ID, m.relCancel
+				return m, func() tea.Msg {
+					_, err := fn(context.Background(), issueID, runID)
+					return runActionMsg{err: err, notice: "Run cancelled"}
+				}
+			}
+			return m, nil
+		case "R":
+			if m.wsRun.IssueID != "" && m.relRerun != nil {
+				issueID, runID, fn := m.wsRun.IssueID, m.wsRun.ID, m.relRerun
+				return m, func() tea.Msg {
+					_, err := fn(context.Background(), issueID, runID)
+					return runActionMsg{err: err, notice: "Run rerun"}
+				}
+			}
+			return m, nil
+		}
+	}
 	if m.currentScreen == ScreenCode {
 		if m2, cmd, ok := m.handleCodeKey(msg); ok {
 			return m2, cmd
@@ -1417,6 +1453,8 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsAutoConfirmLines()
 	case wsAutoWebhook:
 		return m.wsAutoWebhookLines()
+	case wsAutoSchedule:
+		return m.wsAutoScheduleLines()
 	case wsAutoRun:
 		return m.wsAutoRunLines(width, height)
 	case wsDocDetail:
@@ -1443,6 +1481,8 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsRuntimeDetailLines(width, height)
 	case wsRuntimeForm:
 		return m.wsRuntimeFormLines()
+	case wsRuntimeConnect:
+		return m.wsRuntimeConnectLines()
 	case wsRuntimeConfirm:
 		return m.wsRuntimeConfirmLines()
 	case wsProjectForm:
@@ -1949,6 +1989,9 @@ func (m Model) wsRunDetailLines(width, height int) []string {
 	} else if r.Status == "failed" && r.Error != nil && *r.Error != "" {
 		lines = append(lines, truncateRunes("error: "+*r.Error, width))
 	}
+	if r.IssueID != "" {
+		lines = append(lines, "c cancel · R rerun")
+	}
 	lines = append(lines, "— log —")
 	avail := height - len(lines)
 	if avail <= 0 {
@@ -2137,13 +2180,15 @@ func (m Model) wsFooter(width int) string {
 		}
 		return "↑/↓ scroll · c write · 1-9 quick action · g refresh actions · v voice · n restart · ? help · q quit"
 	case wsAutoDetail:
-		return "↑/↓ j/k move · Enter open run · e edit · d delete · w webhook · T run now · r refresh · Esc back · ? help · q quit"
+		return "↑/↓ j/k move · Enter open run · e edit · d delete · w webhook · s schedule · p pause/resume · T run now · r refresh · Esc back · ? help · q quit"
 	case wsAutoForm:
 		return "tab switch · E mode · S status · ctrl+s save · esc back"
 	case wsAutoConfirm:
 		return "y confirm · n/esc cancel"
 	case wsAutoWebhook:
 		return "enter create · esc cancel"
+	case wsAutoSchedule:
+		return "tab switch · enter create · esc cancel"
 	case wsAutoRun:
 		return "esc back · ? help · q quit"
 
@@ -2191,7 +2236,7 @@ func (m Model) wsFooter(width int) string {
 			return "a tab · r refresh · Esc back · ? help · q quit"
 		}
 		if m.wsMode == wsRunDetail {
-			return "↑/↓ j/k scroll · r refresh · Esc/b back · ? help · q quit"
+			return "↑/↓ j/k scroll · c cancel · R rerun · r refresh · Esc back · ? help · q quit"
 		}
 		return "↑/↓ j/k move · Enter open · a switch tab · r refresh · Esc/b back · ? help · q quit"
 	default:

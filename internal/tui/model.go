@@ -455,8 +455,10 @@ type Model struct {
 	skillName         *textarea.Model
 	skillDesc         *textarea.Model
 	skillContent      *textarea.Model
+	skillFiles        *textarea.Model
 	skillImportURL    *textarea.Model
 	skillFormFocus    int
+	skillVisibility   string
 	skillFormErr      error
 	skillSaving       bool
 	skillConfirm      string // delete, restore-version
@@ -687,6 +689,7 @@ type Model struct {
 	wsEnv         api.AgentEnv
 	wsAgentSkills []api.AgentSkillSummary
 	wsAgentApps   []api.AgentApp
+	wsChannels    []api.ChannelInstallation
 	adEditor      *textarea.Model
 	adPick        []api.AgentSkillSummary
 	adPickSet     bool
@@ -801,10 +804,11 @@ type Model struct {
 	autoFormFocus                                       int
 	autoExecMode, autoStatus                            string
 	autoTitle, autoDesc, autoAssignee, autoWebhookLabel *textarea.Model
+	autoCron, autoTimezone, autoScheduleLabel           *textarea.Model
 	autoFormErr                                         error
 	autoSaving                                          bool
 	autoConfirm, autoConfirmTriggerID                   string
-	autoWebhookErr                                      error
+	autoWebhookErr, autoScheduleErr                     error
 
 	autoTriggerCursor int
 	fetchQuery        FetchQueryFunc
@@ -1190,6 +1194,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyAutoRun(msg)
 	case autoActionMsg:
 		return m.applyAutoAction(msg)
+	case runActionMsg:
+		return m.applyRunAction(msg)
 	case skillDetailMsg:
 		return m.applySkillDetailMsg(msg)
 	case skillActionMsg:

@@ -119,7 +119,7 @@ func TestAgentsListAndDetail(t *testing.T) {
 	if m.wsTab != 1 || !strings.Contains(m.View(), "Instructions") {
 		t.Errorf("agent instructions tab: tab=%d view:\n%s", m.wsTab, m.View())
 	}
-	for range agentTabs[2:] {
+	for range agentTabs[2:10] { // tabs 2..9: Activity (Channels/Access added after it)
 		m, _ = send(t, m, "a")
 	}
 	if m.wsTab != 9 || !strings.Contains(m.View(), "Activity") || !strings.Contains(m.View(), "[running]") {

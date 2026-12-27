@@ -38,6 +38,7 @@ const (
 	wsAutoForm
 	wsAutoConfirm
 	wsAutoWebhook
+	wsAutoSchedule
 	wsAutoRun
 )
 
@@ -261,6 +262,52 @@ func (m Model) autoSubmitWebhook() (Model, tea.Cmd) {
 	}
 }
 
+func (m Model) autoOpenSchedule() (Model, tea.Cmd) {
+	m.wsMode, m.autoScheduleErr = wsAutoSchedule, nil
+	m.autoCron, m.autoTimezone, m.autoScheduleLabel = newTA(), newTA(), newTA()
+	m.autoCron.Placeholder = "Cron expression (e.g. 0 9 * * *)"
+	m.autoTimezone.Placeholder = "Timezone (e.g. Europe/Warsaw, optional)"
+	m.autoScheduleLabel.Placeholder = "Schedule label (optional)"
+	m.autoCron.Focus()
+	return m, nil
+}
+
+func (m Model) autoSubmitSchedule() (Model, tea.Cmd) {
+	f, id := m.autoCreateTrigFn, m.wsDetailID
+	cron := strings.TrimSpace(m.autoCron.Value())
+	if cron == "" {
+		m.autoScheduleErr = fmt.Errorf("cron expression is required")
+		return m, nil
+	}
+	tz, label := strings.TrimSpace(m.autoTimezone.Value()), strings.TrimSpace(m.autoScheduleLabel.Value())
+	return m, func() tea.Msg {
+		if f == nil {
+			return autoActionMsg{err: fmt.Errorf("no create-trigger function")}
+		}
+		if _, err := f(context.Background(), id, api.CreateAutopilotTriggerRequest{Kind: "schedule", CronExpression: cron, Timezone: tz, Label: label}); err != nil {
+			return autoActionMsg{err: err}
+		}
+		return autoActionMsg{notice: "Schedule trigger added", refresh: true}
+	}
+}
+
+func (m Model) autoTogglePause() (Model, tea.Cmd) {
+	next := "paused"
+	if m.wsAuto.Status == "paused" {
+		next = "active"
+	}
+	f, id := m.autoUpdateFn, m.wsDetailID
+	return m, func() tea.Msg {
+		if f == nil {
+			return autoActionMsg{err: fmt.Errorf("no update function")}
+		}
+		if _, err := f(context.Background(), id, api.UpdateAutopilotRequest{Status: api.StrPtr(next)}); err != nil {
+			return autoActionMsg{err: err}
+		}
+		return autoActionMsg{notice: "Autopilot " + next, refresh: true}
+	}
+}
+
 func (m Model) autoOpenRun(runID string) (Model, tea.Cmd) {
 	m.wsMode, m.wsScroll, m.wsDetailLoading = wsAutoRun, 0, true
 	f := m.autoRunFn
@@ -371,6 +418,41 @@ func (m Model) handleAutoKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		var cmd tea.Cmd
 		m.autoWebhookLabel, cmd = updTA(m.autoWebhookLabel, msg)
 		return m, cmd, true
+	case wsAutoSchedule:
+		fields := []*textarea.Model{m.autoCron, m.autoTimezone, m.autoScheduleLabel}
+		switch key {
+		case "tab", "shift+tab":
+			dir := 1
+			if key == "shift+tab" {
+				dir = -1
+			}
+			cur := 0
+			for i, f := range fields {
+				if f.Focused() {
+					cur = i
+					break
+				}
+			}
+			fields[cur].Blur()
+			fields[(cur+dir+len(fields))%len(fields)].Focus()
+			return m, nil, true
+		case "ctrl+s", "ctrl+enter", "enter":
+			m2, c := m.autoSubmitSchedule()
+			return m2, c, true
+		case "esc":
+			m2, c := m.autoOpen(m.wsDetailID)
+			return m2, c, true
+		}
+		for i, f := range fields {
+			if f.Focused() {
+				var cmd tea.Cmd
+				fields[i], cmd = updTA(fields[i], msg)
+				return m, cmd, true
+			}
+		}
+		var cmd tea.Cmd
+		m.autoCron, cmd = updTA(m.autoCron, msg)
+		return m, cmd, true
 	case wsAutoRun:
 		if key == "esc" || key == "b" {
 			m2, c := m.autoOpen(m.wsDetailID)
@@ -407,6 +489,16 @@ func (m Model) handleAutoKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case "w":
 		if m.wsMode == wsAutoDetail && m.wsAuto.ID != "" {
 			m2, c := m.autoOpenWebhook()
+			return m2, c, true
+		}
+	case "s":
+		if m.wsMode == wsAutoDetail && m.wsAuto.ID != "" {
+			m2, c := m.autoOpenSchedule()
+			return m2, c, true
+		}
+	case "p":
+		if m.wsMode == wsAutoDetail && m.wsAuto.ID != "" {
+			m2, c := m.autoTogglePause()
 			return m2, c, true
 		}
 	case "T":
@@ -487,7 +579,7 @@ func (m Model) wsAutoLines(width, height int) []string {
 	if m.autoFormErr != nil {
 		lines = append(lines, "error: "+m.autoFormErr.Error())
 	}
-	lines = append(lines, "", "n new · e edit · d delete · w webhook trigger · T run now · esc back")
+	lines = append(lines, "", "n new · e edit · d delete · w webhook trigger · s schedule trigger · p pause/resume · T run now · esc back")
 	if len(lines) > height {
 		lines = lines[:height]
 	}
@@ -534,6 +626,23 @@ func (m Model) wsAutoWebhookLines() []string {
 		"> label: " + m.autoWebhookLabel.Value(),
 		"enter/ctrl+s: create · esc: cancel",
 	}
+}
+
+func (m Model) wsAutoScheduleLines() []string {
+	focus := func(f *textarea.Model, label string) string {
+		prefix := "  "
+		if f.Focused() {
+			prefix = "> "
+		}
+		return prefix + label + ": " + f.Value()
+	}
+	lines := []string{"New schedule trigger",
+		focus(m.autoCron, "cron"), focus(m.autoTimezone, "timezone"), focus(m.autoScheduleLabel, "label"),
+		"tab: switch field · enter/ctrl+s: create · esc: cancel"}
+	if m.autoScheduleErr != nil {
+		lines = append(lines, "  "+m.autoScheduleErr.Error())
+	}
+	return lines
 }
 
 func (m Model) wsAutoRunLines(width, height int) []string {

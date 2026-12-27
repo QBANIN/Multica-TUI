@@ -114,17 +114,39 @@ func (m Model) applySkillAction(msg skillActionMsg) (Model, tea.Cmd) {
 	return m, m.wsListCmd(ScreenSkills)
 }
 
+var SkillVisibilities = []string{"workspace", "private"}
+
 func (m Model) skillFormCmd(edit bool, s api.Skill) Model {
 	m.wsMode, m.skillFormEdit, m.skillFormID, m.skillFormFocus, m.skillFormErr = wsSkillForm, edit, s.ID, 0, nil
+	m.skillVisibility = s.Visibility
+	if m.skillVisibility == "" {
+		m.skillVisibility = "workspace"
+	}
 	mk := func(ph, v string) *textarea.Model {
 		t := textarea.New()
 		t.Placeholder = ph
 		t.SetValue(v)
 		return &t
 	}
-	m.skillName, m.skillDesc, m.skillContent = mk("Skill name", s.Name), mk("Description (optional)", s.Description), mk("SKILL.md content (optional)", s.Content)
+	var filesVal string
+	for _, f := range s.Files {
+		filesVal += f.Path + " | " + f.Content + "\n"
+	}
+	m.skillName, m.skillDesc, m.skillContent, m.skillFiles = mk("Skill name", s.Name), mk("Description (optional)", s.Description), mk("SKILL.md content (optional)", s.Content), mk("Files: one per line path | content (optional)", strings.TrimRight(filesVal, "\n"))
 	m.skillName.Focus()
 	return m
+}
+
+func parseSkillFiles(val string) []api.SkillFileInput {
+	var out []api.SkillFileInput
+	for _, line := range strings.Split(val, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		path, content, _ := strings.Cut(line, " | ")
+		out = append(out, api.SkillFileInput{Path: strings.TrimSpace(path), Content: content})
+	}
+	return out
 }
 
 func (m Model) skillSubmit() (Model, tea.Cmd) {
@@ -136,6 +158,7 @@ func (m Model) skillSubmit() (Model, tea.Cmd) {
 	m.skillSaving = true
 	create, update, edit, id := m.skillCreateFn, m.skillUpdateFn, m.skillFormEdit, m.skillFormID
 	desc, content := strings.TrimSpace(m.skillDesc.Value()), m.skillContent.Value()
+	files, vis := parseSkillFiles(m.skillFiles.Value()), m.skillVisibility
 	return m, func() tea.Msg {
 		if edit {
 			if update == nil {
@@ -143,6 +166,7 @@ func (m Model) skillSubmit() (Model, tea.Cmd) {
 			}
 			if _, err := update(context.Background(), id, api.UpdateSkillRequest{
 				Name: api.StrPtr(name), Description: api.StrPtr(desc), Content: api.StrPtr(content),
+				Visibility: api.StrPtr(vis), Files: files,
 			}); err != nil {
 				return skillActionMsg{err: err}
 			}
@@ -151,7 +175,7 @@ func (m Model) skillSubmit() (Model, tea.Cmd) {
 		if create == nil {
 			return skillActionMsg{err: fmt.Errorf("no create function")}
 		}
-		if _, err := create(context.Background(), api.CreateSkillRequest{Name: name, Description: desc, Content: content}); err != nil {
+		if _, err := create(context.Background(), api.CreateSkillRequest{Name: name, Description: desc, Content: content, Visibility: vis, Files: files}); err != nil {
 			return skillActionMsg{err: err}
 		}
 		return skillActionMsg{notice: "Skill created", toList: true}
@@ -249,7 +273,7 @@ func (m Model) handleSkillKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		if m.skillSaving {
 			return m, nil, true
 		}
-		fields := []*textarea.Model{m.skillName, m.skillDesc, m.skillContent}
+		fields := []*textarea.Model{m.skillName, m.skillDesc, m.skillContent, m.skillFiles}
 		switch key {
 		case "tab", "shift+tab":
 			dir := 1
@@ -257,12 +281,15 @@ func (m Model) handleSkillKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 				dir = -1
 			}
 			fields[m.skillFormFocus].Blur()
-			m.skillFormFocus = (m.skillFormFocus + dir + 3) % 3
+			m.skillFormFocus = (m.skillFormFocus + dir + len(fields)) % len(fields)
 			fields[m.skillFormFocus].Focus()
 			return m, nil, true
 		case "ctrl+s":
 			m2, c := m.skillSubmit()
 			return m2, c, true
+		case "V":
+			m.skillVisibility = cycle(SkillVisibilities, m.skillVisibility, 1)
+			return m, nil, true
 		case "esc":
 			m.wsMode = wsList
 			if m.skillFormEdit {
@@ -400,6 +427,9 @@ func (m Model) wsSkillLines() []string {
 			lines = append(lines, "  "+f.Path)
 		}
 	}
+	if len(s.VisibleTo) > 0 {
+		lines = append(lines, "visible to: "+strings.Join(s.VisibleTo, ", "))
+	}
 	if strings.TrimSpace(s.Content) != "" {
 		lines = append(lines, "", "SKILL.md:")
 		for _, l := range strings.Split(strings.TrimRight(s.Content, "\n"), "\n") {
@@ -418,7 +448,7 @@ func (m Model) wsSkillFormLines() []string {
 	fields := []struct {
 		label string
 		val   string
-	}{{"name", m.skillName.Value()}, {"description", m.skillDesc.Value()}, {"content", m.skillContent.Value()}}
+	}{{"name", m.skillName.Value()}, {"description", m.skillDesc.Value()}, {"content", m.skillContent.Value()}, {"files", m.skillFiles.Value()}}
 	lines := []string{verb}
 	for i, f := range fields {
 		mark := "  "
@@ -427,6 +457,7 @@ func (m Model) wsSkillFormLines() []string {
 		}
 		lines = append(lines, fmt.Sprintf("%s%s: %s", mark, f.label, f.val))
 	}
+	lines = append(lines, fmt.Sprintf("  visibility: %s (V to cycle)", m.skillVisibility))
 	lines = append(lines, "  tab: switch field · ctrl+s: save · esc: back")
 	if m.skillFormErr != nil {
 		lines = append(lines, "  "+m.skillFormErr.Error())

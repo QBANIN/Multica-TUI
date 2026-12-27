@@ -44,13 +44,14 @@ const (
 )
 
 type adLoadedMsg struct {
-	agent  api.Agent
-	runs   []api.Run
-	env    api.AgentEnv
-	skills []api.AgentSkillSummary
-	apps   []api.AgentApp
-	agents []api.Agent
-	err    error
+	agent    api.Agent
+	runs     []api.Run
+	env      api.AgentEnv
+	skills   []api.AgentSkillSummary
+	apps     []api.AgentApp
+	channels []api.ChannelInstallation
+	agents   []api.Agent
+	err      error
 }
 type adActionMsg struct {
 	err    error
@@ -62,13 +63,14 @@ type adCatalogMsg struct {
 	err    error
 }
 
-var agentTabs = []string{"General", "Instructions", "Env", "Skills", "MCP", "Custom args", "Runtime config", "Qoder", "Apps", "Activity"}
+var agentTabs = []string{"General", "Instructions", "Env", "Skills", "MCP", "Custom args", "Runtime config", "Qoder", "Apps", "Activity", "Channels", "Access"}
 
 // adOpen loads detail + runs + env + skills + apps. Nil funcs fall back
 // to the pre-PRIV-226 list lookup so old tests keep working.
 func (m Model) adOpen(id string) (Model, tea.Cmd) {
 	m.wsMode, m.wsDetailID, m.wsTab, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsAgentDetail, id, 0, 0, 0, true
 	get, runs, envGet, skills, appsGet := m.adGetFn, m.wsAgentRunsFn, m.adEnvGetFn, m.adSkillsFn, m.adAppsGetFn
+	extras := m.extrasFn
 	agents := m.wsAgentsFn
 	return m, func() tea.Msg {
 		var msg adLoadedMsg
@@ -96,6 +98,19 @@ func (m Model) adOpen(id string) (Model, tea.Cmd) {
 		if msg.err == nil && appsGet != nil {
 			msg.apps, msg.err = appsGet(context.Background(), id)
 		}
+		if msg.err == nil && extras.Channels != nil {
+			for _, p := range api.ChannelProviders {
+				inst, err := extras.Channels(context.Background(), extras.WorkspaceID, p)
+				if err != nil {
+					continue
+				}
+				for _, c := range inst {
+					if c.AgentID == id {
+						msg.channels = append(msg.channels, c)
+					}
+				}
+			}
+		}
 		if msg.err == nil && msg.agent.ID == "" {
 			msg.err = fmt.Errorf("agent not found")
 		}
@@ -110,7 +125,7 @@ func (m Model) applyADLoaded(msg adLoadedMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.wsDetailErr = nil
-	m.wsAgent, m.wsAgentRuns, m.wsEnv, m.wsAgentSkills, m.wsAgentApps = msg.agent, msg.runs, msg.env, msg.skills, msg.apps
+	m.wsAgent, m.wsAgentRuns, m.wsEnv, m.wsAgentSkills, m.wsAgentApps, m.wsChannels = msg.agent, msg.runs, msg.env, msg.skills, msg.apps, msg.channels
 	if len(msg.agents) > 0 {
 		m.wsAgents = msg.agents
 	}
@@ -185,10 +200,23 @@ func (m Model) adKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	}
 	switch key {
 	case "e":
-		if m.wsTab == 3 || m.wsTab == 8 || m.wsTab == 9 { // Skills/Apps/Activity: no single-value editor
+		if m.wsTab == 3 || m.wsTab == 8 || m.wsTab == 9 || m.wsTab == 10 { // Skills/Apps/Activity/Channels: no single-value editor
 			return m, nil, true
 		}
 		return m.adEditCmd(), nil, true
+	case "x": // cancel run on Activity, remove skill on Skills
+		if m.wsTab == 9 && m.wsCursor < len(m.wsAgentRuns) && m.wsAgentRuns[m.wsCursor].IssueID != "" && m.relCancel != nil {
+			r, fn := m.wsAgentRuns[m.wsCursor], m.relCancel
+			return m, func() tea.Msg {
+				_, err := fn(context.Background(), r.IssueID, r.ID)
+				return adActionMsg{err: err, notice: "Run cancelled"}
+			}, true
+		}
+		if m.wsTab != 3 || m.wsCursor >= len(m.wsAgentSkills) {
+			return m, nil, false
+		}
+		m2, cmd := m.adDoRemove(m.wsAgentSkills[m.wsCursor])
+		return m2, cmd, true
 	case "d": // add skill
 		if m.wsTab != 3 {
 			return m, nil, false
@@ -219,12 +247,6 @@ func (m Model) adKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			s, err := f(context.Background())
 			return adCatalogMsg{skills: s, err: err}
 		}, true
-	case "x": // remove skill
-		if m.wsTab != 3 || m.wsCursor >= len(m.wsAgentSkills) {
-			return m, nil, false
-		}
-		m2, cmd := m.adDoRemove(m.wsAgentSkills[m.wsCursor])
-		return m2, cmd, true
 	}
 	return m, nil, false
 }
@@ -355,6 +377,8 @@ func (m Model) adEditCmd() Model {
 		ta.SetValue(string(m.wsAgent.RuntimeConfig))
 	case 7: // Qoder: qoder_agent_id / repository_url / repository_ref lines
 		ta.SetValue(strings.Join(qoderFields(m.wsAgent.RuntimeConfig), "\n"))
+	case 11: // Access: visibility= / permission_mode=
+		ta.SetValue("visibility=" + m.wsAgent.Visibility + "\npermission_mode=" + m.wsAgent.PermissionMode)
 	}
 	ta.Focus()
 	m.adEditor = &ta
@@ -476,6 +500,26 @@ func (m Model) adSubmit() (Model, tea.Cmd) {
 				_, err = m.adUpdFn(context.Background(), id, api.UpdateAgentRequest{RuntimeConfig: raw})
 			}
 			notice = "Qoder updated"
+		case 11: // Access
+			if m.adUpdFn == nil {
+				err = fmt.Errorf("no update function")
+			} else {
+				req := api.UpdateAgentRequest{}
+				for _, line := range strings.Split(val, "\n") {
+					k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
+					if !ok {
+						continue
+					}
+					switch strings.TrimSpace(k) {
+					case "visibility":
+						req.Visibility = api.StrPtr(strings.TrimSpace(v))
+					case "permission_mode":
+						req.PermissionMode = api.StrPtr(strings.TrimSpace(v))
+					}
+				}
+				_, err = m.adUpdFn(context.Background(), id, req)
+			}
+			notice = "Access updated"
 		case 5:
 			if m.adUpdFn == nil {
 				err = fmt.Errorf("no update function")
@@ -558,6 +602,10 @@ func (m Model) adEmptyText() string {
 		return "No apps."
 	case 9:
 		return "No runs yet."
+	case 10:
+		return "No channels for this agent."
+	case 11:
+		return "No access settings."
 	}
 	return ""
 }
@@ -649,6 +697,21 @@ func (m Model) adTabRows(width int) []string {
 			out = append(out, row)
 		}
 		return out
+	case 10: // Channels
+		var out []string
+		for _, c := range m.wsChannels {
+			name := c.BotUsername
+			if name == "" {
+				name = c.BotName
+			}
+			if name == "" {
+				name = c.ID
+			}
+			out = append(out, fmt.Sprintf("%s · %s [%s]", c.Provider, name, c.Status))
+		}
+		return out
+	case 11: // Access: visibility + permission mode
+		return []string{"visibility: " + orDash(a.Visibility), "permission_mode: " + orDash(a.PermissionMode)}
 	}
 	return nil
 }
