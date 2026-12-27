@@ -12,6 +12,7 @@ import (
 // Arrow keys must be aliases of j/k/h/l on every list, not just some.
 func TestArrowsIssuesList(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: arrows move cursor / switch screens
 	m2, _ := send(t, m, "down")
 	if m2.cursor != 1 {
 		t.Fatalf("down: cursor=%d, want 1", m2.cursor)
@@ -33,7 +34,7 @@ func TestArrowsIssuesList(t *testing.T) {
 
 func TestArrowsHome(t *testing.T) {
 	m := newModel(fakeFetch(sampleIssues(), nil), "https://api.multica.ai", newStyles(false), false)
-	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: arrows move cursor
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
 	m2, _ := send(t, m, "down")
 	if m2.homeCursor != 1 {
@@ -46,7 +47,8 @@ func TestArrowsHome(t *testing.T) {
 }
 
 func TestArrowsWorkspaceListAndDetailTab(t *testing.T) {
-	m := wsGo(t, wsModel(t, 120), "5") // Agents
+	m := wsGo(t, wsModel(t, 120), "5")                     // Agents
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: arrows move cursor / switch screens
 	if m.currentScreen != ScreenAgents {
 		t.Fatalf("screen=%q", m.currentScreen)
 	}
@@ -133,7 +135,7 @@ func TestArrowsPreviewSelect(t *testing.T) {
 
 func TestArrowsHomeLeftRight(t *testing.T) {
 	m := newModel(fakeFetch(sampleIssues(), nil), "https://api.multica.ai", newStyles(false), false)
-	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: arrows switch screens
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
 	m2, _ := send(t, m, "right")
 	if m2.currentScreen == ScreenHome {

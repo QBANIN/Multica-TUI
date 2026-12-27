@@ -126,7 +126,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 		"multicatui — Issues", "host: https://api.multica.ai · status: online",
 		"PRIV-1", "First issue", "high", "todo", // rail narrows body: assignee column drops
 		"PRIV-2", "in_progress", "PRIV-3", "done",
-		"↑/↓ move · f filter · s sort", // footer trimmed to fit host/status (PRIV-261)
+		"↑/↓ rail · f filter · s sort", // footer trimmed to fit host/status (PRIV-261)
 		"▌",
 	} {
 		if !strings.Contains(v, want) {
@@ -137,6 +137,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 
 func TestNavigationKeys(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	if m.cursor != 1 {
 		t.Fatalf("after j cursor = %d, want 1", m.cursor)

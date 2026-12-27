@@ -10,7 +10,7 @@ import (
 
 func appsModel(t *testing.T) Model {
 	t.Helper()
-	m := wsModel(t, 120)
+	m := wsModel(t, 79) // <80: down moves cursor, not rail
 	ov := api.AppsOverview{
 		CanManage: true, CatalogMode: "curated",
 		Team:         []api.AppConnection{{ID: "c1", ToolkitSlug: "github", Status: "active", ConnectedAt: "2026-12-25T00:00:00Z"}},

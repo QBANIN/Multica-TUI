@@ -1613,6 +1613,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(-1)
 	case key == "ctrl+right":
 		return m.switchRelative(1)
+	case m.railVisible() && (matches(Keys.Left, key) || matches(Keys.Right, key)):
+		return m, nil // rail takes Up/Down; Left/Right are no-ops here
 	case matches(Keys.Left, key):
 		return m.switchRelative(-1)
 	case matches(Keys.Right, key):
@@ -1690,6 +1692,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m2.backStack = append(m2.backStack, ScreenIssues)
 			return m2, cmd
 		}
+	case m.railVisible() && matches(Keys.Up, key):
+		return m.switchRail(-1)
+	case m.railVisible() && matches(Keys.Down, key):
+		return m.switchRail(1)
 	case matches(Keys.Up, key):
 		if m.currentScreen == ScreenHome {
 			if m.homeCursor > 0 {
@@ -1840,6 +1846,35 @@ func (m Model) gotoByKey(key string) (Model, tea.Cmd, bool) {
 	}
 	m2, cmd := m.gotoScreen(id)
 	return m2, cmd, true
+}
+
+// railVisible reports the rail navigation state: list view at >=80 cols
+// with no overlay (detail view never reaches handleKey).
+func (m Model) railVisible() bool {
+	return m.view == viewList && m.overlay == overlayNone && railWidth(m.width) > 0 && railHas(m.currentScreen)
+}
+
+func railHas(id ScreenID) bool {
+	for _, r := range railScreens {
+		if r == id {
+			return true
+		}
+	}
+	return false
+}
+
+// switchRail cycles railScreens only, wrapping at both ends. A screen
+// outside the rail enters at the first (Down) or last (Up) entry.
+func (m Model) switchRail(delta int) (Model, tea.Cmd) {
+	for i, id := range railScreens {
+		if id == m.currentScreen {
+			return m.gotoScreen(railScreens[(i+delta+len(railScreens))%len(railScreens)])
+		}
+	}
+	if delta > 0 {
+		return m.gotoScreen(railScreens[0])
+	}
+	return m.gotoScreen(railScreens[len(railScreens)-1])
 }
 
 func (m Model) switchRelative(delta int) (Model, tea.Cmd) {
@@ -2761,15 +2796,15 @@ func (m Model) renderFooter(width int) string {
 		case m.overlay == overlaySearch:
 			line = "Enter accept · Esc/Ctrl+C cancel · Ctrl+U clear · Backspace delete"
 		case m.refreshing:
-			line = "Refreshing… · " + footerText()
+			line = "Refreshing… · " + footerText(width)
 		case m.notice != "":
 			line = m.notice
 		case m.currentScreen == ScreenMyIssues:
-			line = fmt.Sprintf("My issues: %s · 1 assigned · 2 created · 3 agents · 4 all · %s", m.myScope, footerText())
+			line = fmt.Sprintf("My issues: %s · 1 assigned · 2 created · 3 agents · 4 all · %s", m.myScope, footerText(width))
 		case m.currentScreen != ScreenIssues:
 			line = placeholderFooterText()
 		default:
-			line = footerText()
+			line = footerText(width)
 		}
 	}
 	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone {

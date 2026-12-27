@@ -1130,6 +1130,8 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
+	case m.railVisible() && m.wsMode == wsList && (matches(Keys.Left, key) || matches(Keys.Right, key)):
+		return m, nil // rail takes Up/Down; Left/Right are no-ops here
 	case matches(Keys.Left, key):
 		if m.wsMode == wsAgentDetail || m.wsMode == wsSquadDetail {
 			m.wsTab, m.wsCursor, m.wsScroll = 1-m.wsTab, 0, 0
@@ -1170,6 +1172,10 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.wsMode = wsChatComposer
 	case matches(Keys.Enter, key):
 		return m.wsEnter()
+	case m.railVisible() && m.wsMode == wsList && matches(Keys.Up, key):
+		return m.switchRail(-1)
+	case m.railVisible() && m.wsMode == wsList && matches(Keys.Down, key):
+		return m.switchRail(1)
 	case matches(Keys.Up, key):
 		m.wsMove(-1)
 	case matches(Keys.Down, key):
@@ -2201,12 +2207,15 @@ func (m Model) wsFooter(width int) string {
 
 func (m Model) wsListFooter(width int) string {
 	switch m.currentScreen {
-	case ScreenAgents:
-		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q"
-	case ScreenSquads:
-		return "↑/↓ j/k move · Enter open · / search · r refresh · ? help · q"
-	case ScreenRuns:
-		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q"
+	case ScreenAgents, ScreenSquads, ScreenRuns:
+		verb := "move"
+		if railWidth(width) > 0 {
+			verb = "rail screens"
+		}
+		if m.currentScreen == ScreenSquads {
+			return "↑/↓ j/k " + verb + " · Enter open · / search · r refresh · ? help · q"
+		}
+		return "↑/↓ j/k " + verb + " · Enter open · f filter · / search · r refresh · ? help · q"
 	case ScreenChat:
 		return m.chatFooter(width)
 	case ScreenPins:

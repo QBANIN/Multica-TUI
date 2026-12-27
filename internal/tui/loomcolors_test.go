@@ -124,7 +124,7 @@ func TestIssuesViewDistinctColors(t *testing.T) {
 	if len(lines) < 3 {
 		t.Fatalf("view too short: %q", v)
 	}
-	header, footer := sgrBefore(lines[0], "multicatui"), sgrBefore(lines[len(lines)-1], "move")
+	header, footer := sgrBefore(lines[0], "multicatui"), sgrBefore(lines[len(lines)-1], "rail")
 	if header == "" || footer == "" || header == footer {
 		t.Errorf("header/footer SGR not distinct: header=%q footer=%q", header, footer)
 	}

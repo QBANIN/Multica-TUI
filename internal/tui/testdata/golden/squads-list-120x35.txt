@@ -32,4 +32,4 @@ multicatui — Squads · host: https://api.multica.ai · status: loading
 │                                    │                                                                                 │
 │                                    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter open · / search · r refresh · ? help · q
+↑/↓ j/k rail screens · Enter open · / search · r refresh · ? help · q

@@ -9,7 +9,7 @@ import (
 
 func TestIssueCoreSortPageSelectBatchMove(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m.width, m.height = 80, 24
+	m.width, m.height = 79, 24 // <80: down moves cursor, not rail
 	var lastQ api.ListQuery
 	m.fetchQuery = func(_ context.Context, q api.ListQuery) ([]api.Issue, error) { lastQ = q; return sampleIssues(), nil }
 	m.batchDelete = func(_ context.Context, ids []string) (int, error) { return len(ids), nil }

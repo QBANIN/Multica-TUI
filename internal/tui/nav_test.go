@@ -108,6 +108,7 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 
 func TestSwitchToDetailOpensSelected(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m, _ = send(t, m, "enter")
 	m, _ = send(t, m, "enter") // promote floating detail
@@ -122,6 +123,7 @@ func TestSwitchToDetailOpensSelected(t *testing.T) {
 
 func TestBackForwardRestoresCursorScrollFilter(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m, _ = send(t, m, "f")
 	m, _ = send(t, m, "down")
