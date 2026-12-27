@@ -1,0 +1,24 @@
+multicatui — Issues · host: https://api.multica.ai · status: online
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  Ho│ BOARD · 5 issues · v list · ←/→ column · >/< move                       │
+│ ▸Is│ ▸ todo (2)                in_progress (1)         done (1)              │
+│  In│ > PRIV-1 First issue      PRIV-3 Third issue      PRIV-4 Fourth issue   │
+│  Ch│   PRIV-2 Second issue                                                   │
+╰──────────────────────────────────────────────────────────────────────────────╯
+↑/↓ j/k card · ←/→ h/l column · >/< move · Enter open · v list · r refresh · ? …
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

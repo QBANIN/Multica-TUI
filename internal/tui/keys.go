@@ -10,6 +10,8 @@ import (
 type KeyMap struct {
 	Up         []string
 	Down       []string
+	Left       []string
+	Right      []string
 	Top        []string
 	Bottom     []string
 	PageUp     []string
@@ -43,6 +45,8 @@ type KeyMap struct {
 var Keys = KeyMap{
 	Up:         []string{"up", "k"},
 	Down:       []string{"down", "j"},
+	Left:       []string{"left", "h"},
+	Right:      []string{"right", "l"},
 	Top:        []string{"g", "home"},
 	Bottom:     []string{"G", "end"},
 	PageUp:     []string{"pgup", "ctrl+u"},
@@ -190,6 +194,17 @@ func (m Model) helpLines() []string {
 		"  " + keyLabel("q", Keys.Quit) + "                     quit",
 		"  Esc                            back (or close overlay)",
 		"  " + keyLabel(",", Keys.OpenConfig) + "                            open config (save writes the config file only; flags/env still win)",
+	}
+	if m.board && m.currentScreen == ScreenIssues {
+		lines = append(lines,
+			"Board (v toggles list/board):",
+			"  ↑/↓ j/k                   move card within column",
+			"  ←/→ h/l                   move to previous / next column",
+			"  > / <                     move selected issue to next / previous status (saves via API)",
+			"  Enter                     open selected issue",
+			"  v                         back to list view",
+			"",
+		)
 	}
 	if m.view == viewPlan {
 		lines = append(lines,

@@ -1,0 +1,35 @@
+multicatui — Issues · host: https://api.multica.ai · status: online
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│   Home│ BOARD · 5 issues · v list · ←/→ column · >/< move                                                            │
+│ ▸ Issues│ ▸ todo (2)                 in_progress (1)          done (1)                 custom_status (1)             │
+│   Inbox│ > PRIV-1 First issue       PRIV-3 Third issue       PRIV-4 Fourth issue      PRIV-5 Fifth issue             │
+│   Chat│   PRIV-2 Second issue                                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+↑/↓ j/k card · ←/→ h/l column · >/< move · Enter open · v list · r refresh · ? help · q
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
