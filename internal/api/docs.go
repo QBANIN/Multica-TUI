@@ -139,10 +139,20 @@ type ReorderDocTreeRequest struct {
 	OrderedIDs []string `json:"ordered_ids"`
 }
 
+// docWSPath appends ?workspace_id= for collection-scoped doc endpoints
+// (no id in the path and no workspace_id in the request body); the
+// X-Workspace-ID header alone is not enough for those handlers.
+func (c *Client) docWSPath(path string) string {
+	if c.WorkspaceID == "" {
+		return path
+	}
+	return path + "?workspace_id=" + url.QueryEscape(c.WorkspaceID)
+}
+
 // ListDocTree fetches the workspace doc tree (upstream listDocTree).
 func (c *Client) ListDocTree(ctx context.Context) (DocTree, error) {
 	var tree DocTree
-	if err := c.GetJSON(ctx, "/api/docs", &tree); err != nil {
+	if err := c.GetJSON(ctx, c.docWSPath("/api/docs"), &tree); err != nil {
 		return DocTree{}, err
 	}
 	if tree.Folders == nil {
@@ -164,7 +174,7 @@ func (c *Client) GetDoc(ctx context.Context, id string) (Doc, error) {
 
 func (c *Client) CreateDoc(ctx context.Context, req CreateDocRequest) (Doc, error) {
 	var raw json.RawMessage
-	if err := c.PostJSON(ctx, "/api/docs", req, &raw); err != nil {
+	if err := c.PostJSON(ctx, c.docWSPath("/api/docs"), req, &raw); err != nil {
 		return Doc{}, err
 	}
 	return decodeDoc(raw)
@@ -250,7 +260,7 @@ func (c *Client) GetDocVersion(ctx context.Context, id string, number int) (DocV
 
 func (c *Client) CreateDocFolder(ctx context.Context, req CreateDocFolderRequest) (DocFolder, error) {
 	var out DocFolder
-	if err := c.PostJSON(ctx, "/api/doc-folders", req, &out); err != nil {
+	if err := c.PostJSON(ctx, c.docWSPath("/api/doc-folders"), req, &out); err != nil {
 		return DocFolder{}, err
 	}
 	return out, nil
@@ -278,7 +288,7 @@ func (c *Client) DeleteDocFolder(ctx context.Context, id string) error {
 }
 
 func (c *Client) ReorderDocTree(ctx context.Context, req ReorderDocTreeRequest) error {
-	return c.PostJSON(ctx, "/api/docs/reorder", req, nil)
+	return c.PostJSON(ctx, c.docWSPath("/api/docs/reorder"), req, nil)
 }
 
 func decodeDoc(raw json.RawMessage) (Doc, error) {
