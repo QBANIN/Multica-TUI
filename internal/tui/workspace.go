@@ -729,6 +729,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 		return m, nil
 	}
+	if m.currentScreen == ScreenSquads {
+		if m2, cmd, ok := m.handleSquadKey(msg); ok {
+			return m2, cmd
+		}
+	}
 	if m.currentScreen == ScreenProjects {
 		if m2, cmd, ok := m.handleProjectKey(msg); ok {
 			return m2, cmd

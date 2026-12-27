@@ -274,37 +274,51 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
+	sqCreateFn    SquadCreateFunc
+	sqUpdateFn    SquadUpdateFunc
+	sqDeleteFn    SquadDeleteFunc
+	sqAddMemFn    SquadAddMemberFunc
+	sqRemMemFn    SquadRemoveMemberFunc
+	sqRoleFn      SquadMemberRoleFunc
+	sqFormEdit    bool
+	sqFormID      string
+	sqName        textarea.Model
+	sqDesc        textarea.Model
+	sqInstr       textarea.Model
+	sqFormFocus   int // 0 name, 1 description, 2 instructions
+	sqHandoff     string
+	sqLeaderIdx   int
+	sqAgents      []api.Agent
+	sqFormErr     error
+	sqSaving      bool
+	sqConfirm     string // delete, remove-member
+	sqPick        []api.Assignee
+	sqPickCursor  int
+	sqPickLoad    bool
+	sqRole        textarea.Model
+	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
 	sqPending     api.Assignee
 	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	wsNotice      string
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
+	// Inbox (PRIV-279, inbox.go).
+	inboxListFn    InboxListFunc
+	inboxReadFn    InboxReadFunc
+	inboxUnreadFn  InboxReadFunc
+	inboxArchiveFn InboxReadFunc
+	inboxSnoozeFn  InboxSnoozeFunc
+	inboxMarkAllFn InboxMarkAllFunc
+	inboxItems     []api.InboxItem
+	inboxCursor    int
+	inboxOffset    int
+	inboxLoading   bool
+	inboxBusy      bool
+	inboxFetched   bool
+	inboxErr       error
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -454,6 +468,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewList && m.currentScreen == ScreenIssues {
 			m.clampOffset()
+		} else if m.view == viewList && m.currentScreen == ScreenInbox {
+			m.inboxClamp()
 		} else if m.view == viewList && isWorkspaceScreen(m.currentScreen) {
 			m.clampWSList()
 		}
@@ -512,6 +528,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case sqActionMsg:
 		return m.applySqAction(msg)
+	case sqAgentsMsg:
+		m.sqAgents = msg.agents
+		return m, nil
+	case inboxLoadedMsg:
+		return m.applyInboxLoaded(msg)
+	case inboxActionMsg:
+		return m.applyInboxAction(msg)
 	case sqPickMsg:
 		m.sqPickLoad = false
 		if msg.err != nil {
@@ -618,6 +641,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
+		}
+		if m.currentScreen == ScreenInbox && m.view == viewList && m.overlay == overlayNone {
+			return m.handleInboxKey(msg)
 		}
 		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 			if m.overlay != overlayNone {
@@ -868,6 +894,8 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 	case ScreenHome:
 		m.currentScreen, m.view = id, viewList
 		return m.homeEnter()
+	case ScreenInbox:
+		return m.inboxEnter()
 	case ScreenIssues:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
@@ -1169,6 +1197,8 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		}
 		if m.currentScreen == ScreenIssues && m.view == viewList {
 			m.move(d)
+		} else if m.currentScreen == ScreenInbox && m.view == viewList {
+			m.inboxMove(d)
 		} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList && m.wsMode == wsList {
 			m.wsMove(d)
 		} else if m.view == viewDetail && m.detailMode == detailBrowse {
@@ -1670,7 +1700,13 @@ func (m Model) bannerLine(width int) string {
 			err, hasData = m.assigneeErr, len(m.assignees) > 0
 		}
 	case viewList:
-		if isWorkspaceScreen(m.currentScreen) {
+		if m.currentScreen == ScreenInbox {
+			if m.inboxFetched && len(m.inboxItems) > 0 {
+				err, hasData = m.inboxErr, true
+			} else {
+				err = m.inboxErr
+			}
+		} else if isWorkspaceScreen(m.currentScreen) {
 			if m.wsFetched && m.wsListCount() > 0 {
 				err, hasData = m.wsErr, true
 			} else {
@@ -1744,6 +1780,14 @@ func (m Model) renderFooter(width int) string {
 	} else if m.view == viewPlan {
 		line = m.st.footer.Render(truncateRunes(planFooterText(width, m), width))
 		return line
+	} else if m.view == viewList && m.currentScreen == ScreenInbox {
+		if m.overlay == overlayHelp {
+			line = "Esc / ? / q close"
+		} else {
+			line = inboxFooter(width)
+		}
+		line = m.st.footer.Render(truncateRunes(line, width))
+		return line
 	} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 		if m.overlay == overlayHelp {
 			line = "Esc / ? / q close"
@@ -1814,6 +1858,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.detailBodyLines(width, height) // viewBody re-renders with composer height; skip loom Patch
 	case m.view == viewDetail:
 		return m.loomDetailBody(width, height)
+	case m.currentScreen == ScreenInbox && m.overlay == overlayNone:
+		return m.inboxBodyLines(width, height)
 	case m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone && m.wsMode == wsList:
