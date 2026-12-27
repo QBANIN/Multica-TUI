@@ -8,27 +8,6 @@ import (
 	"net/url"
 )
 
-// Label is one workspace label (upstream LabelSchema). Only the fields
-// the issue picker renders are decoded.
-type Label struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Color string `json:"color"`
-}
-
-// ListLabels fetches the issue-label catalog (GET /api/labels?resource_type=issue).
-// Tolerates a bare array or a {"labels": [...]} envelope.
-func (c *Client) ListLabels(ctx context.Context) ([]Label, error) {
-	var labels []Label
-	if err := c.GetListJSON(ctx, "/api/labels?resource_type=issue", "labels", &labels); err != nil {
-		return nil, err
-	}
-	if labels == nil {
-		labels = []Label{}
-	}
-	return labels, nil
-}
-
 // ListIssueLabels fetches labels attached to one issue (GET /api/issues/{id}/labels).
 func (c *Client) ListIssueLabels(ctx context.Context, issueID string) ([]Label, error) {
 	var labels []Label
@@ -129,38 +108,6 @@ func (c *Client) SetIssueLabels(ctx context.Context, issueID string, want []stri
 		}
 	}
 	return result, nil
-}
-
-// PropertyOption is one selectable option of a select/multi_select property.
-type PropertyOption struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-// PropertyConfig carries the option list for choice-type properties.
-type PropertyConfig struct {
-	Options []PropertyOption `json:"options"`
-}
-
-// IssueProperty is one custom-property definition (upstream IssuePropertySchema).
-type IssueProperty struct {
-	ID     string         `json:"id"`
-	Name   string         `json:"name"`
-	Type   string         `json:"type"`
-	Config PropertyConfig `json:"config"`
-}
-
-// ListProperties fetches the custom-property catalog (GET /api/properties).
-// Tolerates a bare array or a {"properties": [...]} envelope.
-func (c *Client) ListProperties(ctx context.Context) ([]IssueProperty, error) {
-	var props []IssueProperty
-	if err := c.GetListJSON(ctx, "/api/properties?include_archived=false&include_usage=false", "properties", &props); err != nil {
-		return nil, err
-	}
-	if props == nil {
-		props = []IssueProperty{}
-	}
-	return props, nil
 }
 
 // SetIssueProperty sets one custom property on an issue

@@ -30,6 +30,7 @@ func mwSendKey(t *testing.T, m Model, key string) (Model, tea.Cmd) {
 
 func TestEnterOpensFloatingDetailAndKeepsList(t *testing.T) {
 	m := multiModel(t, 120, 24)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = mwSendKey(t, m, "j")
 	m, _ = mwSendKey(t, m, "enter")
 	if !m.multiActive() || m.view != viewList || m.detailID != "2" {
@@ -120,6 +121,7 @@ func TestCloseInSplitFocusesNeighbour(t *testing.T) {
 
 func TestResizeDegradesSplitToFloatingAndPreservesCursor(t *testing.T) {
 	m := multiModel(t, 120, 24)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = mwSendKey(t, m, "j")
 	m, _ = mwSendKey(t, m, "\\")
 	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24})

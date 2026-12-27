@@ -9,7 +9,7 @@ import "github.com/charmbracelet/bubbletea"
 func (m Model) loomDetailBody(width, height int) string {
 	fallback := func() string { return joinLines(m.detailBodyLines(width, height)) }
 	if m.detailLoading && !m.detailFetched || m.detailErr != nil || height <= 0 ||
-		m.detailMode == detailEdit || !m.detailFetched {
+		m.detailMode == detailEdit || !m.detailFetched || m.detailTab >= detailTabRelations {
 		return fallback()
 	}
 	railW := 0
