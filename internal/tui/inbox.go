@@ -172,6 +172,12 @@ func (m Model) handleInboxKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.wsCursor2 = 0
 		m.pushOverlay(overlayWorkspace)
 		return m, nil
+	case key == "ctrl+right" || key == "ctrl+left":
+		return m.handleKey(msg)
+	case m.railVisible() && matches(Keys.Up, key):
+		return m.switchRail(-1)
+	case m.railVisible() && matches(Keys.Down, key):
+		return m.switchRail(1)
 	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
 		return m.switchByNumber(int(key[0] - '0'))
 	case key == "tab" || key == "shift+tab":

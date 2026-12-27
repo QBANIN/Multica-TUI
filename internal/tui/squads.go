@@ -71,12 +71,16 @@ func (m Model) sqFormCmd(edit bool, s api.Squad) (Model, tea.Cmd) {
 		m.sqHandoff = "leader"
 	}
 	m.sqAgents = m.wsAgents
-	m.sqLeaderIdx = 0
+	m.sqLeaderIDTarget = s.LeaderID
+	m.sqLeaderIdx = -1
 	for i, a := range m.sqAgents {
 		if a.ID == s.LeaderID {
 			m.sqLeaderIdx = i
 			break
 		}
+	}
+	if m.sqLeaderIdx < 0 && !edit && len(m.sqAgents) > 0 {
+		m.sqLeaderIdx = 0 // create: default to first agent
 	}
 	nt := textarea.New()
 	nt.Placeholder = "Squad name"
@@ -87,9 +91,11 @@ func (m Model) sqFormCmd(edit bool, s api.Squad) (Model, tea.Cmd) {
 	ni := textarea.New()
 	ni.Placeholder = "Instructions (optional)"
 	ni.SetValue(s.Instructions)
-	m.sqName, m.sqDesc, m.sqInstr = nt, nd, ni
+	m.sqName, m.sqDesc, m.sqInstr = &nt, &nd, &ni
 	m.sqName.Focus()
-	if len(m.sqAgents) > 0 || m.wsAgentsFn == nil {
+	// Fetch agents when the target leader is not among the (possibly
+	// stale/empty) cached ones, so edit never silently picks agent[0].
+	if m.sqLeaderIdx >= 0 || m.wsAgentsFn == nil {
 		return m, nil
 	}
 	f := m.wsAgentsFn
@@ -135,7 +141,7 @@ func (m Model) sqSubmit() (Model, tea.Cmd) {
 }
 
 func (m Model) sqConfirmCmd(action string) (Model, tea.Cmd) {
-	m.wsMode, m.sqConfirm = wsSquadConfirm, action
+	m.wsMode, m.sqConfirm, m.sqFormErr = wsSquadConfirm, action, nil
 	return m, nil
 }
 
@@ -196,13 +202,17 @@ func (m Model) sqOpenRoleForm(isAdd bool, a api.Assignee, mb api.SquadMember) Mo
 	} else {
 		nt.SetValue(mb.Role)
 	}
-	m.sqRole = nt
+	m.sqRole = &nt
 	m.sqRole.Focus()
 	return m
 }
 
 func (m Model) sqRoleSubmit() (Model, tea.Cmd) {
 	role := strings.TrimSpace(m.sqRole.Value())
+	if role == "" {
+		m.sqFormErr = fmt.Errorf("role is required")
+		return m, nil
+	}
 	id := m.wsDetailID
 	if m.sqRoleIsAdd {
 		a, add := m.sqPending, m.sqAddMemFn
@@ -269,7 +279,11 @@ func (m Model) handleSquadKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			return m2, c, true
 		case "L":
 			if len(m.sqAgents) > 0 {
-				m.sqLeaderIdx = (m.sqLeaderIdx + 1) % len(m.sqAgents)
+				if m.sqLeaderIdx < 0 {
+					m.sqLeaderIdx = 0
+				} else {
+					m.sqLeaderIdx = (m.sqLeaderIdx + 1) % len(m.sqAgents)
+				}
 			}
 			return m, nil, true
 		case "H":
@@ -285,11 +299,11 @@ func (m Model) handleSquadKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		var cmd tea.Cmd
 		switch m.sqFormFocus {
 		case 0:
-			m.sqName, cmd = m.sqName.Update(msg)
+			m.sqName, cmd = updTA(m.sqName, msg)
 		case 1:
-			m.sqDesc, cmd = m.sqDesc.Update(msg)
+			m.sqDesc, cmd = updTA(m.sqDesc, msg)
 		case 2:
-			m.sqInstr, cmd = m.sqInstr.Update(msg)
+			m.sqInstr, cmd = updTA(m.sqInstr, msg)
 		}
 		return m, cmd, true
 	case wsSquadConfirm:
@@ -314,11 +328,11 @@ func (m Model) handleSquadKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		case "esc":
 			m2, c := m.wsOpenSquad(m.wsDetailID)
 			return m2, c, true
-		case "up":
+		case "up", "k":
 			if m.sqPickCursor > 0 {
 				m.sqPickCursor--
 			}
-		case "down":
+		case "down", "j":
 			if m.sqPickCursor < len(pick)-1 {
 				m.sqPickCursor++
 			}
@@ -338,7 +352,7 @@ func (m Model) handleSquadKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			return m2, c, true
 		}
 		var cmd tea.Cmd
-		m.sqRole, cmd = m.sqRole.Update(msg)
+		m.sqRole, cmd = updTA(m.sqRole, msg)
 		return m, cmd, true
 	}
 	// List / detail actions.
@@ -391,11 +405,13 @@ func (m Model) sqFormLines() []string {
 		return "  "
 	}
 	leader := "(no agents)"
-	if len(m.sqAgents) > 0 {
+	if m.sqLeaderIdx >= 0 && m.sqLeaderIdx < len(m.sqAgents) {
 		leader = m.sqAgents[m.sqLeaderIdx].Name
 		if leader == "" {
 			leader = m.sqAgents[m.sqLeaderIdx].ID
 		}
+	} else if len(m.sqAgents) > 0 {
+		leader = "(loading leader…)"
 	}
 	lines := []string{
 		verb,
@@ -412,16 +428,17 @@ func (m Model) sqFormLines() []string {
 }
 
 func (m Model) sqConfirmLines() []string {
+	var lines []string
 	if m.sqConfirm == "remove-member" {
-		return []string{
-			fmt.Sprintf("Remove member %s from squad %s? (y/n)", m.sqPendingMem.MemberID, m.wsDetailID),
-			"y: yes · n/esc: cancel",
-		}
+		lines = []string{fmt.Sprintf("Remove member %s from squad %s? (y/n)", m.sqPendingMem.MemberID, m.wsDetailID)}
+	} else {
+		lines = []string{fmt.Sprintf("Delete squad %q? (y/n)", m.wsDetailID)}
 	}
-	return []string{
-		fmt.Sprintf("Delete squad %q? (y/n)", m.wsDetailID),
-		"y: yes · n/esc: cancel",
+	lines = append(lines, "y: yes · n/esc: cancel")
+	if m.sqFormErr != nil {
+		lines = append(lines, "  "+m.sqFormErr.Error())
 	}
+	return lines
 }
 
 func (m Model) sqAddMemberLines() []string {
