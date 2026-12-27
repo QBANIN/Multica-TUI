@@ -176,3 +176,18 @@ func TestDocsCollectionNoWorkspace(t *testing.T) {
 		}
 	}
 }
+
+func TestDocsWorkspaceIDEscaped(t *testing.T) {
+	var got string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"folders":[],"docs":[]}`))
+	}, config.Config{Token: "tok", WorkspaceID: "ws 1&2"})
+	if _, err := c.ListDocTree(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got != "workspace_id=ws+1%262" {
+		t.Errorf("RawQuery = %q, want workspace_id=ws+1%%262", got)
+	}
+}
