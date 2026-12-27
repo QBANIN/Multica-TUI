@@ -66,7 +66,7 @@ export MULTICA_WORKSPACE_ID='…'       # optional
 ### 2. Build and run
 
 ```bash
-go build -o multicatui ./cmd/multicatui
+make build   # release binary (~16 MiB, CGO_ENABLED=0, -trimpath, -s -w)
 ./multicatui                       # TUI (needs a TTY)
 ./multicatui --help                # all flags/subcommands
 ./multicatui version               # print build info
@@ -99,9 +99,9 @@ disables color. Subcommands: `version`, `help`, and Cobra's generated
 ### 3. Development
 
 ```bash
-go build ./...
-go vet ./...
-go test ./...
+make build
+make vet
+make test
 ```
 
 ## Status

@@ -1,80 +1,89 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 )
 
 // KeyMap is the single source of truth for keybindings. The footer and the
 // help overlay are generated from it, so they cannot drift from Update.
 type KeyMap struct {
-	Up         []string
-	Down       []string
-	Top        []string
-	Bottom     []string
-	PageUp     []string
-	PageDown   []string
-	Enter      []string
-	Filter     []string
-	Search     []string
-	Refresh    []string
-	Help       []string
-	Quit       []string
-	Close      []string // overlay close (Esc); help/filter add their own keys
-	Back       []string // history back (b; Esc also; detail: return to list)
-	Forward    []string // history forward
-	Left       []string // <80 cols: previous registered screen
-	Right      []string // <80 cols: next registered screen
-	Next       []string // next registered screen
-	Prev       []string // previous registered screen
-	Comment    []string // detail: open composer (c)
-	ToggleFeed []string // detail: comments <-> activity (a)
-	Send       []string // composer/form: send (Ctrl+S)
-	EditIssue  []string // detail: open edit bar (e)
-	FormNext   []string // form/edit: next field (Tab)
-	FormPrev   []string // form/edit: previous field (Shift+Tab)
-	NewPlan    []string // list: open plan-setup screen (n)
-	PlanSubmit []string // plan: submit (reuse Send)
-	PlanCancel []string // plan: cancel (reuse Close)
-	Preview    []string // detail: preview selected attachment (v; Enter too)
-	Open       []string // detail/preview: open attachment externally (o)
-	Download   []string // detail/preview: download attachment (d)
-	OpenConfig []string // any screen: open config editor (,)
+	Up             []string
+	Down           []string
+	Left           []string
+	Right          []string
+	Top            []string
+	Bottom         []string
+	PageUp         []string
+	PageDown       []string
+	Enter          []string
+	Filter         []string
+	Search         []string
+	Refresh        []string
+	Help           []string
+	Quit           []string
+	Close          []string // overlay close (Esc); help/filter add their own keys
+	Back           []string // history back (b; Esc also; detail: return to list)
+	Forward        []string // history forward
+	Next           []string // next registered screen
+	Prev           []string // previous registered screen
+	Comment        []string // detail: open composer (c)
+	ResolveComment []string // detail: resolve/unresolve selected comment (R)
+	PinComment     []string // detail: pin/unpin selected comment (P)
+	RestoreComment []string // detail: unresolve+unpin selected comment (U)
+	ToggleFeed     []string // detail: comments <-> activity (a)
+	Send           []string // composer/form: send (Ctrl+S)
+	EditIssue      []string // detail: open edit bar (e)
+	FormNext       []string // form/edit: next field (Tab)
+	FormPrev       []string // form/edit: previous field (Shift+Tab)
+	NewPlan        []string // list: open plan-setup screen (n)
+	PlanSubmit     []string // plan: submit (reuse Send)
+	PlanCancel     []string // plan: cancel (reuse Close)
+	Preview        []string // detail: preview selected attachment (v; Enter too)
+	Open           []string // detail/preview: open attachment externally (o)
+	Download       []string // detail/preview: download attachment (d)
+	OpenConfig     []string // any screen: open config editor (,)
+	GlobalSearch   []string // any screen: global search (Ctrl+K)
+	GlobalActions  []string // any screen: global actions menu (Ctrl+N)
 }
 
 var Keys = KeyMap{
-	Up:         []string{"up", "k"},
-	Down:       []string{"down", "j"},
-	Top:        []string{"g", "home"},
-	Bottom:     []string{"G", "end"},
-	PageUp:     []string{"pgup", "ctrl+u"},
-	PageDown:   []string{"pgdn", "pgdown", "ctrl+d"},
-	Enter:      []string{"enter"},
-	Filter:     []string{"f"},
-	Search:     []string{"/"},
-	Refresh:    []string{"r"},
-	Help:       []string{"?"},
-	Quit:       []string{"q", "ctrl+c"},
-	Close:      []string{"esc"},
-	Back:       []string{"b"},
-	Forward:    []string{"B"},
-	Next:       []string{"tab"},
-	Left:       []string{"left", "h"},
-	Right:      []string{"right", "l"},
-	Prev:       []string{"shift+tab"},
-	Comment:    []string{"c"},
-	ToggleFeed: []string{"a"},
-	Send:       []string{"ctrl+s", "ctrl+enter", "ctrl+j"}, // ctrl+j = LF, what real terminals send for Ctrl+Enter
-	EditIssue:  []string{"e"},
-	FormNext:   []string{"tab"},
-	FormPrev:   []string{"shift+tab"},
-	NewPlan:    []string{"n"},
-	PlanSubmit: []string{"ctrl+s", "ctrl+enter", "ctrl+j"},
-	PlanCancel: []string{"esc"},
-	Preview:    []string{"v"},
-	Open:       []string{"o"},
-	Download:   []string{"d"},
-	OpenConfig: []string{","},
+	Up:             []string{"up", "k"},
+	Down:           []string{"down", "j"},
+	Left:           []string{"left", "h"},
+	Right:          []string{"right", "l"},
+	Top:            []string{"g", "home"},
+	Bottom:         []string{"G", "end"},
+	PageUp:         []string{"pgup", "ctrl+u"},
+	PageDown:       []string{"pgdn", "pgdown", "ctrl+d"},
+	Enter:          []string{"enter"},
+	Filter:         []string{"f"},
+	Search:         []string{"/"},
+	Refresh:        []string{"r"},
+	Help:           []string{"?"},
+	Quit:           []string{"q", "ctrl+c"},
+	Close:          []string{"esc"},
+	Back:           []string{"b"},
+	Forward:        []string{"B"},
+	Next:           []string{"tab"},
+	Prev:           []string{"shift+tab"},
+	Comment:        []string{"c"},
+	ResolveComment: []string{"R"},
+	PinComment:     []string{"P"},
+	RestoreComment: []string{"U"},
+	ToggleFeed:     []string{"a"},
+	Send:           []string{"ctrl+s", "ctrl+enter", "ctrl+j"}, // ctrl+j = LF, what real terminals send for Ctrl+Enter
+	EditIssue:      []string{"e"},
+	FormNext:       []string{"tab"},
+	FormPrev:       []string{"shift+tab"},
+	NewPlan:        []string{"n"},
+	PlanSubmit:     []string{"ctrl+s", "ctrl+enter", "ctrl+j"},
+	PlanCancel:     []string{"esc"},
+	Preview:        []string{"v"},
+	Open:           []string{"o"},
+	Download:       []string{"d"},
+	OpenConfig:     []string{","},
+	GlobalSearch:   []string{"ctrl+k"},
+	GlobalActions:  []string{"ctrl+n"},
 }
 
 func matches(keys []string, s string) bool {
@@ -128,7 +137,7 @@ func sendLabel() string {
 // footerText is the normal-mode footer. The key names mirror Keys above;
 // footer and help both live in keys.go as the single keybinding source.
 func footerText() string {
-	return "↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q"
+	return "↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q"
 }
 
 // placeholderFooterText is the footer for not-yet-available screens.
@@ -137,7 +146,7 @@ func placeholderFooterText() string {
 }
 
 func detailFooterText() string {
-	return "↑/↓ j/k move · c comment · e edit · a activity · r refresh · Esc/b back · ? help · q quit"
+	return "↑/↓ j/k move · c comment · R resolve · P pin · U restore · u edit · x del · e edit · a tabs · r refresh · Esc/b back · ? help · q quit"
 }
 
 func configFooterText(width int, m Model) string {
@@ -175,132 +184,29 @@ func composerFooterText() string {
 // helpLines returns the full help overlay body: every keybinding plus the
 // status legend. Generated from Keys so it stays in sync with Update.
 func (m Model) helpLines() []string {
-	lines := []string{
+	// Compact on purpose (PRIV-261): the whole help must fit the
+	// 80x24 viewport (and 120x35) with header/footer, no scrolling.
+	// One binding group per line, separated by " · ".
+	return []string{
 		"Help",
+		"Keys: ↑/↓ j/k move · g/G first/last · PgUp/PgDn page · Enter open",
+		"  f filter · / search · n new plan · r refresh · c clear filters (Issues)",
+		"  1-9/0 screens · m My issues · i Detail · u Autopilots · p Plan",
+		"  Tab / Shift+Tab cycle all 25 screens · b/B back/forward · ? help · q quit",
+		"  Esc back · , config · Ctrl+S save in forms · Ctrl+digit jump in forms",
+		"  Tab on a form's last field leaves the form to the next screen",
 		"",
-		"Keys:",
-		"  " + keyLabel("↑/↓", Keys.Up) + "              move one row (<80 cols) / switch rail screens (≥80 cols)",
-		"  " + keyLabel("g", Keys.Top) + " / G / End      first / last row",
-		"  " + keyLabel("PgUp", Keys.PageUp) + " / PgDn     page by viewport",
-		"  Enter                          open issue detail",
-		"  f                              filter by status/assignee/priority",
-		"  n                              create new plan (issue)",
-		"  r                              refresh issue list",
-		"  1-9                            jump to numbered screen below",
-		"  Tab / Shift+Tab                cycle all screens (<80 cols: ←/→ h/l too)",
-		"  c                              clear filters and search (Issues list)",
-		"  " + keyLabel("b", Keys.Back) + " / B                          back / forward in history",
-		"  " + keyLabel("?", Keys.Help) + "                              toggle this help",
-		"  " + keyLabel("q", Keys.Quit) + "                     quit",
-		"  Esc                            back (or close overlay)",
-		"  " + keyLabel(",", Keys.OpenConfig) + "                            open config (save writes the config file only; flags/env still win)",
-	}
-	if m.view == viewPlan {
-		lines = append(lines,
-			"New plan:",
-			"  Tab / Shift+Tab           next / previous field",
-			"  "+sendLabel()+"         create plan",
-			"  Esc                        cancel (asks if dirty)",
-			"  ↑/↓ j/k                   choose status / priority",
-			"",
-		)
-	}
-	if isWorkspaceScreen(m.currentScreen) {
-		lines = append(lines,
-			"Workspace:",
-			"  ↑/↓ j/k                   move / scroll",
-			"  g / G                     first / last",
-			"  PgUp / PgDn               page",
-			"  Enter                     open",
-			"  a                         switch Runs/Activity or Members/Runs",
-			"  f                         filter by status (agents, runs)",
-			"  /                         search",
-			"  r                         refresh",
-			"  Esc / b                    back",
-			"",
-		)
-		switch m.currentScreen {
-		case ScreenAgents:
-			lines = append(lines, "Agents:", "  f filter by status · / search by name")
-		case ScreenSquads:
-			lines = append(lines, "Squads:", "  / search by name · Enter member -> agent")
-		case ScreenRuns:
-			lines = append(lines, "Runs:", "  f filter by status · / search by id, issue or agent")
-		case ScreenChat:
-			lines = append(lines, "Chat:", "  c write · "+sendLabel()+" send · Esc cancel", "  "+sendLabel()+" asks \"Send and start a run?\" y/n — every send enqueues a run")
-		}
-	}
-	if m.view == viewDetail {
-		lines = append(lines,
-			"Issue detail:",
-			"  c                              write a comment",
-			"  a                              toggle comments / activity",
-			"  Ctrl+S / Ctrl+Enter            send comment",
-			"  e                              edit status / priority / assignee",
-			"  Ctrl+S / Ctrl+Enter           send comment",
-			"  Ctrl+A / Ctrl+I/V             attach file / clipboard image; Up = chip row (x/Del)",
-			"  v / Enter (attachment row)     preview attachment",
-			"  o                              open attachment externally",
-			"  d                              download attachment",
-			"  Esc / b                        back to list",
-		)
-	}
-	if m.view == viewConfig {
-		lines = append(lines,
-			"Config:",
-			"  Tab / Shift+Tab           next / previous field (Server URL, Token, Workspace ID)",
-			"  Enter                     next field",
-			"  Ctrl+S                     save to the config file (flags/env still win)",
-			"  Esc / q                    back (asks if dirty)",
-			"  Ctrl+U                     clear field · ←/→ Home/End move cursor",
-			"  Token is shown only while its field is focused; saved values are masked.",
-			"  Sign in by email: Tab to it, Enter, then Ctrl+S to send the code and verify it.",
-			"",
-		)
-	}
-	lines = append(lines,
-		"Windows / split:",
-		"  Enter (list)               open detail as floating window",
-		"  \\                          toggle split (≥80 columns)",
-		"  w / Shift+W                next / previous window",
-		"  Alt+1..9                   jump to visible window",
-		"  x                          close focused window/pane",
-		"  z                          maximize/restore or collapse split",
-		"  m / Shift+M                minimize / restore floating window",
-		"  Ctrl+←/→                   resize split by 2 columns",
-		"  Alt+←/→/↑/↓                move floating window by 2",
-		"  q                          close topmost window, then quit",
+		"Screens: 1 Home · 2 Issues · 3 Inbox · 4 Chat · 5 Agents · 6 Squads",
+		"  7 Runs · 8 Projects · 9 Config · 0 Runtimes · m My issues",
+		"  i Issue detail · u Autopilots · p New plan (every screen has a key)",
 		"",
-	)
-	lines = append(lines,
-		"CLI commands (outside the TUI):",
-		"  multicatui [flags]             open the TUI (needs a TTY)",
-		"  multicatui --help              list subcommands and flags",
-		"  multicatui version             print version information",
-		"  multicatui help [command]      help for a subcommand",
-		"  multicatui completion <shell>  generate shell completion",
-		"  --server-url / --token / --workspace  override config (env: MULTICA_*)",
+		"Workspace: Enter open · / search · f filter · r refresh · a switch view",
+		"  Squads detail: n new · e edit · d delete · + add member · r role · x remove",
+		"Issue detail: c comment · e edit · a feed · v preview · o open · d download",
+		"  Esc / b back to list · Ctrl+S send comment",
+		"CLI: multicatui version · multicatui help [command] · multicatui completion <shell>",
 		"",
-		"Screens (↑/↓ cycle rail at ≥80 cols; Tab / Shift+Tab cycle all; digits jump to 1-9 only):",
-	)
-	for i, id := range railScreens {
-		lines = append(lines, "  "+keyLabel(fmt.Sprint(i+1), nil)+" "+screenTitle(id))
+		"Statuses: [todo] [in_progress] [in_review] [done]",
+		"  [blocked] [backlog] [cancelled]",
 	}
-	for _, s := range RegisteredScreens() {
-		inRail := false
-		for _, id := range railScreens {
-			if s.ID == id {
-				inRail = true
-			}
-		}
-		if !inRail {
-			lines = append(lines, "  "+keyLabel("", nil)+" "+s.Title+" (Tab only)")
-		}
-	}
-	lines = append(lines, "")
-	lines = append(lines, "Status values (exactly as returned by the API):")
-	for _, s := range Statuses {
-		lines = append(lines, "  ["+s+"]")
-	}
-	return lines
 }

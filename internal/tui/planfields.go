@@ -23,7 +23,7 @@ func stripANSI(s string) string {
 func (m Model) planFieldLines(f planField, inner int) []string {
 	narrow := m.width < 40
 	label, _ := m.planFieldLabelValue(f)
-	disabled := f == planAssignee
+	disabled := false
 	focused := m.plan.focus == f && m.plan.mode != planSubmitting
 	prefix := "· "
 	if focused {
@@ -67,7 +67,7 @@ func (m Model) planFieldLabelValue(f planField) (string, string) {
 	case planPriority:
 		return "Priority", planPriorities[m.plan.prioIdx]
 	}
-	return "Assignee", "Unassigned"
+	return "Assignee", m.planAssigneeLabel()
 }
 
 func (m Model) planFieldValue(f planField, w int) string {
@@ -90,7 +90,7 @@ func (m Model) planFieldValue(f planField, w int) string {
 	case planPriority:
 		return fieldIcon() + " " + planPriorities[m.plan.prioIdx]
 	}
-	return m.st.muted.Render("Unassigned —")
+	return m.planAssigneeLabel()
 }
 
 func (m Model) planFieldBody(f planField, w int) []string {
