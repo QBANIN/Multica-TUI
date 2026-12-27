@@ -114,7 +114,7 @@ func (m Model) applySkillAction(msg skillActionMsg) (Model, tea.Cmd) {
 	return m, m.wsListCmd(ScreenSkills)
 }
 
-var SkillVisibilities = []string{"workspace", "private"}
+var skillVisibilities = []string{"workspace", "private"}
 
 func (m Model) skillFormCmd(edit bool, s api.Skill) Model {
 	m.wsMode, m.skillFormEdit, m.skillFormID, m.skillFormFocus, m.skillFormErr = wsSkillForm, edit, s.ID, 0, nil
@@ -138,7 +138,9 @@ func (m Model) skillFormCmd(edit bool, s api.Skill) Model {
 }
 
 func parseSkillFiles(val string) []api.SkillFileInput {
-	var out []api.SkillFileInput
+	// Non-nil so an emptied field sends "files":[] (omitempty drops nil),
+	// clearing files on the server instead of leaving them untouched.
+	out := []api.SkillFileInput{}
 	for _, line := range strings.Split(val, "\n") {
 		if strings.TrimSpace(line) == "" {
 			continue
@@ -288,7 +290,7 @@ func (m Model) handleSkillKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			m2, c := m.skillSubmit()
 			return m2, c, true
 		case "V":
-			m.skillVisibility = cycle(SkillVisibilities, m.skillVisibility, 1)
+			m.skillVisibility = cycle(skillVisibilities, m.skillVisibility, 1)
 			return m, nil, true
 		case "esc":
 			m.wsMode = wsList

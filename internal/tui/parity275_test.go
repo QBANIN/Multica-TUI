@@ -141,6 +141,75 @@ func TestParity275RuntimeConnectAndHeatmap(t *testing.T) {
 	}
 }
 
+func TestParity275RuntimeDetailConnectRefresh(t *testing.T) {
+	m := rtModel(t)
+	calls := 0
+	base := m.rtListFn
+	m.rtListFn = func(ctx context.Context) ([]api.Runtime, error) { calls++; return base(ctx) }
+	m = wsGo(t, m, "enter")
+	if m.wsMode != wsRuntimeDetail || m.wsRuntime.ID != "r1" {
+		t.Fatalf("detail mode=%v runtime=%+v", m.wsMode, m.wsRuntime)
+	}
+	m = wsGo(t, m, "n") // detail footer promises n: connect remote
+	if m.wsMode != wsRuntimeConnect {
+		t.Fatalf("n in detail: mode=%v", m.wsMode)
+	}
+	before := calls
+	m = wsGo(t, m, "r") // connect footer promises r: refresh list
+	if m.wsMode != wsList || calls != before+1 {
+		t.Fatalf("r in connect: mode=%v calls=%d want %d", m.wsMode, calls, before+1)
+	}
+	m = wsGo(t, m, "n")
+	if m.wsMode != wsRuntimeConnect {
+		t.Fatalf("n in list: mode=%v", m.wsMode)
+	}
+	m = wsGo(t, m, "esc")
+	if m.wsMode != wsList || calls != before+2 {
+		t.Fatalf("esc in connect: mode=%v calls=%d want %d", m.wsMode, calls, before+2)
+	}
+	m = wsGo(t, m, "enter")
+	m = wsGo(t, m, "r") // detail r refreshes detail
+	if m.wsMode != wsRuntimeDetail || m.wsRuntime.ID != "r1" {
+		t.Fatalf("r in detail: mode=%v runtime=%+v", m.wsMode, m.wsRuntime)
+	}
+}
+
+func TestParity275SkillEditClearsFiles(t *testing.T) {
+	if got := parseSkillFiles(""); got == nil || len(got) != 0 {
+		t.Fatalf("parseSkillFiles(\"\") = %#v, want non-nil empty", got)
+	}
+	var gotReq api.UpdateSkillRequest
+	m := wsModel(t, 120)
+	m = m.WithSkills(
+		func(context.Context) ([]api.SkillSummary, error) { return nil, nil },
+		func(context.Context, string) (api.Skill, error) { return api.Skill{}, nil },
+		func(context.Context, api.CreateSkillRequest) (api.Skill, error) { return api.Skill{}, nil },
+		func(_ context.Context, _ string, req api.UpdateSkillRequest) (api.Skill, error) {
+			gotReq = req
+			return api.Skill{}, nil
+		},
+		func(context.Context, string) error { return nil },
+		func(context.Context, api.ImportSkillRequest) (api.SkillImportResult, error) {
+			return api.SkillImportResult{}, nil
+		},
+		func(context.Context, string) (api.Skill, error) { return api.Skill{}, nil },
+		func(context.Context, string) ([]api.SkillVersionSummary, error) { return nil, nil },
+		func(context.Context, string, int) (api.SkillVersion, error) { return api.SkillVersion{}, nil },
+		func(context.Context, string, int) (api.Skill, error) { return api.Skill{}, nil },
+	)
+	m = m.skillFormCmd(true, api.Skill{SkillSummary: api.SkillSummary{ID: "s1", Name: "Deploy"},
+		Files: []api.SkillFile{{Path: "a.md", Content: "hello"}}})
+	m.skillFiles.SetValue("") // clear field -> must send "files":[]
+	_, cmd := m.skillSubmit()
+	if cmd == nil {
+		t.Fatal("submit cmd nil")
+	}
+	_ = cmd()
+	if gotReq.Files == nil || len(gotReq.Files) != 0 {
+		t.Fatalf("update req Files = %#v, want non-nil empty", gotReq.Files)
+	}
+}
+
 func TestParity275AgentTabsIncludeChannelsAccess(t *testing.T) {
 	if len(agentTabs) != 12 || agentTabs[10] != "Channels" || agentTabs[11] != "Access" {
 		t.Fatalf("agentTabs = %v", agentTabs)

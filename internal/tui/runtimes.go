@@ -261,8 +261,9 @@ func (m Model) rtConnectCmd() Model {
 func (m Model) handleRuntimeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	if m.wsMode == wsRuntimeConnect {
-		if key == "esc" {
+		if key == "r" || key == "esc" {
 			m.wsMode = wsList
+			return m, m.wsListCmd(ScreenRuntimes), true
 		}
 		return m, nil, true
 	}
@@ -322,8 +323,13 @@ func (m Model) handleRuntimeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	cur := m.rtCursor
 	switch key {
 	case "n":
-		if m.wsMode == wsList {
+		if m.wsMode == wsList || m.wsMode == wsRuntimeDetail {
 			return m.rtConnectCmd(), nil, true
+		}
+	case "r":
+		if m.wsMode == wsRuntimeDetail {
+			m2, c := m.rtOpen(m.wsDetailID)
+			return m2, c, true
 		}
 	case "e":
 		if r, ok := cur(); ok {

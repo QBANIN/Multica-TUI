@@ -44,14 +44,15 @@ const (
 )
 
 type adLoadedMsg struct {
-	agent    api.Agent
-	runs     []api.Run
-	env      api.AgentEnv
-	skills   []api.AgentSkillSummary
-	apps     []api.AgentApp
-	channels []api.ChannelInstallation
-	agents   []api.Agent
-	err      error
+	agent       api.Agent
+	runs        []api.Run
+	env         api.AgentEnv
+	skills      []api.AgentSkillSummary
+	apps        []api.AgentApp
+	channels    []api.ChannelInstallation
+	agents      []api.Agent
+	err         error
+	channelsErr error // first Channels provider failure; detail stays usable
 }
 type adActionMsg struct {
 	err    error
@@ -102,6 +103,9 @@ func (m Model) adOpen(id string) (Model, tea.Cmd) {
 			for _, p := range api.ChannelProviders {
 				inst, err := extras.Channels(context.Background(), extras.WorkspaceID, p)
 				if err != nil {
+					if msg.channelsErr == nil {
+						msg.channelsErr = err
+					}
 					continue
 				}
 				for _, c := range inst {
@@ -126,6 +130,7 @@ func (m Model) applyADLoaded(msg adLoadedMsg) (Model, tea.Cmd) {
 	}
 	m.wsDetailErr = nil
 	m.wsAgent, m.wsAgentRuns, m.wsEnv, m.wsAgentSkills, m.wsAgentApps, m.wsChannels = msg.agent, msg.runs, msg.env, msg.skills, msg.apps, msg.channels
+	m.adErr = msg.channelsErr
 	if len(msg.agents) > 0 {
 		m.wsAgents = msg.agents
 	}
