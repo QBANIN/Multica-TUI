@@ -2207,12 +2207,15 @@ func (m Model) wsFooter(width int) string {
 
 func (m Model) wsListFooter(width int) string {
 	switch m.currentScreen {
-	case ScreenAgents:
-		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q"
-	case ScreenSquads:
-		return "↑/↓ j/k move · Enter open · / search · r refresh · ? help · q"
-	case ScreenRuns:
-		return "↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q"
+	case ScreenAgents, ScreenSquads, ScreenRuns:
+		verb := "move"
+		if railWidth(width) > 0 {
+			verb = "rail screens"
+		}
+		if m.currentScreen == ScreenSquads {
+			return "↑/↓ j/k " + verb + " · Enter open · / search · r refresh · ? help · q"
+		}
+		return "↑/↓ j/k " + verb + " · Enter open · f filter · / search · r refresh · ? help · q"
 	case ScreenChat:
 		return m.chatFooter(width)
 	case ScreenPins:

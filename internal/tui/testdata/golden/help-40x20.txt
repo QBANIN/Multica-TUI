@@ -1,14 +1,14 @@
 multicatui — Issues
 ╭──────────────────────────────────────╮
 │ Help                                 │
-│ Keys: ↑/↓ j/k move · g/G first/last… │
+│ Keys: ↑/↓ j/k move (row <80 / rail … │
 │   f filter · / search · n new plan … │
 │   1-9/0 screens · m My issues · i D… │
 │   Tab / Shift+Tab cycle all 25 scre… │
 │   Esc back · , config · Ctrl+S save… │
 │   Tab on a form's last field leaves… │
 │                                      │
-│ Screens: 1 Home · 2 Issues · 3 Inbo… │
+│ Screens (↑/↓ cycle rail ≥80 cols): … │
 │   7 Runs · 8 Projects · 9 Config · … │
 │   i Issue detail · u Autopilots · p… │
 │                                      │

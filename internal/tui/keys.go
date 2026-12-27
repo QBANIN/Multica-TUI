@@ -136,7 +136,10 @@ func sendLabel() string {
 
 // footerText is the normal-mode footer. The key names mirror Keys above;
 // footer and help both live in keys.go as the single keybinding source.
-func footerText() string {
+func footerText(width int) string {
+	if railWidth(width) > 0 {
+		return "↑/↓ rail · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q"
+	}
 	return "↑/↓ move · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q"
 }
 
@@ -189,14 +192,14 @@ func (m Model) helpLines() []string {
 	// One binding group per line, separated by " · ".
 	return []string{
 		"Help",
-		"Keys: ↑/↓ j/k move · g/G first/last · PgUp/PgDn page · Enter open",
+		"Keys: ↑/↓ j/k move (row <80 / rail screens ≥80) · g/G first/last · PgUp/PgDn page · Enter open",
 		"  f filter · / search · n new plan · r refresh · c clear filters (Issues)",
 		"  1-9/0 screens · m My issues · i Detail · u Autopilots · p Plan",
-		"  Tab / Shift+Tab cycle all 25 screens · b/B back/forward · ? help · q quit",
+		"  Tab / Shift+Tab cycle all 25 screens (<80 cols: ←/→ h/l too) · b/B back/forward · ? help · q quit",
 		"  Esc back · , config · Ctrl+S save in forms · Ctrl+digit jump in forms",
 		"  Tab on a form's last field leaves the form to the next screen",
 		"",
-		"Screens: 1 Home · 2 Issues · 3 Inbox · 4 Chat · 5 Agents · 6 Squads",
+		"Screens (↑/↓ cycle rail ≥80 cols): 1 Home · 2 Issues · 3 Inbox · 4 Chat · 5 Agents · 6 Squads",
 		"  7 Runs · 8 Projects · 9 Config · 0 Runtimes · m My issues",
 		"  i Issue detail · u Autopilots · p New plan (every screen has a key)",
 		"",

@@ -15,7 +15,7 @@ multicatui — Agents · host: https://api.multica.ai · status: loading
 │  USTAWIENIA                │                                                 │
 │   9  Config · Token i usta…│                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q
+↑/↓ j/k rail screens · Enter open · f filter · / search · r refresh · ? help · q
 
 
 

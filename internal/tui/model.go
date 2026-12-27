@@ -2796,15 +2796,15 @@ func (m Model) renderFooter(width int) string {
 		case m.overlay == overlaySearch:
 			line = "Enter accept · Esc/Ctrl+C cancel · Ctrl+U clear · Backspace delete"
 		case m.refreshing:
-			line = "Refreshing… · " + footerText()
+			line = "Refreshing… · " + footerText(width)
 		case m.notice != "":
 			line = m.notice
 		case m.currentScreen == ScreenMyIssues:
-			line = fmt.Sprintf("My issues: %s · 1 assigned · 2 created · 3 agents · 4 all · %s", m.myScope, footerText())
+			line = fmt.Sprintf("My issues: %s · 1 assigned · 2 created · 3 agents · 4 all · %s", m.myScope, footerText(width))
 		case m.currentScreen != ScreenIssues:
 			line = placeholderFooterText()
 		default:
-			line = footerText()
+			line = footerText(width)
 		}
 	}
 	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone {

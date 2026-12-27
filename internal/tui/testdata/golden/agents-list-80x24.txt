@@ -21,4 +21,4 @@ multicatui — Agents · host: https://api.multica.ai · status: loading
 │                            │                                                 │
 │                            │                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-↑/↓ j/k move · Enter open · f filter · / search · r refresh · ? help · q
+↑/↓ j/k rail screens · Enter open · f filter · / search · r refresh · ? help · q
