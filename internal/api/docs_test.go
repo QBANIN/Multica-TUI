@@ -13,7 +13,7 @@ func TestDocsEndpoints(t *testing.T) {
 	var got []string
 	str := func(s string) *string { return &s }
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		got = append(got, r.Method+" "+r.URL.Path)
+		got = append(got, r.Method+" "+r.URL.RequestURI())
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/docs":
@@ -118,7 +118,8 @@ func TestDocsEndpoints(t *testing.T) {
 	if err := c.ReorderDocTree(ctx, ReorderDocTreeRequest{Kind: "doc", ParentID: nil, OrderedIDs: []string{"d1", "d2"}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"POST /api/docs/d1/move", "POST /api/docs/d1/comments/c1/resolve", "POST /api/doc-folders/f1/move", "POST /api/docs/reorder"} {
+	// Collection-scoped calls carry workspace_id (ws-1); by-id calls must not.
+	for _, want := range []string{"GET /api/docs?workspace_id=ws-1", "POST /api/docs?workspace_id=ws-1", "POST /api/doc-folders?workspace_id=ws-1", "POST /api/docs/reorder?workspace_id=ws-1", "POST /api/docs/d1/move", "POST /api/docs/d1/comments/c1/resolve", "POST /api/doc-folders/f1/move"} {
 		found := false
 		for _, g := range got {
 			if g == want {
@@ -128,5 +129,65 @@ func TestDocsEndpoints(t *testing.T) {
 		if !found {
 			t.Errorf("missing call %q in %v", want, got)
 		}
+	}
+	// Assert no by-id call gained the param.
+	for _, g := range got {
+		if strings.Contains(g, "/d1") || strings.Contains(g, "/f1") {
+			if strings.Contains(g, "workspace_id") {
+				t.Errorf("by-id call %q unexpectedly carries workspace_id", g)
+			}
+		}
+	}
+}
+
+func TestDocsCollectionNoWorkspace(t *testing.T) {
+	var queries []string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		queries = append(queries, r.URL.RawQuery)
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/docs":
+			_, _ = w.Write([]byte(`{"folders":[],"docs":[]}`))
+		case "/api/doc-folders":
+			_, _ = w.Write([]byte(`{"id":"f1","title":"F"}`))
+		case "/api/docs/reorder":
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}, config.Config{Token: "tok"})
+	ctx := context.Background()
+	if _, err := c.ListDocTree(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.CreateDoc(ctx, CreateDocRequest{Title: "New"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.CreateDocFolder(ctx, CreateDocFolderRequest{Title: "F"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ReorderDocTree(ctx, ReorderDocTreeRequest{Kind: "doc", OrderedIDs: []string{"d1"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range queries {
+		if strings.Contains(q, "workspace_id") {
+			t.Errorf("query %q unexpectedly carries workspace_id with no workspace configured", q)
+		}
+	}
+}
+
+func TestDocsWorkspaceIDEscaped(t *testing.T) {
+	var got string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"folders":[],"docs":[]}`))
+	}, config.Config{Token: "tok", WorkspaceID: "ws 1&2"})
+	if _, err := c.ListDocTree(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got != "workspace_id=ws+1%262" {
+		t.Errorf("RawQuery = %q, want workspace_id=ws+1%%262", got)
 	}
 }
