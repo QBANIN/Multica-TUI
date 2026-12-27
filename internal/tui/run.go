@@ -131,6 +131,11 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)
 	}, client.ListSquads, client.ListSquadMembers
 	m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage
+	m = m.WithInbox(client.ListInbox,
+		func(ctx context.Context, id string) error { _, err := client.MarkInboxRead(ctx, id); return err },
+		func(ctx context.Context, id string) error { _, err := client.MarkInboxUnread(ctx, id); return err },
+		func(ctx context.Context, id string) error { _, err := client.ArchiveInbox(ctx, id); return err },
+		client.SnoozeInbox, client.MarkAllInboxRead)
 	m = m.WithGlobalSearch(func(ctx context.Context, q string) ([]api.SearchIssueResult, []api.SearchProjectResult, []api.SearchDocResult, error) {
 		return client.SearchAll(ctx, q, api.DefaultSearchLimit)
 	})

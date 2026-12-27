@@ -75,6 +75,7 @@ func TestInboxListAndToggle(t *testing.T) {
 	}
 	// At >=80 cols ↑/↓ cycles the rail (main behaviour); narrow moves the cursor.
 	m = apply(m, tea.WindowSizeMsg{Width: 39, Height: 24})
+	m = apply(m, tea.WindowSizeMsg{Width: 39, Height: 24})
 	m = wsGo(t, m, "down")
 	if m.inboxCursor != 1 {
 		t.Errorf("cursor = %d", m.inboxCursor)
