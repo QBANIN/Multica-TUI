@@ -27,7 +27,9 @@ func TestLoomWSBreakpoints(t *testing.T) {
 		not   []string
 	}{
 		{39, []string{"Alpha"}, []string{"[online]", "claude"}},
-		{80, []string{"Alpha", "online"}, []string{"claude"}},
+		// 80: 28-col rail leaves a 47-col body, so agents use glyph-only
+		// status (PRIV-249); the bracket returns at >=120.
+		{80, []string{"Alpha"}, []string{"[online]", "claude"}},
 		{120, []string{"Alpha", "online"}, []string{"claude"}},
 	} {
 		v := wsViewAt(t, wsGo(t, wsModel(t, tc.width), "5"), tc.width, 24)
@@ -204,6 +206,7 @@ func TestLoomWSPersistentSurface(t *testing.T) {
 	if ls.surf.Version() != ver {
 		t.Errorf("no-change View patched: version %d -> %d", ver, ls.surf.Version())
 	}
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: Down moves cursor, not rail
 	m2 := apply(m, tea.KeyMsg{Type: tea.KeyDown})
 	_ = m2.View()
 	if ls.surf.Version() != ver+1 {

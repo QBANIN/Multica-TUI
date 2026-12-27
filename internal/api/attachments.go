@@ -33,6 +33,7 @@ type Attachment struct {
 	DownloadURL  string `json:"download_url"`
 	ThumbnailURL string `json:"thumbnail_url"`
 	Width        *int   `json:"width"`
+	CreatedAt    string `json:"created_at"`
 	Height       *int   `json:"height"`
 }
 

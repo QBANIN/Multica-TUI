@@ -112,11 +112,17 @@ func TestAgentsListAndDetail(t *testing.T) {
 	if m.wsMode != wsAgentDetail || m.wsAgent.Name != "Alpha" {
 		t.Fatalf("agent detail: mode=%v agent=%+v", m.wsMode, m.wsAgent)
 	}
-	if !strings.Contains(m.View(), "Runs") || !strings.Contains(m.View(), "r1") {
+	if !strings.Contains(m.View(), "General") {
 		t.Errorf("agent detail view:\n%s", m.View())
 	}
 	m, _ = send(t, m, "a")
-	if m.wsTab != 1 || !strings.Contains(m.View(), "Activity") {
+	if m.wsTab != 1 || !strings.Contains(m.View(), "Instructions") {
+		t.Errorf("agent instructions tab: tab=%d view:\n%s", m.wsTab, m.View())
+	}
+	for range agentTabs[2:10] { // tabs 2..9: Activity (Channels/Access added after it)
+		m, _ = send(t, m, "a")
+	}
+	if m.wsTab != 9 || !strings.Contains(m.View(), "Activity") || !strings.Contains(m.View(), "[running]") {
 		t.Errorf("agent activity tab: tab=%d view:\n%s", m.wsTab, m.View())
 	}
 	m, _ = send(t, m, "j") // move detail cursor
@@ -219,6 +225,7 @@ func TestChatHistoryComposerConfirm(t *testing.T) {
 	}
 	// Plain thread sends immediately.
 	m, _ = send(t, m, "esc")
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m = wsGo(t, m, "enter")
 	m, _ = send(t, m, "c")
@@ -286,7 +293,7 @@ func TestWorkspaceHelpSections(t *testing.T) {
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 60})
 	m, _ = send(t, m, "?")
 	v := m.View()
-	for _, want := range []string{"Workspace:", "Runs:"} {
+	for _, want := range []string{"Workspace:", "7 Runs"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("help missing %q:\n%s", want, v)
 		}
@@ -337,6 +344,7 @@ func TestAgentDetailDoesNotClobberSnapshot(t *testing.T) {
 
 func TestCursorRestoreNonzero(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "5")
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m = wsGo(t, m, "enter")
 	m, _ = send(t, m, "esc")
