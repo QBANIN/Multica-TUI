@@ -36,6 +36,8 @@ const (
 	stTaxConfirm
 	stDeleteConfirm
 	stWorkspaceForm
+	stPrefChat
+	stShortcutCapture
 )
 
 type settingsLoadedMsg struct {
@@ -46,6 +48,7 @@ type settingsLoadedMsg struct {
 	labels    []api.Label
 	statuses  []api.IssueStatusEntry
 	props     []api.IssueProperty
+	prefs     api.UserPreferences
 	err       error
 }
 
@@ -60,13 +63,14 @@ type settingsActionMsg struct {
 	props     []api.IssueProperty
 	recovery  []string
 	notice    string
+	prefs     api.UserPreferences
 	err       error
 	refresh   bool
 	ghURL     string
 }
 
 func (m Model) settingsEnterCmd() tea.Cmd {
-	getMe, tf, notif, labels, statuses, props := m.stGetMe, m.stTFStatus, m.stNotifGet, m.stLabels, m.stStatuses, m.stProps
+	getMe, tf, notif, labels, statuses, props, prefsGet := m.stGetMe, m.stTFStatus, m.stNotifGet, m.stLabels, m.stStatuses, m.stProps, m.stPrefsGet
 	getWS, wsID := m.stGetWorkspace, m.workspaceID
 	return func() tea.Msg {
 		var msg settingsLoadedMsg
@@ -110,6 +114,12 @@ func (m Model) settingsEnterCmd() tea.Cmd {
 		if props != nil {
 			msg.props, msg.err = props(context.Background())
 		}
+		if msg.err != nil {
+			return msg
+		}
+		if prefsGet != nil {
+			msg.prefs, msg.err = prefsGet(context.Background())
+		}
 		return msg
 	}
 }
@@ -125,6 +135,7 @@ func (m Model) applySettingsLoaded(msg settingsLoadedMsg) (Model, tea.Cmd) {
 		m.settingsWorkspace = msg.workspace
 	}
 	m.settingsLabels, m.settingsStatuses, m.settingsProps = msg.labels, msg.statuses, msg.props
+	m.applyPrefs(msg.prefs)
 	if msg.notif.Preferences != nil {
 		m.settingsNotif = msg.notif.Preferences
 		m.settingsNotifDraft = clonePrefs(msg.notif.Preferences)
@@ -174,10 +185,170 @@ func (m Model) applySettingsAction(msg settingsActionMsg) (Model, tea.Cmd) {
 	if msg.props != nil {
 		m.settingsProps = msg.props
 	}
+	if msg.prefs.Font != "" || msg.prefs.Density != "" || msg.prefs.Layout != "" || msg.prefs.Shortcuts != nil || msg.notice == "Preferences saved" {
+		m.applyPrefs(msg.prefs)
+	}
 	if msg.refresh {
 		return m, m.settingsEnterCmd()
 	}
 	return m, nil
+}
+
+// Editable preference rows (PRIV-286): enum rows cycle with
+// left/right, chat_agents edits as text, shortcut rows capture a key.
+var prefEnumRows = []struct {
+	name string
+	opts []string
+}{{"Font", api.PreferenceFonts}, {"Font size", api.PreferenceFontSizes}, {"Density", api.PreferenceDensities}, {"Region", api.PreferenceRegions}, {"Layout", api.PreferenceLayouts}}
+
+var shortcutActions = []string{"up", "down", "refresh", "help", "quit", "filter", "search", "global_search", "global_actions"}
+
+// prefRowCount is enum rows + chat agents + one row per shortcut.
+func prefRowCount() int { return len(prefEnumRows) + 1 + len(shortcutActions) }
+
+func (m *Model) applyPrefs(p api.UserPreferences) {
+	m.settingsPrefs = p
+	m.settingsPrefsDraft = p
+	if p.Shortcuts == nil {
+		p.Shortcuts = map[string]string{}
+	}
+	m.settingsPrefsDraft.Shortcuts = cloneShortcuts(p.Shortcuts)
+	m.keyOverrides = cloneShortcuts(p.Shortcuts)
+	m.settingsPrefChat.SetValue(strings.Join(p.ChatAgents, ","))
+}
+
+func cloneShortcuts(in map[string]string) map[string]string {
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+
+func cycleValue(opts []string, cur string, delta int) string {
+	i := 0
+	for j, v := range opts {
+		if v == cur {
+			i = j
+		}
+	}
+	return opts[(i+delta+len(opts))%len(opts)]
+}
+
+func parseChatAgents(s string) []string {
+	var out []string
+	for _, part := range strings.Split(s, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+func (m Model) settingsPrefsKey(key string) (Model, tea.Cmd, bool) {
+	if m.settingsPrefCapture != "" {
+		return m, nil, true // handled by stShortcutCapture mode
+	}
+	if m.settingsCursor >= prefRowCount() {
+		return m, nil, true
+	}
+	switch key {
+	case "left", "h":
+		m.cyclePrefRow(-1)
+	case "right", "l":
+		m.cyclePrefRow(1)
+	case "e":
+		if m.settingsCursor == len(prefEnumRows) {
+			m.settingsMode = stPrefChat
+			m.settingsPrefChat.Focus()
+		} else if m.settingsCursor > len(prefEnumRows) {
+			m.settingsPrefCapture = shortcutActions[m.settingsCursor-len(prefEnumRows)-1]
+			m.settingsMode = stShortcutCapture
+		}
+	case "ctrl+s":
+		p := m.settingsPrefsDraft
+		p.ChatAgents = parseChatAgents(m.settingsPrefChat.Value())
+		if m.stPrefsSet == nil {
+			m.settingsErr = fmt.Errorf("no preferences function")
+			return m, nil, true
+		}
+		m.settingsLoading = true
+		return m, m.settingsActionCmd(func() (settingsActionMsg, error) {
+			out, err := m.stPrefsSet(context.Background(), p)
+			return settingsActionMsg{prefs: out, notice: "Preferences saved"}, err
+		}), true
+	}
+	return m, nil, true
+}
+
+func (m *Model) cyclePrefRow(delta int) {
+	if m.settingsCursor >= len(prefEnumRows) {
+		return
+	}
+	row := prefEnumRows[m.settingsCursor]
+	next := cycleValue(row.opts, prefRowValue(m.settingsPrefsDraft, m.settingsCursor), delta)
+	setPrefRowValue(&m.settingsPrefsDraft, m.settingsCursor, next)
+}
+
+func prefRowValue(p api.UserPreferences, row int) string {
+	switch row {
+	case 0:
+		return p.Font
+	case 1:
+		return p.FontSize
+	case 2:
+		return p.Density
+	case 3:
+		return p.Region
+	case 4:
+		return p.Layout
+	}
+	return ""
+}
+
+func setPrefRowValue(p *api.UserPreferences, row int, v string) {
+	switch row {
+	case 0:
+		p.Font = v
+	case 1:
+		p.FontSize = v
+	case 2:
+		p.Density = v
+	case 3:
+		p.Region = v
+	case 4:
+		p.Layout = v
+	}
+}
+
+func (m Model) settingsPrefChatKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+	switch msg.String() {
+	case "esc":
+		m.settingsMode = stBrowse
+		return m, nil, true
+	case "ctrl+s", "enter":
+		m.settingsMode = stBrowse
+		return m.settingsPrefsKey("ctrl+s")
+	}
+	var cmd tea.Cmd
+	m.settingsPrefChat, cmd = updTA(m.settingsPrefChat, msg)
+	return m, cmd, true
+}
+
+func (m Model) settingsShortcutCaptureKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+	key := msg.String()
+	m.settingsMode = stBrowse
+	if key == "esc" || key == "" {
+		m.settingsPrefCapture = ""
+		return m, nil, true
+	}
+	if m.settingsPrefsDraft.Shortcuts == nil {
+		m.settingsPrefsDraft.Shortcuts = map[string]string{}
+	}
+	m.settingsPrefsDraft.Shortcuts[m.settingsPrefCapture] = key
+	m.keyOverrides[m.settingsPrefCapture] = key
+	m.settingsPrefCapture = ""
+	return m, nil, true
 }
 
 func clonePrefs(in map[string]string) map[string]string {
@@ -214,6 +385,10 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m.settingsTaxFormKey(msg)
 	case stWorkspaceForm:
 		return m.settingsWorkspaceFormKey(msg)
+	case stPrefChat:
+		return m.settingsPrefChatKey(msg)
+	case stShortcutCapture:
+		return m.settingsShortcutCaptureKey(msg)
 	case stDeleteConfirm:
 		switch key {
 		case "y":
@@ -248,12 +423,12 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		m.settingsTab = int(key[0] - '1')
 		m.settingsCursor = 0
 		return m, nil, true
-	case key == "up" || key == "k":
+	case key == "up" || key == m.keyFor("up") || key == "k":
 		if m.settingsCursor > 0 {
 			m.settingsCursor--
 		}
 		return m, nil, true
-	case key == "down" || key == "j":
+	case key == "down" || key == m.keyFor("down") || key == "j":
 		if max := m.settingsCursorMax(); m.settingsCursor < max {
 			m.settingsCursor++
 		}
@@ -265,6 +440,8 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	switch m.settingsTab {
 	case settingsTabAccount:
 		return m.settingsAccountKey(key)
+	case settingsTabPrefs:
+		return m.settingsPrefsKey(key)
 	case settingsTabNotifications:
 		return m.settingsNotifKey(key)
 	case settingsTabTaxonomy:
@@ -277,6 +454,8 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 
 func (m Model) settingsCursorMax() int {
 	switch m.settingsTab {
+	case settingsTabPrefs:
+		return prefRowCount() - 1
 	case settingsTabNotifications:
 		return len(api.NotificationGroups) - 1
 	case settingsTabTaxonomy:
@@ -373,6 +552,23 @@ func (m Model) settingsAccountFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m, nil, true
 	}
 	fields := []*textarea.Model{m.settingsName, m.settingsDesc, m.settingsTimezone, m.settingsLanguage, m.settingsGitName, m.settingsGitEmail}
+	// Locale (field 3) is a selectable list, not free text: arrows cycle
+	// through api.SupportedLocales, typing is ignored.
+	if m.settingsFormFocus == 3 {
+		switch key {
+		case "left":
+			m.settingsLanguage.SetValue(cycle(api.SupportedLocales, m.settingsLanguage.Value(), -1))
+		case "right":
+			m.settingsLanguage.SetValue(cycle(api.SupportedLocales, m.settingsLanguage.Value(), 1))
+		case "backspace":
+			m.settingsLanguage.SetValue("")
+		default:
+			if len([]rune(key)) == 1 {
+				return m, nil, true
+			}
+		}
+		return m, nil, true
+	}
 	var cmd tea.Cmd
 	fields[m.settingsFormFocus], cmd = updTA(fields[m.settingsFormFocus], msg)
 	return m, cmd, true
@@ -657,11 +853,17 @@ func (m Model) settingsLines(width, height int) []string {
 			"Name: " + m.settingsName.Value(),
 			"Profile: " + m.settingsDesc.Value(),
 			"Timezone: " + m.settingsTimezone.Value(),
-			"Language: " + m.settingsLanguage.Value(),
+			"Language: " + m.settingsLanguage.Value() + " (left/right choose)",
 			"Git name: " + m.settingsGitName.Value(),
 			"Git email: " + m.settingsGitEmail.Value(),
 			"Tab next field · Ctrl+S save · Esc cancel",
 		}
+	}
+	if m.settingsMode == stPrefChat {
+		return []string{"> Chat agents (comma-separated IDs)", "Agents: " + m.settingsPrefChat.Value(), "Ctrl+S save · Esc cancel"}
+	}
+	if m.settingsMode == stShortcutCapture {
+		return []string{"> Press a key for shortcut " + m.settingsPrefCapture, "Esc cancel"}
 	}
 	if m.settingsMode == stTaxForm {
 		lines := []string{"> Taxonomy form"}
@@ -732,21 +934,46 @@ func (m Model) settingsLines(width, height int) []string {
 		}
 		return append(lines, "e edit · g GitHub connect/disconnect · f 2FA setup/disable TOTP · d delete account")
 	case settingsTabPrefs:
+		d := m.settingsPrefsDraft
 		theme := m.themeCfg.Theme
 		if theme == "" {
 			theme = "default"
 		}
-		return append(header,
-			"Preferences (WebUI §12, rows 84–85)",
-			"Theme: "+theme+" (t opens the theme picker)",
-			"Language: "+strOrEmpty(m.settingsMe.Language)+" · Timezone: "+strOrEmpty(m.settingsMe.Timezone)+" — edit with e on Account tab (updateMe)",
+		lines := append(header,
+			"Preferences (GET/PATCH /api/me/preferences) — ↑/↓ select · ←/→ cycle · e edit · Ctrl+S save",
+			"Theme: "+theme+" (t opens the theme picker) · Language: "+strOrEmpty(m.settingsMe.Language)+" · Timezone: "+strOrEmpty(m.settingsMe.Timezone),
 			"Local notifications: "+notifState(m.notifCfg.Enabled),
-			"",
-			"Keyboard shortcuts (KeyMap — single source of truth, fixed bindings):",
-			"  up/k down/j move · enter select · / search · ? help · tab/shift+tab next/prev screen",
-			"  esc back/close · ctrl+c quit · , config · t theme picker · r refresh",
-			"  Forms: tab/shift+tab fields · ctrl+s save · esc cancel",
 		)
+		values := []string{d.Font, d.FontSize, d.Density, d.Region, d.Layout}
+		for i, row := range prefEnumRows {
+			mark := " "
+			if i == m.settingsCursor {
+				mark = ">"
+			}
+			v := values[i]
+			if v == "" {
+				v = "default"
+			}
+			lines = append(lines, fmt.Sprintf("%s %s: %s", mark, row.name, v))
+		}
+		mark := " "
+		if m.settingsCursor == len(prefEnumRows) {
+			mark = ">"
+		}
+		lines = append(lines, fmt.Sprintf("%s Chat agents: %s (e to edit)", mark, m.settingsPrefChat.Value()))
+		lines = append(lines, "Shortcuts (e to rebind, then Ctrl+S save):")
+		for i, action := range shortcutActions {
+			mark := " "
+			if m.settingsCursor == len(prefEnumRows)+1+i {
+				mark = ">"
+			}
+			bound := d.Shortcuts[action]
+			if bound == "" {
+				bound = "(default)"
+			}
+			lines = append(lines, fmt.Sprintf("%s %s: %s", mark, action, bound))
+		}
+		return lines
 	case settingsTabNotifications:
 		lines := append(header, "Server notification preferences (PATCH /api/notification-preferences)")
 		draft := m.settingsNotifDraft

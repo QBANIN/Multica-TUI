@@ -163,6 +163,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 		McpServers: client.ListWorkspaceMcpServers, CreateMcp: client.CreateWorkspaceMcpServer, DeleteMcp: client.DeleteWorkspaceMcpServer,
 		Grants: client.ListMcpOAuthGrants, RevokeGrant: client.RevokeMcpOAuthGrant, AuthorizeMcp: client.AuthorizeMcpOAuth, McpLogs: client.ListMcpCallLogs,
 		Tokens: client.ListPersonalAccessTokens, CreateToken: client.CreatePersonalAccessToken, RevokeToken: client.RevokePersonalAccessToken, CliToken: client.IssueCliToken,
+		ApiKeys: client.ListApiKeys, CreateApiKey: client.CreateApiKey, RevokeApiKey: client.RevokeApiKey,
 		Summary: client.GetWorkspaceSubscriptionSummary, Balance: client.GetCloudBillingBalance,
 		Checkout: client.CreateWorkspaceSubscriptionCheckout, Portal: client.CreateWorkspaceSubscriptionPortal,
 		PreviewPlan: client.PreviewPlanChange, ChangePlan: client.ChangePlan,
@@ -181,6 +182,14 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 		Folders: client.ListProjectFolders, CreateFolder: client.CreateProjectFolder, RenameFolder: client.RenameProjectFolder,
 		MoveFolder: client.MoveProjectFolder, DeleteFolder: client.DeleteProjectFolder,
 	})
+	m = m.WithProjectExtras(func(ctx context.Context) ([]api.WorkspaceMember, []api.Agent, error) {
+		members, err := client.ListWorkspaceMembers(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		agents, err := client.ListAgents(ctx)
+		return members, agents, err
+	}, client.GetProjectCheckin, client.RunProjectCheckin)
 	m = m.WithDocs(client.ListDocTree, client.GetDoc, client.CreateDoc, client.UpdateDoc, client.MoveDoc, client.DeleteDoc, client.ListDocComments, client.CreateDocComment, client.SetDocCommentResolved, client.DeleteDocComment, client.ListDocVersions, client.GetDocVersion, client.CreateDocFolder, client.RenameDocFolder, client.MoveDocFolder, client.DeleteDocFolder, client.ReorderDocTree)
 	m = m.WithDocCollab(client.DocCollabTicket)
 	m = m.WithCode(client.CurrentWorkspace, client.UpdateWorkspace, client.ListGitHubInstallations, client.GitHubConnectURL, client.DeleteGitHubInstallation, client.ListGitHubInstallationRepositories, client.ListVCSConnections, client.ConnectVCS, client.DeleteVCSConnection, client.RotateVCSWebhook, client.ListPlugins)
@@ -281,6 +290,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	m = m.WithAutopilots(func(ctx context.Context, status string) ([]api.Autopilot, error) {
 		return client.ListAutopilots(ctx, status)
 	}, client.GetAutopilot, client.CreateAutopilot, client.UpdateAutopilot, client.DeleteAutopilot, client.CreateAutopilotTrigger, client.DeleteAutopilotTrigger, client.ListAutopilotRuns, client.GetAutopilotRun, client.TriggerAutopilot, client.ListWorkspaceSystemWakeups)
+	m = m.WithAutopilotDeliveries(client.ListAutopilotDeliveries)
 	m = m.WithChatExtras(client.RegenerateChatQuickActions, func(ctx context.Context, agentID string) (api.ChatSession, error) {
 		return client.CreateChatSession(ctx, agentID, "")
 	}, TranscribeVoice)
@@ -300,6 +310,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	m.stGHConnect, m.stGHDisc, m.stDeleteAcct = client.MeGitHubConnectURL, client.DisconnectGitHub, client.DeleteAccount
 	m.stTFStatus, m.stTFSetup, m.stTFConfirm, m.stTFDisable = client.GetTwoFactorStatus, client.SetupTotp, client.ConfirmTotp, client.DisableTotp
 	m.stNotifGet, m.stNotifSet = client.GetNotificationPreferences, client.UpdateNotificationPreferences
+	m.stPrefsGet, m.stPrefsSet = client.GetUserPreferences, client.UpdateUserPreferences
 	m.stLabels = func(ctx context.Context) ([]api.Label, error) { return client.ListLabels(ctx, "issue") }
 	m.stLabelCreate, m.stLabelUpdate, m.stLabelDel = client.CreateLabel, client.UpdateLabel, client.DeleteLabel
 	m.stStatuses = func(ctx context.Context) ([]api.IssueStatusEntry, error) { return client.ListIssueStatuses(ctx, false) }

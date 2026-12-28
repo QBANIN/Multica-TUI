@@ -11,24 +11,33 @@ import (
 // Project mirrors upstream ProjectSchema (packages/core/api/schemas.ts).
 // Only fields the TUI renders/sets are decoded.
 type Project struct {
-	ID            string  `json:"id"`
-	WorkspaceID   string  `json:"workspace_id"`
-	Title         string  `json:"title"`
-	Visibility    string  `json:"visibility"`
-	Description   *string `json:"description"`
-	Icon          *string `json:"icon"`
-	Status        string  `json:"status"`
-	Priority      string  `json:"priority"`
-	LeadType      *string `json:"lead_type"`
-	LeadID        *string `json:"lead_id"`
-	StartDate     *string `json:"start_date"`
-	DueDate       *string `json:"due_date"`
-	CreatedAt     string  `json:"created_at"`
-	UpdatedAt     string  `json:"updated_at"`
-	IssueCount    int     `json:"issue_count"`
-	DoneCount     int     `json:"done_count"`
-	ResourceCount int     `json:"resource_count"`
-	ArchivedAt    *string `json:"archived_at"`
+	ID          string  `json:"id"`
+	WorkspaceID string  `json:"workspace_id"`
+	Title       string  `json:"title"`
+	Visibility  string  `json:"visibility"`
+	Description *string `json:"description"`
+	Icon        *string `json:"icon"`
+	Status      string  `json:"status"`
+	Priority    string  `json:"priority"`
+	LeadType    *string `json:"lead_type"`
+	LeadID      *string `json:"lead_id"`
+	// Check-in (proactive wakeups): upstream ProjectSchema checkin_*.
+	CheckinEnabled         *bool             `json:"checkin_enabled,omitempty"`
+	CheckinIntervalSeconds *int              `json:"checkin_interval_seconds,omitempty"`
+	CheckinPausedReason    *string           `json:"checkin_paused_reason,omitempty"`
+	CheckinLastCheckedAt   *string           `json:"checkin_last_checked_at,omitempty"`
+	CheckinLastOutcome     *string           `json:"checkin_last_outcome,omitempty"`
+	CheckinLastNote        *string           `json:"checkin_last_note,omitempty"`
+	CheckinNextAt          *string           `json:"checkin_next_at,omitempty"`
+	CheckinDailyTime       *CheckinDailyTime `json:"checkin_daily_time,omitempty"`
+	StartDate              *string           `json:"start_date"`
+	DueDate                *string           `json:"due_date"`
+	CreatedAt              string            `json:"created_at"`
+	UpdatedAt              string            `json:"updated_at"`
+	IssueCount             int               `json:"issue_count"`
+	DoneCount              int               `json:"done_count"`
+	ResourceCount          int               `json:"resource_count"`
+	ArchivedAt             *string           `json:"archived_at"`
 }
 
 // Archived reports whether the project is archived (upstream isProjectArchived).
@@ -38,28 +47,78 @@ func (p Project) Archived() bool { return p.ArchivedAt != nil && *p.ArchivedAt !
 var ProjectStatuses = []string{"planned", "in_progress", "paused", "completed", "cancelled"}
 var ProjectPriorities = []string{"none", "low", "medium", "high", "urgent"}
 
+// CheckinDailyTime is the wall-clock time of a daily check-in
+// (upstream CheckinDailyTime).
+type CheckinDailyTime struct {
+	Time     string `json:"time"`
+	Timezone string `json:"timezone"`
+}
+
+// ProjectCheckinStatus mirrors upstream ProjectCheckinStatus
+// (GET/POST /api/projects/{id}/checkin[/run]).
+type ProjectCheckinStatus struct {
+	Instructions        string `json:"instructions,omitempty"`
+	DefaultInstructions string `json:"default_instructions,omitempty"`
+	Quiet               bool   `json:"quiet"`
+	QuietBoundary       string `json:"quiet_boundary,omitempty"`
+	Status              string `json:"status"`
+	Manual              bool   `json:"manual"`
+	FailureReason       string `json:"failure_reason,omitempty"`
+	At                  string `json:"at,omitempty"`
+	MessageID           string `json:"message_id,omitempty"`
+	Brief               string `json:"brief,omitempty"`
+	NextAt              string `json:"next_at,omitempty"`
+	Overdue             bool   `json:"overdue"`
+}
+
+// CheckinIntervals are the upstream cadences (project-checkin-control).
+var CheckinIntervals = []int{1800, 3600, 14400, 86400}
+
+func CheckinIntervalLabel(seconds int) string {
+	switch seconds {
+	case 1800:
+		return "30m"
+	case 3600:
+		return "1h"
+	case 14400:
+		return "4h"
+	case 86400:
+		return "daily"
+	}
+	return fmt.Sprintf("%ds", seconds)
+}
+
 // CreateProjectRequest mirrors upstream CreateProjectRequest.
 type CreateProjectRequest struct {
-	Title       string `json:"title"`
-	Description string `json:"description,omitempty"`
-	Icon        string `json:"icon,omitempty"`
-	Status      string `json:"status,omitempty"`
-	Priority    string `json:"priority,omitempty"`
-	Visibility  string `json:"visibility,omitempty"`
+	Title       string  `json:"title"`
+	Description string  `json:"description,omitempty"`
+	Icon        string  `json:"icon,omitempty"`
+	Status      string  `json:"status,omitempty"`
+	Priority    string  `json:"priority,omitempty"`
+	Visibility  string  `json:"visibility,omitempty"`
+	LeadType    *string `json:"lead_type,omitempty"`
+	LeadID      *string `json:"lead_id,omitempty"`
 }
 
 // UpdateProjectRequest mirrors upstream UpdateProjectRequest; nil fields
-// are omitted so unset fields stay untouched upstream.
+// are omitted so unset fields stay untouched upstream. ClearLead sends
+// explicit lead_type/lead_id nulls (omitempty cannot express that).
 type UpdateProjectRequest struct {
-	Title       *string `json:"title,omitempty"`
-	Description *string `json:"description,omitempty"`
-	Status      *string `json:"status,omitempty"`
-	Priority    *string `json:"priority,omitempty"`
-	Visibility  *string `json:"visibility,omitempty"`
-	Icon        *string `json:"icon,omitempty"`
+	Title                  *string `json:"title,omitempty"`
+	Description            *string `json:"description,omitempty"`
+	Status                 *string `json:"status,omitempty"`
+	Priority               *string `json:"priority,omitempty"`
+	Visibility             *string `json:"visibility,omitempty"`
+	Icon                   *string `json:"icon,omitempty"`
+	LeadType               *string `json:"lead_type,omitempty"`
+	LeadID                 *string `json:"lead_id,omitempty"`
+	ClearLead              bool    `json:"-"`
+	CheckinEnabled         *bool   `json:"checkin_enabled,omitempty"`
+	CheckinIntervalSeconds *int    `json:"checkin_interval_seconds,omitempty"`
 }
 
 func StrPtr(s string) *string { return &s }
+func BoolPtr(b bool) *bool    { return &b }
 func IntPtr(n int) *int       { return &n }
 
 // ListProjects fetches projects (upstream listProjects). includeArchived
@@ -100,10 +159,38 @@ func (c *Client) CreateProject(ctx context.Context, req CreateProjectRequest) (P
 // UpdateProject updates a project (upstream updateProject, PUT).
 func (c *Client) UpdateProject(ctx context.Context, id string, req UpdateProjectRequest) (Project, error) {
 	var raw json.RawMessage
+	if req.ClearLead {
+		body, _ := json.Marshal(req)
+		var m map[string]any
+		_ = json.Unmarshal(body, &m)
+		m["lead_type"], m["lead_id"] = nil, nil
+		if err := c.PutJSON(ctx, "/api/projects/"+url.PathEscape(id), m, &raw); err != nil {
+			return Project{}, err
+		}
+		return decodeProject(raw)
+	}
 	if err := c.PutJSON(ctx, "/api/projects/"+url.PathEscape(id), req, &raw); err != nil {
 		return Project{}, err
 	}
 	return decodeProject(raw)
+}
+
+// GetProjectCheckin fetches the check-in status (GET /api/projects/{id}/checkin).
+func (c *Client) GetProjectCheckin(ctx context.Context, id string) (ProjectCheckinStatus, error) {
+	var s ProjectCheckinStatus
+	if err := c.GetJSON(ctx, "/api/projects/"+url.PathEscape(id)+"/checkin", &s); err != nil {
+		return ProjectCheckinStatus{}, err
+	}
+	return s, nil
+}
+
+// RunProjectCheckin runs a manual check-in (POST /api/projects/{id}/checkin/run).
+func (c *Client) RunProjectCheckin(ctx context.Context, id string) (ProjectCheckinStatus, error) {
+	var s ProjectCheckinStatus
+	if err := c.PostJSON(ctx, "/api/projects/"+url.PathEscape(id)+"/checkin/run", nil, &s); err != nil {
+		return ProjectCheckinStatus{}, err
+	}
+	return s, nil
 }
 
 // DeleteProject deletes a project (upstream deleteProject).

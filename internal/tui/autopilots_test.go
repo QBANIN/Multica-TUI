@@ -164,6 +164,102 @@ func TestAutopilotsTriggerCursorIndependent(t *testing.T) {
 	}
 }
 
+func TestAutopilotsTemplatesDeliveriesSubscribers(t *testing.T) {
+	m := autoModel(t)
+	m = m.WithAutopilotDeliveries(func(context.Context, string, int) ([]api.WebhookDelivery, error) {
+		return []api.WebhookDelivery{{ID: "d1", Status: "dispatched", Event: "push", Provider: "github", ReceivedAt: "2026-12-25T00:00:00Z", LastAttemptAt: "2026-12-25T00:00:00Z", CreatedAt: "2026-12-25T00:00:00Z"}}, nil
+	})
+	// Templates: apply second template (pr_review), fill assignee, create.
+	m = wsGo(t, m, "G")
+	if m.wsMode != wsAutoTemplates {
+		t.Fatalf("G: mode=%v", m.wsMode)
+	}
+	m = wsGo(t, m, "j")
+	m = wsGo(t, m, "enter")
+	if m.wsMode != wsAutoForm || m.autoTemplate == nil || m.autoTemplate.ID != "pr_review" || m.autoTitle.Value() != "PR review reminder" || !strings.Contains(m.autoDesc.Value(), "open pull requests") {
+		t.Fatalf("apply template mode=%v tpl=%+v title=%q", m.wsMode, m.autoTemplate, m.autoTitle.Value())
+	}
+	m = wsGo(t, m, "tab")
+	m = wsGo(t, m, "tab")
+	for _, r := range "ag9" {
+		m = wsGo(t, m, string(r))
+	}
+	m = wsGo(t, m, "ctrl+s")
+	if m.wsMode != wsList {
+		t.Fatalf("after template create mode=%v err=%v", m.wsMode, m.autoFormErr)
+	}
+	// Deliveries from detail.
+	m = wsGo(t, m, "enter")
+	m = wsGo(t, m, "v")
+	if m.wsMode != wsAutoDeliveries || len(m.wsAutoDeliveries) != 1 || m.wsAutoDeliveries[0].ID != "d1" {
+		t.Fatalf("deliveries mode=%v d=%+v", m.wsMode, m.wsAutoDeliveries)
+	}
+	if v := m.View(); !strings.Contains(v, "d1") || !strings.Contains(v, "dispatched") {
+		t.Errorf("deliveries view missing:\n%s", v)
+	}
+	m = wsGo(t, m, "esc")
+	if m.wsMode != wsAutoDetail {
+		t.Fatalf("back from deliveries mode=%v", m.wsMode)
+	}
+	// Subscribers edit replaces the template via UpdateAutopilot.
+	var updReq api.UpdateAutopilotRequest
+	m.autoUpdateFn = func(_ context.Context, _ string, req api.UpdateAutopilotRequest) (api.Autopilot, error) {
+		updReq = req
+		return m.wsAuto, nil
+	}
+	m = wsGo(t, m, "u")
+	if m.wsMode != wsAutoSubscribers {
+		t.Fatalf("u: mode=%v", m.wsMode)
+	}
+	for _, r := range "u1, u2" {
+		m = wsGo(t, m, string(r))
+	}
+	m = wsGo(t, m, "enter")
+	if m.wsMode != wsAutoDetail {
+		t.Fatalf("after subscribers mode=%v", m.wsMode)
+	}
+	if updReq.Subscribers == nil || len(*updReq.Subscribers) != 2 || (*updReq.Subscribers)[0].UserID != "u1" || (*updReq.Subscribers)[1].UserType != "member" {
+		t.Fatalf("subscribers req = %+v", updReq)
+	}
+}
+
+func TestAutopilotsDeliveriesAndSubscribersErrors(t *testing.T) {
+	m := autoModel(t)
+	m = m.WithAutopilotDeliveries(func(context.Context, string, int) ([]api.WebhookDelivery, error) {
+		return nil, errBoom
+	})
+	m = wsGo(t, m, "enter")
+	m = wsGo(t, m, "v")
+	if m.wsMode != wsAutoDeliveries || len(m.wsAutoDeliveries) != 0 || m.autoDeliveriesErr == nil {
+		t.Fatalf("deliveries err mode=%v d=%+v err=%v", m.wsMode, m.wsAutoDeliveries, m.autoDeliveriesErr)
+	}
+	if v := m.View(); !strings.Contains(v, "error: boom") {
+		t.Errorf("deliveries view missing error:\n%s", v)
+	}
+	m = wsGo(t, m, "esc")
+	// Existing subscriber type is preserved; a failed save stays visible.
+	m.wsAuto = api.Autopilot{ID: "a1", Title: "Nightly", Subscribers: []api.AutopilotSubscriber{{UserType: "agent", UserID: "u9"}}}
+	var updReq api.UpdateAutopilotRequest
+	m.autoUpdateFn = func(_ context.Context, _ string, req api.UpdateAutopilotRequest) (api.Autopilot, error) {
+		updReq = req
+		return api.Autopilot{}, errBoom
+	}
+	m = wsGo(t, m, "u")
+	if m.wsMode != wsAutoSubscribers || m.autoSubscribers.Value() != "u9" {
+		t.Fatalf("subscribers open mode=%v value=%q", m.wsMode, m.autoSubscribers.Value())
+	}
+	m = wsGo(t, m, "enter")
+	if m.wsMode != wsAutoSubscribers || m.autoSubsErr == nil {
+		t.Fatalf("save err mode=%v autoSubsErr=%v", m.wsMode, m.autoSubsErr)
+	}
+	if v := m.View(); !strings.Contains(v, "boom") {
+		t.Errorf("subscribers view missing error:\n%s", v)
+	}
+	if updReq.Subscribers == nil || len(*updReq.Subscribers) != 1 || (*updReq.Subscribers)[0].UserType != "agent" {
+		t.Fatalf("subscribers req = %+v", updReq)
+	}
+}
+
 var errBoom = &boomErr{}
 
 type boomErr struct{}

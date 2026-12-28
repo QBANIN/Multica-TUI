@@ -15,7 +15,7 @@ import (
 // tabs — Channels, Quick/Voice, Plugins/MCP, Tokens, Billing, EE.
 // All data comes through injected funcs; no server logic lives here.
 
-var extrasTabs = []string{"Channels", "Quick/Voice", "Plugins/MCP", "Tokens", "Billing", "EE"}
+var extrasTabs = []string{"Channels", "Quick/Voice", "Plugins/MCP", "Tokens", "Billing", "EE", "API keys", "Developer"}
 
 type SettingsExtraFuncs struct {
 	WorkspaceID   string
@@ -44,6 +44,11 @@ type SettingsExtraFuncs struct {
 	CreateToken func(ctx context.Context, req api.CreatePersonalAccessTokenRequest) (api.PersonalAccessToken, error)
 	RevokeToken func(ctx context.Context, id string) error
 	CliToken    func(ctx context.Context) (string, error)
+	// API keys (PRIV-287): /api/tokens entries with MCP-only scopes,
+	// kept separate from personal access tokens above.
+	ApiKeys      func(ctx context.Context) ([]api.PersonalAccessToken, error)
+	CreateApiKey func(ctx context.Context, req api.CreatePersonalAccessTokenRequest) (api.PersonalAccessToken, error)
+	RevokeApiKey func(ctx context.Context, id string) error
 
 	Summary         func(ctx context.Context) (*api.SubscriptionSummary, error)
 	Balance         func(ctx context.Context) (api.BillingBalance, error)
@@ -108,6 +113,7 @@ type extrasState struct {
 	voiceEnabled   bool // persisted toggle (upstream voice-input-tab)
 	planPreview    *api.PlanChangePreview
 	planPreviewFor string
+	apiKeys        []api.PersonalAccessToken
 }
 
 type seLoadedMsg struct {
@@ -123,6 +129,7 @@ type seLoadedMsg struct {
 	grants      []api.McpOAuthGrant
 	mcpLogs     []api.McpCallLog
 	tokens      []api.PersonalAccessToken
+	apiKeys     []api.PersonalAccessToken
 	summary     *api.SubscriptionSummary
 	balance     api.BillingBalance
 	scan        api.SecretScanSettings
@@ -224,6 +231,37 @@ func (m Model) seLoadCmd() tea.Cmd {
 					msg.balance = v
 				}
 			}
+		case 6:
+			if fn.ApiKeys != nil {
+				msg.apiKeys, msg.err = fn.ApiKeys(ctx)
+			}
+		case 7:
+			// Developer access (upstream DeveloperAccessTab): aggregate
+			// MCP grants/logs + tokens + API keys for the landing rows.
+			if fn.Grants != nil {
+				msg.grants, msg.err = fn.Grants(ctx)
+			}
+			if fn.McpLogs != nil {
+				if v, err := fn.McpLogs(ctx); err != nil && msg.err == nil {
+					msg.err = err
+				} else {
+					msg.mcpLogs = v
+				}
+			}
+			if fn.Tokens != nil {
+				if v, err := fn.Tokens(ctx); err != nil && msg.err == nil {
+					msg.err = err
+				} else {
+					msg.tokens = v
+				}
+			}
+			if fn.ApiKeys != nil {
+				if v, err := fn.ApiKeys(ctx); err != nil && msg.err == nil {
+					msg.err = err
+				} else {
+					msg.apiKeys = v
+				}
+			}
 		case 5:
 			if eeSection == 1 {
 				if fn.Folders != nil {
@@ -277,6 +315,10 @@ func (m Model) applySeLoaded(msg seLoadedMsg) (Model, tea.Cmd) {
 		}
 	case 3:
 		m.extras.tokens = msg.tokens
+	case 6:
+		m.extras.apiKeys = msg.apiKeys
+	case 7:
+		m.extras.grants, m.extras.mcpLogs, m.extras.tokens, m.extras.apiKeys = msg.grants, msg.mcpLogs, msg.tokens, msg.apiKeys
 	case 4:
 		m.extras.summary, m.extras.balance = msg.summary, msg.balance
 	case 5:
@@ -346,7 +388,21 @@ func (m Model) extrasRows() []extrasRow {
 		}
 	case 3:
 		for _, t := range m.extras.tokens {
+			if t.IsApiKey() {
+				continue // API keys live on their own tab
+			}
 			rows = append(rows, extrasRow{"token", t.ID, t.Name, t.Prefix + " " + t.CreatedAt})
+		}
+	case 6:
+		for _, t := range m.extras.apiKeys {
+			rows = append(rows, extrasRow{"apikey", t.ID, t.Name, t.Prefix + " " + strings.Join(t.Scopes, ",") + " " + t.CreatedAt})
+		}
+	case 7:
+		rows = []extrasRow{
+			{"dev-mcp", "", fmt.Sprintf("MCP · %d grants", len(m.extras.grants)), "Plugins/MCP"},
+			{"dev-logs", "", fmt.Sprintf("Logs · %d entries", len(m.extras.mcpLogs)), "Plugins/MCP"},
+			{"dev-tokens", "", fmt.Sprintf("Tokens · %d personal access tokens", len(m.extras.tokens)), "Tokens"},
+			{"dev-keys", "", fmt.Sprintf("API keys · %d keys", len(m.extras.apiKeys)), "API keys"},
 		}
 	case 5:
 		if m.extras.eeSection == 0 {
@@ -360,6 +416,16 @@ func (m Model) extrasRows() []extrasRow {
 		}
 	}
 	return rows
+}
+
+func parseScopes(s string) []string {
+	var out []string
+	for _, v := range strings.Split(s, ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 func extrasPtr(p *string) string {
@@ -576,7 +642,11 @@ func (m Model) extrasNewForm() Model {
 	case 2:
 		f = &extrasForm{kind: "mcp", fields: []string{"name", "url"}, values: []string{"", ""}}
 	case 3:
-		f = &extrasForm{kind: "token", fields: []string{"name"}, values: []string{""}}
+		f = &extrasForm{kind: "token", fields: []string{"name", "scopes (full|mcp:read|mcp:write, comma-separated)"}, values: []string{"", "full"}}
+	case 7:
+		return m // Developer access is a landing: no new-form
+	case 6:
+		f = &extrasForm{kind: "apikey", fields: []string{"name", "scopes (mcp:read|mcp:write, comma-separated)"}, values: []string{"", "mcp:read,mcp:write"}}
 	case 4:
 		f = &extrasForm{kind: "checkout", fields: []string{"plan", "interval"}, values: []string{"pro", "monthly"}}
 	case 5:
@@ -593,6 +663,9 @@ func (m Model) extrasNewForm() Model {
 
 func (m Model) extrasFormKey(key string) (Model, tea.Cmd) {
 	f := m.extras.form
+	if f == nil || len(f.fields) == 0 {
+		return m, nil
+	}
 	switch key {
 	case "esc":
 		m.extras.form = nil
@@ -676,8 +749,15 @@ func (m Model) extrasSubmitForm() (Model, tea.Cmd) {
 	case "token":
 		if fn.CreateToken != nil {
 			return m, func() tea.Msg {
-				tok, err := fn.CreateToken(context.Background(), api.CreatePersonalAccessTokenRequest{Name: v(0)})
+				tok, err := fn.CreateToken(context.Background(), api.CreatePersonalAccessTokenRequest{Name: v(0), Scopes: parseScopes(v(1))})
 				return seActionMsg{err: err, notice: "Token created — shown once below", secret: tok.Token, reload: true}
+			}
+		}
+	case "apikey":
+		if fn.CreateApiKey != nil {
+			return m, func() tea.Msg {
+				tok, err := fn.CreateApiKey(context.Background(), api.CreatePersonalAccessTokenRequest{Name: v(0), Scopes: parseScopes(v(1))})
+				return seActionMsg{err: err, notice: "API key created — shown once below", secret: tok.Token, reload: true}
 			}
 		}
 	case "checkout":
@@ -759,6 +839,12 @@ func (m Model) extrasDelete() (Model, tea.Cmd) {
 				return seActionMsg{err: fn.RevokeToken(context.Background(), row.id), notice: "Token revoked", reload: true}
 			}
 		}
+	case "apikey":
+		if fn.RevokeApiKey != nil {
+			return m, func() tea.Msg {
+				return seActionMsg{err: fn.RevokeApiKey(context.Background(), row.id), notice: "API key revoked", reload: true}
+			}
+		}
 	case "finding":
 		if fn.Dismiss != nil {
 			return m, func() tea.Msg {
@@ -797,6 +883,16 @@ func (m Model) extrasRun() (Model, tea.Cmd) {
 	return m, nil
 }
 func (m Model) extrasEnter() (Model, tea.Cmd) {
+	if m.extras.tab == 7 {
+		target := map[string]int{"dev-mcp": 2, "dev-logs": 2, "dev-tokens": 3, "dev-keys": 6}
+		if rows := m.extrasRows(); m.extras.cursor < len(rows) {
+			if t, ok := target[rows[m.extras.cursor].kind]; ok {
+				m.extras.tab, m.extras.cursor, m.extras.loading = t, 0, true
+				return m, m.seLoadCmd()
+			}
+		}
+		return m, nil
+	}
 	rows, fn := m.extrasRows(), m.extrasFn
 	if m.extras.cursor >= len(rows) {
 		return m, nil
@@ -891,6 +987,10 @@ func (m Model) extrasBodyLines(width, height int) []string {
 		} else {
 			lines = append(lines, "Project folders (EE) · n create · e rename · Enter move to root · d delete · t findings")
 		}
+	case 6:
+		lines = append(lines, "API keys (MCP): n create · d revoke")
+	case 7:
+		lines = append(lines, "Developer access · Enter jumps to the target tab")
 		if e.tab == 1 {
 		}
 	default:
