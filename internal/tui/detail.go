@@ -804,7 +804,7 @@ func (m Model) detailFooter(width int) string {
 		if width < 40 {
 			line = "Enter save · Esc cancel"
 		} else {
-			line = "Tab next field · ↑/↓ change · Enter/Ctrl+S save · Esc cancel"
+			line = "Tab next field · ↑/↓ change · type dates/properties · Space label · Enter/Ctrl+S save · Esc cancel"
 		}
 	case m.uploading:
 		line = "Uploading…"
@@ -963,6 +963,25 @@ func (m Model) detailRailLines(width int) []string {
 	if iss.UpdatedAt != "" {
 		add("Updated: " + formatUpdated(iss.UpdatedAt))
 	}
+	if iss.StartDate != nil && *iss.StartDate != "" {
+		add("Start: " + dateOnly(iss.StartDate))
+	}
+	if iss.DueDate != nil && *iss.DueDate != "" {
+		add("Due: " + dateOnly(iss.DueDate))
+	}
+	if iss.Stage != nil {
+		add(fmt.Sprintf("Stage: %d", *iss.Stage))
+	}
+	if len(iss.Labels) > 0 {
+		names := make([]string, 0, len(iss.Labels))
+		for _, l := range iss.Labels {
+			names = append(names, l.Name)
+		}
+		add("Labels: " + strings.Join(names, ", "))
+	}
+	for id, v := range iss.Properties {
+		add(fmt.Sprintf("Property %s: %s", id, fmtPropertyValue(v)))
+	}
 	add(fmt.Sprintf("Attachments: %d", len(iss.Attachments)))
 	add(fmt.Sprintf("Activity: %d", len(m.activity)))
 	return lines
@@ -1037,6 +1056,22 @@ func detailSecondarySegments(iss api.Issue) []string {
 	}
 	if iss.AssigneeID != nil && *iss.AssigneeID != "" {
 		segs = append(segs, *iss.AssigneeID)
+	}
+	if iss.StartDate != nil && *iss.StartDate != "" {
+		segs = append(segs, "start "+dateOnly(iss.StartDate))
+	}
+	if iss.DueDate != nil && *iss.DueDate != "" {
+		segs = append(segs, "due "+dateOnly(iss.DueDate))
+	}
+	if iss.Stage != nil {
+		segs = append(segs, fmt.Sprintf("stage %d", *iss.Stage))
+	}
+	if len(iss.Labels) > 0 {
+		names := make([]string, 0, len(iss.Labels))
+		for _, l := range iss.Labels {
+			names = append(names, l.Name)
+		}
+		segs = append(segs, strings.Join(names, ", "))
 	}
 	if iss.UpdatedAt != "" {
 		segs = append(segs, formatUpdated(iss.UpdatedAt))

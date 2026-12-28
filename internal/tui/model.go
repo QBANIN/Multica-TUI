@@ -52,7 +52,14 @@ type ClipboardFunc func() (string, error)
 type CreateIssueFunc func(ctx context.Context, req api.CreateIssueRequest) (api.Issue, error)
 
 // UpdateIssueFunc updates status/priority/assignee (M5 write path).
-type UpdateIssueFunc func(ctx context.Context, id, status, priority string, assigneeID *string, assigneeType string) (api.Issue, error)
+type UpdateIssueFunc func(ctx context.Context, id, status, priority string, assigneeID *string, assigneeType string, startDate, dueDate *string, stage *int) (api.Issue, error)
+
+type LabelsFunc func(ctx context.Context) ([]api.Label, error)
+type IssueLabelsFunc func(ctx context.Context, issueID string) ([]api.Label, error)
+type PropertiesFunc func(ctx context.Context) ([]api.IssueProperty, error)
+type SetIssueLabelsFunc func(ctx context.Context, issueID string, labelIDs []string) ([]api.Label, error)
+type SetIssuePropertyFunc func(ctx context.Context, issueID, propertyID string, value any) (map[string]any, error)
+type UnsetIssuePropertyFunc func(ctx context.Context, issueID, propertyID string) (map[string]any, error)
 
 // AssigneesFunc loads selectable assignees (members + agents).
 type AssigneesFunc func(ctx context.Context) ([]api.Assignee, error)
@@ -201,6 +208,12 @@ type Model struct {
 
 	updateIssue     UpdateIssueFunc
 	assigneesFn     AssigneesFunc
+	labelsFn        LabelsFunc
+	issueLabelsFn   IssueLabelsFunc
+	propsFn         PropertiesFunc
+	setLabelsFn     SetIssueLabelsFunc
+	setPropFn       SetIssuePropertyFunc
+	unsetPropFn     UnsetIssuePropertyFunc
 	assignees       []api.Assignee
 	assigneeErr     error
 	selectCreatedID string
@@ -209,13 +222,26 @@ type Model struct {
 	saveFn          SaveFunc
 	preview         previewState
 	previewClear    string // Kitty delete emitted while closing
-	// Detail edit bar (write.go): 0 status, 1 priority, 2 assignee.
-	editFocus    int
-	editStatus   int
-	editPriority int
-	editAssignee int
-	editSaving   bool
-	editErr      error
+	// Detail edit bar (write.go): 0 status, 1 priority, 2 assignee,
+	// 3 start date, 4 due date, 5 stage, 6 labels, 7 property.
+	editFocus        int
+	editStatus       int
+	editPriority     int
+	editAssignee     int
+	editStart        string
+	editDue          string
+	editStage        int
+	editLabels       []api.Label
+	editCurrent      []api.Label
+	editLabelSel     map[string]bool
+	editLabelCursor  int
+	editLabelTouched bool
+	editProps        []api.IssueProperty
+	editPropValues   map[string]string
+	editPropOrig     map[string]string
+	editPropIdx      int
+	editSaving       bool
+	editErr          error
 	// M6 workspace screens (workspace.go).
 	wsAgentsFn        AgentsFunc
 	wsAgentRunsFn     AgentRunsFunc
@@ -455,8 +481,10 @@ type Model struct {
 	skillName         *textarea.Model
 	skillDesc         *textarea.Model
 	skillContent      *textarea.Model
+	skillFiles        *textarea.Model
 	skillImportURL    *textarea.Model
 	skillFormFocus    int
+	skillVisibility   string
 	skillFormErr      error
 	skillSaving       bool
 	skillConfirm      string // delete, restore-version
@@ -616,6 +644,25 @@ type Model struct {
 	homeCursor       int
 	deleteIssue      DeleteIssueFunc
 	wsCursor2        int // workspace-switcher cursor
+	board            bool
+	boardCol         int
+	boardRow         int
+	boardOffset      int // first visible column (narrow terminals)
+	boardMoving      bool
+	// Inbox (PRIV-279, inbox.go).
+	inboxListFn    InboxListFunc
+	inboxReadFn    InboxReadFunc
+	inboxUnreadFn  InboxReadFunc
+	inboxArchiveFn InboxReadFunc
+	inboxSnoozeFn  InboxSnoozeFunc
+	inboxMarkAllFn InboxMarkAllFunc
+	inboxItems     []api.InboxItem
+	inboxCursor    int
+	inboxOffset    int
+	inboxLoading   bool
+	inboxBusy      bool
+	inboxFetched   bool
+	inboxErr       error
 	// Issue extras (PRIV-237, extras.go).
 	exMarkRead          MarkReadFunc
 	exMarkUnread        MarkUnreadFunc
@@ -687,6 +734,7 @@ type Model struct {
 	wsEnv         api.AgentEnv
 	wsAgentSkills []api.AgentSkillSummary
 	wsAgentApps   []api.AgentApp
+	wsChannels    []api.ChannelInstallation
 	adEditor      *textarea.Model
 	adPick        []api.AgentSkillSummary
 	adPickSet     bool
@@ -801,10 +849,11 @@ type Model struct {
 	autoFormFocus                                       int
 	autoExecMode, autoStatus                            string
 	autoTitle, autoDesc, autoAssignee, autoWebhookLabel *textarea.Model
+	autoCron, autoTimezone, autoScheduleLabel           *textarea.Model
 	autoFormErr                                         error
 	autoSaving                                          bool
 	autoConfirm, autoConfirmTriggerID                   string
-	autoWebhookErr                                      error
+	autoWebhookErr, autoScheduleErr                     error
 
 	autoTriggerCursor int
 	fetchQuery        FetchQueryFunc
@@ -1024,6 +1073,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewList && m.currentScreen == ScreenIssues {
 			m.clampOffset()
+			if m.board {
+				m.clampBoard()
+			}
+		} else if m.view == viewList && m.currentScreen == ScreenInbox {
+			m.inboxClamp()
 		} else if m.view == viewList && isWorkspaceScreen(m.currentScreen) {
 			m.clampWSList()
 		}
@@ -1047,6 +1101,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.err = nil
 		m.cursor, m.offset = 0, 0
+		m.boardMoving = false
+		if m.board {
+			m.clampBoard()
+		}
 		return m, nil
 	case detailLoadedMsg:
 		return m.applyDetailLoaded(msg)
@@ -1056,8 +1114,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyCommentAction(msg)
 	case assigneesLoadedMsg:
 		return m.applyAssigneesLoaded(msg)
+	case editMetaLoadedMsg:
+		return m.applyEditMetaLoaded(msg)
 	case issueUpdatedMsg:
 		return m.applyIssueUpdated(msg)
+	case boardMovedMsg:
+		return m.applyBoardMoved(msg)
+	case issueExtrasMsg:
+		return m.applyIssueExtras(msg)
 	case attachmentUploadedMsg:
 		return m.applyAttachmentUploaded(msg)
 	case relLoadedMsg:
@@ -1190,6 +1254,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyAutoRun(msg)
 	case autoActionMsg:
 		return m.applyAutoAction(msg)
+	case runActionMsg:
+		return m.applyRunAction(msg)
 	case skillDetailMsg:
 		return m.applySkillDetailMsg(msg)
 	case skillActionMsg:
@@ -1250,6 +1316,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyExtrasAction(msg)
 	case sqActionMsg:
 		return m.applySqAction(msg)
+	case inboxLoadedMsg:
+		return m.applyInboxLoaded(msg)
+	case inboxActionMsg:
+		return m.applyInboxAction(msg)
 	case exQoderMsg, exSkillsMsg, exChatMsg, exActionMsg, exImportMsg, exEnvsMsg:
 		return m.exApply(msg)
 	case sqPickMsg:
@@ -1417,6 +1487,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		}
+		if m.board && m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone && !m.multiActive() && m.winFocus == WinBody {
+			return m.handleBoardKey(msg)
+		}
 		// Enter on the Issues list opens detail as a floating window
 		// (list keeps cursor/offset); <40 columns keeps the old switch.
 		if msg.String() == "enter" && !m.preview.open && m.overlay == overlayNone &&
@@ -1466,6 +1539,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.currentScreen == ScreenAuth && m.view == viewList {
 			return m.handleAuthKey(msg)
+		}
+		if m.currentScreen == ScreenInbox && m.view == viewList && m.overlay == overlayNone {
+			return m.handleInboxKey(msg)
 		}
 		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 			if m.overlay != overlayNone {
@@ -1644,6 +1720,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		if m2, cmd, ok := m.gotoByKey(key); ok {
 			return m2, cmd
 		}
+	case key == "v" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		m2, cmd := m.enterBoard()
+		return m2, cmd
 	case key == "d" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
 		if len(m.filtered()) > 0 {
 			m.pushOverlay(overlayConfirm)
@@ -1771,6 +1850,8 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 	case ScreenHome:
 		m.currentScreen, m.view = id, viewList
 		return m.homeEnter()
+	case ScreenInbox:
+		return m.inboxEnter()
 	case ScreenIssues:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
@@ -2167,7 +2248,14 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 			d = 3
 		}
 		if m.currentScreen == ScreenIssues && m.view == viewList {
-			m.move(d)
+			if m.board {
+				m.boardRow = max(0, m.boardRow+d)
+				m.clampBoard()
+			} else {
+				m.move(d)
+			}
+		} else if m.currentScreen == ScreenInbox && m.view == viewList {
+			m.inboxMove(d)
 		} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList && m.wsMode == wsList {
 			m.wsMove(d)
 		} else if m.view == viewDetail && m.detailMode == detailBrowse {
@@ -2236,6 +2324,11 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 			return m.handleDetailFeedClick(msg)
 		}
 		return m, nil
+	}
+	if m.view == viewList && m.currentScreen == ScreenIssues && m.board && m.overlay == overlayNone {
+		if m2, cmd, hit := m.boardHandleMouse(msg); hit {
+			return m2, cmd
+		}
 	}
 	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone {
 		if m2, cmd, hit := m.loomHandleMouse(msg); hit {
@@ -2673,7 +2766,13 @@ func (m Model) bannerLine(width int) string {
 			err, hasData = m.assigneeErr, len(m.assignees) > 0
 		}
 	case viewList:
-		if isWorkspaceScreen(m.currentScreen) {
+		if m.currentScreen == ScreenInbox {
+			if m.inboxFetched && len(m.inboxItems) > 0 {
+				err, hasData = m.inboxErr, true
+			} else {
+				err = m.inboxErr
+			}
+		} else if isWorkspaceScreen(m.currentScreen) {
 			if m.wsFetched && m.wsListCount() > 0 {
 				err, hasData = m.wsErr, true
 			} else {
@@ -2759,6 +2858,14 @@ func (m Model) renderFooter(width int) string {
 		line = "Type to search · ↑/↓ move · Enter open · Esc close"
 	} else if m.currentScreen == ScreenSettings && m.view == viewList {
 		return m.st.footer.Render(truncateRunes("1-4/tab tabs · ↑/↓ move · r refresh · esc back · q quit", width))
+	} else if m.view == viewList && m.currentScreen == ScreenInbox {
+		if m.overlay == overlayHelp {
+			line = "Esc / ? / q close"
+		} else {
+			line = inboxFooter(width)
+		}
+		line = m.st.footer.Render(truncateRunes(line, width))
+		return line
 	} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 		if m.overlay == overlayHelp {
 			line = "Esc / ? / q close"
@@ -2787,6 +2894,8 @@ func (m Model) renderFooter(width int) string {
 			line = "h/l tab · j/k move · n new · d delete · r refresh · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):
 			line = "1-9/0 screens · m/i/u/p · r refresh · ? help · q quit"
+		case m.board && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+			line = "↑/↓ j/k card · ←/→ h/l column · >/< move · Enter open · v list · r refresh · ? help · q"
 		case width < 40 && m.overlay == overlayNone:
 			line = "? help · q quit"
 		case m.overlay == overlayHelp:
@@ -2852,6 +2961,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.detailBodyLines(width, height) // viewBody re-renders with composer height; skip loom Patch
 	case m.view == viewDetail:
 		return m.loomDetailBody(width, height)
+	case m.currentScreen == ScreenInbox && m.overlay == overlayNone:
+		return m.inboxBodyLines(width, height)
 	case m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone && m.wsMode == wsList:
@@ -2893,6 +3004,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.simpleBodyLines(width, height)
 	case m.currentScreen != ScreenIssues:
 		lines = m.placeholderBodyLines()
+	case m.board:
+		return joinLines(m.boardBodyLines(width, height))
 	default:
 		return m.loomListBody(width, height)
 	}

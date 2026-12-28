@@ -121,6 +121,10 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	}
 	m.fetch, m.detailFetch, m.postComment, m.createIssue, m.commentAction = fetch, detail, post, create, commentAction
 	m.updateIssue, m.assigneesFn = client.UpdateIssue, client.ListAssignees
+	m.labelsFn = func(ctx context.Context) ([]api.Label, error) { return client.ListLabels(ctx, "issue") }
+	m.issueLabelsFn = client.ListIssueLabels
+	m.propsFn = func(ctx context.Context) ([]api.IssueProperty, error) { return client.ListProperties(ctx, false) }
+	m.setLabelsFn, m.setPropFn, m.unsetPropFn = client.SetIssueLabels, client.SetIssueProperty, client.UnsetIssueProperty
 	m.upload, m.deleteAttachment = upload, del
 	m.deleteIssue = client.DeleteIssue
 	m = m.WithExtras(client.MarkIssueRead, client.MarkIssueUnread, client.SubscribeToIssue, client.UnsubscribeFromIssue, client.AddIssueReaction, client.RemoveIssueReaction, client.AddCommentReaction, client.RemoveCommentReaction, client.ListIssueViews, client.CreateIssueView, client.UpdateIssueView, client.DeleteIssueView, client.ListIssueWorkflows, client.CreateIssueWorkflow, client.DeleteIssueWorkflow, client.SetWorkflowHandoff, client.PreviewWorkflowHandoff, client.ListIssueSubscribers, client.ListCommentReactions, client.UnsubscribeFromIssueSubtree)
@@ -131,6 +135,11 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 		return client.ListAgentRuns(ctx, id, api.DefaultIssueLimit)
 	}, client.ListSquads, client.ListSquadMembers
 	m.wsRunsFn, m.wsRunMsgsFn, m.wsSessionsFn, m.wsMessagesFn, m.wsSendFn = client.ListRuns, client.ListRunMessages, client.ListChatSessions, client.ListChatMessages, client.SendChatMessage
+	m = m.WithInbox(client.ListInbox,
+		func(ctx context.Context, id string) error { _, err := client.MarkInboxRead(ctx, id); return err },
+		func(ctx context.Context, id string) error { _, err := client.MarkInboxUnread(ctx, id); return err },
+		func(ctx context.Context, id string) error { _, err := client.ArchiveInbox(ctx, id); return err },
+		client.SnoozeInbox, client.MarkAllInboxRead)
 	m = m.WithGlobalSearch(func(ctx context.Context, q string) ([]api.SearchIssueResult, []api.SearchProjectResult, []api.SearchDocResult, error) {
 		return client.SearchAll(ctx, q, api.DefaultSearchLimit)
 	})
@@ -263,6 +272,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 		return client.CreateChatSession(ctx, agentID, "")
 	}, TranscribeVoice)
 	m = m.WithSkills(client.ListSkillSummaries, client.GetSkill, client.CreateSkill, client.UpdateSkill, client.DeleteSkill, client.ImportSkill, client.RefreshSkill, client.ListSkillVersions, client.GetSkillVersion, client.RestoreSkillVersion)
+	m = m.WithApps(client.GetAppsOverview, client.ListAppCatalog, client.ConnectTeamApp, client.ConnectPersonalApp, client.DisconnectTeamApp, client.RequestTeamApp, client.DismissTeamAppRequest)
 	m = m.WithAuth(authFuncs{
 		Logout: client.Logout, Refresh: client.RefreshSession, CliToken: client.IssueCliToken,
 		CliLoginCode: client.CreateCliLoginCode, AuthorizeMCP: client.AuthorizeMcpOAuth, GoogleLogin: client.GoogleLogin,
