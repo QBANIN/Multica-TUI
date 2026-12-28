@@ -287,6 +287,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	m.stGHConnect, m.stGHDisc, m.stDeleteAcct = client.MeGitHubConnectURL, client.DisconnectGitHub, client.DeleteAccount
 	m.stTFStatus, m.stTFSetup, m.stTFConfirm, m.stTFDisable = client.GetTwoFactorStatus, client.SetupTotp, client.ConfirmTotp, client.DisableTotp
 	m.stNotifGet, m.stNotifSet = client.GetNotificationPreferences, client.UpdateNotificationPreferences
+	m.stPrefsGet, m.stPrefsSet = client.GetUserPreferences, client.UpdateUserPreferences
 	m.stLabels = func(ctx context.Context) ([]api.Label, error) { return client.ListLabels(ctx, "issue") }
 	m.stLabelCreate, m.stLabelUpdate, m.stLabelDel = client.CreateLabel, client.UpdateLabel, client.DeleteLabel
 	m.stStatuses = func(ctx context.Context) ([]api.IssueStatusEntry, error) { return client.ListIssueStatuses(ctx, false) }

@@ -86,6 +86,25 @@ var Keys = KeyMap{
 	GlobalActions:  []string{"ctrl+n"},
 }
 
+// keyFor returns the effective key for an action: the user's
+// override (Settings → Preferences, persisted via the API) or the
+// first default binding. Used by the search overlay and Settings so
+// edited shortcuts actually move the cursor.
+func (m Model) keyFor(action string) string {
+	if m.keyOverrides != nil {
+		if k, ok := m.keyOverrides[action]; ok && k != "" {
+			return k
+		}
+	}
+	switch action {
+	case "up":
+		return "up"
+	case "down":
+		return "down"
+	}
+	return ""
+}
+
 func matches(keys []string, s string) bool {
 	for _, k := range keys {
 		if k == s {

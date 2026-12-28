@@ -91,6 +91,47 @@ func TestGlobalSearchProjectHit(t *testing.T) {
 	}
 }
 
+func TestGlobalSearchFilterNarrowsByType(t *testing.T) {
+	m := globalModel(t)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	m, _ = send(t, m, "ctrl+k")
+	m, cmd := send(t, m, "h")
+	m = drain(t, m, cmd)
+	if len(m.globalRows()) != 4 { // 3 results + only "Help" matches query "h" among commands
+		t.Fatalf("all rows = %d (%v)", len(m.globalRows()), m.globalRows())
+	}
+	m, _ = send(t, m, "tab") // issues only
+	if m.gsFilter != gsFilterIssues || len(m.globalRows()) != 1 || !strings.Contains(m.globalRows()[0], "PRIV-1") {
+		t.Fatalf("issues filter = %v rows=%v", m.gsFilter, m.globalRows())
+	}
+	m, _ = send(t, m, "tab") // projects only
+	if len(m.globalRows()) != 1 || !strings.Contains(m.globalRows()[0], "Alpha") {
+		t.Fatalf("projects filter rows=%v", m.globalRows())
+	}
+	m, _ = send(t, m, "shift+tab") // back to issues
+	if m.gsFilter != gsFilterIssues {
+		t.Fatalf("shift+tab filter = %v", m.gsFilter)
+	}
+}
+
+func TestGlobalSearchCommandsFilterAndEnter(t *testing.T) {
+	m := globalModel(t)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	m, _ = send(t, m, "ctrl+k")
+	for range 4 {
+		m, _ = send(t, m, "tab") // all -> ... -> commands
+	}
+	if m.gsFilter != gsFilterCommands || len(m.globalRows()) != 4 {
+		t.Fatalf("commands filter = %v rows=%v", m.gsFilter, m.globalRows())
+	}
+	m, _ = send(t, m, "down") // New project
+	m, cmd := send(t, m, "enter")
+	m = drain(t, m, cmd)
+	if m.currentScreen != ScreenProjects || m.wsMode != wsProjectForm {
+		t.Fatalf("command enter: screen=%q mode=%v", m.currentScreen, m.wsMode)
+	}
+}
+
 func (m Model) gsMeta() string { return string(m.currentScreen) }
 
 func TestGlobalOverlayVisibleInDetail(t *testing.T) {

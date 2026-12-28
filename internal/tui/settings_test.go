@@ -40,6 +40,10 @@ func settingsModel(t *testing.T) Model {
 	m.stNotifSet = func(_ context.Context, prefs map[string]string) (api.NotificationPreferences, error) {
 		return api.NotificationPreferences{Preferences: prefs}, nil
 	}
+	m.stPrefsGet = func(context.Context) (api.UserPreferences, error) {
+		return api.UserPreferences{Font: "inter", FontSize: "default", Density: "default", Layout: "list"}, nil
+	}
+	m.stPrefsSet = func(_ context.Context, p api.UserPreferences) (api.UserPreferences, error) { return p, nil }
 	m.stLabels = func(context.Context) ([]api.Label, error) {
 		return []api.Label{{ID: "l1", Name: "Bug", Color: "#f00", UsageCount: 2}}, nil
 	}
@@ -153,6 +157,62 @@ func TestSettingsTaxonomyCreate(t *testing.T) {
 	m = wsGo(t, m, "ctrl+s")
 	if m.settingsNotice != "Label created" || !m.settingsFetched {
 		t.Errorf("notice=%q fetched=%v err=%v", m.settingsNotice, m.settingsFetched, m.settingsErr)
+	}
+}
+
+func TestSettingsPrefsEditableAndPersist(t *testing.T) {
+	m := settingsModel(t)
+	if m.settingsPrefs.Font != "inter" || m.settingsPrefsDraft.Layout != "list" {
+		t.Fatalf("loaded prefs = %+v", m.settingsPrefs)
+	}
+	m = wsGo(t, m, "2") // Preferences tab
+	if !strings.Contains(m.View(), "Font: inter") || !strings.Contains(m.View(), "up: (default)") {
+		t.Fatalf("prefs view:\n%s", m.View())
+	}
+	m = wsGo(t, m, "right") // Font -> system
+	if m.settingsPrefsDraft.Font != "system" {
+		t.Fatalf("font after right = %q", m.settingsPrefsDraft.Font)
+	}
+	m = wsGo(t, m, "ctrl+s")
+	if m.settingsPrefs.Font != "system" || m.settingsNotice != "Preferences saved" {
+		t.Fatalf("saved prefs = %+v notice=%q", m.settingsPrefs, m.settingsNotice)
+	}
+	// Chat agents: e opens editor, type, Ctrl+S persists parsed list.
+	m = wsGo(t, m, "2")
+	for range 5 {
+		m = wsGo(t, m, "down")
+	}
+	if m.settingsCursor != 5 {
+		t.Fatalf("cursor = %d", m.settingsCursor)
+	}
+	m = wsGo(t, m, "e")
+	if m.settingsMode != stPrefChat {
+		t.Fatalf("mode = %v", m.settingsMode)
+	}
+	m.settingsPrefChat.SetValue("a1, a2")
+	m = wsGo(t, m, "ctrl+s")
+	if len(m.settingsPrefs.ChatAgents) != 2 || m.settingsPrefs.ChatAgents[1] != "a2" {
+		t.Fatalf("chat agents = %v", m.settingsPrefs.ChatAgents)
+	}
+	// Shortcut: first shortcut row, e captures next key, Ctrl+S saves and applies.
+	m = wsGo(t, m, "2")
+	for range 6 {
+		m = wsGo(t, m, "down")
+	}
+	if m.settingsCursor != 6 {
+		t.Fatalf("cursor = %d", m.settingsCursor)
+	}
+	m = wsGo(t, m, "e")
+	if m.settingsMode != stShortcutCapture || m.settingsPrefCapture != "up" {
+		t.Fatalf("capture mode=%v action=%q", m.settingsMode, m.settingsPrefCapture)
+	}
+	m = wsGo(t, m, "w")
+	if m.settingsPrefsDraft.Shortcuts["up"] != "w" || m.keyFor("up") != "w" {
+		t.Fatalf("shortcut = %v keyFor=%q", m.settingsPrefsDraft.Shortcuts, m.keyFor("up"))
+	}
+	m = wsGo(t, m, "ctrl+s")
+	if m.settingsPrefs.Shortcuts["up"] != "w" {
+		t.Fatalf("saved shortcuts = %v", m.settingsPrefs.Shortcuts)
 	}
 }
 

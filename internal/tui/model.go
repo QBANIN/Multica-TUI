@@ -708,6 +708,7 @@ type Model struct {
 	gsIssues       []api.SearchIssueResult
 	gsProjects     []api.SearchProjectResult
 	gsDocs         []api.SearchDocResult
+	gsFilter       int // gsFilterAll|Issues|Projects|Docs|Commands
 	gaCursor       int
 	wsCreateFn     CreateWorkspaceFunc
 	wsSwitchFn     SwitchWorkspaceFunc
@@ -780,6 +781,8 @@ type Model struct {
 	stTFDisable         func(ctx context.Context, code string) (api.TwoFactorStatus, error)
 	stNotifGet          func(ctx context.Context) (api.NotificationPreferences, error)
 	stNotifSet          func(ctx context.Context, prefs map[string]string) (api.NotificationPreferences, error)
+	stPrefsGet          func(ctx context.Context) (api.UserPreferences, error)
+	stPrefsSet          func(ctx context.Context, p api.UserPreferences) (api.UserPreferences, error)
 	stLabels            func(ctx context.Context) ([]api.Label, error)
 	stLabelCreate       func(ctx context.Context, req api.CreateLabelRequest) (api.Label, error)
 	stLabelUpdate       func(ctx context.Context, id string, req api.UpdateLabelRequest) (api.Label, error)
@@ -825,6 +828,11 @@ type Model struct {
 	settingsCode        *textarea.Model
 	settingsTaxName     *textarea.Model
 	settingsTaxDesc     *textarea.Model
+	settingsPrefs       api.UserPreferences // loaded (server)
+	settingsPrefsDraft  api.UserPreferences // edited in Preferences tab
+	settingsPrefChat    *textarea.Model     // comma-separated chat agent IDs
+	settingsPrefCapture string              // shortcut action awaiting a key, "" = none
+	keyOverrides        map[string]string   // action -> key, applied by keyFor
 
 	// Autopilots (PRIV-217, autopilots.go).
 	autoListFn                                          AutopilotsFunc
@@ -944,6 +952,7 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		settingsName: newTA(), settingsDesc: newTA(), settingsTimezone: newTA(),
 		settingsLanguage: newTA(), settingsGitName: newTA(), settingsGitEmail: newTA(),
 		settingsCode: newTA(), settingsTaxName: newTA(), settingsTaxDesc: newTA(),
+		settingsPrefChat: newTA(), keyOverrides: map[string]string{},
 		fetch:          fetch,
 		detailFetch:    detail,
 		postComment:    post,
