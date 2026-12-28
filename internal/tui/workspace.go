@@ -1483,6 +1483,12 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsRuntimeFormLines()
 	case wsRuntimeConnect:
 		return m.wsRuntimeConnectLines()
+	case wsRuntimeProfiles:
+		return m.wsRuntimeProfilesLines(width)
+	case wsRuntimePricing:
+		return m.wsRuntimePricingLines(width)
+	case wsRuntimeGuide:
+		return m.wsRuntimeGuideLines(width)
 	case wsRuntimeConfirm:
 		return m.wsRuntimeConfirmLines()
 	case wsProjectForm:

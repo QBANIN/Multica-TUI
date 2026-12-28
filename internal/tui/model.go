@@ -378,6 +378,10 @@ type Model struct {
 	rtUsageFn        RuntimeUsageFunc
 	rtUsageByAgentFn RuntimeUsageByAgentFunc
 	rtLimitsFn       RuntimeRateLimitsFunc
+	rtProfilesFn     RuntimeProfilesFunc
+	rtProfiles       []api.RuntimeProfile
+	rtProfilesErr    error
+	rtProfileCursor  int
 	wsRuntimes       []api.Runtime
 	wsRuntime        api.Runtime
 	rtUsage          []api.RuntimeUsage
@@ -1309,6 +1313,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyRtDetailMsg(msg)
 	case rtActionMsg:
 		return m.applyRtAction(msg)
+	case rtProfilesMsg:
+		return m.applyRtProfilesMsg(msg)
 
 	case extrasLoadedMsg:
 		return m.applyExtrasLoaded(msg)
