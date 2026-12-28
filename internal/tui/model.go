@@ -293,6 +293,8 @@ type Model struct {
 	wsLoading       bool
 	wsRefreshing    bool
 	wsFetched       bool
+	wsAgentsErr     bool     // last Agents fetch failed (Home aggregate)
+	wsErrScreen     ScreenID // screen that set wsErr (per-screen error)
 	wsListScreen    ScreenID
 	wsErr           error
 	wsDetailLoading bool
@@ -1083,14 +1085,44 @@ func (m Model) WithDownload(dl DownloadFunc, op OpenFunc, save SaveFunc) Model {
 	return m
 }
 
+// batchInitModel runs applyClient's cmd (fetch + Home agents/runs)
+// together with the inner model's Init, exactly once each.
+type batchInitModel struct {
+	Model
+	init tea.Cmd
+}
+
+func (b batchInitModel) Init() tea.Cmd { return tea.Batch(b.init, b.Model.Init()) }
+func (b batchInitModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	return b.Model.Update(msg)
+}
+
 func (m Model) Init() tea.Cmd {
 	if m.view == viewConfig {
 		return nil // gate: no API client/fetch until config is valid
+	}
+	// Home shows agents/runs aggregates. applyClient already issued
+	// them via homeEnter (wsLoading set); only fetch here when no
+	// Home fetch is in flight or done, so startup fetches exactly once.
+	if m.currentScreen == ScreenHome && m.wsAgentsFn != nil && !m.wsLoading && !m.wsFetched {
+		if m.dumb || reducedMotion(os.LookupEnv) {
+			return tea.Batch(m.fetchCmd(), m.wsListCmd(ScreenAgents), m.wsListCmd(ScreenRuns))
+		}
+		return tea.Batch(m.fetchCmd(), spinner.Tick, m.wsListCmd(ScreenAgents), m.wsListCmd(ScreenRuns))
 	}
 	if m.dumb || reducedMotion(os.LookupEnv) {
 		return m.fetchCmd() // reduced motion: no spinner ticks
 	}
 	return tea.Batch(m.fetchCmd(), spinner.Tick)
+}
+
+// wsScreenErr is wsErr only when it belongs to the current screen:
+// a success on another screen must not clobber this screen's error.
+func (m Model) wsScreenErr() error {
+	if m.wsErrScreen == m.currentScreen {
+		return m.wsErr
+	}
+	return nil
 }
 
 func (m Model) fetchCmd() tea.Cmd {
@@ -2881,7 +2913,7 @@ func (m Model) bannerLine(width int) string {
 			}
 		} else if isWorkspaceScreen(m.currentScreen) {
 			if m.wsFetched && m.wsListCount() > 0 {
-				err, hasData = m.wsErr, true
+				err, hasData = m.wsScreenErr(), true
 			} else {
 				err = m.wsErr
 			}

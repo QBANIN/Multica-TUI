@@ -40,12 +40,12 @@ func Run(flags config.Flags) error {
 	if loadErr == nil && cfg.Validate() == nil {
 		// Valid startup config: main screen, no config gate.
 		// Init re-issues the first fetch.
-		m, _ = m.applyClientAt(cfg, path)
+		m, applyCmd := m.applyClientAt(cfg, path)
 		opts := []tea.ProgramOption{tea.WithAltScreen()}
 		if os.Getenv("TERM") != "dumb" {
 			opts = append(opts, tea.WithMouseAllMotion())
 		}
-		_, err := tea.NewProgram(m, opts...).Run()
+		_, err := tea.NewProgram(batchInitModel{Model: m, init: applyCmd}, opts...).Run()
 		return err
 	}
 	opts := []tea.ProgramOption{tea.WithAltScreen()}
@@ -324,5 +324,9 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	m.view, m.currentScreen = viewList, InitialScreen()
 	m.config.gate, m.config.errMsg = false, ""
 	m.loading, m.fetched, m.err = true, false, nil
-	return m, m.fetchCmd()
+	// Home aggregates need agents+runs too: homeEnter sets wsLoading
+	// and returns the fetch cmd (Run wraps it via batchInitModel;
+	// configStart returns it directly). Init skips a duplicate.
+	m, homeCmd := m.homeEnter()
+	return m, tea.Batch(m.fetchCmd(), homeCmd)
 }

@@ -226,10 +226,13 @@ func (m Model) docRefreshList() (Model, tea.Cmd) {
 func (m Model) applyDocLoaded(msg docLoadedMsg) (Model, tea.Cmd) {
 	m.wsLoading, m.wsRefreshing = false, false
 	if msg.err != nil {
-		m.wsErr = msg.err
+		m.wsErr, m.wsErrScreen = msg.err, m.currentScreen
 		return m, nil
 	}
-	m.wsFetched, m.wsErr = true, nil
+	m.wsFetched = true
+	if m.wsErrScreen == m.currentScreen {
+		m.wsErr = nil
+	}
 	m.wsDocFolders, m.wsDocs = msg.tree.Folders, msg.tree.Docs
 	if m.wsDocFolders == nil {
 		m.wsDocFolders = []api.DocFolder{}

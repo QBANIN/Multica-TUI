@@ -254,10 +254,13 @@ func (m Model) projOpenAddMember() (Model, tea.Cmd) {
 func (m Model) applyProjLoaded(msg projLoadedMsg) (Model, tea.Cmd) {
 	m.wsLoading, m.wsRefreshing = false, false
 	if msg.err != nil {
-		m.wsErr = msg.err
+		m.wsErr, m.wsErrScreen = msg.err, m.currentScreen
 		return m, nil
 	}
-	m.wsFetched, m.wsErr = true, nil
+	m.wsFetched = true
+	if m.wsErrScreen == m.currentScreen {
+		m.wsErr = nil
+	}
 	m.wsProjects = msg.projects
 	if m.wsProjects == nil {
 		m.wsProjects = []api.Project{}

@@ -150,10 +150,13 @@ func (m Model) rtOpen(id string) (Model, tea.Cmd) {
 func (m Model) applyRtLoaded(msg rtLoadedMsg) (Model, tea.Cmd) {
 	m.wsLoading, m.wsRefreshing = false, false
 	if msg.err != nil {
-		m.wsErr = msg.err
+		m.wsErr, m.wsErrScreen = msg.err, m.currentScreen
 		return m, nil
 	}
-	m.wsFetched, m.wsErr = true, nil
+	m.wsFetched = true
+	if m.wsErrScreen == m.currentScreen {
+		m.wsErr = nil
+	}
 	m.wsRuntimes = msg.runtimes
 	if m.wsRuntimes == nil {
 		m.wsRuntimes = []api.Runtime{}

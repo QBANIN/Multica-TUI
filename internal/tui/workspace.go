@@ -257,7 +257,10 @@ func (m Model) wsEnterScreen() (Model, tea.Cmd) {
 	}
 	m.wsMode, m.wsTab, m.wsScroll = wsList, 0, 0
 	m.wsDetailLoading = false
-	if m.wsListScreen == m.currentScreen && m.wsFetched {
+	// Cache only a clean success: an error must refetch on re-entry,
+	// otherwise wsFetched (set on error too) would pin the error view.
+	if m.wsListScreen == m.currentScreen && m.wsFetched && m.wsScreenErr() == nil {
+		m.wsLoading = false
 		return m, nil
 	}
 	m.wsLoading, m.wsRefreshing, m.wsListScreen = true, false, m.currentScreen
@@ -274,7 +277,14 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 	m.wsLoading, m.wsRefreshing = false, false
 	first := !m.wsFetched
 	if msg.err != nil {
-		m.wsErr = msg.err
+		m.wsErr, m.wsErrScreen = msg.err, msg.screen
+		if msg.screen == ScreenAgents {
+			m.wsAgentsErr = true
+		}
+		// A completed fetch is a completed fetch: mark fetched on the
+		// error branch too, or Home/Agents views (which key off
+		// wsFetched) stay on "loading…" forever (PRIV-304).
+		m.wsFetched = true
 		return m, m.apiErrorCmd(wsScreenName(msg.screen), msg.err)
 	}
 	oldRuns := m.wsRuns
@@ -317,7 +327,12 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 			m.wsRuntimes = []api.Runtime{}
 		}
 	}
-	m.wsErr = nil
+	if m.wsErrScreen == msg.screen {
+		m.wsErr = nil
+	}
+	if msg.screen == ScreenAgents {
+		m.wsAgentsErr = false
+	}
 	if first {
 		m.wsCursor, m.wsOffset = 0, 0
 	}
@@ -1460,7 +1475,7 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		}
 		return []string{m.loadingText(wsLoadingText(m.currentScreen))}
 	}
-	if m.wsErr != nil && !m.wsFetched {
+	if m.wsScreenErr() != nil && !m.wsFetched {
 		return []string{fmt.Sprintf("%s unavailable — press r to retry.", wsScreenName(m.currentScreen))}
 	}
 	if m.wsDetailLoading && m.wsMode != wsList {
@@ -1616,7 +1631,7 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 }
 
 func (m Model) wsListLines(width, height int) []string {
-	if m.wsErr != nil && m.wsListCount() == 0 {
+	if m.wsScreenErr() != nil && m.wsListCount() == 0 {
 		return []string{fmt.Sprintf("%s unavailable — press r to retry.", wsScreenName(m.currentScreen))}
 	}
 	var rows []string

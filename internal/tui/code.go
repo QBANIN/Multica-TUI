@@ -102,11 +102,14 @@ func (m Model) codeLoadCmd() tea.Cmd {
 func (m Model) applyCodeLoaded(msg codeLoadedMsg) (Model, tea.Cmd) {
 	m.wsRefreshing = false
 	if msg.err != nil {
-		m.wsErr = msg.err
+		m.wsErr, m.wsErrScreen = msg.err, m.currentScreen
 		return m, m.apiErrorCmd("code", msg.err)
 	}
 	m.wsWorkspace, m.codeGH, m.codeVCS, m.codePlugins = msg.ws, msg.gh, msg.vcs, msg.plugins
-	m.wsErr, m.wsCursor = nil, 0
+	if m.wsErrScreen == m.currentScreen {
+		m.wsErr = nil
+	}
+	m.wsCursor = 0
 	return m, nil
 }
 

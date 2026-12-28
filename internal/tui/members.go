@@ -110,10 +110,13 @@ func (m Model) memListCmd() tea.Cmd {
 func (m Model) applyMemLoaded(msg memLoadedMsg) (Model, tea.Cmd) {
 	m.wsLoading, m.wsRefreshing = false, false
 	if msg.err != nil {
-		m.wsErr = msg.err
+		m.wsErr, m.wsErrScreen = msg.err, m.currentScreen
 		return m, m.apiErrorCmd("members", msg.err)
 	}
-	m.wsFetched, m.wsErr = true, nil
+	m.wsFetched = true
+	if m.wsErrScreen == m.currentScreen {
+		m.wsErr = nil
+	}
 	m.wsMemList, m.wsInvitations, m.wsMyInvitations, m.wsShareLinks = msg.members, msg.invitations, msg.my, msg.links
 	if m.wsMemList == nil {
 		m.wsMemList = []api.Member{}

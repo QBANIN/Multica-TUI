@@ -197,7 +197,7 @@ func TestHomeSectionErrorStates(t *testing.T) {
 	m2 := m
 	m2.loading, m2.fetched = false, true
 	m2.err = context.DeadlineExceeded
-	m2.wsErr = context.DeadlineExceeded
+	m2.wsErr, m2.wsAgentsErr = context.DeadlineExceeded, true
 	lines = m2.homeBodyLines(47, 24)
 	joined := strings.Join(lines, "\n")
 	if !strings.Contains(joined, "! Błąd wczytywania issue · r retry") || !strings.Contains(joined, "! Błąd wczytywania agentów · r retry") {
@@ -209,7 +209,7 @@ func TestHomeStaleDataWithErrors(t *testing.T) {
 	m := wsModel(t, 80)
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
 	m.issues[0].UpdatedAt = "2026-12-26T10:00:00Z"
-	m.err, m.wsErr = context.DeadlineExceeded, context.DeadlineExceeded
+	m.err, m.wsErr, m.wsAgentsErr = context.DeadlineExceeded, context.DeadlineExceeded, true
 	m.wsAgents = []api.Agent{{ID: "a1", Name: "Muse", RuntimeAvailability: "online"}}
 	joined := strings.Join(m.homeBodyLines(79, 35), "\n")
 	if !strings.Contains(joined, "· stare dane z 2026-12-26") || !strings.Contains(joined, "· stale") {
