@@ -644,6 +644,20 @@ type Model struct {
 	homeCursor       int
 	deleteIssue      DeleteIssueFunc
 	wsCursor2        int // workspace-switcher cursor
+	// Inbox (PRIV-279, inbox.go).
+	inboxListFn    InboxListFunc
+	inboxReadFn    InboxReadFunc
+	inboxUnreadFn  InboxReadFunc
+	inboxArchiveFn InboxReadFunc
+	inboxSnoozeFn  InboxSnoozeFunc
+	inboxMarkAllFn InboxMarkAllFunc
+	inboxItems     []api.InboxItem
+	inboxCursor    int
+	inboxOffset    int
+	inboxLoading   bool
+	inboxBusy      bool
+	inboxFetched   bool
+	inboxErr       error
 	// Issue extras (PRIV-237, extras.go).
 	exMarkRead          MarkReadFunc
 	exMarkUnread        MarkUnreadFunc
@@ -1054,6 +1068,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewList && m.currentScreen == ScreenIssues {
 			m.clampOffset()
+		} else if m.view == viewList && m.currentScreen == ScreenInbox {
+			m.inboxClamp()
 		} else if m.view == viewList && isWorkspaceScreen(m.currentScreen) {
 			m.clampWSList()
 		}
@@ -1286,6 +1302,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyExtrasAction(msg)
 	case sqActionMsg:
 		return m.applySqAction(msg)
+	case inboxLoadedMsg:
+		return m.applyInboxLoaded(msg)
+	case inboxActionMsg:
+		return m.applyInboxAction(msg)
 	case exQoderMsg, exSkillsMsg, exChatMsg, exActionMsg, exImportMsg, exEnvsMsg:
 		return m.exApply(msg)
 	case sqPickMsg:
@@ -1502,6 +1522,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.currentScreen == ScreenAuth && m.view == viewList {
 			return m.handleAuthKey(msg)
+		}
+		if m.currentScreen == ScreenInbox && m.view == viewList && m.overlay == overlayNone {
+			return m.handleInboxKey(msg)
 		}
 		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 			if m.overlay != overlayNone {
@@ -1807,6 +1830,8 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 	case ScreenHome:
 		m.currentScreen, m.view = id, viewList
 		return m.homeEnter()
+	case ScreenInbox:
+		return m.inboxEnter()
 	case ScreenIssues:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
@@ -2204,6 +2229,8 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		}
 		if m.currentScreen == ScreenIssues && m.view == viewList {
 			m.move(d)
+		} else if m.currentScreen == ScreenInbox && m.view == viewList {
+			m.inboxMove(d)
 		} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList && m.wsMode == wsList {
 			m.wsMove(d)
 		} else if m.view == viewDetail && m.detailMode == detailBrowse {
@@ -2709,7 +2736,13 @@ func (m Model) bannerLine(width int) string {
 			err, hasData = m.assigneeErr, len(m.assignees) > 0
 		}
 	case viewList:
-		if isWorkspaceScreen(m.currentScreen) {
+		if m.currentScreen == ScreenInbox {
+			if m.inboxFetched && len(m.inboxItems) > 0 {
+				err, hasData = m.inboxErr, true
+			} else {
+				err = m.inboxErr
+			}
+		} else if isWorkspaceScreen(m.currentScreen) {
 			if m.wsFetched && m.wsListCount() > 0 {
 				err, hasData = m.wsErr, true
 			} else {
@@ -2795,6 +2828,14 @@ func (m Model) renderFooter(width int) string {
 		line = "Type to search · ↑/↓ move · Enter open · Esc close"
 	} else if m.currentScreen == ScreenSettings && m.view == viewList {
 		return m.st.footer.Render(truncateRunes("1-4/tab tabs · ↑/↓ move · r refresh · esc back · q quit", width))
+	} else if m.view == viewList && m.currentScreen == ScreenInbox {
+		if m.overlay == overlayHelp {
+			line = "Esc / ? / q close"
+		} else {
+			line = inboxFooter(width)
+		}
+		line = m.st.footer.Render(truncateRunes(line, width))
+		return line
 	} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 		if m.overlay == overlayHelp {
 			line = "Esc / ? / q close"
@@ -2888,6 +2929,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.detailBodyLines(width, height) // viewBody re-renders with composer height; skip loom Patch
 	case m.view == viewDetail:
 		return m.loomDetailBody(width, height)
+	case m.currentScreen == ScreenInbox && m.overlay == overlayNone:
+		return m.inboxBodyLines(width, height)
 	case m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone && m.wsMode == wsList:
