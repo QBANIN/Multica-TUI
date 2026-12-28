@@ -1,0 +1,24 @@
+multicatui — Settings · host: https://api.multica.ai · status: loading
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  PRACA                     │ > Settings · tab: 1 Account 2 Preferences 3 No… │
+│   1  Home · Start i statys…│ Preferences (GET/PATCH /api/me/preferences) — … │
+│   2  Issues · Lista i szcz…│ Theme: default (t opens the theme picker) · La… │
+│  WSPÓŁPRACA                │ Local notifications: disabled                   │
+│   3  Inbox · Twoje powiado…│ > Font: inter                                   │
+│   4  Chat · Czat z agentami│   Font size: default                            │
+│  EKIPA I PRACE             │   Density: default                              │
+│   5  Agents · Status agent…│   Region: default                               │
+│   6  Squads · Zespoły agen…│   Layout: list                                  │
+│   7  Runs · Przebiegi agen…│   Chat agents:  (e to edit)                     │
+│  ORGANIZACJA               │ Shortcuts (e to rebind, then Ctrl+S save):      │
+│   8  Projects · Projekty   │   up: (default)                                 │
+│  USTAWIENIA                │   down: (default)                               │
+│   9  Config · Token i usta…│   refresh: (default)                            │
+│                            │   help: (default)                               │
+│                            │   quit: (default)                               │
+│                            │   filter: (default)                             │
+│                            │   search: (default)                             │
+│                            │   global_search: (default)                      │
+│                            │   global_actions: (default)                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+1-4/tab tabs · ↑/↓ move · r refresh · esc back · q quit

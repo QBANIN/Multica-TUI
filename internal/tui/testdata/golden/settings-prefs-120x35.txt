@@ -1,0 +1,35 @@
+multicatui — Settings · host: https://api.multica.ai · status: loading
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  PRACA                             │ > Settings · tab: 1 Account 2 Preferences 3 Notifications 4 Taxonomy            │
+│   1  Home · Start: statystyki, naj…│ Preferences (GET/PATCH /api/me/preferences) — ↑/↓ select · ←/→ cycle · e edit … │
+│   2  Issues · Wszystkie issue work…│ Theme: default (t opens the theme picker) · Language:  · Timezone:              │
+│  WSPÓŁPRACA                        │ Local notifications: disabled                                                   │
+│   3  Inbox · Wiadomości i powiadom…│ > Font: inter                                                                   │
+│   4  Chat · Rozmowy z agentami i z…│   Font size: default                                                            │
+│  EKIPA I PRACE                     │   Density: default                                                              │
+│   5  Agents · Agenci: kto jest onl…│   Region: default                                                               │
+│   6  Squads · Zespoły agentów: skł…│   Layout: list                                                                  │
+│   7  Runs · Przebiegi agentów: trw…│   Chat agents:  (e to edit)                                                     │
+│  ORGANIZACJA                       │ Shortcuts (e to rebind, then Ctrl+S save):                                      │
+│   8  Projects · Projekty workspace…│   up: (default)                                                                 │
+│  USTAWIENIA                        │   down: (default)                                                               │
+│   9  Config · Ustawienia klienta: …│   refresh: (default)                                                            │
+│                                    │   help: (default)                                                               │
+│                                    │   quit: (default)                                                               │
+│                                    │   filter: (default)                                                             │
+│                                    │   search: (default)                                                             │
+│                                    │   global_search: (default)                                                      │
+│                                    │   global_actions: (default)                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+1-4/tab tabs · ↑/↓ move · r refresh · esc back · q quit
+
+
+
+
+
+
+
+
+
+
+

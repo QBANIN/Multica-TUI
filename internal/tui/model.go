@@ -1455,9 +1455,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.overlay == overlayNone {
 			switch {
-			case matches(Keys.GlobalSearch, msg.String()):
+			case matches(Keys.GlobalSearch, msg.String()) || msg.String() == m.keyFor("global_search"):
 				return m.openGlobalSearch()
-			case matches(Keys.GlobalActions, msg.String()):
+			case matches(Keys.GlobalActions, msg.String()) || msg.String() == m.keyFor("global_actions"):
 				m.gaCursor = 0
 				m.pushOverlay(overlayGlobalActions)
 				return m, nil
@@ -1678,9 +1678,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m2, cmd
 	}
 	switch {
-	case matches(Keys.Quit, key):
+	case matches(Keys.Quit, key) || key == m.keyFor("quit"):
 		return m, tea.Quit
-	case matches(Keys.Help, key):
+	case matches(Keys.Help, key) || key == m.keyFor("help"):
 		if m.view == viewList && m.currentScreen == ScreenIssues {
 			m.pushOverlay(overlayHelp)
 		} else {
@@ -1738,14 +1738,14 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 	case key == "W" && m.currentScreen == ScreenHome && m.overlay == overlayNone:
 		return m.gotoScreen(ScreenWorkspaces)
-	case matches(Keys.Filter, key):
+	case matches(Keys.Filter, key) || key == m.keyFor("filter"):
 		if m.currentScreen == ScreenIssues {
 			m.draftFilters = m.filters.clone()
 			m.filterDim = 0
 			m.filterCursor = m.filterCursorForDim(0)
 			m.pushOverlay(overlayFilter)
 		}
-	case matches(Keys.Search, key):
+	case matches(Keys.Search, key) || key == m.keyFor("search"):
 		if m.currentScreen == ScreenIssues {
 			m.prevSearch = m.search
 			m.pushOverlay(overlaySearch)
@@ -1754,7 +1754,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		if m.currentScreen == ScreenIssues {
 			m.filters, m.search, m.cursor, m.offset = Filters{}, "", 0, 0
 		}
-	case matches(Keys.Refresh, key):
+	case matches(Keys.Refresh, key) || key == m.keyFor("refresh"):
 		if m.loading || m.refreshing {
 			return m, nil
 		}
@@ -1780,11 +1780,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m2.backStack = append(m2.backStack, ScreenIssues)
 			return m2, cmd
 		}
-	case m.railVisible() && matches(Keys.Up, key):
+	case m.railVisible() && (matches(Keys.Up, key) || key == m.keyFor("up")):
 		return m.switchRail(-1)
-	case m.railVisible() && matches(Keys.Down, key):
+	case m.railVisible() && (matches(Keys.Down, key) || key == m.keyFor("down")):
 		return m.switchRail(1)
-	case matches(Keys.Up, key):
+	case matches(Keys.Up, key) || key == m.keyFor("up"):
 		if m.currentScreen == ScreenHome {
 			if m.homeCursor > 0 {
 				m.homeCursor--
@@ -1792,7 +1792,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		m.move(-1)
-	case matches(Keys.Down, key):
+	case matches(Keys.Down, key) || key == m.keyFor("down"):
 		if m.currentScreen == ScreenHome {
 			if m.homeCursor < len(m.issues)-1 {
 				m.homeCursor++

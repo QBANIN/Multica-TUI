@@ -88,11 +88,18 @@ var Keys = KeyMap{
 
 // keyFor returns the effective key for an action: the user's
 // override (Settings → Preferences, persisted via the API) or the
-// first default binding. Used by the search overlay and Settings so
-// edited shortcuts actually move the cursor.
+// first default binding. Single-rune overrides for up/down are
+// ignored: in the search overlay and Settings they would eat typed
+// characters (query letters, `e`) instead of moving the cursor, so
+// up/down only take multi-rune bindings (arrows, ctrl+…).
 func (m Model) keyFor(action string) string {
 	if m.keyOverrides != nil {
 		if k, ok := m.keyOverrides[action]; ok && k != "" {
+			if action == "up" || action == "down" {
+				if len([]rune(k)) <= 1 {
+					return ""
+				}
+			}
 			return k
 		}
 	}
@@ -101,6 +108,20 @@ func (m Model) keyFor(action string) string {
 		return "up"
 	case "down":
 		return "down"
+	case "refresh":
+		return "r"
+	case "help":
+		return "?"
+	case "quit":
+		return "q"
+	case "filter":
+		return "f"
+	case "search":
+		return "/"
+	case "global_search":
+		return "ctrl+k"
+	case "global_actions":
+		return "ctrl+n"
 	}
 	return ""
 }

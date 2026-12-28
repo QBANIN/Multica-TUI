@@ -270,20 +270,39 @@ func (m *Model) cyclePrefRow(delta int) {
 		return
 	}
 	row := prefEnumRows[m.settingsCursor]
-	cur := ""
-	switch m.settingsCursor {
+	next := cycleValue(row.opts, prefRowValue(m.settingsPrefsDraft, m.settingsCursor), delta)
+	setPrefRowValue(&m.settingsPrefsDraft, m.settingsCursor, next)
+}
+
+func prefRowValue(p api.UserPreferences, row int) string {
+	switch row {
 	case 0:
-		cur, m.settingsPrefsDraft.Font = row.opts[0], cycleValue(row.opts, m.settingsPrefsDraft.Font, delta)
+		return p.Font
 	case 1:
-		cur, m.settingsPrefsDraft.FontSize = row.opts[0], cycleValue(row.opts, m.settingsPrefsDraft.FontSize, delta)
+		return p.FontSize
 	case 2:
-		cur, m.settingsPrefsDraft.Density = row.opts[0], cycleValue(row.opts, m.settingsPrefsDraft.Density, delta)
+		return p.Density
 	case 3:
-		cur, m.settingsPrefsDraft.Region = row.opts[0], cycleValue(row.opts, m.settingsPrefsDraft.Region, delta)
+		return p.Region
 	case 4:
-		cur, m.settingsPrefsDraft.Layout = row.opts[0], cycleValue(row.opts, m.settingsPrefsDraft.Layout, delta)
+		return p.Layout
 	}
-	_ = cur
+	return ""
+}
+
+func setPrefRowValue(p *api.UserPreferences, row int, v string) {
+	switch row {
+	case 0:
+		p.Font = v
+	case 1:
+		p.FontSize = v
+	case 2:
+		p.Density = v
+	case 3:
+		p.Region = v
+	case 4:
+		p.Layout = v
+	}
 }
 
 func (m Model) settingsPrefChatKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
@@ -869,7 +888,15 @@ func (m Model) settingsLines(width, height int) []string {
 		return append(lines, "e edit · g GitHub connect/disconnect · f 2FA setup/disable TOTP · d delete account")
 	case settingsTabPrefs:
 		d := m.settingsPrefsDraft
-		lines := append(header, "Preferences (GET/PATCH /api/me/preferences) — ↑/↓ select · ←/→ cycle · e edit · Ctrl+S save")
+		theme := m.themeCfg.Theme
+		if theme == "" {
+			theme = "default"
+		}
+		lines := append(header,
+			"Preferences (GET/PATCH /api/me/preferences) — ↑/↓ select · ←/→ cycle · e edit · Ctrl+S save",
+			"Theme: "+theme+" (t opens the theme picker) · Language: "+strOrEmpty(m.settingsMe.Language)+" · Timezone: "+strOrEmpty(m.settingsMe.Timezone),
+			"Local notifications: "+notifState(m.notifCfg.Enabled),
+		)
 		values := []string{d.Font, d.FontSize, d.Density, d.Region, d.Layout}
 		for i, row := range prefEnumRows {
 			mark := " "

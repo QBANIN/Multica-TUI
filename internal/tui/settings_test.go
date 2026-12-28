@@ -206,13 +206,54 @@ func TestSettingsPrefsEditableAndPersist(t *testing.T) {
 	if m.settingsMode != stShortcutCapture || m.settingsPrefCapture != "up" {
 		t.Fatalf("capture mode=%v action=%q", m.settingsMode, m.settingsPrefCapture)
 	}
-	m = wsGo(t, m, "w")
-	if m.settingsPrefsDraft.Shortcuts["up"] != "w" || m.keyFor("up") != "w" {
+	m = wsGo(t, m, "ctrl+u")
+	if m.settingsPrefsDraft.Shortcuts["up"] != "ctrl+u" || m.keyFor("up") != "ctrl+u" {
 		t.Fatalf("shortcut = %v keyFor=%q", m.settingsPrefsDraft.Shortcuts, m.keyFor("up"))
 	}
 	m = wsGo(t, m, "ctrl+s")
-	if m.settingsPrefs.Shortcuts["up"] != "w" {
+	if m.settingsPrefs.Shortcuts["up"] != "ctrl+u" {
 		t.Fatalf("saved shortcuts = %v", m.settingsPrefs.Shortcuts)
+	}
+}
+
+func TestShortcutOverridesApplied(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	m.keyOverrides = map[string]string{"help": "ctrl+h", "global_search": "ctrl+g", "refresh": "ctrl+r"}
+	m, _ = send(t, m, "ctrl+h")
+	if m.overlay != overlayHelp {
+		t.Fatalf("rebound help: overlay=%v", m.overlay)
+	}
+	m, _ = send(t, m, "esc")
+	m, _ = send(t, m, "ctrl+g")
+	if m.overlay != overlayGlobalSearch {
+		t.Fatalf("rebound global_search: overlay=%v", m.overlay)
+	}
+	m, _ = send(t, m, "esc")
+	m, _ = send(t, m, "ctrl+r")
+	if !m.refreshing {
+		t.Fatalf("rebound refresh: refreshing=%v", m.refreshing)
+	}
+}
+
+func TestSingleLetterUpDownOverrideDoesNotEatQuery(t *testing.T) {
+	m := globalModel(t)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	m.keyOverrides = map[string]string{"up": "w", "down": "h"}
+	m, _ = send(t, m, "ctrl+k")
+	m, _ = send(t, m, "w")
+	if m.gsQuery != "w" || m.gsCursor != 0 {
+		t.Fatalf("w should type into query: query=%q cursor=%d", m.gsQuery, m.gsCursor)
+	}
+	// Settings: up=e must not swallow the edit key on the chat-agents row.
+	sm := settingsModel(t)
+	sm.keyOverrides = map[string]string{"up": "e"}
+	sm = wsGo(t, sm, "2")
+	for range 5 {
+		sm = wsGo(t, sm, "down")
+	}
+	sm = wsGo(t, sm, "e")
+	if sm.settingsMode != stPrefChat {
+		t.Fatalf("e should edit chat agents: mode=%v cursor=%d", sm.settingsMode, sm.settingsCursor)
 	}
 }
 
