@@ -309,7 +309,7 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 				} else if f.Changed("assignee-type") && assigneeID != nil {
 					assigneeType = upAssigneeType
 				}
-				iss, err = c.UpdateIssue(ctx, args[0], status, priority, assigneeID, assigneeType)
+				iss, err = c.UpdateIssue(ctx, args[0], status, priority, assigneeID, assigneeType, cur.StartDate, cur.DueDate, cur.Stage)
 				if err != nil {
 					return fmt.Errorf("update issue %s: %w", args[0], err)
 				}
