@@ -94,7 +94,7 @@ func TestBoardColumnNavigationClampsRow(t *testing.T) {
 func TestBoardMovePersistsViaUpdateIssue(t *testing.T) {
 	var gotID, gotStatus, gotPriority string
 	var gotAid *string
-	m := boardModel(t, func(_ context.Context, id, status, priority string, aid *string, typ string) (api.Issue, error) {
+	m := boardModel(t, func(_ context.Context, id, status, priority string, aid *string, typ string, _ *string, _ *string, _ *int) (api.Issue, error) {
 		gotID, gotStatus, gotPriority = id, status, priority
 		gotAid = aid
 		return api.Issue{ID: id, Identifier: "PRIV-1", Title: "First issue", Status: status, Priority: priority, AssigneeID: aid, AssigneeType: typ}, nil
@@ -139,7 +139,7 @@ func TestBoardMoveNoUpdateFunction(t *testing.T) {
 }
 
 func TestBoardMoveErrorKeepsColumn(t *testing.T) {
-	m := boardModel(t, func(context.Context, string, string, string, *string, string) (api.Issue, error) {
+	m := boardModel(t, func(context.Context, string, string, string, *string, string, *string, *string, *int) (api.Issue, error) {
 		return api.Issue{}, errors.New("boom")
 	})
 	m, _ = send(t, m, "v")
@@ -236,7 +236,7 @@ func TestBoardEmptyDoesNotPanic(t *testing.T) {
 }
 
 func TestBoardMoveBareResponseKeepsCard(t *testing.T) {
-	m := boardModel(t, func(context.Context, string, string, string, *string, string) (api.Issue, error) {
+	m := boardModel(t, func(context.Context, string, string, string, *string, string, *string, *string, *int) (api.Issue, error) {
 		return api.Issue{ID: "1"}, nil // bare: no title/status
 	})
 	m, _ = send(t, m, "v")

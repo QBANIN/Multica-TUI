@@ -221,7 +221,7 @@ func (m Model) boardMove(delta int) (Model, tea.Cmd) {
 	m.boardMoving = true
 	m.notice = ""
 	return m, func() tea.Msg {
-		updated, err := fn(context.Background(), id, status, priority, aid, typ)
+		updated, err := fn(context.Background(), id, status, priority, aid, typ, iss.StartDate, iss.DueDate, iss.Stage)
 		return boardMovedMsg{issue: updated, id: id, status: status, err: err}
 	}
 }
