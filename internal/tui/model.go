@@ -230,6 +230,7 @@ type Model struct {
 	wsLoading       bool
 	wsRefreshing    bool
 	wsFetched       bool
+	wsAgentsErr     bool // last Agents fetch failed (Home aggregate)
 	wsListScreen    ScreenID
 	wsErr           error
 	wsDetailLoading bool
@@ -409,6 +410,15 @@ func (m Model) WithDownload(dl DownloadFunc, op OpenFunc, save SaveFunc) Model {
 func (m Model) Init() tea.Cmd {
 	if m.view == viewConfig {
 		return nil // gate: no API client/fetch until config is valid
+	}
+	// Home shows agents/runs aggregates; fetch them once at startup too
+	// (applyClient's cmd is discarded by Run, so Init is the entry point
+	// that must issue the workspace fetches — see PRIV-304).
+	if m.currentScreen == ScreenHome && m.wsAgentsFn != nil {
+		if m.dumb || reducedMotion(os.LookupEnv) {
+			return tea.Batch(m.fetchCmd(), m.wsListCmd(ScreenAgents), m.wsListCmd(ScreenRuns))
+		}
+		return tea.Batch(m.fetchCmd(), spinner.Tick, m.wsListCmd(ScreenAgents), m.wsListCmd(ScreenRuns))
 	}
 	if m.dumb || reducedMotion(os.LookupEnv) {
 		return m.fetchCmd() // reduced motion: no spinner ticks

@@ -169,7 +169,10 @@ func callSessions(f ChatSessionsFunc) ([]api.ChatSession, error) {
 func (m Model) wsEnterScreen() (Model, tea.Cmd) {
 	m.wsMode, m.wsTab, m.wsScroll = wsList, 0, 0
 	m.wsDetailLoading = false
-	if m.wsListScreen == m.currentScreen && m.wsFetched {
+	// Cache only a clean success: an error must refetch on re-entry,
+	// otherwise wsFetched (set on error too) would pin the error view.
+	if m.wsListScreen == m.currentScreen && m.wsFetched && m.wsErr == nil && !m.wsAgentsErr {
+		m.wsLoading = false
 		return m, nil
 	}
 	m.wsLoading, m.wsRefreshing, m.wsListScreen = true, false, m.currentScreen
@@ -184,6 +187,13 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 	first := !m.wsFetched
 	if msg.err != nil {
 		m.wsErr = msg.err
+		if msg.screen == ScreenAgents {
+			m.wsAgentsErr = true
+		}
+		// A completed fetch is a completed fetch: mark fetched on the
+		// error branch too, or Home/Agents views (which key off
+		// wsFetched) stay on "loading…" forever (PRIV-304).
+		m.wsFetched = true
 		return m, m.apiErrorCmd(wsScreenName(msg.screen), msg.err)
 	}
 	oldRuns := m.wsRuns
@@ -201,6 +211,9 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		m.wsProjects = msg.projects
 	}
 	m.wsErr = nil
+	if msg.screen == ScreenAgents {
+		m.wsAgentsErr = false
+	}
 	if first {
 		m.wsCursor, m.wsOffset = 0, 0
 	}
