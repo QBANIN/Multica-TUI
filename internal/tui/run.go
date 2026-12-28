@@ -267,6 +267,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 		return client.CreateChatSession(ctx, agentID, "")
 	}, TranscribeVoice)
 	m = m.WithSkills(client.ListSkillSummaries, client.GetSkill, client.CreateSkill, client.UpdateSkill, client.DeleteSkill, client.ImportSkill, client.RefreshSkill, client.ListSkillVersions, client.GetSkillVersion, client.RestoreSkillVersion)
+	m = m.WithApps(client.GetAppsOverview, client.ListAppCatalog, client.ConnectTeamApp, client.ConnectPersonalApp, client.DisconnectTeamApp, client.RequestTeamApp, client.DismissTeamAppRequest)
 	m = m.WithAuth(authFuncs{
 		Logout: client.Logout, Refresh: client.RefreshSession, CliToken: client.IssueCliToken,
 		CliLoginCode: client.CreateCliLoginCode, AuthorizeMCP: client.AuthorizeMcpOAuth, GoogleLogin: client.GoogleLogin,
