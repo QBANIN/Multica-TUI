@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strings"
 )
 
 // Settings extras (PRIV-239, matrix rows 89, 92–97). Endpoints verified
@@ -290,7 +291,7 @@ func (t PersonalAccessToken) IsApiKey() bool {
 		return false
 	}
 	for _, s := range t.Scopes {
-		if s == "full" {
+		if !strings.HasPrefix(s, "mcp:") {
 			return false
 		}
 	}

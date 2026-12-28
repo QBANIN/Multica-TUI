@@ -247,3 +247,12 @@ func TestPriv287ApiKeysFilteredByScopes(t *testing.T) {
 		t.Fatalf("IsApiKey")
 	}
 }
+
+func TestPriv287IsApiKeyRequiresMcpScopes(t *testing.T) {
+	if (PersonalAccessToken{Scopes: []string{"admin"}}).IsApiKey() {
+		t.Fatalf("non-mcp scope classified as API key")
+	}
+	if (PersonalAccessToken{Scopes: []string{"mcp:read", "full"}}).IsApiKey() {
+		t.Fatalf("full scope classified as API key")
+	}
+}

@@ -583,6 +583,8 @@ func (m Model) extrasNewForm() Model {
 		f = &extrasForm{kind: "mcp", fields: []string{"name", "url"}, values: []string{"", ""}}
 	case 3:
 		f = &extrasForm{kind: "token", fields: []string{"name", "scopes (full|mcp:read|mcp:write, comma-separated)"}, values: []string{"", "full"}}
+	case 7:
+		return m // Developer access is a landing: no new-form
 	case 6:
 		f = &extrasForm{kind: "apikey", fields: []string{"name", "scopes (mcp:read|mcp:write, comma-separated)"}, values: []string{"", "mcp:read,mcp:write"}}
 	case 4:
@@ -601,6 +603,9 @@ func (m Model) extrasNewForm() Model {
 
 func (m Model) extrasFormKey(key string) (Model, tea.Cmd) {
 	f := m.extras.form
+	if f == nil || len(f.fields) == 0 {
+		return m, nil
+	}
 	switch key {
 	case "esc":
 		m.extras.form = nil

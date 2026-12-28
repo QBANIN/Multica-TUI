@@ -110,20 +110,22 @@ type projLoadedMsg struct {
 	err      error
 }
 type projDetailMsg struct {
-	project   api.Project
-	issues    []api.Issue
-	members   []api.ProjectMember
-	resources []api.ProjectResource
-	checkin   api.ProjectCheckinStatus
-	err       error
+	project    api.Project
+	issues     []api.Issue
+	members    []api.ProjectMember
+	resources  []api.ProjectResource
+	checkin    api.ProjectCheckinStatus
+	checkinErr error
+	err        error
 }
 type projActionMsg struct {
 	err         error
 	notice      string
 	toList      bool
-	refresh     bool // reload detail
-	toMembers   bool // reload and open members mode
-	toResources bool // reload and open resources mode
+	refresh     bool                      // reload detail
+	toMembers   bool                      // reload and open members mode
+	toResources bool                      // reload and open resources mode
+	checkin     *api.ProjectCheckinStatus // run-checkin result, applied without reload
 }
 type projMembersMsg struct {
 	members []api.ProjectMember
@@ -205,6 +207,8 @@ func (m Model) projOpen(id string) (Model, tea.Cmd) {
 		if m.projCheckinFn != nil {
 			if st, err := m.projCheckinFn(context.Background(), id); err == nil {
 				msg.checkin = st
+			} else {
+				msg.checkinErr = err
 			}
 		}
 		return msg
@@ -269,6 +273,9 @@ func (m Model) applyProjDetailMsg(msg projDetailMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.wsDetailErr = nil
+	if msg.checkinErr != nil {
+		m.wsNotice = "Check-in: " + msg.checkinErr.Error()
+	}
 	m.wsProject, m.wsProjectIssues, m.projCheckin = msg.project, msg.issues, msg.checkin
 	m.wsProjectMembers, m.wsProjectResources = msg.members, msg.resources
 	if m.wsProjectMembers == nil {
@@ -286,6 +293,10 @@ func (m Model) applyProjAction(msg projActionMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.wsNotice, m.projSaving = msg.notice, false
+	if msg.checkin != nil {
+		m.projCheckin = *msg.checkin
+		return m, nil // stay on the check-in screen with the fresh status
+	}
 	if msg.toList {
 		m.wsMode, m.wsDetailErr = wsList, nil
 		return m, m.wsListCmd(ScreenProjects)
@@ -307,6 +318,9 @@ func cycle(vals []string, cur string, delta int) string {
 		if v == cur {
 			return vals[(i+delta+len(vals))%len(vals)]
 		}
+	}
+	if delta < 0 {
+		return vals[len(vals)-1]
 	}
 	return vals[0]
 }
@@ -756,8 +770,7 @@ func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 				if err != nil {
 					return projActionMsg{err: err}
 				}
-				m.projCheckin = st
-				return projActionMsg{notice: "Check-in: " + st.Status, refresh: false}
+				return projActionMsg{notice: "Check-in: " + st.Status, checkin: &st}
 			}, true
 		}
 		return m, nil, true

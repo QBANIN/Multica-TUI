@@ -221,6 +221,33 @@ func TestPriv287ProjectCheckin(t *testing.T) {
 	if ran != "p1" || m.wsNotice != "Check-in: reported" {
 		t.Fatalf("ran=%q notice=%q", ran, m.wsNotice)
 	}
+	if m.projCheckin.Status != "reported" || !m.projCheckin.Manual || m.wsMode != wsProjectCheckin {
+		t.Fatalf("run status not applied: %+v mode=%v", m.projCheckin, m.wsMode)
+	}
 }
 
 var _ = tea.KeyMsg{}
+
+func TestPriv287DeveloperNewDoesNotPanic(t *testing.T) {
+	m := seExtrasModel(t, SettingsExtraFuncs{})
+	for m.extras.tab < 7 {
+		m = extrasKeyPress(m, "l")
+	}
+	m = extrasKeyPress(m, "n")
+	if m.extras.form != nil {
+		t.Fatalf("Developer n opened form %+v", m.extras.form)
+	}
+	m = extrasKeyPress(m, "x") // must not panic
+	if m.extras.form != nil {
+		t.Fatalf("form after x: %+v", m.extras.form)
+	}
+}
+
+func TestPriv287CycleUnknownLeftGivesLast(t *testing.T) {
+	if got := cycle(api.SupportedLocales, "", -1); got != "pt-BR" {
+		t.Fatalf("left from empty = %q", got)
+	}
+	if got := cycle(api.SupportedLocales, "", 1); got != "en" {
+		t.Fatalf("right from empty = %q", got)
+	}
+}
