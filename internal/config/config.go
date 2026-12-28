@@ -56,6 +56,7 @@ type Config struct {
 	WorkspaceID   string
 	Token         string
 	Theme         string
+	VoiceEnabled  bool
 	Notifications Notifications
 }
 
@@ -81,6 +82,7 @@ type fileConfig struct {
 	WorkspaceID   string         `json:"workspace_id"`
 	Token         string         `json:"token"`
 	Theme         string         `json:"theme,omitempty"`
+	VoiceEnabled  bool           `json:"voice_enabled,omitempty"`
 	Notifications *Notifications `json:"notifications"`
 }
 
@@ -109,7 +111,7 @@ func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath stri
 			if err := json.Unmarshal(data, &fc); err != nil {
 				return Config{}, origins, fmt.Errorf("parse config %s: %w", configPath, err)
 			}
-			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token, Theme: fc.Theme, Notifications: DefaultNotifications()}
+			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token, Theme: fc.Theme, VoiceEnabled: fc.VoiceEnabled, Notifications: DefaultNotifications()}
 			if fc.Notifications != nil {
 				// Merge onto defaults by raw key presence, so a
 				// partial block (e.g. only "enabled") keeps defaults.
@@ -259,6 +261,11 @@ func Save(path string, cfg Config) error {
 		delete(raw, "theme")
 	} else {
 		set("theme", cfg.Theme)
+	}
+	if cfg.VoiceEnabled {
+		raw["voice_enabled"] = json.RawMessage("true")
+	} else {
+		delete(raw, "voice_enabled")
 	}
 	data, err := json.MarshalIndent(raw, "", "  ")
 	if err != nil {

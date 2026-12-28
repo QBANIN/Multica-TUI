@@ -165,12 +165,24 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 		Tokens: client.ListPersonalAccessTokens, CreateToken: client.CreatePersonalAccessToken, RevokeToken: client.RevokePersonalAccessToken, CliToken: client.IssueCliToken,
 		Summary: client.GetWorkspaceSubscriptionSummary, Balance: client.GetCloudBillingBalance,
 		Checkout: client.CreateWorkspaceSubscriptionCheckout, Portal: client.CreateWorkspaceSubscriptionPortal,
+		PreviewPlan: client.PreviewPlanChange, ChangePlan: client.ChangePlan,
+		CancelScheduled: client.CancelScheduledPlanChange, StartTrial: client.StartTrial,
+		VoiceEnabled: cfg.VoiceEnabled,
+		VoicePref: func(_ context.Context, enabled bool) error {
+			c := cfg
+			c.VoiceEnabled = enabled
+			if m.config.save != nil {
+				return m.config.save(c)
+			}
+			return nil
+		},
 		ScanSettings: client.GetSecretScanSettings, SetScanMode: client.SetSecretScanMode, Findings: client.ListSecretFindings,
 		Redact: client.RedactSecretFindings, Dismiss: client.DismissSecretFindings,
 		Folders: client.ListProjectFolders, CreateFolder: client.CreateProjectFolder, RenameFolder: client.RenameProjectFolder,
 		MoveFolder: client.MoveProjectFolder, DeleteFolder: client.DeleteProjectFolder,
 	})
 	m = m.WithDocs(client.ListDocTree, client.GetDoc, client.CreateDoc, client.UpdateDoc, client.MoveDoc, client.DeleteDoc, client.ListDocComments, client.CreateDocComment, client.SetDocCommentResolved, client.DeleteDocComment, client.ListDocVersions, client.GetDocVersion, client.CreateDocFolder, client.RenameDocFolder, client.MoveDocFolder, client.DeleteDocFolder, client.ReorderDocTree)
+	m = m.WithDocCollab(client.DocCollabTicket)
 	m = m.WithCode(client.CurrentWorkspace, client.UpdateWorkspace, client.ListGitHubInstallations, client.GitHubConnectURL, client.DeleteGitHubInstallation, client.ListGitHubInstallationRepositories, client.ListVCSConnections, client.ConnectVCS, client.DeleteVCSConnection, client.RotateVCSWebhook, client.ListPlugins)
 	m = m.WithWorkspaces(client.ListWorkspaces, client.UpdateWorkspace, client.DeleteWorkspace, client.LeaveWorkspace, func(m Model, id string) (Model, tea.Cmd) {
 		c := cfg
@@ -293,6 +305,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	m.stStatuses = func(ctx context.Context) ([]api.IssueStatusEntry, error) { return client.ListIssueStatuses(ctx, false) }
 	m.stStatusCreate, m.stStatusUpdate, m.stStatusArch = client.CreateIssueStatus, client.UpdateIssueStatus, client.ArchiveIssueStatus
 	m.stProps = func(ctx context.Context) ([]api.IssueProperty, error) { return client.ListProperties(ctx, false) }
+	m.stGetWorkspace, m.stUpdateWorkspace = client.GetWorkspace, client.UpdateWorkspace
 	m.stPropCreate, m.stPropUpdate = client.CreateProperty, client.UpdateProperty
 	m.notifCfg = cfg.Notifications
 	m.view, m.currentScreen = viewList, InitialScreen()

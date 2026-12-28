@@ -22,6 +22,7 @@ const (
 	settingsTabPrefs
 	settingsTabNotifications
 	settingsTabTaxonomy
+	settingsTabWorkspace
 )
 
 const (
@@ -34,35 +35,39 @@ const (
 	stTaxForm
 	stTaxConfirm
 	stDeleteConfirm
+	stWorkspaceForm
 )
 
 type settingsLoadedMsg struct {
-	me       api.User
-	tf       api.TwoFactorStatus
-	notif    api.NotificationPreferences
-	labels   []api.Label
-	statuses []api.IssueStatusEntry
-	props    []api.IssueProperty
-	err      error
+	me        api.User
+	workspace api.Workspace
+	tf        api.TwoFactorStatus
+	notif     api.NotificationPreferences
+	labels    []api.Label
+	statuses  []api.IssueStatusEntry
+	props     []api.IssueProperty
+	err       error
 }
 
 type settingsActionMsg struct {
-	me       api.User
-	tf       api.TwoFactorStatus
-	setup    api.TotpSetup
-	notif    api.NotificationPreferences
-	labels   []api.Label
-	statuses []api.IssueStatusEntry
-	props    []api.IssueProperty
-	recovery []string
-	notice   string
-	err      error
-	refresh  bool
-	ghURL    string
+	me        api.User
+	workspace api.Workspace
+	tf        api.TwoFactorStatus
+	setup     api.TotpSetup
+	notif     api.NotificationPreferences
+	labels    []api.Label
+	statuses  []api.IssueStatusEntry
+	props     []api.IssueProperty
+	recovery  []string
+	notice    string
+	err       error
+	refresh   bool
+	ghURL     string
 }
 
 func (m Model) settingsEnterCmd() tea.Cmd {
 	getMe, tf, notif, labels, statuses, props := m.stGetMe, m.stTFStatus, m.stNotifGet, m.stLabels, m.stStatuses, m.stProps
+	getWS, wsID := m.stGetWorkspace, m.workspaceID
 	return func() tea.Msg {
 		var msg settingsLoadedMsg
 		if getMe == nil {
@@ -72,6 +77,11 @@ func (m Model) settingsEnterCmd() tea.Cmd {
 		msg.me, msg.err = getMe(context.Background())
 		if msg.err != nil {
 			return msg
+		}
+		if getWS != nil && wsID != "" {
+			if ws, err := getWS(context.Background(), wsID); err == nil {
+				msg.workspace = ws
+			}
 		}
 		if tf != nil {
 			msg.tf, msg.err = tf(context.Background())
@@ -111,6 +121,9 @@ func (m Model) applySettingsLoaded(msg settingsLoadedMsg) (Model, tea.Cmd) {
 	}
 	m.settingsFetched = true
 	m.settingsMe, m.settingsTF = msg.me, msg.tf
+	if msg.workspace.ID != "" {
+		m.settingsWorkspace = msg.workspace
+	}
 	m.settingsLabels, m.settingsStatuses, m.settingsProps = msg.labels, msg.statuses, msg.props
 	if msg.notif.Preferences != nil {
 		m.settingsNotif = msg.notif.Preferences
@@ -129,6 +142,9 @@ func (m Model) applySettingsAction(msg settingsActionMsg) (Model, tea.Cmd) {
 	m.settingsErr = nil
 	if msg.me.ID != "" {
 		m.settingsMe = msg.me
+	}
+	if msg.workspace.ID != "" {
+		m.settingsWorkspace = msg.workspace
 	}
 	if msg.ghURL != "" {
 		m.settingsGHURL = msg.ghURL
@@ -196,6 +212,8 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m.settingsCodeKey(msg)
 	case stTaxForm:
 		return m.settingsTaxFormKey(msg)
+	case stWorkspaceForm:
+		return m.settingsWorkspaceFormKey(msg)
 	case stDeleteConfirm:
 		switch key {
 		case "y":
@@ -219,14 +237,14 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 	case key == "esc" || key == "ctrl+c":
 		return m, nil, false
 	case key == "tab":
-		m.settingsTab = (m.settingsTab + 1) % 4
+		m.settingsTab = (m.settingsTab + 1) % 5
 		m.settingsCursor = 0
 		return m, nil, true
 	case key == "shift+tab":
-		m.settingsTab = (m.settingsTab + 3) % 4
+		m.settingsTab = (m.settingsTab + 4) % 5
 		m.settingsCursor = 0
 		return m, nil, true
-	case len(key) == 1 && key >= "1" && key <= "4":
+	case len(key) == 1 && key >= "1" && key <= "5":
 		m.settingsTab = int(key[0] - '1')
 		m.settingsCursor = 0
 		return m, nil, true
@@ -251,6 +269,8 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m.settingsNotifKey(key)
 	case settingsTabTaxonomy:
 		return m.settingsTaxKey(key)
+	case settingsTabWorkspace:
+		return m.settingsWorkspaceKey(key)
 	}
 	return m, nil, false
 }
@@ -621,6 +641,16 @@ func (m Model) settingsTaxDoConfirm() (Model, tea.Cmd) {
 }
 
 func (m Model) settingsLines(width, height int) []string {
+	if m.settingsMode == stWorkspaceForm {
+		return []string{
+			"> Edit workspace",
+			"Name: " + m.settingsWSName.Value(),
+			"Description: " + m.settingsWSDesc.Value(),
+			"Context: " + m.settingsWSContext.Value(),
+			"Issue prefix: " + m.settingsWSPrefix.Value(),
+			"Tab next field · Ctrl+S save · Esc cancel",
+		}
+	}
 	if m.settingsMode == stAccountForm {
 		return []string{
 			"> Edit profile",
@@ -669,7 +699,7 @@ func (m Model) settingsLines(width, height int) []string {
 	if m.settingsErr != nil {
 		// keep showing data below
 	}
-	header := []string{"> Settings · tab: 1 Account 2 Preferences 3 Notifications 4 Taxonomy"}
+	header := []string{"> Settings · tab: 1 Account 2 Preferences 3 Notifications 4 Taxonomy 5 Workspace"}
 	if m.settingsNotice != "" {
 		header = append(header, m.settingsNotice)
 	}
@@ -769,6 +799,8 @@ func (m Model) settingsLines(width, height int) []string {
 			lines = append(lines, "(none)")
 		}
 		return lines
+	case settingsTabWorkspace:
+		return m.settingsWorkspaceLines()
 	}
 	return header
 }

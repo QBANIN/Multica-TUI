@@ -314,9 +314,15 @@ func (c *Client) RevokePersonalAccessToken(ctx context.Context, id string) error
 // SubscriptionSummary mirrors the fields the TUI renders of
 // GET /api/cloud-subscriptions/summary.
 type SubscriptionSummary struct {
-	BillingInterval string `json:"billing_interval"`
-	HumanMembers    int    `json:"human_members"`
-	Entitlement     struct {
+	BillingInterval     string             `json:"billing_interval"`
+	HumanMembers        int                `json:"human_members"`
+	SubscriptionVersion int                `json:"subscription_version"`
+	Trial               *SubscriptionTrial `json:"trial,omitempty"`
+	ScheduledPlanChange *struct {
+		TargetPlan  string `json:"target_plan"`
+		EffectiveAt string `json:"effective_at"`
+	} `json:"scheduled_plan_change,omitempty"`
+	Entitlement struct {
 		Plan string `json:"plan"`
 	} `json:"entitlement"`
 	SeatCapacity *struct {
