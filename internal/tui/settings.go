@@ -532,6 +532,23 @@ func (m Model) settingsAccountFormKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		return m, nil, true
 	}
 	fields := []*textarea.Model{m.settingsName, m.settingsDesc, m.settingsTimezone, m.settingsLanguage, m.settingsGitName, m.settingsGitEmail}
+	// Locale (field 3) is a selectable list, not free text: arrows cycle
+	// through api.SupportedLocales, typing is ignored.
+	if m.settingsFormFocus == 3 {
+		switch key {
+		case "left":
+			m.settingsLanguage.SetValue(cycle(api.SupportedLocales, m.settingsLanguage.Value(), -1))
+		case "right":
+			m.settingsLanguage.SetValue(cycle(api.SupportedLocales, m.settingsLanguage.Value(), 1))
+		case "backspace":
+			m.settingsLanguage.SetValue("")
+		default:
+			if len([]rune(key)) == 1 {
+				return m, nil, true
+			}
+		}
+		return m, nil, true
+	}
 	var cmd tea.Cmd
 	fields[m.settingsFormFocus], cmd = updTA(fields[m.settingsFormFocus], msg)
 	return m, cmd, true
@@ -806,7 +823,7 @@ func (m Model) settingsLines(width, height int) []string {
 			"Name: " + m.settingsName.Value(),
 			"Profile: " + m.settingsDesc.Value(),
 			"Timezone: " + m.settingsTimezone.Value(),
-			"Language: " + m.settingsLanguage.Value(),
+			"Language: " + m.settingsLanguage.Value() + " (left/right choose)",
 			"Git name: " + m.settingsGitName.Value(),
 			"Git email: " + m.settingsGitEmail.Value(),
 			"Tab next field · Ctrl+S save · Esc cancel",

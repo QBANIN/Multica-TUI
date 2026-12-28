@@ -138,3 +138,45 @@ func TestProjectMembersAndResourcesEndpoints(t *testing.T) {
 		t.Fatalf("DeleteProjectResource err=%v", err)
 	}
 }
+
+func TestPriv287ProjectLeadCheckin(t *testing.T) {
+	var bodies []string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPut && r.URL.Path == "/api/projects/p1":
+			b, _ := io.ReadAll(r.Body)
+			bodies = append(bodies, string(b))
+			_, _ = w.Write([]byte(`{"id":"p1","title":"Alpha","lead_type":"agent","lead_id":"a1","checkin_enabled":true,"checkin_interval_seconds":3600}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/projects/p1/checkin":
+			_, _ = w.Write([]byte(`{"status":"idle","manual":false,"next_at":"2026-12-28T10:00:00Z"}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/projects/p1/checkin/run":
+			_, _ = w.Write([]byte(`{"status":"reported","manual":true}`))
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
+	ctx := context.Background()
+	p, err := c.UpdateProject(ctx, "p1", UpdateProjectRequest{LeadType: StrPtr("agent"), LeadID: StrPtr("a1"), CheckinEnabled: BoolPtr(true), CheckinIntervalSeconds: IntPtr(3600)})
+	if err != nil || p.LeadType == nil || *p.LeadType != "agent" || p.CheckinEnabled == nil || !*p.CheckinEnabled {
+		t.Fatalf("UpdateProject lead/checkin = %+v err=%v", p, err)
+	}
+	if _, err := c.UpdateProject(ctx, "p1", UpdateProjectRequest{ClearLead: true}); err != nil {
+		t.Fatalf("clear lead: %v", err)
+	}
+	if !strings.Contains(bodies[1], `"lead_type":null`) || !strings.Contains(bodies[1], `"lead_id":null`) {
+		t.Fatalf("clear body = %s", bodies[1])
+	}
+	st, err := c.GetProjectCheckin(ctx, "p1")
+	if err != nil || st.Status != "idle" || st.NextAt == "" {
+		t.Fatalf("GetProjectCheckin = %+v err=%v", st, err)
+	}
+	st, err = c.RunProjectCheckin(ctx, "p1")
+	if err != nil || st.Status != "reported" || !st.Manual {
+		t.Fatalf("RunProjectCheckin = %+v err=%v", st, err)
+	}
+	if CheckinIntervalLabel(3600) != "1h" || CheckinIntervalLabel(86400) != "daily" {
+		t.Fatalf("labels")
+	}
+}
