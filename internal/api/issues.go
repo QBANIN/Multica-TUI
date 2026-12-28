@@ -37,11 +37,11 @@ type Issue struct {
 	BlockedCount  int             `json:"blocked_count"`
 	DuplicateOf   *DuplicateOf    `json:"duplicate_of"`
 	CreatorID     string          `json:"creator_id"`
-	Stage         *int            `json:"stage"`
-	StartDate     *string         `json:"start_date"`
-	DueDate       *string         `json:"due_date"`
-	Properties    map[string]any  `json:"properties"`
-	Labels        []Label         `json:"labels"`
+	Stage        *int             `json:"stage"`
+	StartDate    *string          `json:"start_date"`
+	DueDate      *string          `json:"due_date"`
+	Properties   map[string]any   `json:"properties"`
+	Labels       []Label          `json:"labels"`
 }
 
 type ListQuery struct {
@@ -396,21 +396,9 @@ func (c *Client) UpdateIssue(ctx context.Context, id string, status, priority st
 		body["assignee_id"] = *assigneeID
 		body["assignee_type"] = assigneeType
 	}
-	if startDate == nil {
-		body["start_date"] = nil
-	} else {
-		body["start_date"] = *startDate
-	}
-	if dueDate == nil {
-		body["due_date"] = nil
-	} else {
-		body["due_date"] = *dueDate
-	}
-	if stage == nil {
-		body["stage"] = nil
-	} else {
-		body["stage"] = *stage
-	}
+	if startDate == nil { body["start_date"] = nil } else { body["start_date"] = *startDate }
+	if dueDate == nil { body["due_date"] = nil } else { body["due_date"] = *dueDate }
+	if stage == nil { body["stage"] = nil } else { body["stage"] = *stage }
 	var raw json.RawMessage
 	if err := c.PutJSON(ctx, "/api/issues/"+url.PathEscape(id), body, &raw); err != nil {
 		return Issue{}, err
