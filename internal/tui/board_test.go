@@ -154,10 +154,17 @@ func TestBoardRendersColumnsAndSelection(t *testing.T) {
 	m := boardModel(t, nil)
 	m, _ = send(t, m, "v")
 	v := ansiRe.ReplaceAllString(m.View(), "")
-	for _, want := range []string{"BOARD · 5 issues", "todo (2)", "in_progress (1)", "done (1)", "custom_status (1)", "> PRIV-1", "PRIV-2"} {
+	for _, want := range []string{"BOARD · 5 issues", "todo (2)", "in_progress (1)", "done (1)", "> PRIV-1", "PRIV-2"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("board view missing %q\n%s", want, v)
 		}
+	}
+	// The 4th column scrolls in at the wider main rail; l thrice reveals it.
+	m, _ = send(t, m, "l")
+	m, _ = send(t, m, "l")
+	m, _ = send(t, m, "l")
+	if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, "custom_status (1)") {
+		t.Errorf("board after l,l should show custom_status column\n%s", v)
 	}
 	if strings.Contains(v, "in_review") {
 		t.Errorf("board should not render absent statuses\n%s", v)

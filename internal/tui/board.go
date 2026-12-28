@@ -123,7 +123,13 @@ func (m *Model) clampBoard() {
 	if m.boardRow < 0 {
 		m.boardRow = 0
 	}
-	_, visible := boardGeom(m.width, len(cols))
+	// Match boardBodyLines: visible columns are computed on the body
+	// width (after the rail), not the full terminal width.
+	w := m.width
+	if m.view == viewList && m.currentScreen != ScreenIssueDetail && m.overlay != overlayHelp {
+		w = rootBodyWidth(m.width, railWidth(m.width))
+	}
+	_, visible := boardGeom(w, len(cols))
 	if visible > 0 {
 		if m.boardCol < m.boardOffset {
 			m.boardOffset = m.boardCol
