@@ -383,6 +383,16 @@ func (m Model) handleSquadKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			mb := m.wsMembers[m.wsCursor]
 			return m.sqOpenRoleForm(false, api.Assignee{}, mb), nil, true
 		}
+	case "L":
+		if m.wsMode == wsSquadDetail {
+			m2, c := m.sqCycleLeader()
+			return m2, c, true
+		}
+	case "H":
+		if m.wsMode == wsSquadDetail {
+			m2, c := m.sqCycleHandoff()
+			return m2, c, true
+		}
 	case "x":
 		if m.wsMode == wsSquadDetail && m.wsTab == 0 && m.wsCursor < len(m.wsMembers) {
 			m.sqPendingMem = m.wsMembers[m.wsCursor]

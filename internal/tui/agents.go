@@ -75,9 +75,9 @@ func (m Model) agRuntimesCmd() tea.Cmd {
 func (m Model) agOpenNew() (Model, tea.Cmd) {
 	m.wsMode, m.wsCursor, m.agNewErr = wsAgentNew, 0, nil
 	if m.agRuntimesFn != nil {
-		return m, m.agRuntimesCmd()
+		return m, tea.Batch(m.agRuntimesCmd(), m.agTemplatesCmd())
 	}
-	return m, nil
+	return m, m.agTemplatesCmd()
 }
 
 func (m Model) agFormCmd(edit bool, a api.Agent, template string) Model {
@@ -108,17 +108,7 @@ func (m Model) agFormCmd(edit bool, a api.Agent, template string) Model {
 	return m
 }
 
-func (m Model) agFormTemplate(idx int) Model {
-	if idx < 0 || idx >= len(agentTemplates) {
-		return m
-	}
-	t := agentTemplates[idx]
-	m.agTemplate = t.key
-	m.agName.SetValue(t.name)
-	m.agDesc.SetValue(t.desc)
-	m.agInstr.SetValue(t.instr)
-	return m
-}
+func (m Model) agFormTemplate(idx int) Model { return m.agFormTemplateByIdx(idx) }
 
 func (m Model) agSubmit() (Model, tea.Cmd) {
 	name := strings.TrimSpace(m.agName.Value())
@@ -315,12 +305,12 @@ func (m Model) handleAgentKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 				// Ready-made templates (create only): cycle prefill.
 				if !m.agFormEdit {
 					idx := -1
-					for i, t := range agentTemplates {
-						if t.key == m.agTemplate {
+					for i, t := range m.agTemplateList() {
+						if t.Key == m.agTemplate {
 							idx = i
 						}
 					}
-					return m.agFormTemplate((idx + 1) % len(agentTemplates)), nil, true
+					return m.agFormTemplate((idx + 1) % len(m.agTemplateList())), nil, true
 				}
 			}
 		}
@@ -341,6 +331,9 @@ func (m Model) handleAgentKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 		return m, nil, true
 	case wsAgentBuilder:
+		if m2, c, ok := m.handleAgentBuilderKey(msg); ok {
+			return m2, c, true
+		}
 		switch key {
 		case "e":
 			m2, c := m.wsOpenAgent(m.agBuilderSession.BuilderAgentID)
@@ -480,12 +473,19 @@ func (m Model) wsAgentConfirmLines() []string {
 
 func (m Model) wsAgentBuilderLines() []string {
 	s := m.agBuilderSession
-	return []string{
+	lines := []string{
 		"AI builder session created",
 		"session: " + s.SessionID,
 		"builder agent: " + s.BuilderAgentID,
 		"runtime: " + s.RuntimeID,
-		"Continue the conversation in the WebUI chat with this builder agent.",
-		"e: open builder agent · esc: back",
+		"conversation:",
 	}
+	for _, msg := range m.agBuilderMsgs {
+		lines = append(lines, "  "+msg.Role+": "+msg.Content)
+	}
+	if m.agBuilderEditing && m.agBuilderComposer != nil {
+		lines = append(lines, "  > "+m.agBuilderComposer.Value())
+	}
+	lines = append(lines, "c: chat · r: reload · e: open builder agent · esc: back")
+	return lines
 }

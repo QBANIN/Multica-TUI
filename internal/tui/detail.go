@@ -17,10 +17,12 @@ import (
 // Detail is one issue with its comments and activity, as loaded by
 // DetailFetchFunc. ActivityErr marks a missing activity endpoint.
 type Detail struct {
-	Issue       api.Issue
-	Comments    []api.Comment
-	Activity    []api.ActivityEntry
-	ActivityErr bool
+	PullRequests []api.PullRequest // PRIV-288
+	PullErr      bool
+	Issue        api.Issue
+	Comments     []api.Comment
+	Activity     []api.ActivityEntry
+	ActivityErr  bool
 }
 
 type detailLoadedMsg struct {
@@ -366,6 +368,7 @@ func (m Model) applyDetailLoaded(msg detailLoadedMsg) (Model, tea.Cmd) {
 	if msg.detail.Issue.ID != "" {
 		m.detailIssue = msg.detail.Issue
 	}
+	m.detailPulls, m.detailPullErr = msg.detail.PullRequests, msg.detail.PullErr
 	m.comments, m.activity = msg.detail.Comments, msg.detail.Activity
 	if m.comments == nil {
 		m.comments = []api.Comment{}
@@ -876,6 +879,11 @@ func (m Model) detailBodyLines(width, height int) []string {
 	}
 	if len(header) >= height {
 		return header[:height]
+	}
+	if m.detailTab == 0 {
+		if chip := m.prChipsLine(); chip != "" {
+			header = append(header, chip)
+		}
 	}
 	if m.detailTab >= detailTabRelations {
 		lines := append([]string{}, header...)

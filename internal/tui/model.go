@@ -180,6 +180,8 @@ type Model struct {
 	authFn           authFuncs
 	detailID         string
 	detailIssue      api.Issue
+	detailPulls      []api.PullRequest // PRIV-288
+	detailPullErr    bool
 	comments         []api.Comment
 	activity         []api.ActivityEntry
 	activityErr      bool
@@ -252,6 +254,7 @@ type Model struct {
 	wsSessionsFn      ChatSessionsFunc
 	wsMessagesFn      ChatMessagesFunc
 	wsSendFn          SendChatFunc
+	wsChatCtxFn       ChatSendCtxFunc            // PRIV-288 quote/project context
 	wsRegenFn         RegenerateQuickActionsFunc // PRIV-228
 	wsCreateSessionFn RestartChatSessionFunc     // PRIV-228 restart
 	wsVoiceFn         VoiceTranscribeFunc        // PRIV-228 voice
@@ -501,32 +504,45 @@ type Model struct {
 	skillSaving       bool
 	skillConfirm      string // delete, restore-version
 	// Agents CRUD (PRIV-215, agents.go).
-	agCreateFn       CreateAgentFunc
-	agUpdateFn       UpdateAgentFunc
-	agArchiveFn      ArchiveAgentFunc
-	agRestoreFn      RestoreAgentFunc
-	agCancelFn       CancelAgentTasksFunc
-	agRuntimesFn     RuntimesFunc
-	agBuilderFn      BuilderSessionFunc
-	agRuntimes       []api.Runtime
-	agRuntime        string
-	agFormEdit       bool
-	agFormID         string
-	agName           *textarea.Model
-	agDesc           *textarea.Model
-	agInstr          *textarea.Model
-	agModel          *textarea.Model
-	agFormFocus      int // 0 name, 1 description, 2 instructions, 3 model
-	agVisibility     string
-	agPermission     string
-	agMaxConc        int
-	agTemplate       string
-	agFormErr        error
-	agSaving         bool
-	agConfirm        string // archive, restore, cancel-tasks
-	agFromDetail     bool
-	agNewErr         error
-	agBuilderSession api.AgentBuilderSession
+	agCreateFn        CreateAgentFunc
+	agUpdateFn        UpdateAgentFunc
+	agArchiveFn       ArchiveAgentFunc
+	agRestoreFn       RestoreAgentFunc
+	agCancelFn        CancelAgentTasksFunc
+	agRuntimesFn      RuntimesFunc
+	agBuilderFn       BuilderSessionFunc
+	agRuntimes        []api.Runtime
+	agRuntime         string
+	agFormEdit        bool
+	agFormID          string
+	agName            *textarea.Model
+	agDesc            *textarea.Model
+	agInstr           *textarea.Model
+	agModel           *textarea.Model
+	agFormFocus       int // 0 name, 1 description, 2 instructions, 3 model
+	agVisibility      string
+	agPermission      string
+	agMaxConc         int
+	agTemplate        string
+	agFormErr         error
+	agSaving          bool
+	agConfirm         string // archive, restore, cancel-tasks
+	agFromDetail      bool
+	agNewErr          error
+	agBuilderSession  api.AgentBuilderSession
+	agTemplateFn      AgentTemplatesFunc // PRIV-288 catalog
+	agTemplates       []api.AgentTemplate
+	agBuilderSendFn   BuilderSendFunc
+	agBuilderMsgsFn   BuilderMsgsFunc
+	agBuilderMsgs     []api.ChatMessage
+	agBuilderComposer *textarea.Model
+	agBuilderEditing  bool
+	sqActivityFn      SquadActivityFunc // PRIV-288
+	sqActivity        []api.ActivityEntry
+	wsRunTickAt       time.Time // PRIV-288 run-detail tick
+	chatQuoteID       string
+	chatQuoteText     string
+	chatProjectID     string
 	// Usage dashboard (PRIV-232, usage.go).
 	usageFn       UsageFunc
 	usageDaily    []api.UsageDaily
@@ -1283,13 +1299,35 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.wsMode = wsList
 		return m, m.wsListCmd(ScreenAgents)
+	case sqCycleMsg:
+		if msg.err != nil {
+			m.wsNotice = "squad update: " + msg.err.Error()
+			m.wsSquad.LeaderID, m.wsSquad.HandoffMode = msg.prevLeader, msg.prevHandoff
+		}
+		return m, nil
+	case sqActivityMsg:
+		return m.applySqActivity(msg)
+	case agTemplatesMsg:
+		if msg.err == nil && len(msg.templates) > 0 {
+			m.agTemplates = msg.templates
+		}
+		return m, nil
+	case agBuilderMsgsMsg:
+		if msg.err == nil {
+			m.agBuilderMsgs = msg.msgs
+		}
+		return m, nil
+	case agBuilderSentMsg:
+		return m, m.agBuilderLoadCmd()
+	case runDetailTickMsg:
+		return m.applyRunDetailTick()
 	case agBuilderMsg:
 		m.wsMode = wsAgentBuilder
 		if msg.err != nil {
 			m.agNewErr = msg.err
 		}
 		m.agBuilderSession = msg.session
-		return m, nil
+		return m, m.agBuilderLoadCmd()
 	case wsCreatedMsg:
 		return m.applyWSCreated(msg)
 	case autoDetailMsg:
