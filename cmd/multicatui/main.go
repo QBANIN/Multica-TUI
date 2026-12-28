@@ -14,6 +14,7 @@ import (
 
 func main() {
 	if err := newRootCmd().Execute(); err != nil {
+		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
 }
@@ -30,8 +31,10 @@ func newRootCmdWithFactory(factory clientFactory) *cobra.Command {
 		return flagsFrom{serverURL: serverURL, token: token, workspace: workspace, theme: theme}
 	}
 	root := &cobra.Command{
-		Use:   "multicatui",
-		Short: "Terminal UI client for Multica",
+		Use:           "multicatui",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		Short:         "Terminal UI client for Multica",
 		Long: "multicatui is a keyboard-first terminal client for the Multica " +
 			"team workspace for coding agents (issues, agents, squads, " +
 			"projects, chat and runs).",
@@ -69,6 +72,9 @@ func newRootCmdWithFactory(factory clientFactory) *cobra.Command {
 	root.PersistentFlags().BoolVar(&noColor, "no-color", false, "Force mono (no colour), overriding COLORTERM/TERM")
 	root.MarkFlagsMutuallyExclusive("color", "no-color")
 
+	root.AddCommand(authCmd(func() config.Flags {
+		return config.Flags{ServerURL: serverURL, Token: token, WorkspaceID: workspace, Theme: theme}
+	}))
 	root.AddCommand(&cobra.Command{
 		Use:   "version",
 		Short: "Print version information",

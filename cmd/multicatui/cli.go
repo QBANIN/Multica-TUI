@@ -38,7 +38,7 @@ func (f flagsFrom) Flags() config.Flags {
 // builds its client lazily (only when run) and returns API errors, so
 // main() exits non-zero and no TUI is ever started.
 func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Command {
-	newClient := func(cmd *cobra.Command) (*api.Client, error) {
+	newClient := func() (*api.Client, error) {
 		c, err := factory(getFlags().Flags())
 		if err != nil {
 			return nil, fmt.Errorf("load config: %w", err)
@@ -48,7 +48,7 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 	addOutput := func(cmd *cobra.Command) {
 		cmd.Flags().String("output", "text", "Output format: text or json")
 	}
-	format := func(cmd *cobra.Command, out *string) (string, error) {
+	format := func(out *string) (string, error) {
 		switch strings.ToLower(*out) {
 		case "text", "json":
 			return strings.ToLower(*out), nil
@@ -96,11 +96,11 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 			"  multicatui issues list --status in_progress --limit 20",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.Flags().Lookup("output").Value.String()
-			fm, err := format(cmd, &out)
+			fm, err := format(&out)
 			if err != nil {
 				return err
 			}
-			c, err := newClient(cmd)
+			c, err := newClient()
 			if err != nil {
 				return err
 			}
@@ -144,11 +144,11 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 		Example: "  multicatui issues get PRIV-1",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.Flags().Lookup("output").Value.String()
-			fm, err := format(cmd, &out)
+			fm, err := format(&out)
 			if err != nil {
 				return err
 			}
-			c, err := newClient(cmd)
+			c, err := newClient()
 			if err != nil {
 				return err
 			}
@@ -191,7 +191,7 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 		Example: "  multicatui issues create --title \"Fix login\" --priority high",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.Flags().Lookup("output").Value.String()
-			fm, err := format(cmd, &out)
+			fm, err := format(&out)
 			if err != nil {
 				return err
 			}
@@ -207,7 +207,7 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 			if crProjectID != "" {
 				req.ProjectID = &crProjectID
 			}
-			c, err := newClient(cmd)
+			c, err := newClient()
 			if err != nil {
 				return err
 			}
@@ -243,7 +243,7 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 			"  multicatui issues update PRIV-1 --title \"New title\" --unassign",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.Flags().Lookup("output").Value.String()
-			fm, err := format(cmd, &out)
+			fm, err := format(&out)
 			if err != nil {
 				return err
 			}
@@ -254,7 +254,7 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 			if !anyField {
 				return fmt.Errorf("update issue %s: no fields to update", args[0])
 			}
-			c, err := newClient(cmd)
+			c, err := newClient()
 			if err != nil {
 				return err
 			}
@@ -274,7 +274,11 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 				fields["description"] = upDesc
 			}
 			if f.Changed("project-id") {
-				fields["project_id"] = upProjectID
+				if upProjectID == "" {
+					fields["project_id"] = nil // --project-id "" unassigns the project
+				} else {
+					fields["project_id"] = upProjectID
+				}
 			}
 			var iss api.Issue
 			if len(fields) > 0 {
@@ -284,7 +288,10 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 				}
 				cur = iss
 			}
-			if f.Changed("status") || f.Changed("priority") || f.Changed("assignee-id") || f.Changed("unassign") {
+			if upUnassign && f.Changed("assignee-id") {
+				return fmt.Errorf("update issue %s: --unassign and --assignee-id are mutually exclusive", args[0])
+			}
+			if f.Changed("status") || f.Changed("priority") || f.Changed("assignee-id") || f.Changed("assignee-type") || f.Changed("unassign") {
 				status, priority := cur.Status, cur.Priority
 				if f.Changed("status") {
 					status = upStatus
@@ -298,6 +305,8 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 				} else if f.Changed("assignee-id") {
 					id := upAssigneeID
 					assigneeID = &id
+					assigneeType = upAssigneeType
+				} else if f.Changed("assignee-type") && assigneeID != nil {
 					assigneeType = upAssigneeType
 				}
 				iss, err = c.UpdateIssue(ctx, args[0], status, priority, assigneeID, assigneeType)
@@ -338,11 +347,11 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 		Example: "  multicatui projects list --include-archived",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.Flags().Lookup("output").Value.String()
-			fm, err := format(cmd, &out)
+			fm, err := format(&out)
 			if err != nil {
 				return err
 			}
-			c, err := newClient(cmd)
+			c, err := newClient()
 			if err != nil {
 				return err
 			}
@@ -370,11 +379,11 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 		Example: "  multicatui projects get <project-id>",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.Flags().Lookup("output").Value.String()
-			fm, err := format(cmd, &out)
+			fm, err := format(&out)
 			if err != nil {
 				return err
 			}
-			c, err := newClient(cmd)
+			c, err := newClient()
 			if err != nil {
 				return err
 			}
@@ -408,11 +417,11 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 		Example: "  multicatui projects create --title \"Alpha\" --priority high",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.Flags().Lookup("output").Value.String()
-			fm, err := format(cmd, &out)
+			fm, err := format(&out)
 			if err != nil {
 				return err
 			}
-			c, err := newClient(cmd)
+			c, err := newClient()
 			if err != nil {
 				return err
 			}
@@ -453,11 +462,11 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 		Example: "  multicatui agents list --output json",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.Flags().Lookup("output").Value.String()
-			fm, err := format(cmd, &out)
+			fm, err := format(&out)
 			if err != nil {
 				return err
 			}
-			c, err := newClient(cmd)
+			c, err := newClient()
 			if err != nil {
 				return err
 			}
@@ -483,11 +492,11 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 		Example: "  multicatui agents get <agent-id>",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.Flags().Lookup("output").Value.String()
-			fm, err := format(cmd, &out)
+			fm, err := format(&out)
 			if err != nil {
 				return err
 			}
-			c, err := newClient(cmd)
+			c, err := newClient()
 			if err != nil {
 				return err
 			}
@@ -514,7 +523,6 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 	agents.AddCommand(agentsList, agentsGet)
 
 	// --- docs ---
-	var docsLimit int
 	docs := &cobra.Command{
 		Use:   "docs",
 		Short: "List and inspect workspace docs (non-interactive)",
@@ -524,21 +532,22 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 		Use:     "list",
 		Short:   "List docs",
 		Args:    cobra.NoArgs,
-		Example: "  multicatui docs list --limit 20",
+		Example: "  multicatui docs list --output json",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.Flags().Lookup("output").Value.String()
-			fm, err := format(cmd, &out)
+			fm, err := format(&out)
 			if err != nil {
 				return err
 			}
-			c, err := newClient(cmd)
+			c, err := newClient()
 			if err != nil {
 				return err
 			}
-			got, err := c.ListDocs(cmd.Context(), docsLimit)
+			tree, err := c.ListDocTree(cmd.Context())
 			if err != nil {
 				return fmt.Errorf("list docs: %w", err)
 			}
+			got := tree.Docs
 			if fm == "json" {
 				return printJSON(cmd, got)
 			}
@@ -549,7 +558,6 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 			return printText(cmd, []string{"ID", "TITLE", "UPDATED"}, rows, "(no docs)")
 		},
 	}
-	docsList.Flags().IntVar(&docsLimit, "limit", api.DefaultIssueLimit, "Maximum number of docs to fetch")
 	addOutput(docsList)
 	docsGet := &cobra.Command{
 		Use:     "get <id>",
@@ -558,11 +566,11 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 		Example: "  multicatui docs get <doc-id>",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.Flags().Lookup("output").Value.String()
-			fm, err := format(cmd, &out)
+			fm, err := format(&out)
 			if err != nil {
 				return err
 			}
-			c, err := newClient(cmd)
+			c, err := newClient()
 			if err != nil {
 				return err
 			}

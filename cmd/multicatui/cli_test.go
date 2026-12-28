@@ -177,7 +177,7 @@ func TestAgentsListAndGet(t *testing.T) {
 func TestDocsListAndGet(t *testing.T) {
 	h := func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/docs" {
-			_, _ = w.Write([]byte(`{"docs":[{"id":"d1","title":"Runbook","updated_at":"2026-12-01T00:00:00Z"}]}`))
+			_, _ = w.Write([]byte(`{"folders":[],"docs":[{"id":"d1","title":"Runbook","updated_at":"2026-12-01T00:00:00Z"}]}`))
 			return
 		}
 		_, _ = w.Write([]byte(`{"doc":{"id":"d1","title":"Runbook","content":"# Hi"}}`))
@@ -201,5 +201,42 @@ func TestCRUDHelpListsSubcommands(t *testing.T) {
 	out, err = runCLI(t, staticJSON(`{}`), "issues", "--help")
 	if err != nil || !strings.Contains(out, "create") || !strings.Contains(out, "update") {
 		t.Fatalf("issues --help:\n%s err=%v", out, err)
+	}
+}
+
+func TestIssuesUpdateAssigneeTypeOnlyAndUnassign(t *testing.T) {
+	var bodies []string
+	h := func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(b))
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(`{"id":"9","identifier":"PRIV-9","title":"Old","status":"todo","priority":"low","assignee_id":"u-1","assignee_type":"member"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":"9","identifier":"PRIV-9","title":"Old","status":"todo","priority":"low"}`))
+	}
+	if _, err := runCLI(t, h, "issues", "update", "9", "--assignee-type", "agent"); err != nil {
+		t.Fatalf("assignee-type-only update err=%v", err)
+	}
+	if len(bodies) != 2 || !strings.Contains(bodies[1], `"assignee_id":"u-1"`) || !strings.Contains(bodies[1], `"assignee_type":"agent"`) {
+		t.Errorf("assignee-type-only bodies = %v, want PUT keeping id, changing type", bodies)
+	}
+	bodies = nil
+	if _, err := runCLI(t, h, "issues", "update", "9", "--unassign"); err != nil {
+		t.Fatalf("unassign err=%v", err)
+	}
+	if len(bodies) != 2 || !strings.Contains(bodies[1], `"assignee_id":null`) {
+		t.Errorf("unassign bodies = %v", bodies)
+	}
+	if _, err := runCLI(t, h, "issues", "update", "9", "--unassign", "--assignee-id", "u-2"); err == nil {
+		t.Error("--unassign + --assignee-id should error")
+	}
+	// --project-id "" sends null, not "".
+	bodies = nil
+	if _, err := runCLI(t, h, "issues", "update", "9", "--project-id", ""); err != nil {
+		t.Fatalf("project-id clear err=%v", err)
+	}
+	if len(bodies) != 2 || !strings.Contains(bodies[1], `"project_id":null`) {
+		t.Errorf("project-id clear bodies = %v", bodies)
 	}
 }
