@@ -170,8 +170,15 @@ func (c *Client) PutJSON(ctx context.Context, path string, body, out any) error 
 }
 
 // DeleteJSON issues DELETE path and decodes a 2xx JSON body into out.
+// DeleteJSON issues DELETE path and decodes a 2xx JSON body into out.
 func (c *Client) DeleteJSON(ctx context.Context, path string, out any) error {
 	return c.do(ctx, http.MethodDelete, path, nil, out)
+}
+
+// DeleteWithBodyJSON issues DELETE path with a JSON body (upstream
+// removeSquadMember) and decodes a 2xx JSON body into out.
+func (c *Client) DeleteWithBodyJSON(ctx context.Context, path string, body, out any) error {
+	return c.do(ctx, http.MethodDelete, path, body, out)
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
