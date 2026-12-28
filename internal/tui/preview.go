@@ -378,9 +378,12 @@ func htmlText(s string) string {
 			case strings.HasPrefix(s[i:], "&quot;"):
 				b.WriteByte('"')
 				i += 5
-			case strings.HasPrefix(s[i:], "&#39;") || strings.HasPrefix(s[i:], "&apos;"):
+			case strings.HasPrefix(s[i:], "&#39;"):
 				b.WriteByte('\'')
 				i += 4
+			case strings.HasPrefix(s[i:], "&apos;"):
+				b.WriteByte('\'')
+				i += 5
 			case strings.HasPrefix(s[i:], "&nbsp;"):
 				b.WriteByte(' ')
 				i += 5

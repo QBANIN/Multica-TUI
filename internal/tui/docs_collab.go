@@ -71,7 +71,7 @@ func (m Model) applyDocPresence(msg docPresenceMsg) (Model, tea.Cmd) {
 	if msg.err == nil && msg.revision > 0 && msg.revision != m.wsDoc.Revision {
 		m.wsDoc.Revision = msg.revision // presence hint only; content refreshes via e/r
 	}
-	return m, m.docPresenceTick(msg.id)
+	return m, nil
 }
 
 func (m Model) docPresenceLine() string {

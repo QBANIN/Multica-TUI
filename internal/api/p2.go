@@ -60,7 +60,7 @@ func (c *Client) ChangePlan(ctx context.Context, plan, idempotencyKey string, pr
 	if preview.EffectiveAt != "" {
 		body["effective_at"] = preview.EffectiveAt
 	}
-	if err := c.PostJSON(ctx, "/api/cloud-subscriptions/plan-changes", body, &out); err != nil {
+	if err := c.PostJSONHeader(ctx, "/api/cloud-subscriptions/plan-changes", body, &out, map[string]string{"Idempotency-Key": idempotencyKey}); err != nil {
 		return ChangePlanResponse{}, err
 	}
 	return out, nil

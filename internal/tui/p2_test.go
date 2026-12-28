@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -67,12 +68,26 @@ func TestP2DocPresencePolling(t *testing.T) {
 	if v := m4.View(); !strings.Contains(v, "Collab presence") {
 		t.Fatalf("detail view missing presence:\n%s", v)
 	}
-	// Tick with presence on re-polls; off stops.
-	m5 := apply(m4, docPresenceTickMsg{id: m4.wsDetailID})
-	if m5.docPresence != true {
-		t.Fatal("presence lost after tick")
+	// One tick schedules exactly one next tick (no doubling chain).
+	mTickM, cmd := m4.Update(docPresenceTickMsg{id: m4.wsDetailID})
+	mTick := mTickM.(Model)
+	if cmd == nil {
+		t.Fatal("tick scheduled nothing")
 	}
-	m6, _, _ := m5.handleDocKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
+	ticks := 0
+	if batch, ok := cmd().(tea.BatchMsg); ok {
+		ticks = len(batch) // poll + one next tick
+	} else {
+		t.Fatal("tick cmd is not a batch")
+	}
+	if ticks != 2 {
+		t.Fatalf("tick batch has %d cmds, want 2 (poll + one tick)", ticks)
+	}
+	if _, cmd := m4.applyDocPresence(docPresenceMsg{id: m4.wsDetailID, ticket: api.DocCollabTicket{Enabled: true}, at: time.Now()}); cmd != nil {
+		t.Fatal("applyDocPresence scheduled a tick (doubling)")
+	}
+
+	m6, _, _ := mTick.handleDocKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
 	if m6.docPresence {
 		t.Fatal("presence did not stop")
 	}
@@ -81,6 +96,9 @@ func TestP2DocPresencePolling(t *testing.T) {
 func TestP2HTMLPreview(t *testing.T) {
 	if got := htmlText("<h1>Hi &amp; bye</h1><p>One<br>Two</p><!-- x --><p>Three</p>"); got != "Hi & bye\nOne\nTwo\nThree" {
 		t.Fatalf("htmlText = %q", got)
+	}
+	if got := htmlText("&#39;a &apos;b &nbsp;c"); got != "'a 'b  c" {
+		t.Fatalf("htmlText entities = %q", got)
 	}
 	m := loadedModel(t, nil, nil)
 	att := api.Attachment{ID: "a1", Filename: "page.html", ContentType: "text/html"}
@@ -137,11 +155,6 @@ func TestP2BillingPlanChangeTrialVoice(t *testing.T) {
 		t.Fatalf("trialSrc = %q", trialSrc)
 	}
 	// Voice toggle on Quick/Voice tab.
-	m7, cmd := m.extrasKey("l")
-	_ = m7
-	m8, cmd := m.extrasKey("u") // tab 0: no-op
-	_ = m8
-	_ = cmd
 	m9 := seExtrasModel(t, SettingsExtraFuncs{VoicePref: func(_ context.Context, on bool) error { voiceSaved = on; return nil }})
 	m9.extras.tab = 1
 	m10, cmd := m9.extrasKey("u")

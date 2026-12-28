@@ -23,6 +23,10 @@ func (m Model) settingsWorkspaceKey(key string) (Model, tea.Cmd, bool) {
 		m.settingsNotice = "Workspace settings not wired"
 		return m, nil, true
 	}
+	if m.settingsWorkspace.ID == "" {
+		m.settingsNotice = "Workspace not loaded — r reload"
+		return m, nil, true
+	}
 	m.settingsMode = stWorkspaceForm
 	m.settingsFormFocus = 0
 	m.settingsWSName.SetValue(m.settingsWorkspace.Name)
