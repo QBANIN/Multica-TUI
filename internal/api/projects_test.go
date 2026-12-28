@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -71,5 +72,69 @@ func TestProjectsEndpoints(t *testing.T) {
 	}
 	if !strings.Contains(got[0], "include_archived=true") {
 		t.Errorf("ListProjects query missing include_archived: %v", got)
+	}
+}
+
+func TestProjectMembersAndResourcesEndpoints(t *testing.T) {
+	var bodies []string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(b))
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/projects/p1/members":
+			_, _ = w.Write([]byte(`{"members":[{"project_id":"p1","user_id":"u1","name":"Ann","email":"ann@example.com"}],"total":1}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/projects/p1/members":
+			_, _ = w.Write([]byte(`{"members":[{"project_id":"p1","user_id":"u2","name":"Bob","email":"bob@example.com"}],"total":2}`))
+		case r.Method == http.MethodDelete && r.URL.Path == "/api/projects/p1/members/u1":
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodGet && r.URL.Path == "/api/workspaces/ws-1/members":
+			_, _ = w.Write([]byte(`[{"user_id":"u1","name":"Ann","email":"ann@example.com"}]`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/projects/p1/resources":
+			_, _ = w.Write([]byte(`{"resources":[{"id":"r1","project_id":"p1","resource_type":"github_repo","resource_ref":{"url":"https://github.com/x/y"},"label":"Repo"}],"total":1}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/projects/p1/resources":
+			_, _ = w.Write([]byte(`{"id":"r2","project_id":"p1","resource_type":"github_repo","resource_ref":{"url":"https://github.com/x/z"}}`))
+		case r.Method == http.MethodPut && r.URL.Path == "/api/projects/p1/resources/r1":
+			_, _ = w.Write([]byte(`{"id":"r1","project_id":"p1","resource_type":"github_repo","resource_ref":{"url":"https://github.com/x/y","ref":"main"}}`))
+		case r.Method == http.MethodDelete && r.URL.Path == "/api/projects/p1/resources/r1":
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
+	ctx := context.Background()
+	ms, err := c.ListProjectMembers(ctx, "p1")
+	if err != nil || len(ms) != 1 || ms[0].Name != "Ann" {
+		t.Fatalf("ListProjectMembers = %+v err=%v", ms, err)
+	}
+	ms, err = c.AddProjectMembers(ctx, "p1", []string{"u2"})
+	if err != nil || len(ms) != 1 || ms[0].UserID != "u2" {
+		t.Fatalf("AddProjectMembers = %+v err=%v", ms, err)
+	}
+	if !strings.Contains(bodies[1], `"user_ids":["u2"]`) {
+		t.Errorf("add body = %s", bodies[1])
+	}
+	if err := c.RemoveProjectMember(ctx, "p1", "u1"); err != nil {
+		t.Fatalf("RemoveProjectMember err=%v", err)
+	}
+	wms, err := c.ListWorkspaceMembers(ctx)
+	if err != nil || len(wms) != 1 || wms[0].UserID != "u1" {
+		t.Fatalf("ListWorkspaceMembers = %+v err=%v", wms, err)
+	}
+	rs, err := c.ListProjectResources(ctx, "p1")
+	if err != nil || len(rs) != 1 || rs[0].ResourceRef["url"] != "https://github.com/x/y" {
+		t.Fatalf("ListProjectResources = %+v err=%v", rs, err)
+	}
+	r, err := c.CreateProjectResource(ctx, "p1", CreateProjectResourceRequest{ResourceType: "github_repo", ResourceRef: map[string]any{"url": "https://github.com/x/z"}})
+	if err != nil || r.ID != "r2" {
+		t.Fatalf("CreateProjectResource = %+v err=%v", r, err)
+	}
+	r, err = c.UpdateProjectResource(ctx, "p1", "r1", UpdateProjectResourceRequest{ResourceRef: map[string]any{"url": "https://github.com/x/y", "ref": "main"}})
+	if err != nil || r.ResourceRef["ref"] != "main" {
+		t.Fatalf("UpdateProjectResource = %+v err=%v", r, err)
+	}
+	if err := c.DeleteProjectResource(ctx, "p1", "r1"); err != nil {
+		t.Fatalf("DeleteProjectResource err=%v", err)
 	}
 }

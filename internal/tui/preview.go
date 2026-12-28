@@ -243,9 +243,9 @@ func (m Model) handlePreviewKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m.preview.focusPane && m.preview.img != nil {
 		switch key {
-		case "left":
+		case "left", "h":
 			m.preview.panX--
-		case "right":
+		case "right", "l":
 			m.preview.panX++
 		case "up", "k":
 			m.preview.panY--
@@ -264,6 +264,14 @@ func (m Model) handlePreviewKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	switch key {
+	case "left", "h":
+		if m.preview.textLines == nil {
+			return m.previewSelect(max(0, m.preview.index-1))
+		}
+	case "right", "l":
+		if m.preview.textLines == nil {
+			return m.previewSelect(min(len(m.preview.atts)-1, m.preview.index+1))
+		}
 	case "up", "k":
 		if m.preview.textLines != nil {
 			if m.preview.textOff > 0 {
