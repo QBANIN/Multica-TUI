@@ -712,6 +712,7 @@ type Model struct {
 	gsIssues       []api.SearchIssueResult
 	gsProjects     []api.SearchProjectResult
 	gsDocs         []api.SearchDocResult
+	gsFilter       int // gsFilterAll|Issues|Projects|Docs|Commands
 	gaCursor       int
 	wsCreateFn     CreateWorkspaceFunc
 	wsSwitchFn     SwitchWorkspaceFunc
@@ -784,6 +785,8 @@ type Model struct {
 	stTFDisable         func(ctx context.Context, code string) (api.TwoFactorStatus, error)
 	stNotifGet          func(ctx context.Context) (api.NotificationPreferences, error)
 	stNotifSet          func(ctx context.Context, prefs map[string]string) (api.NotificationPreferences, error)
+	stPrefsGet          func(ctx context.Context) (api.UserPreferences, error)
+	stPrefsSet          func(ctx context.Context, p api.UserPreferences) (api.UserPreferences, error)
 	stLabels            func(ctx context.Context) ([]api.Label, error)
 	stLabelCreate       func(ctx context.Context, req api.CreateLabelRequest) (api.Label, error)
 	stLabelUpdate       func(ctx context.Context, id string, req api.UpdateLabelRequest) (api.Label, error)
@@ -829,6 +832,11 @@ type Model struct {
 	settingsCode        *textarea.Model
 	settingsTaxName     *textarea.Model
 	settingsTaxDesc     *textarea.Model
+	settingsPrefs       api.UserPreferences // loaded (server)
+	settingsPrefsDraft  api.UserPreferences // edited in Preferences tab
+	settingsPrefChat    *textarea.Model     // comma-separated chat agent IDs
+	settingsPrefCapture string              // shortcut action awaiting a key, "" = none
+	keyOverrides        map[string]string   // action -> key, applied by keyFor
 
 	// Autopilots (PRIV-217, autopilots.go).
 	autoListFn                                          AutopilotsFunc
@@ -955,6 +963,7 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		settingsName: newTA(), settingsDesc: newTA(), settingsTimezone: newTA(),
 		settingsLanguage: newTA(), settingsGitName: newTA(), settingsGitEmail: newTA(),
 		settingsCode: newTA(), settingsTaxName: newTA(), settingsTaxDesc: newTA(),
+		settingsPrefChat: newTA(), keyOverrides: map[string]string{},
 		fetch:          fetch,
 		detailFetch:    detail,
 		postComment:    post,
@@ -1461,9 +1470,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.overlay == overlayNone {
 			switch {
-			case matches(Keys.GlobalSearch, msg.String()):
+			case matches(Keys.GlobalSearch, msg.String()) || msg.String() == m.keyFor("global_search"):
 				return m.openGlobalSearch()
-			case matches(Keys.GlobalActions, msg.String()):
+			case matches(Keys.GlobalActions, msg.String()) || msg.String() == m.keyFor("global_actions"):
 				m.gaCursor = 0
 				m.pushOverlay(overlayGlobalActions)
 				return m, nil
@@ -1684,9 +1693,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m2, cmd
 	}
 	switch {
-	case matches(Keys.Quit, key):
+	case matches(Keys.Quit, key) || key == m.keyFor("quit"):
 		return m, tea.Quit
-	case matches(Keys.Help, key):
+	case matches(Keys.Help, key) || key == m.keyFor("help"):
 		if m.view == viewList && m.currentScreen == ScreenIssues {
 			m.pushOverlay(overlayHelp)
 		} else {
@@ -1744,14 +1753,14 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 	case key == "W" && m.currentScreen == ScreenHome && m.overlay == overlayNone:
 		return m.gotoScreen(ScreenWorkspaces)
-	case matches(Keys.Filter, key):
+	case matches(Keys.Filter, key) || key == m.keyFor("filter"):
 		if m.currentScreen == ScreenIssues {
 			m.draftFilters = m.filters.clone()
 			m.filterDim = 0
 			m.filterCursor = m.filterCursorForDim(0)
 			m.pushOverlay(overlayFilter)
 		}
-	case matches(Keys.Search, key):
+	case matches(Keys.Search, key) || key == m.keyFor("search"):
 		if m.currentScreen == ScreenIssues {
 			m.prevSearch = m.search
 			m.pushOverlay(overlaySearch)
@@ -1760,7 +1769,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		if m.currentScreen == ScreenIssues {
 			m.filters, m.search, m.cursor, m.offset = Filters{}, "", 0, 0
 		}
-	case matches(Keys.Refresh, key):
+	case matches(Keys.Refresh, key) || key == m.keyFor("refresh"):
 		if m.loading || m.refreshing {
 			return m, nil
 		}
@@ -1786,11 +1795,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m2.backStack = append(m2.backStack, ScreenIssues)
 			return m2, cmd
 		}
-	case m.railVisible() && matches(Keys.Up, key):
+	case m.railVisible() && (matches(Keys.Up, key) || key == m.keyFor("up")):
 		return m.switchRail(-1)
-	case m.railVisible() && matches(Keys.Down, key):
+	case m.railVisible() && (matches(Keys.Down, key) || key == m.keyFor("down")):
 		return m.switchRail(1)
-	case matches(Keys.Up, key):
+	case matches(Keys.Up, key) || key == m.keyFor("up"):
 		if m.currentScreen == ScreenHome {
 			if m.homeCursor > 0 {
 				m.homeCursor--
@@ -1798,7 +1807,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		m.move(-1)
-	case matches(Keys.Down, key):
+	case matches(Keys.Down, key) || key == m.keyFor("down"):
 		if m.currentScreen == ScreenHome {
 			if m.homeCursor < len(m.issues)-1 {
 				m.homeCursor++
