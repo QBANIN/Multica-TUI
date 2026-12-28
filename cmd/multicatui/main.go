@@ -14,6 +14,7 @@ import (
 
 func main() {
 	if err := newRootCmd().Execute(); err != nil {
+		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
 }
@@ -21,12 +22,19 @@ func main() {
 // newRootCmd builds the CLI. It takes no arguments so tests can construct
 // isolated instances; no network or config is touched until a subcommand
 // asks for it.
-func newRootCmd() *cobra.Command {
+func newRootCmd() *cobra.Command { return newRootCmdWithFactory(defaultClientFactory) }
+
+func newRootCmdWithFactory(factory clientFactory) *cobra.Command {
 	var serverURL, token, workspace, theme string
 	var color, noColor bool
+	f := func() flagsFrom {
+		return flagsFrom{serverURL: serverURL, token: token, workspace: workspace, theme: theme}
+	}
 	root := &cobra.Command{
-		Use:   "multicatui",
-		Short: "Terminal UI client for Multica",
+		Use:           "multicatui",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		Short:         "Terminal UI client for Multica",
 		Long: "multicatui is a keyboard-first terminal client for the Multica " +
 			"team workspace for coding agents (issues, agents, squads, " +
 			"projects, chat and runs).",
@@ -75,6 +83,10 @@ func newRootCmd() *cobra.Command {
 			fmt.Fprintln(cmd.OutOrStdout(), version.Info())
 		},
 	})
+
+	for _, c := range crudCommands(f, factory) {
+		root.AddCommand(c)
+	}
 
 	return root
 }
