@@ -2,6 +2,9 @@ package tui
 
 import (
 	"context"
+	"errors"
+
+	"github.com/charmbracelet/bubbles/textarea"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +13,8 @@ import (
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
+
+var errTest = errors.New("api down")
 
 func TestP2PRChipsLine(t *testing.T) {
 	m := Model{detailPulls: []api.PullRequest{{Number: 42, Title: "Fix", State: "open"}, {Number: 43, State: "merged"}}}
@@ -145,5 +150,66 @@ func TestP2BuilderConversation(t *testing.T) {
 	lines := strings.Join(m5.wsAgentBuilderLines(), "\n")
 	if !strings.Contains(lines, "c: chat") {
 		t.Errorf("builder lines = %q", lines)
+	}
+}
+
+func TestP2BuilderDispatchViaWorkspaceKey(t *testing.T) {
+	m := Model{currentScreen: ScreenAgents, wsMode: wsAgentBuilder,
+		agBuilderSession: api.AgentBuilderSession{SessionID: "bs1", BuilderAgentID: "ba1"},
+		wsAgents:         []api.Agent{{ID: "ba1", Name: "Builder"}},
+		wsAgentRuns:      nil,
+	}
+	m = m.WithP2(nil, nil, func(ctx context.Context, id string) ([]api.ChatMessage, error) {
+		return []api.ChatMessage{{ID: "m1", Role: "assistant", Content: "hello"}}, nil
+	}, nil, nil)
+	// c via real dispatch opens composer (was swallowed by wsAgentBuilder case)
+	m2, _ := m.handleWorkspaceKey(keyMsg("c"))
+	if !m2.agBuilderEditing {
+		t.Fatal("c via handleWorkspaceKey must open composer")
+	}
+	// r via real dispatch reloads history
+	m3, cmd := m.handleWorkspaceKey(keyMsg("r"))
+	if cmd == nil {
+		t.Fatal("r via handleWorkspaceKey must load messages")
+	}
+	m4, _ := m3.Update(cmd())
+	if len(m4.(Model).agBuilderMsgs) != 1 {
+		t.Fatalf("msgs = %+v", m4.(Model).agBuilderMsgs)
+	}
+}
+
+func TestP2SqCycleErrorReverts(t *testing.T) {
+	m := Model{wsMode: wsSquadDetail, wsDetailID: "s1",
+		wsSquad:   api.Squad{ID: "s1", LeaderID: "a1", HandoffMode: "leader"},
+		wsMembers: []api.SquadMember{{MemberID: "a1"}, {MemberID: "a2"}},
+	}
+	m = m.WithSquads(nil, func(ctx context.Context, id string, req api.UpdateSquadRequest) (api.Squad, error) {
+		return api.Squad{}, errTest
+	}, nil, nil, nil, nil)
+	m2, cmd := m.sqCycleLeader()
+	if m2.wsSquad.LeaderID != "a2" {
+		t.Fatal("optimistic leader")
+	}
+	m3, _ := m2.Update(cmd())
+	if m3.(Model).wsSquad.LeaderID != "a1" || m3.(Model).wsNotice == "" {
+		t.Fatalf("revert/notice: %+v %q", m3.(Model).wsSquad, m3.(Model).wsNotice)
+	}
+}
+
+func TestP2ChatContextRenderedAndCleared(t *testing.T) {
+	m := Model{currentScreen: ScreenChat, wsMode: wsChatHistory, wsChatID: "c1",
+		wsMessages: []api.ChatMessage{{ID: "m1", Role: "assistant", Content: "quoted text"}},
+		wsProjects: []api.Project{{ID: "p1"}},
+	}
+	composer := textarea.New()
+	m.wsComposer = &composer
+	m.chatSetQuote()
+	m.chatCycleProject()
+	if lines := strings.Join(m.wsChatLines(80), "\n"); !strings.Contains(lines, "Context: quoting: quoted text") {
+		t.Errorf("lines = %q", lines)
+	}
+	m2, _ := m.applyWSSent(wsChatSentMsg{})
+	if m2.chatQuoteID != "" || m2.chatProjectID != "" {
+		t.Errorf("context not cleared: %q %q", m2.chatQuoteID, m2.chatProjectID)
 	}
 }

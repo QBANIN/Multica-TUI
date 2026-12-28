@@ -18,6 +18,7 @@ import (
 // DetailFetchFunc. ActivityErr marks a missing activity endpoint.
 type Detail struct {
 	PullRequests []api.PullRequest // PRIV-288
+	PullErr      bool
 	Issue        api.Issue
 	Comments     []api.Comment
 	Activity     []api.ActivityEntry
@@ -367,7 +368,7 @@ func (m Model) applyDetailLoaded(msg detailLoadedMsg) (Model, tea.Cmd) {
 	if msg.detail.Issue.ID != "" {
 		m.detailIssue = msg.detail.Issue
 	}
-	m.detailPulls = msg.detail.PullRequests
+	m.detailPulls, m.detailPullErr = msg.detail.PullRequests, msg.detail.PullErr
 	m.comments, m.activity = msg.detail.Comments, msg.detail.Activity
 	if m.comments == nil {
 		m.comments = []api.Comment{}

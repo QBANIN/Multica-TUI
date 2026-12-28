@@ -30,6 +30,9 @@ func (m Model) WithP2(templates AgentTemplatesFunc, builderSend BuilderSendFunc,
 // ---- issue PR chips ----
 
 func (m Model) prChipsLine() string {
+	if m.detailPullErr {
+		return "PRs: unavailable"
+	}
 	if len(m.detailPulls) == 0 {
 		return ""
 	}
@@ -54,17 +57,6 @@ type sqActivityMsg struct {
 	err      error
 }
 
-func (m Model) sqActivityCmd() tea.Cmd {
-	f, id := m.sqActivityFn, m.wsDetailID
-	return func() tea.Msg {
-		if f == nil {
-			return sqActivityMsg{err: fmt.Errorf("no squad activity function")}
-		}
-		a, err := f(context.Background(), id)
-		return sqActivityMsg{activity: a, err: err}
-	}
-}
-
 func (m Model) applySqActivity(msg sqActivityMsg) (Model, tea.Cmd) {
 	if msg.err == nil {
 		m.sqActivity = msg.activity
@@ -72,16 +64,20 @@ func (m Model) applySqActivity(msg sqActivityMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-type sqCycleMsg struct{ err error }
+type sqCycleMsg struct {
+	err         error
+	prevLeader  string
+	prevHandoff string
+}
 
-func (m Model) sqCycleCmd(req api.UpdateSquadRequest) tea.Cmd {
+func (m Model) sqCycleCmd(req api.UpdateSquadRequest, prevLeader, prevHandoff string) tea.Cmd {
 	f, id := m.sqUpdateFn, m.wsDetailID
 	return func() tea.Msg {
 		if f == nil {
-			return sqCycleMsg{err: fmt.Errorf("no squad update function")}
+			return sqCycleMsg{err: fmt.Errorf("no squad update function"), prevLeader: prevLeader, prevHandoff: prevHandoff}
 		}
 		_, err := f(context.Background(), id, req)
-		return sqCycleMsg{err: err}
+		return sqCycleMsg{err: err, prevLeader: prevLeader, prevHandoff: prevHandoff}
 	}
 }
 
@@ -97,14 +93,16 @@ func (m Model) sqCycleLeader() (Model, tea.Cmd) {
 			break
 		}
 	}
+	prev := m.wsSquad.LeaderID
 	m.wsSquad.LeaderID = next
-	return m, m.sqCycleCmd(api.UpdateSquadRequest{LeaderID: &next})
+	return m, m.sqCycleCmd(api.UpdateSquadRequest{LeaderID: &next}, prev, m.wsSquad.HandoffMode)
 }
 
 func (m Model) sqCycleHandoff() (Model, tea.Cmd) {
 	next := cycle(api.SquadHandoffModes, m.wsSquad.HandoffMode, 1)
+	prev := m.wsSquad.HandoffMode
 	m.wsSquad.HandoffMode = next
-	return m, m.sqCycleCmd(api.UpdateSquadRequest{HandoffMode: &next})
+	return m, m.sqCycleCmd(api.UpdateSquadRequest{HandoffMode: &next}, m.wsSquad.LeaderID, prev)
 }
 
 // ---- agent templates: fetched catalog, hardcoded fallback ----

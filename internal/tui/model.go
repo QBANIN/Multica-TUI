@@ -181,6 +181,7 @@ type Model struct {
 	detailID         string
 	detailIssue      api.Issue
 	detailPulls      []api.PullRequest // PRIV-288
+	detailPullErr    bool
 	comments         []api.Comment
 	activity         []api.ActivityEntry
 	activityErr      bool
@@ -1258,6 +1259,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.wsMode = wsList
 		return m, m.wsListCmd(ScreenAgents)
+	case sqCycleMsg:
+		if msg.err != nil {
+			m.wsNotice = "squad update: " + msg.err.Error()
+			m.wsSquad.LeaderID, m.wsSquad.HandoffMode = msg.prevLeader, msg.prevHandoff
+		}
+		return m, nil
 	case sqActivityMsg:
 		return m.applySqActivity(msg)
 	case agTemplatesMsg:
@@ -1280,7 +1287,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.agNewErr = msg.err
 		}
 		m.agBuilderSession = msg.session
-		return m, nil
+		return m, m.agBuilderLoadCmd()
 	case wsCreatedMsg:
 		return m.applyWSCreated(msg)
 	case autoDetailMsg:

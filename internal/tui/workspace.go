@@ -427,6 +427,7 @@ func (m Model) wsOpenSquad(id string) (Model, tea.Cmd) {
 
 func (m Model) wsOpenRun(id string) (Model, tea.Cmd) {
 	m.wsMode, m.wsRunID, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsRunDetail, id, 0, 0, true
+	m.wsRunTickAt = time.Now()
 	runs, runMsgs := m.wsRunsFn, m.wsRunMsgsFn
 	return m, tea.Batch(func() tea.Msg {
 		msg := wsDetailLoadedMsg{kind: "run", id: id}
@@ -530,6 +531,7 @@ func (m Model) applyWSSent(msg wsChatSentMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.wsSendErr = nil
+	m.chatQuoteID, m.chatQuoteText, m.chatProjectID = "", "", ""
 	if m.wsComposer.Value() == m.wsSentBody {
 		m.wsComposer.SetValue("")
 	}
@@ -648,7 +650,10 @@ func (m Model) wsDetailCount() int {
 		if m.wsTab == 0 {
 			return len(m.wsMembers)
 		}
-		return len(m.wsSquadRuns())
+		if m.wsTab == 1 {
+			return len(m.wsSquadRuns())
+		}
+		return 0
 	case wsRunDetail:
 		return len(m.wsRunMsgs)
 	case wsChatHistory:
@@ -1350,8 +1355,10 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 					return m.wsOpenAgent(mb.MemberID)
 				}
 			}
-		} else if runs := m.wsSquadRuns(); m.wsCursor < len(runs) {
-			return m.wsOpenRun(runs[m.wsCursor].ID)
+		} else if m.wsTab == 1 {
+			if runs := m.wsSquadRuns(); m.wsCursor < len(runs) {
+				return m.wsOpenRun(runs[m.wsCursor].ID)
+			}
 		}
 	case wsRunDetail:
 		if m.wsRun.IssueID != "" {
@@ -2074,6 +2081,13 @@ func firstNonEmpty(vals ...string) string {
 }
 
 func (m Model) wsChatLines(width int) []string {
+	if ctx := m.chatContextLine(); ctx != "" {
+		return append([]string{ctx}, m.wsChatMessageLines(width)...)
+	}
+	return m.wsChatMessageLines(width)
+}
+
+func (m Model) wsChatMessageLines(width int) []string {
 	if len(m.wsMessages) == 0 {
 		return []string{"No messages yet. Press c to write the first one."}
 	}
@@ -2221,7 +2235,7 @@ func (m Model) wsFooter(width int) string {
 		if width < 40 {
 			return "c write · 1-9 · g · v · n · ? help"
 		}
-		return "↑/↓ scroll · c write · 1-9 quick action · g refresh actions · v voice · n restart · ? help · q quit"
+		return "↑/↓ scroll · c write · 1-9 quick · g refresh · v voice · n restart · q quote · p project · ? help"
 	case wsAutoDetail:
 		return "↑/↓ j/k move · Enter open run · e edit · d delete · w webhook · s schedule · p pause/resume · T run now · r refresh · Esc back · ? help · q quit"
 	case wsAutoForm:

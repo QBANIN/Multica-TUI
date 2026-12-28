@@ -87,8 +87,8 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 				iss.Attachments = atts
 			}
 		}
-		pulls, _ := client.IssuePullRequests(ctx, id)
-		return Detail{Issue: iss, Comments: comments, Activity: activity, ActivityErr: actErr != nil, PullRequests: pulls}, nil
+		pulls, pullErr := client.IssuePullRequests(ctx, id)
+		return Detail{Issue: iss, Comments: comments, Activity: activity, ActivityErr: actErr != nil, PullRequests: pulls, PullErr: pullErr != nil}, nil
 	}
 	post := func(ctx context.Context, id, body string, ids []string) (api.Comment, error) {
 		return client.PostCommentWithAttachments(ctx, id, body, ids)

@@ -331,6 +331,9 @@ func (m Model) handleAgentKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 		return m, nil, true
 	case wsAgentBuilder:
+		if m2, c, ok := m.handleAgentBuilderKey(msg); ok {
+			return m2, c, true
+		}
 		switch key {
 		case "e":
 			m2, c := m.wsOpenAgent(m.agBuilderSession.BuilderAgentID)
