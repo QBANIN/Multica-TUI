@@ -12,27 +12,125 @@ import (
 // List-only derived fields (trigger_kinds, next_run_at, schedules) are
 // absent on detail/create/update responses; decode tolerates that.
 type Autopilot struct {
-	ID                 string              `json:"id"`
-	WorkspaceID        string              `json:"workspace_id"`
-	Title              string              `json:"title"`
-	Description        *string             `json:"description"`
-	ProjectID          *string             `json:"project_id"`
-	AssigneeType       string              `json:"assignee_type"`
-	AssigneeID         string              `json:"assignee_id"`
-	Status             string              `json:"status"`
-	PauseReason        *string             `json:"pause_reason"`
-	ExecutionMode      string              `json:"execution_mode"`
-	IssueTitleTemplate *string             `json:"issue_title_template"`
-	CreatedByType      string              `json:"created_by_type"`
-	CreatedByID        string              `json:"created_by_id"`
-	LastRunAt          *string             `json:"last_run_at"`
-	CreatedAt          string              `json:"created_at"`
-	UpdatedAt          string              `json:"updated_at"`
-	TriggerKinds       []string            `json:"trigger_kinds"`
-	NextRunAt          *string             `json:"next_run_at"`
-	LastRunStatus      *string             `json:"last_run_status"`
-	Schedules          []AutopilotSchedule `json:"schedules"`
-	CanWrite           *bool               `json:"can_write"`
+	ID                 string                `json:"id"`
+	WorkspaceID        string                `json:"workspace_id"`
+	Title              string                `json:"title"`
+	Description        *string               `json:"description"`
+	ProjectID          *string               `json:"project_id"`
+	AssigneeType       string                `json:"assignee_type"`
+	AssigneeID         string                `json:"assignee_id"`
+	Status             string                `json:"status"`
+	PauseReason        *string               `json:"pause_reason"`
+	ExecutionMode      string                `json:"execution_mode"`
+	IssueTitleTemplate *string               `json:"issue_title_template"`
+	CreatedByType      string                `json:"created_by_type"`
+	CreatedByID        string                `json:"created_by_id"`
+	LastRunAt          *string               `json:"last_run_at"`
+	CreatedAt          string                `json:"created_at"`
+	UpdatedAt          string                `json:"updated_at"`
+	TriggerKinds       []string              `json:"trigger_kinds"`
+	NextRunAt          *string               `json:"next_run_at"`
+	LastRunStatus      *string               `json:"last_run_status"`
+	Schedules          []AutopilotSchedule   `json:"schedules"`
+	Subscribers        []AutopilotSubscriber `json:"subscribers,omitempty"`
+	CanWrite           *bool                 `json:"can_write"`
+}
+
+// AutopilotSubscriber mirrors upstream AutopilotSubscriber (detail only;
+// the list endpoint returns []). Members-only for now.
+type AutopilotSubscriber struct {
+	UserType  string `json:"user_type"`
+	UserID    string `json:"user_id"`
+	CreatedAt string `json:"created_at"`
+}
+
+// AutopilotSubscriberInput mirrors upstream AutopilotSubscriberInput.
+type AutopilotSubscriberInput struct {
+	UserType string `json:"user_type"`
+	UserID   string `json:"user_id"`
+}
+
+// WebhookDelivery mirrors upstream WebhookDelivery (list shape; detail-only
+// raw_body/selected_headers/response_body are omitted).
+type WebhookDelivery struct {
+	ID                     string  `json:"id"`
+	WorkspaceID            string  `json:"workspace_id"`
+	AutopilotID            string  `json:"autopilot_id"`
+	TriggerID              string  `json:"trigger_id"`
+	Provider               string  `json:"provider"`
+	Event                  string  `json:"event"`
+	DedupeKey              *string `json:"dedupe_key"`
+	DedupeSource           *string `json:"dedupe_source"`
+	SignatureStatus        string  `json:"signature_status"`
+	Status                 string  `json:"status"`
+	AttemptCount           int     `json:"attempt_count"`
+	DispatchAttempts       int     `json:"dispatch_attempts"`
+	AvailableAt            string  `json:"available_at"`
+	ContentType            *string `json:"content_type"`
+	ResponseStatus         *int    `json:"response_status"`
+	AutopilotRunID         *string `json:"autopilot_run_id"`
+	ReplayedFromDeliveryID *string `json:"replayed_from_delivery_id"`
+	Error                  *string `json:"error"`
+	ReasonCode             *string `json:"reason_code"`
+	ReplayIdempotencyKey   *string `json:"replay_idempotency_key"`
+	ReceivedAt             string  `json:"received_at"`
+	LastAttemptAt          string  `json:"last_attempt_at"`
+	CreatedAt              string  `json:"created_at"`
+}
+
+// AutopilotTemplate mirrors one entry of upstream
+// packages/views/autopilots/components/autopilot-templates.ts — a
+// client-side catalog (no server endpoint). Applying a template prefills
+// the create form and adds its schedule trigger after creation.
+type AutopilotTemplate struct {
+	ID       string
+	Title    string // English title from upstream locales/en/autopilots.json
+	Summary  string
+	Prompt   string
+	Cron     string // schedule trigger cron expression
+	Schedule string // human-readable schedule, e.g. "daily 09:00"
+}
+
+// AutopilotTemplates returns the upstream template catalog.
+func AutopilotTemplates() []AutopilotTemplate {
+	return []AutopilotTemplate{
+		{
+			ID: "daily_news", Title: "Daily news digest",
+			Summary: "Search and summarize today's news for the team",
+			Prompt:  "1. Search the web for news and announcements published today only (strictly today's date)\n2. Filter for topics relevant to our team and industry\n3. For each item, write a short summary including: title, source, key takeaways\n4. Compile everything into a single digest post\n5. Post the digest as a comment on this issue and @mention all workspace members",
+			Cron:    "0 9 * * *", Schedule: "daily 09:00",
+		},
+		{
+			ID: "pr_review", Title: "PR review reminder",
+			Summary: "Flag stale pull requests that need review",
+			Prompt:  "1. List all open pull requests in the repository\n2. Identify PRs that have been open for more than 24 hours without a review\n3. For each stale PR, note the author, age, and a one-line summary of the change\n4. Post a comment on this issue listing all stale PRs with links\n5. @mention the team to remind them to review",
+			Cron:    "0 10 * * 1-5", Schedule: "weekdays 10:00",
+		},
+		{
+			ID: "bug_triage", Title: "Bug triage",
+			Summary: "Assess and prioritize new bug reports",
+			Prompt:  "1. List all backlog issues that have not been prioritized\n2. For each issue, read the description and any attached logs or screenshots\n3. Assess severity (critical / high / medium / low) based on user impact and scope\n4. Set the priority field on the issue accordingly\n5. Add a comment explaining your assessment and suggested next steps",
+			Cron:    "0 9 * * 1-5", Schedule: "weekdays 09:00",
+		},
+		{
+			ID: "weekly_progress", Title: "Weekly progress report",
+			Summary: "Compile a weekly summary of team progress",
+			Prompt:  "1. Gather all issues completed (status \"done\") in the past 7 days\n2. Gather all issues currently in progress\n3. Identify any blocked issues and their blockers\n4. Calculate key metrics: issues closed, issues opened, net change\n5. Write a structured weekly report with sections: Completed, In Progress, Blocked, Metrics\n6. Post the report as a comment on this issue",
+			Cron:    "0 17 * * 1", Schedule: "Mondays 17:00",
+		},
+		{
+			ID: "dependency_audit", Title: "Dependency audit",
+			Summary: "Scan for security vulnerabilities and outdated packages",
+			Prompt:  "1. Run dependency audit tools on the project (npm audit, go vuln check, etc.)\n2. Identify any packages with known security vulnerabilities\n3. List outdated packages that are more than 2 major versions behind\n4. For each finding, note the severity, affected package, and recommended fix\n5. Post a summary report as a comment with actionable items",
+			Cron:    "0 8 * * 1", Schedule: "Mondays 08:00",
+		},
+		{
+			ID: "documentation_check", Title: "Documentation check",
+			Summary: "Review recent changes for documentation gaps",
+			Prompt:  "1. List all code changes merged in the past 7 days (via git log)\n2. For each significant change, check if related documentation was updated\n3. Identify any new APIs, config options, or features missing documentation\n4. Create a list of documentation gaps with file paths and suggested content\n5. Post the findings as a comment on this issue",
+			Cron:    "0 14 * * 1", Schedule: "Mondays 14:00",
+		},
+	}
 }
 
 type AutopilotSchedule struct {
@@ -91,13 +189,14 @@ var AutopilotExecutionModes = []string{"create_issue", "run_only"}
 
 // CreateAutopilotRequest mirrors upstream CreateAutopilotRequest.
 type CreateAutopilotRequest struct {
-	Title              string  `json:"title"`
-	Description        string  `json:"description,omitempty"`
-	ProjectID          *string `json:"project_id,omitempty"`
-	AssigneeType       string  `json:"assignee_type,omitempty"`
-	AssigneeID         string  `json:"assignee_id"`
-	ExecutionMode      string  `json:"execution_mode"`
-	IssueTitleTemplate string  `json:"issue_title_template,omitempty"`
+	Title              string                     `json:"title"`
+	Description        string                     `json:"description,omitempty"`
+	ProjectID          *string                    `json:"project_id,omitempty"`
+	AssigneeType       string                     `json:"assignee_type,omitempty"`
+	AssigneeID         string                     `json:"assignee_id"`
+	ExecutionMode      string                     `json:"execution_mode"`
+	IssueTitleTemplate string                     `json:"issue_title_template,omitempty"`
+	Subscribers        []AutopilotSubscriberInput `json:"subscribers,omitempty"`
 }
 
 // UpdateAutopilotRequest mirrors upstream UpdateAutopilotRequest; nil
@@ -111,6 +210,9 @@ type UpdateAutopilotRequest struct {
 	Status             *string `json:"status,omitempty"`
 	ExecutionMode      *string `json:"execution_mode,omitempty"`
 	IssueTitleTemplate *string `json:"issue_title_template,omitempty"`
+	// When present, fully replaces the autopilot's subscriber template;
+	// nil leaves it untouched. Pointer so an explicit empty slice clears.
+	Subscribers *[]AutopilotSubscriberInput `json:"subscribers,omitempty"`
 }
 
 // CreateAutopilotTriggerRequest mirrors upstream CreateAutopilotTriggerRequest.
@@ -245,6 +347,38 @@ func (c *Client) TriggerAutopilot(ctx context.Context, id string) (AutopilotRun,
 		return AutopilotRun{}, err
 	}
 	return decodeRun(raw)
+}
+
+// ListAutopilotDeliveries fetches webhook deliveries for an autopilot
+// (upstream listAutopilotDeliveries). limit <= 0 omits the limit.
+func (c *Client) ListAutopilotDeliveries(ctx context.Context, id string, limit int) ([]WebhookDelivery, error) {
+	path := "/api/autopilots/" + url.PathEscape(id) + "/deliveries"
+	if limit > 0 {
+		path += "?limit=" + fmt.Sprint(limit)
+	}
+	var raw json.RawMessage
+	if err := c.GetJSON(ctx, path, &raw); err != nil {
+		return nil, err
+	}
+	var env struct {
+		Deliveries []WebhookDelivery `json:"deliveries"`
+	}
+	if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 && trimmed[0] == '{' {
+		if err := json.Unmarshal(trimmed, &env); err == nil {
+			if env.Deliveries == nil {
+				env.Deliveries = []WebhookDelivery{}
+			}
+			return env.Deliveries, nil
+		}
+	}
+	var deliveries []WebhookDelivery
+	if err := json.Unmarshal(raw, &deliveries); err != nil {
+		return nil, fmt.Errorf("decode autopilot deliveries response: %w", err)
+	}
+	if deliveries == nil {
+		deliveries = []WebhookDelivery{}
+	}
+	return deliveries, nil
 }
 
 // ListWorkspaceSystemWakeups fetches workspace system wakeups

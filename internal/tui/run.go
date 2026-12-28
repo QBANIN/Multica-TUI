@@ -268,6 +268,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	m = m.WithAutopilots(func(ctx context.Context, status string) ([]api.Autopilot, error) {
 		return client.ListAutopilots(ctx, status)
 	}, client.GetAutopilot, client.CreateAutopilot, client.UpdateAutopilot, client.DeleteAutopilot, client.CreateAutopilotTrigger, client.DeleteAutopilotTrigger, client.ListAutopilotRuns, client.GetAutopilotRun, client.TriggerAutopilot, client.ListWorkspaceSystemWakeups)
+	m = m.WithAutopilotDeliveries(client.ListAutopilotDeliveries)
 	m = m.WithChatExtras(client.RegenerateChatQuickActions, func(ctx context.Context, agentID string) (api.ChatSession, error) {
 		return client.CreateChatSession(ctx, agentID, "")
 	}, TranscribeVoice)

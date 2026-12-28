@@ -838,10 +838,12 @@ type Model struct {
 	autoRunFn                                           AutopilotRunFunc
 	autoTriggerFn                                       TriggerAutopilotFunc
 	autoWakeupsFn                                       SystemWakeupsFunc
+	autoDeliveriesFn                                    AutopilotDeliveriesFunc
 	wsAutopilots                                        []api.Autopilot
 	wsAuto                                              api.Autopilot
 	wsAutoTriggers                                      []api.AutopilotTrigger
 	wsAutoRuns                                          []api.AutopilotRun
+	wsAutoDeliveries                                    []api.WebhookDelivery
 	wsWakeups                                           []api.WorkspaceSystemWakeup
 	wsAutoRun                                           api.AutopilotRun
 	autoFormEdit                                        bool
@@ -850,10 +852,14 @@ type Model struct {
 	autoExecMode, autoStatus                            string
 	autoTitle, autoDesc, autoAssignee, autoWebhookLabel *textarea.Model
 	autoCron, autoTimezone, autoScheduleLabel           *textarea.Model
+	autoSubscribers                                     *textarea.Model
 	autoFormErr                                         error
 	autoSaving                                          bool
 	autoConfirm, autoConfirmTriggerID                   string
 	autoWebhookErr, autoScheduleErr                     error
+	autoTemplate                                        *api.AutopilotTemplate
+	autoTemplateCursor                                  int
+	autoSubsErr                                         error
 
 	autoTriggerCursor int
 	fetchQuery        FetchQueryFunc
@@ -1250,6 +1256,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyWSCreated(msg)
 	case autoDetailMsg:
 		return m.applyAutoDetail(msg)
+	case autoDeliveriesMsg:
+		return m.applyAutoDeliveries(msg)
 	case autoRunMsg:
 		return m.applyAutoRun(msg)
 	case autoActionMsg:
