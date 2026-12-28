@@ -1,0 +1,23 @@
+{
+  "project_id": "1357aa96-cab2-4745-9de6-e6173f873353",
+  "project_title": "Multica TUI",
+  "project_description": "Celem projektu **Multica TUI** jest zrobienie wersji konsolowej (TUI) projektu [multica-ai/multica](https://github.com/multica-ai/multica) — „team workspace for coding agents\": tablica pracy, na której ludzie i agenci kodujący (Claude Code, Codex, Antigravity itd.) pracują razem. TUI ma być **alternatywą aplikacji desktopowej** (Electron/web) — ta sama praca z terminala, bez przeglądarki i bez instalowania GUI. Cel: parytet funkcjonalny z desktopem (workspaces, issue, agenci, squady, runy, czat) przez to samo API serwera Multica, nie przez odtwarzanie logiki serwera.\n\n## Repo i stack\n\n- **Repo projektu:** https://github.com/QBANIN/Multica-TUI (publiczne, `main`, przypięte do projektu jako `github_repo`; upstream: `multica-ai/multica`, Go + web).\n- **Stack zdecydowany:** Go (ten sam język co serwer i CLI `multica` w upstream), **Bubble Tea + Bubbles + Lipgloss** (Charm) na interaktywne TUI, **Cobra** na podkomendy / flagi / tryb nieinteraktywny. TUI to osobny klient tego samego serwera Multica (cloud albo self-hosted) — bez własnego backendu i bazy, przez API Multica (i tam, gdzie praktycznie, kontrakt CLI `multica`).\n- **Start:** repo zainicjalizowane (README + `.gitignore`); brak jeszcze kodu — pierwsze kamienie milowe to issue z kryteriami akceptacji.\n\n## Zakres\n\n- Workspace, projekty, issue (lista / szczegóły / tworzenie / aktualizacja / komentarze), agenci i squady, przebiegi (runs) i aktywność, czat — klawiatura przede wszystkim, mysz opcjonalnie.\n- Bezpieczne domyślniki: potwierdzenia przy akcjach niszczących, wsparcie braku kolorów i terminali wąskich, czytelny tryb `--help` / nieinteraktywny.\n- **Poza zakresem na start:** pełny parytet z desktopem/webem (priorytet: lista/szczegóły issue, komentarze, agenci, squady, runy, czat), wykonywanie daemona lokalnego, wersja mobilna.\n\n## Zespół i przepływ\n\nSquad **Multica TUI Team** (tryb `leader` / handoff, lider: Multica TUI Lead):\n\n1. Lead dekomponuje request na issue z **kryteriami akceptacji** (obowiązkowe, przed przypisaniem), pilnuje kolejności.\n2. **TUI Designer** — tylko nowe/zmieniane ekrany: layout, nawigacja klawiaturowa, stany, dostępność terminalowa.\n3. **TUI Developer** — kod Go + testy + PR (`gh … --repo QBANIN/Multica-TUI`), zielone CI przed review.\n4. **TUI Code Reviewer** — PR z zielonym CI; blocker / major / minor / nit.\n5. **TUI Tester** — weryfikacja wg kryteriów (testy, tmux / terminal, wąski terminal, brak kolorów). PASS = zamknięcie, FAIL = powrót do Developera.\n\nJęzyki: kod, PR-y i issue na GitHubie — po angielsku; komentarze w Multica — po polsku, w dwóch sekcjach: **Dla człowieka** i **Dla agentów**. WIP: max jeden aktywny Developer i jeden aktywny Reviewer na issue.\n\n## Skille zespołu\n\nZaimportowane z ClawHub / skills.sh (m.in. `TUI Design`, `Designing TUIs`, `Review Tui`, `Bubbletea Code Review`, `golang-cli`, `golang-spf13-cobra`, `golang-concurrency`, `golang-error-handling`, `golang-testing`) oraz istniejące `GitHub (gh CLI)`, `GitHub Actions`, `Release Notes` — przypisane wg ról agentów.",
+  "resources": [
+    {
+      "id": "4be3ff0e-41c4-4e82-a37c-f1f3a8ee5467",
+      "resource_type": "github_repo",
+      "resource_ref": {
+        "url": "https://github.com/QBANIN/Multica-TUI.git"
+      }
+    },
+    {
+      "id": "c3674a78-7fff-49d3-9f31-a7f30be67130",
+      "resource_type": "local_directory",
+      "resource_ref": {
+        "daemon_id": "01a0c80e-9350-72e0-bdb3-ab49c69955e4",
+        "local_path": "/home/qba/Projekty/Prywatne/Multica-TUI",
+        "execution_mode": "worktree"
+      }
+    }
+  ]
+}

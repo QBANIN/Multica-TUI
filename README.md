@@ -66,7 +66,7 @@ export MULTICA_WORKSPACE_ID='…'       # optional
 ### 2. Build and run
 
 ```bash
-go build -o multicatui ./cmd/multicatui
+make build   # release binary (~16 MiB, CGO_ENABLED=0, -trimpath, -s -w)
 ./multicatui                       # TUI (needs a TTY)
 ./multicatui --help                # all flags/subcommands
 ./multicatui version               # print build info
@@ -93,15 +93,18 @@ until one is provided.
 
 Other environment variables: `MULTICA_HTTP_TIMEOUT` (per-request timeout,
 e.g. `30s` or bare seconds; default `30s`); `NO_COLOR` or `TERM=dumb`
-disables color. Subcommands: `version`, `help`, and Cobra's generated
-`completion`. There are no other subcommands yet — the root command is the TUI.
+disables color. Subcommands: `version`, `help`, Cobra's generated `completion`, and the
+non-interactive CRUD commands `issues` (list/get/create/update),
+`projects` (list/get/create), `agents` (list/get) and `docs` (list/get) —
+each with `--output text|json`; an API error exits non-zero without
+starting the TUI.
 
 ### 3. Development
 
 ```bash
-go build ./...
-go vet ./...
-go test ./...
+make build
+make vet
+make test
 ```
 
 ## Status

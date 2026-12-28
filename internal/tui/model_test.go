@@ -76,6 +76,10 @@ func keyMsg(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
 	case "ctrl+a":
 		return tea.KeyMsg{Type: tea.KeyCtrlA}
+	case "ctrl+k":
+		return tea.KeyMsg{Type: tea.KeyCtrlK}
+	case "ctrl+n":
+		return tea.KeyMsg{Type: tea.KeyCtrlN}
 	case "ctrl+i":
 		return tea.KeyMsg{Type: tea.KeyCtrlI}
 	case "ctrl+v":
@@ -119,10 +123,10 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	v := m.View()
 	for _, want := range []string{
-		"multicatui — Issues · host: https://api.multica.ai · status: online",
+		"multicatui — Issues", "host: https://api.multica.ai · status: online",
 		"PRIV-1", "First issue", "high", "todo", // rail narrows body: assignee column drops
 		"PRIV-2", "in_progress", "PRIV-3", "done",
-		"↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q",
+		"↑/↓ rail · f filter · s sort", // footer trimmed to fit host/status (PRIV-261)
 		"▌",
 	} {
 		if !strings.Contains(v, want) {
@@ -133,6 +137,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 
 func TestNavigationKeys(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	if m.cursor != 1 {
 		t.Fatalf("after j cursor = %d, want 1", m.cursor)
@@ -222,7 +227,7 @@ func TestHelpOverlay(t *testing.T) {
 	}
 	lines := m.helpLines()
 	joined := strings.Join(lines, "\n")
-	for _, want := range []string{"CLI commands", "multicatui version", "multicatui help [command]", "multicatui completion <shell>", "Screens", "1 Home", "2 Issues", "Runtimes (Tab only)", "New plan (Tab only)", "clear filters and search"} {
+	for _, want := range []string{"CLI", "multicatui version", "multicatui help [command]", "multicatui completion <shell>", "Screens", "1 Home", "2 Issues", "0 Runtimes", "m My issues", "clear filters"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("help overlay missing %q:\n%s", want, joined)
 		}
@@ -232,13 +237,13 @@ func TestHelpOverlay(t *testing.T) {
 	if !strings.Contains(m2.View(), "? help") {
 		t.Errorf("Issues footer missing '? help':\n%s", m2.View())
 	}
-	m, _ = send(t, m, "j") // scrolls the help overlay, not the list
-	if m.cursor != 0 || m.helpOffset != 1 {
-		t.Fatalf("overlay j: cursor=%d helpOffset=%d, want 0/1", m.cursor, m.helpOffset)
+	// Help fits 120x24 now: j does not scroll past the legend.
+	m, _ = send(t, m, "j")
+	if m.cursor != 0 || m.helpOffset != 0 {
+		t.Fatalf("overlay j: cursor=%d helpOffset=%d, want 0/0", m.cursor, m.helpOffset)
 	}
-	m, _ = send(t, m, "G") // scroll to the bottom: status legend must appear
-	if !strings.Contains(m.View(), "Status values") {
-		t.Errorf("help overlay at bottom missing legend:\n%s", m.View())
+	if !strings.Contains(m.View(), "[in_progress]") {
+		t.Errorf("help overlay missing legend:\n%s", m.View())
 	}
 	m, _ = send(t, m, "q") // closes, does not quit
 	if m.overlay != overlayNone {
@@ -420,11 +425,11 @@ func TestScreensRegistry(t *testing.T) {
 		t.Fatalf("initial screen = %q", InitialScreen())
 	}
 	got := RegisteredScreens()
-	if len(got) != 14 || got[0].ID != ScreenHome || got[1].ID != ScreenIssues || got[2].ID != ScreenIssueDetail || got[8].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig {
+	if len(got) != 25 || got[0].ID != ScreenHome || got[1].ID != ScreenIssues || got[2].ID != ScreenIssueDetail || got[8].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig || got[len(got)-2].ID != ScreenAuth {
 		t.Fatalf("registry = %v", got)
 	}
-	for _, s := range got[3 : len(got)-2] { // exclude implemented Home/Issues/Detail, Plan and Config
-		if s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns || s.ID == ScreenProjects || s.ID == ScreenRuntimes || s.ID == ScreenAutopilots {
+	for _, s := range got[3 : len(got)-6] { // exclude implemented Home/Issues/Detail, Plan, Settings, Pins, Auth and Config
+		if s.ID == ScreenMyIssues || s.ID == ScreenInbox || s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns || s.ID == ScreenProjects || s.ID == ScreenDocs || s.ID == ScreenSkills || s.ID == ScreenRuntimes || s.ID == ScreenAutopilots || s.ID == ScreenApps || s.ID == ScreenWorkspaces || s.ID == ScreenMembers || s.ID == ScreenCode || s.ID == ScreenUsage || s.ID == ScreenSettingsExtras {
 			if s.Milestone != "" {
 				t.Errorf("M6 screen %q should have no milestone", s.ID)
 			}
