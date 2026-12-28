@@ -644,6 +644,11 @@ type Model struct {
 	homeCursor       int
 	deleteIssue      DeleteIssueFunc
 	wsCursor2        int // workspace-switcher cursor
+	board            bool
+	boardCol         int
+	boardRow         int
+	boardOffset      int // first visible column (narrow terminals)
+	boardMoving      bool
 	// Inbox (PRIV-279, inbox.go).
 	inboxListFn    InboxListFunc
 	inboxReadFn    InboxReadFunc
@@ -1068,6 +1073,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewList && m.currentScreen == ScreenIssues {
 			m.clampOffset()
+			if m.board {
+				m.clampBoard()
+			}
 		} else if m.view == viewList && m.currentScreen == ScreenInbox {
 			m.inboxClamp()
 		} else if m.view == viewList && isWorkspaceScreen(m.currentScreen) {
@@ -1093,6 +1101,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.err = nil
 		m.cursor, m.offset = 0, 0
+		m.boardMoving = false
+		if m.board {
+			m.clampBoard()
+		}
 		return m, nil
 	case detailLoadedMsg:
 		return m.applyDetailLoaded(msg)
@@ -1106,6 +1118,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyEditMetaLoaded(msg)
 	case issueUpdatedMsg:
 		return m.applyIssueUpdated(msg)
+	case boardMovedMsg:
+		return m.applyBoardMoved(msg)
 	case issueExtrasMsg:
 		return m.applyIssueExtras(msg)
 	case attachmentUploadedMsg:
@@ -1473,6 +1487,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		}
+		if m.board && m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone && !m.multiActive() && m.winFocus == WinBody {
+			return m.handleBoardKey(msg)
+		}
 		// Enter on the Issues list opens detail as a floating window
 		// (list keeps cursor/offset); <40 columns keeps the old switch.
 		if msg.String() == "enter" && !m.preview.open && m.overlay == overlayNone &&
@@ -1703,6 +1720,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		if m2, cmd, ok := m.gotoByKey(key); ok {
 			return m2, cmd
 		}
+	case key == "v" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		m2, cmd := m.enterBoard()
+		return m2, cmd
 	case key == "d" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
 		if len(m.filtered()) > 0 {
 			m.pushOverlay(overlayConfirm)
@@ -2228,7 +2248,12 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 			d = 3
 		}
 		if m.currentScreen == ScreenIssues && m.view == viewList {
-			m.move(d)
+			if m.board {
+				m.boardRow = max(0, m.boardRow+d)
+				m.clampBoard()
+			} else {
+				m.move(d)
+			}
 		} else if m.currentScreen == ScreenInbox && m.view == viewList {
 			m.inboxMove(d)
 		} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList && m.wsMode == wsList {
@@ -2299,6 +2324,11 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 			return m.handleDetailFeedClick(msg)
 		}
 		return m, nil
+	}
+	if m.view == viewList && m.currentScreen == ScreenIssues && m.board && m.overlay == overlayNone {
+		if m2, cmd, hit := m.boardHandleMouse(msg); hit {
+			return m2, cmd
+		}
 	}
 	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone {
 		if m2, cmd, hit := m.loomHandleMouse(msg); hit {
@@ -2864,6 +2894,8 @@ func (m Model) renderFooter(width int) string {
 			line = "h/l tab · j/k move · n new · d delete · r refresh · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):
 			line = "1-9/0 screens · m/i/u/p · r refresh · ? help · q quit"
+		case m.board && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+			line = "↑/↓ j/k card · ←/→ h/l column · >/< move · Enter open · v list · r refresh · ? help · q"
 		case width < 40 && m.overlay == overlayNone:
 			line = "? help · q quit"
 		case m.overlay == overlayHelp:
@@ -2972,6 +3004,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.simpleBodyLines(width, height)
 	case m.currentScreen != ScreenIssues:
 		lines = m.placeholderBodyLines()
+	case m.board:
+		return joinLines(m.boardBodyLines(width, height))
 	default:
 		return m.loomListBody(width, height)
 	}
