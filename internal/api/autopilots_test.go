@@ -18,7 +18,7 @@ func TestAutopilotEndpoints(t *testing.T) {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/autopilots":
 			_, _ = w.Write([]byte(`{"autopilots":[{"id":"a1","title":"Nightly","status":"active","assignee_id":"ag1","execution_mode":"create_issue","trigger_kinds":["webhook"]}],"total":1}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/autopilots/a1":
-			_, _ = w.Write([]byte(`{"autopilot":{"id":"a1","title":"Nightly","status":"active","assignee_id":"ag1","execution_mode":"create_issue"},"triggers":[{"id":"t1","kind":"webhook","enabled":true,"webhook_url":"https://x/hook"}]}`))
+			_, _ = w.Write([]byte(`{"autopilot":{"id":"a1","title":"Nightly","status":"active","assignee_id":"ag1","execution_mode":"create_issue","subscribers":[{"user_type":"member","user_id":"u1","created_at":"2026-12-25T00:00:00Z"}]},"triggers":[{"id":"t1","kind":"webhook","enabled":true,"webhook_url":"https://x/hook"}]}`))
 		case r.Method == http.MethodPost && r.URL.Path == "/api/autopilots":
 			_, _ = w.Write([]byte(`{"id":"a2","title":"New","status":"active"}`))
 		case r.Method == http.MethodPatch && r.URL.Path == "/api/autopilots/a1":
@@ -31,6 +31,8 @@ func TestAutopilotEndpoints(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/autopilots/a1/runs":
 			_, _ = w.Write([]byte(`{"runs":[{"id":"r1","autopilot_id":"a1","source":"webhook","status":"completed","triggered_at":"2026-12-25T00:00:00Z"}],"total":1}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/autopilots/a1/deliveries":
+			_, _ = w.Write([]byte(`{"deliveries":[{"id":"d1","autopilot_id":"a1","trigger_id":"t1","provider":"github","event":"push","status":"dispatched","received_at":"2026-12-25T00:00:00Z","last_attempt_at":"2026-12-25T00:00:00Z","created_at":"2026-12-25T00:00:00Z"}],"total":1}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/autopilots/a1/runs/r1":
 			_, _ = w.Write([]byte(`{"id":"r1","autopilot_id":"a1","source":"webhook","status":"completed"}`))
 		case r.Method == http.MethodPost && r.URL.Path == "/api/autopilots/a1/trigger":
@@ -49,7 +51,7 @@ func TestAutopilotEndpoints(t *testing.T) {
 		t.Fatalf("ListAutopilots = %+v err=%v", list, err)
 	}
 	a, trigs, err := c.GetAutopilot(ctx, "a1")
-	if err != nil || a.Title != "Nightly" || len(trigs) != 1 || trigs[0].WebhookURL == nil {
+	if err != nil || a.Title != "Nightly" || len(trigs) != 1 || trigs[0].WebhookURL == nil || len(a.Subscribers) != 1 || a.Subscribers[0].UserID != "u1" {
 		t.Fatalf("GetAutopilot = %+v %+v err=%v", a, trigs, err)
 	}
 	if _, err := c.CreateAutopilot(ctx, CreateAutopilotRequest{Title: "New", AssigneeID: "ag1", ExecutionMode: "run_only"}); err != nil {
@@ -81,7 +83,29 @@ func TestAutopilotEndpoints(t *testing.T) {
 	if err != nil || len(ws) != 1 || ws[0].Rule != "child_done" || ws[0].Customized != 2 {
 		t.Fatalf("ListWorkspaceSystemWakeups = %+v err=%v", ws, err)
 	}
+	ds, err := c.ListAutopilotDeliveries(ctx, "a1", 5)
+	if err != nil || len(ds) != 1 || ds[0].ID != "d1" || ds[0].Status != "dispatched" || ds[0].Provider != "github" {
+		t.Fatalf("ListAutopilotDeliveries = %+v err=%v", ds, err)
+	}
+	if !strings.Contains(got[len(got)-1], "limit=5") {
+		t.Errorf("deliveries query missing limit: %v", got)
+	}
 	if !strings.Contains(got[0], "status=active") || !strings.Contains(got[7], "limit=10") {
 		t.Errorf("queries missing: %v", got)
+	}
+}
+
+func TestAutopilotTemplatesCatalog(t *testing.T) {
+	tpls := AutopilotTemplates()
+	if len(tpls) != 6 {
+		t.Fatalf("templates = %d, want 6 (upstream catalog)", len(tpls))
+	}
+	for _, tpl := range tpls {
+		if tpl.ID == "" || tpl.Title == "" || tpl.Prompt == "" || tpl.Cron == "" || tpl.Schedule == "" {
+			t.Errorf("incomplete template: %+v", tpl)
+		}
+	}
+	if tpls[0].ID != "daily_news" || tpls[0].Cron != "0 9 * * *" {
+		t.Errorf("first template = %+v", tpls[0])
 	}
 }

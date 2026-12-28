@@ -348,6 +348,11 @@ func (m Model) wsRefresh() (Model, tea.Cmd) {
 	case wsAutoDetail:
 		m.wsDetailLoading, m.wsNotice = true, ""
 		return m.autoOpen(m.wsDetailID)
+	case wsAutoDeliveries:
+		return m.autoOpenDeliveries()
+	case wsAutoSubscribers:
+		m.wsDetailLoading, m.wsNotice = true, ""
+		return m.autoOpen(m.wsDetailID)
 	case wsRuntimeDetail:
 		return m.rtOpen(m.wsDetailID)
 	case wsAgentDetail:
@@ -819,6 +824,12 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 	case wsAppDetail, wsAppConfirm:
 	case wsAutoRun:
 		return m.autoOpen(m.wsDetailID)
+	case wsAutoDeliveries, wsAutoSubscribers:
+		return m.autoOpen(m.wsDetailID)
+	case wsAutoTemplates:
+		m.wsMode, m.wsDetailErr = wsList, nil
+		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
+		return m, nil
 	case wsAutoDetail, wsAutoForm, wsAutoConfirm, wsAutoWebhook, wsAutoSchedule:
 	case wsAgentNew, wsAgentForm, wsAgentConfirm, wsAgentBuilder:
 		m.wsMode, m.wsDetailErr = wsList, nil
@@ -1457,6 +1468,12 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsAutoScheduleLines()
 	case wsAutoRun:
 		return m.wsAutoRunLines(width, height)
+	case wsAutoTemplates:
+		return m.wsAutoTemplateLines(width, height)
+	case wsAutoDeliveries:
+		return m.wsAutoDeliveryLines(width, height)
+	case wsAutoSubscribers:
+		return m.wsAutoSubscribersLines()
 	case wsDocDetail:
 		return m.wsDocLines()
 	case wsDocForm:
@@ -2186,7 +2203,7 @@ func (m Model) wsFooter(width int) string {
 		}
 		return "↑/↓ scroll · c write · 1-9 quick action · g refresh actions · v voice · n restart · ? help · q quit"
 	case wsAutoDetail:
-		return "↑/↓ j/k move · Enter open run · e edit · d delete · w webhook · s schedule · p pause/resume · T run now · r refresh · Esc back · ? help · q quit"
+		return "↑/↓ j/k move · Enter open run · e edit · d delete · w webhook · s schedule · p pause/resume · T run now · v deliveries · u subscribers · r refresh · Esc back · ? help · q quit"
 	case wsAutoForm:
 		return "tab switch · E mode · S status · ctrl+s save · esc back"
 	case wsAutoConfirm:
@@ -2197,6 +2214,12 @@ func (m Model) wsFooter(width int) string {
 		return "tab switch · enter create · esc cancel"
 	case wsAutoRun:
 		return "esc back · ? help · q quit"
+	case wsAutoTemplates:
+		return "↑/↓ move · Enter apply template · esc back"
+	case wsAutoDeliveries:
+		return "↑/↓ scroll · esc back"
+	case wsAutoSubscribers:
+		return "enter/ctrl+s save · esc back"
 
 	case wsCode:
 		return "↑/↓ move · Enter/Space toggle · g connect GitHub · n connect VCS · r refresh · Esc back · ? help · q quit"
