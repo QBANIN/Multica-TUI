@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
 )
 
@@ -191,6 +192,50 @@ func TestConfigGolden(t *testing.T) {
 			}
 			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
 			path := filepath.Join("testdata", "golden", "config-"+tc.name+".txt")
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
+	}
+}
+
+// Login phase goldens (PRIV-220): options shown, 2FA, Google, credential.
+func TestConfigLoginPhaseGoldens(t *testing.T) {
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "")
+	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("NO_COLOR", "")
+	cases := []struct {
+		name  string
+		setup func(*Model)
+	}{
+		{"google", func(m *Model) { m.config.loginPhase = loginGoogle }},
+		{"passkey", func(m *Model) { m.config.loginPhase = loginPasskey }},
+		{"passkey-credential", func(m *Model) {
+			m.config.loginPhase = loginPasskeyCredential
+			m.config.loginCeremony = api.PasskeyCeremony{Ceremony: "pk-1", Options: []byte(`{"challenge":"abc","allowCredentials":[]}`)}
+		}},
+		{"two-factor", func(m *Model) {
+			m.config.loginPhase = loginTwoFactor
+			m.config.loginChallenge = &api.TwoFactorChallenge{Challenge: "ch", Methods: []string{"totp", "recovery_code"}}
+			m.config.loginTFMethod = "totp"
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok-123"}, []config.FieldOrigin{config.OriginFile, config.OriginFile, ""}, 80, 24, false)
+			tc.setup(&m)
+			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			path := filepath.Join("testdata", "golden", "config-login-"+tc.name+".txt")
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
 					t.Fatal(err)
