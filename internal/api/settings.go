@@ -23,6 +23,11 @@ type UpdateMeRequest struct {
 	GitEmail           string `json:"git_email,omitempty"`
 }
 
+// SupportedLocales mirrors upstream SUPPORTED_LOCALES
+// (packages/core/i18n/types.ts). The TUI picks from this list instead of
+// free text; unknown values are left untouched until the user cycles.
+var SupportedLocales = []string{"en", "zh-Hans", "zh-Hant", "ko", "ja", "fr", "es", "ru", "pt-BR"}
+
 func (c *Client) UpdateMe(ctx context.Context, req UpdateMeRequest) (User, error) {
 	var u User
 	err := c.PatchJSON(ctx, "/api/me", req, &u)

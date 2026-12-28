@@ -267,21 +267,42 @@ func (c *Client) ListMcpCallLogs(ctx context.Context) ([]McpCallLog, error) {
 	return env.Logs, nil
 }
 
-// PersonalAccessToken mirrors upstream /api/tokens entries.
+// PersonalAccessToken mirrors upstream /api/tokens entries. Scopes
+// distinguish API keys (mcp:read/mcp:write, upstream isMcpOnlyToken) from
+// personal access tokens (scope "full" or none) — there is a single
+// /api/tokens endpoint upstream (client.ts listPersonalAccessTokens).
 type PersonalAccessToken struct {
-	ID         string  `json:"id"`
-	Name       string  `json:"name"`
-	Prefix     string  `json:"prefix"`
-	Token      string  `json:"token"`
-	CreatedAt  string  `json:"created_at"`
-	LastUsedAt *string `json:"last_used_at"`
-	ExpiresAt  *string `json:"expires_at"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Prefix      string   `json:"prefix"`
+	Token       string   `json:"token"`
+	Scopes      []string `json:"scopes"`
+	WorkspaceID *string  `json:"workspace_id"`
+	CreatedAt   string   `json:"created_at"`
+	LastUsedAt  *string  `json:"last_used_at"`
+	ExpiresAt   *string  `json:"expires_at"`
+}
+
+// IsApiKey reports whether the token is an API key (MCP-only scopes)
+// rather than a full personal access token.
+func (t PersonalAccessToken) IsApiKey() bool {
+	if len(t.Scopes) == 0 {
+		return false
+	}
+	for _, s := range t.Scopes {
+		if s == "full" {
+			return false
+		}
+	}
+	return true
 }
 
 // CreatePersonalAccessTokenRequest mirrors upstream create data.
 type CreatePersonalAccessTokenRequest struct {
-	Name          string `json:"name"`
-	ExpiresInDays *int   `json:"expires_in_days,omitempty"`
+	Name          string   `json:"name"`
+	ExpiresInDays *int     `json:"expires_in_days,omitempty"`
+	Scopes        []string `json:"scopes,omitempty"`
+	WorkspaceID   *string  `json:"workspace_id,omitempty"`
 }
 
 // ListPersonalAccessTokens fetches PATs (GET /api/tokens).
@@ -309,6 +330,35 @@ func (c *Client) CreatePersonalAccessToken(ctx context.Context, req CreatePerson
 // RevokePersonalAccessToken deletes one PAT.
 func (c *Client) RevokePersonalAccessToken(ctx context.Context, id string) error {
 	return c.DeleteJSON(ctx, "/api/tokens/"+url.PathEscape(id), nil)
+}
+
+// ListApiKeys fetches API keys: the /api/tokens entries with MCP-only
+// scopes (upstream has no separate keys endpoint).
+func (c *Client) ListApiKeys(ctx context.Context) ([]PersonalAccessToken, error) {
+	all, err := c.ListPersonalAccessTokens(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var keys []PersonalAccessToken
+	for _, t := range all {
+		if t.IsApiKey() {
+			keys = append(keys, t)
+		}
+	}
+	if keys == nil {
+		keys = []PersonalAccessToken{}
+	}
+	return keys, nil
+}
+
+// CreateApiKey creates an API key (POST /api/tokens with MCP scopes).
+func (c *Client) CreateApiKey(ctx context.Context, req CreatePersonalAccessTokenRequest) (PersonalAccessToken, error) {
+	return c.CreatePersonalAccessToken(ctx, req)
+}
+
+// RevokeApiKey deletes one API key.
+func (c *Client) RevokeApiKey(ctx context.Context, id string) error {
+	return c.RevokePersonalAccessToken(ctx, id)
 }
 
 // SubscriptionSummary mirrors the fields the TUI renders of

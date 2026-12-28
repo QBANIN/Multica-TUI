@@ -41,6 +41,50 @@ func (m Model) WithProjects(list ProjectsFunc, get ProjectFunc, create CreatePro
 	return m
 }
 
+// WithProjectExtras wires PRIV-287 lead/check-in funcs (separate from
+// WithProjects so existing callers are unchanged).
+func (m Model) WithProjectExtras(lead func(ctx context.Context) ([]api.WorkspaceMember, []api.Agent, error), checkin func(ctx context.Context, id string) (api.ProjectCheckinStatus, error), run func(ctx context.Context, id string) (api.ProjectCheckinStatus, error)) Model {
+	m.projLeadFn, m.projCheckinFn, m.projRunFn = lead, checkin, run
+	return m
+}
+
+func (m Model) projOpenLead() (Model, tea.Cmd) {
+	m.wsMode, m.wsCursor, m.projLeadLoad = wsProjectLead, 0, true
+	f := m.projLeadFn
+	return m, func() tea.Msg {
+		if f == nil {
+			return projLeadMsg{err: fmt.Errorf("no lead candidates function")}
+		}
+		members, agents, err := f(context.Background())
+		if err != nil {
+			return projLeadMsg{err: err}
+		}
+		var cands []leadChoice
+		for _, mb := range members {
+			cands = append(cands, leadChoice{"member", mb.UserID, mb.Name})
+		}
+		for _, a := range agents {
+			if a.ArchivedAt != nil && *a.ArchivedAt != "" {
+				continue
+			}
+			cands = append(cands, leadChoice{"agent", a.ID, a.Name})
+		}
+		return projLeadMsg{cands: cands}
+	}
+}
+
+func (m Model) projOpenCheckin() (Model, tea.Cmd) {
+	m.wsMode, m.wsCursor, m.projCheckinLoad = wsProjectCheckin, 0, true
+	f := m.projCheckinFn
+	return m, func() tea.Msg {
+		if f == nil {
+			return projCheckinMsg{err: fmt.Errorf("no checkin function")}
+		}
+		st, err := f(context.Background(), m.wsDetailID)
+		return projCheckinMsg{status: st, err: err}
+	}
+}
+
 const (
 	wsProjectDetail wsMode = 108 + iota
 	wsProjectForm
@@ -57,6 +101,8 @@ const (
 	wsProjectAddMember
 	wsProjectResources // PRIV-225 row 48
 	wsProjectResourceForm
+	wsProjectLead    // PRIV-287: lead picker
+	wsProjectCheckin // PRIV-287: check-in / wakeups
 )
 
 type projLoadedMsg struct {
@@ -68,6 +114,7 @@ type projDetailMsg struct {
 	issues    []api.Issue
 	members   []api.ProjectMember
 	resources []api.ProjectResource
+	checkin   api.ProjectCheckinStatus
 	err       error
 }
 type projActionMsg struct {
@@ -92,6 +139,19 @@ type projResourcesMsg struct {
 }
 type projIssuesMsg struct {
 	issues []api.Issue
+	err    error
+}
+type leadChoice struct {
+	typ  string // "member" | "agent"
+	id   string
+	name string
+}
+type projLeadMsg struct {
+	cands []leadChoice
+	err   error
+}
+type projCheckinMsg struct {
+	status api.ProjectCheckinStatus
 	err    error
 }
 
@@ -141,6 +201,11 @@ func (m Model) projOpen(id string) (Model, tea.Cmd) {
 		}
 		if resources != nil {
 			msg.resources, _ = resources(context.Background(), id)
+		}
+		if m.projCheckinFn != nil {
+			if st, err := m.projCheckinFn(context.Background(), id); err == nil {
+				msg.checkin = st
+			}
 		}
 		return msg
 	}
@@ -204,7 +269,7 @@ func (m Model) applyProjDetailMsg(msg projDetailMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.wsDetailErr = nil
-	m.wsProject, m.wsProjectIssues = msg.project, msg.issues
+	m.wsProject, m.wsProjectIssues, m.projCheckin = msg.project, msg.issues, msg.checkin
 	m.wsProjectMembers, m.wsProjectResources = msg.members, msg.resources
 	if m.wsProjectMembers == nil {
 		m.wsProjectMembers = []api.ProjectMember{}
@@ -584,7 +649,118 @@ func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		case "r":
 			m2, c := m.projOpenResources()
 			return m2, c, true
+		case "L":
+			m2, c := m.projOpenLead()
+			return m2, c, true
+		case "w":
+			m2, c := m.projOpenCheckin()
+			return m2, c, true
 		}
+	}
+	switch m.wsMode {
+	case wsProjectLead:
+		if m.projLeadLoad {
+			return m, nil, true
+		}
+		switch key {
+		case "esc":
+			m2, c := m.projOpen(m.wsDetailID)
+			return m2, c, true
+		case "up", "k":
+			if m.wsCursor > 0 {
+				m.wsCursor--
+			}
+		case "down", "j":
+			if m.wsCursor < len(m.projLeadCands) {
+				m.wsCursor++
+			}
+		case "enter":
+			if m.wsCursor > len(m.projLeadCands) {
+				return m, nil, true
+			}
+			id, upd := m.wsDetailID, m.projUpdateFn
+			if m.wsCursor == 0 {
+				return m, func() tea.Msg {
+					if upd == nil {
+						return projActionMsg{err: fmt.Errorf("no update function")}
+					}
+					if _, err := upd(context.Background(), id, api.UpdateProjectRequest{ClearLead: true}); err != nil {
+						return projActionMsg{err: err}
+					}
+					return projActionMsg{notice: "Lead cleared", refresh: true}
+				}, true
+			}
+			ch := m.projLeadCands[m.wsCursor-1]
+			return m, func() tea.Msg {
+				if upd == nil {
+					return projActionMsg{err: fmt.Errorf("no update function")}
+				}
+				if _, err := upd(context.Background(), id, api.UpdateProjectRequest{LeadType: api.StrPtr(ch.typ), LeadID: api.StrPtr(ch.id)}); err != nil {
+					return projActionMsg{err: err}
+				}
+				return projActionMsg{notice: "Lead set to " + ch.name, refresh: true}
+			}, true
+		}
+		return m, nil, true
+	case wsProjectCheckin:
+		if m.projCheckinLoad {
+			return m, nil, true
+		}
+		id, upd := m.wsDetailID, m.projUpdateFn
+		switch key {
+		case "esc":
+			m2, c := m.projOpen(m.wsDetailID)
+			return m2, c, true
+		case " ", "space":
+			enabled := true
+			if m.wsProject.CheckinEnabled != nil {
+				enabled = !*m.wsProject.CheckinEnabled
+			}
+			return m, func() tea.Msg {
+				if upd == nil {
+					return projActionMsg{err: fmt.Errorf("no update function")}
+				}
+				if _, err := upd(context.Background(), id, api.UpdateProjectRequest{CheckinEnabled: api.BoolPtr(enabled)}); err != nil {
+					return projActionMsg{err: err}
+				}
+				return projActionMsg{notice: fmt.Sprintf("Check-in %s", map[bool]string{true: "enabled", false: "disabled"}[enabled]), refresh: true}
+			}, true
+		case "I":
+			cur := 14400
+			if m.wsProject.CheckinIntervalSeconds != nil {
+				cur = *m.wsProject.CheckinIntervalSeconds
+			}
+			next := api.CheckinIntervals[0]
+			for i, v := range api.CheckinIntervals {
+				if v == cur {
+					next = api.CheckinIntervals[(i+1)%len(api.CheckinIntervals)]
+					break
+				}
+			}
+			return m, func() tea.Msg {
+				if upd == nil {
+					return projActionMsg{err: fmt.Errorf("no update function")}
+				}
+				if _, err := upd(context.Background(), id, api.UpdateProjectRequest{CheckinIntervalSeconds: api.IntPtr(next)}); err != nil {
+					return projActionMsg{err: err}
+				}
+				return projActionMsg{notice: "Check-in interval: " + api.CheckinIntervalLabel(next), refresh: true}
+			}, true
+		case "enter":
+			run := m.projRunFn
+			return m, func() tea.Msg {
+				if run == nil {
+					return projActionMsg{err: fmt.Errorf("no run-checkin function")}
+				}
+				st, err := run(context.Background(), id)
+				if err != nil {
+					return projActionMsg{err: err}
+				}
+				m.projCheckin = st
+				return projActionMsg{notice: "Check-in: " + st.Status, refresh: false}
+			}, true
+		}
+		return m, nil, true
 	}
 	// List / detail actions.
 	cur := m.projCursor()
@@ -653,6 +829,34 @@ func (m Model) wsProjectLines(width, height int) []string {
 	if p.Description != nil && *p.Description != "" {
 		lines = append(lines, *p.Description)
 	}
+	lead := "no lead"
+	if p.LeadType != nil && p.LeadID != nil && *p.LeadID != "" {
+		lead = *p.LeadType + ":" + *p.LeadID
+	}
+	if p.LeadType != nil && p.LeadID != nil {
+		for _, ch := range m.projLeadCands {
+			if ch.id == *p.LeadID && ch.typ == *p.LeadType {
+				lead = ch.name + " (" + ch.typ + ")"
+			}
+		}
+	}
+	lines = append(lines, "Lead: "+lead)
+	checkin := "check-in: off"
+	if p.CheckinEnabled != nil && *p.CheckinEnabled {
+		interval := 14400
+		if p.CheckinIntervalSeconds != nil {
+			interval = *p.CheckinIntervalSeconds
+		}
+		last := "—"
+		if p.CheckinLastOutcome != nil && *p.CheckinLastOutcome != "" {
+			last = *p.CheckinLastOutcome
+		}
+		checkin = fmt.Sprintf("check-in: on · %s · last: %s", api.CheckinIntervalLabel(interval), last)
+		if p.CheckinPausedReason != nil && *p.CheckinPausedReason != "" {
+			checkin += " · paused: " + *p.CheckinPausedReason
+		}
+	}
+	lines = append(lines, checkin)
 	meta := fmt.Sprintf("status: %s · priority: %s · %d issues (%d done)", p.Status, p.Priority, p.IssueCount, p.DoneCount)
 	if p.Archived() {
 		meta += " · ARCHIVED"
@@ -686,7 +890,7 @@ func (m Model) wsProjectLines(width, height int) []string {
 		lines = append(lines, "  "+projResSummary(r))
 	}
 	lines = append(lines, "")
-	lines = append(lines, "n new · e edit · d delete · a archive/restore · + add issue · m members · r resources · esc back")
+	lines = append(lines, "n new · e edit · d delete · a archive/restore · + add issue · m members · r resources · L lead · w check-in · esc back")
 	return lines
 }
 
@@ -1014,5 +1218,50 @@ func (m Model) wsProjectResourceFormLines() []string {
 	if m.projFormErr != nil {
 		lines = append(lines, "  "+m.projFormErr.Error())
 	}
+	return lines
+}
+
+func (m Model) wsProjectLeadLines() []string {
+	if m.projLeadLoad {
+		return []string{"Loading lead candidates…"}
+	}
+	lines := []string{"Lead picker (members + agents) — Enter selects, first row clears the lead"}
+	lines = append(lines, "  No lead")
+	for i, ch := range m.projLeadCands {
+		mark := "  "
+		if i+1 == m.wsCursor {
+			mark = "> "
+		}
+		lines = append(lines, mark+ch.name+" ("+ch.typ+")")
+	}
+	lines = append(lines, "", "j/k move · enter select · esc back")
+	return lines
+}
+
+func (m Model) wsProjectCheckinLines() []string {
+	if m.projCheckinLoad {
+		return []string{"Loading check-in…"}
+	}
+	p := m.wsProject
+	enabled := p.CheckinEnabled != nil && *p.CheckinEnabled
+	interval := 14400
+	if p.CheckinIntervalSeconds != nil {
+		interval = *p.CheckinIntervalSeconds
+	}
+	lines := []string{
+		"Check-in / wakeups",
+		fmt.Sprintf("enabled: %v · interval: %s (%ds)", enabled, api.CheckinIntervalLabel(interval), interval),
+		fmt.Sprintf("status: %s · manual: %v · overdue: %v", extrasFirst(m.projCheckin.Status, "unknown"), m.projCheckin.Manual, m.projCheckin.Overdue),
+	}
+	if m.projCheckin.NextAt != "" {
+		lines = append(lines, "next: "+m.projCheckin.NextAt)
+	}
+	if p.CheckinLastOutcome != nil && *p.CheckinLastOutcome != "" {
+		lines = append(lines, "last outcome: "+*p.CheckinLastOutcome)
+	}
+	if p.CheckinLastNote != nil && *p.CheckinLastNote != "" {
+		lines = append(lines, "last note: "+*p.CheckinLastNote)
+	}
+	lines = append(lines, "", "space toggle · I interval · enter run now · esc back")
 	return lines
 }

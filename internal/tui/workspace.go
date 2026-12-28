@@ -828,7 +828,7 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
 		return m, nil
-	case wsProjectMembers, wsProjectAddMember, wsProjectResources, wsProjectResourceForm:
+	case wsProjectMembers, wsProjectAddMember, wsProjectResources, wsProjectResourceForm, wsProjectLead, wsProjectCheckin:
 		return m.projOpen(m.wsDetailID)
 	case wsSkillDetail, wsSkillForm, wsSkillConfirm, wsSkillImport:
 		m.wsMode, m.wsDetailErr = wsList, nil
@@ -1477,6 +1477,10 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.docPickLines()
 	case wsProjectDetail:
 		return m.wsProjectLines(width, height)
+	case wsProjectLead:
+		return m.wsProjectLeadLines()
+	case wsProjectCheckin:
+		return m.wsProjectCheckinLines()
 	case wsRuntimeDetail:
 		return m.wsRuntimeDetailLines(width, height)
 	case wsRuntimeForm:

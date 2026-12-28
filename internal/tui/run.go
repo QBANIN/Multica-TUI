@@ -162,6 +162,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 		McpServers: client.ListWorkspaceMcpServers, CreateMcp: client.CreateWorkspaceMcpServer, DeleteMcp: client.DeleteWorkspaceMcpServer,
 		Grants: client.ListMcpOAuthGrants, RevokeGrant: client.RevokeMcpOAuthGrant, AuthorizeMcp: client.AuthorizeMcpOAuth, McpLogs: client.ListMcpCallLogs,
 		Tokens: client.ListPersonalAccessTokens, CreateToken: client.CreatePersonalAccessToken, RevokeToken: client.RevokePersonalAccessToken, CliToken: client.IssueCliToken,
+		ApiKeys: client.ListApiKeys, CreateApiKey: client.CreateApiKey, RevokeApiKey: client.RevokeApiKey,
 		Summary: client.GetWorkspaceSubscriptionSummary, Balance: client.GetCloudBillingBalance,
 		Checkout: client.CreateWorkspaceSubscriptionCheckout, Portal: client.CreateWorkspaceSubscriptionPortal,
 		ScanSettings: client.GetSecretScanSettings, SetScanMode: client.SetSecretScanMode, Findings: client.ListSecretFindings,
@@ -169,6 +170,14 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 		Folders: client.ListProjectFolders, CreateFolder: client.CreateProjectFolder, RenameFolder: client.RenameProjectFolder,
 		MoveFolder: client.MoveProjectFolder, DeleteFolder: client.DeleteProjectFolder,
 	})
+	m = m.WithProjectExtras(func(ctx context.Context) ([]api.WorkspaceMember, []api.Agent, error) {
+		members, err := client.ListWorkspaceMembers(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		agents, err := client.ListAgents(ctx)
+		return members, agents, err
+	}, client.GetProjectCheckin, client.RunProjectCheckin)
 	m = m.WithDocs(client.ListDocTree, client.GetDoc, client.CreateDoc, client.UpdateDoc, client.MoveDoc, client.DeleteDoc, client.ListDocComments, client.CreateDocComment, client.SetDocCommentResolved, client.DeleteDocComment, client.ListDocVersions, client.GetDocVersion, client.CreateDocFolder, client.RenameDocFolder, client.MoveDocFolder, client.DeleteDocFolder, client.ReorderDocTree)
 	m = m.WithCode(client.CurrentWorkspace, client.UpdateWorkspace, client.ListGitHubInstallations, client.GitHubConnectURL, client.DeleteGitHubInstallation, client.ListGitHubInstallationRepositories, client.ListVCSConnections, client.ConnectVCS, client.DeleteVCSConnection, client.RotateVCSWebhook, client.ListPlugins)
 	m = m.WithWorkspaces(client.ListWorkspaces, client.UpdateWorkspace, client.DeleteWorkspace, client.LeaveWorkspace, func(m Model, id string) (Model, tea.Cmd) {

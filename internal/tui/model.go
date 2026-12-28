@@ -369,6 +369,14 @@ type Model struct {
 	projResRef         *textarea.Model
 	projResLabel       *textarea.Model
 	projResFocus       int // 0 value, 1 ref, 2 label
+	// Project lead / check-in (PRIV-287).
+	projLeadFn      func(ctx context.Context) ([]api.WorkspaceMember, []api.Agent, error)
+	projCheckinFn   func(ctx context.Context, id string) (api.ProjectCheckinStatus, error)
+	projRunFn       func(ctx context.Context, id string) (api.ProjectCheckinStatus, error)
+	projLeadCands   []leadChoice
+	projCheckin     api.ProjectCheckinStatus
+	projLeadLoad    bool
+	projCheckinLoad bool
 	// Runtimes (PRIV-227, runtimes.go).
 	rtListFn         RuntimesFunc
 	rtGetFn          RuntimeFunc
@@ -1163,6 +1171,22 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case projDetailMsg:
 		return m.applyProjDetailMsg(msg)
+	case projLeadMsg:
+		m.projLeadLoad = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.projLeadCands, m.wsCursor = msg.cands, 0
+		}
+		return m, nil
+	case projCheckinMsg:
+		m.projCheckinLoad = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.projCheckin = msg.status
+		}
+		return m, nil
 	case authDoneMsg:
 		return m.applyAuthDone(msg)
 	case projActionMsg:

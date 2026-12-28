@@ -215,3 +215,35 @@ func TestSettingsExtraEndpoints(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPriv287ApiKeysFilteredByScopes(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path != "/api/tokens" && r.URL.Path != "/api/tokens/k1" {
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			return
+		}
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(`[{"id":"t1","name":"Personal","scopes":["full"]},{"id":"k1","name":"Key","scopes":["mcp:read","mcp:write"]}]`))
+		} else {
+			_, _ = w.Write([]byte(`{"id":"k2","name":"New","token":"sec","scopes":["mcp:read"]}`))
+		}
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
+	ctx := context.Background()
+	keys, err := c.ListApiKeys(ctx)
+	if err != nil || len(keys) != 1 || keys[0].ID != "k1" {
+		t.Fatalf("ListApiKeys = %+v err=%v", keys, err)
+	}
+	k, err := c.CreateApiKey(ctx, CreatePersonalAccessTokenRequest{Name: "New", Scopes: []string{"mcp:read"}})
+	if err != nil || k.Token != "sec" {
+		t.Fatalf("CreateApiKey = %+v err=%v", k, err)
+	}
+	if err := c.RevokeApiKey(ctx, "k1"); err != nil {
+		t.Fatalf("RevokeApiKey: %v", err)
+	}
+	if (PersonalAccessToken{Scopes: []string{"mcp:read"}}).IsApiKey() != true ||
+		(PersonalAccessToken{Scopes: []string{"full"}}).IsApiKey() != false ||
+		(PersonalAccessToken{}).IsApiKey() != false {
+		t.Fatalf("IsApiKey")
+	}
+}
