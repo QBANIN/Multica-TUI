@@ -860,6 +860,7 @@ type Model struct {
 	autoTemplate                                        *api.AutopilotTemplate
 	autoTemplateCursor                                  int
 	autoSubsErr                                         error
+	autoDeliveriesErr                                   error
 
 	autoTriggerCursor int
 	fetchQuery        FetchQueryFunc

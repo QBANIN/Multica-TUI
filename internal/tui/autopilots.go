@@ -129,10 +129,10 @@ func (m Model) applyAutoDetail(msg autoDetailMsg) (Model, tea.Cmd) {
 func (m Model) applyAutoDeliveries(msg autoDeliveriesMsg) (Model, tea.Cmd) {
 	m.wsDetailLoading = false
 	if msg.err != nil {
-		m.wsDetailErr = msg.err
+		m.autoDeliveriesErr, m.wsAutoDeliveries, m.wsScroll = msg.err, []api.WebhookDelivery{}, 0
 		return m, nil
 	}
-	m.wsDetailErr, m.wsAutoDeliveries, m.wsScroll = nil, msg.deliveries, 0
+	m.autoDeliveriesErr, m.wsAutoDeliveries, m.wsScroll = nil, msg.deliveries, 0
 	if m.wsAutoDeliveries == nil {
 		m.wsAutoDeliveries = []api.WebhookDelivery{}
 	}
@@ -152,6 +152,10 @@ func (m Model) applyAutoRun(msg autoRunMsg) (Model, tea.Cmd) {
 
 func (m Model) applyAutoAction(msg autoActionMsg) (Model, tea.Cmd) {
 	if msg.err != nil {
+		if m.wsMode == wsAutoSubscribers {
+			m.autoSubsErr, m.wsDetailLoading, m.wsDetailErr = msg.err, false, nil
+			return m, nil
+		}
 		m.autoFormErr, m.autoSaving = msg.err, false
 		m.wsDetailLoading, m.wsDetailErr = false, msg.err
 		return m, nil
@@ -391,7 +395,7 @@ func (m Model) autoApplyTemplate() (Model, tea.Cmd) {
 }
 
 func (m Model) autoOpenDeliveries() (Model, tea.Cmd) {
-	m.wsMode, m.wsDetailLoading, m.wsScroll = wsAutoDeliveries, true, 0
+	m.wsMode, m.wsDetailLoading, m.wsScroll, m.autoDeliveriesErr = wsAutoDeliveries, true, 0, nil
 	f, id := m.autoDeliveriesFn, m.wsDetailID
 	return m, func() tea.Msg {
 		if f == nil {
@@ -416,16 +420,26 @@ func (m Model) autoOpenSubscribers() (Model, tea.Cmd) {
 }
 
 func (m Model) autoSubmitSubscribers() (Model, tea.Cmd) {
+	// Preserve the user_type of IDs already on the autopilot; new IDs
+	// default to "member" (upstream's only subscriber type).
+	types := map[string]string{}
+	for _, s := range m.wsAuto.Subscribers {
+		types[s.UserID] = s.UserType
+	}
 	seen := map[string]bool{}
 	var subs []api.AutopilotSubscriberInput
 	for _, part := range strings.FieldsFunc(m.autoSubscribers.Value(), func(r rune) bool {
-		return r == ',' || r == ' ' || r == '\t' || r == '\n'
+		return r == ',' || r == ' ' || r == '	' || r == '\n'
 	}) {
 		if part == "" || seen[part] {
 			continue
 		}
 		seen[part] = true
-		subs = append(subs, api.AutopilotSubscriberInput{UserType: "member", UserID: part})
+		typ := types[part]
+		if typ == "" {
+			typ = "member"
+		}
+		subs = append(subs, api.AutopilotSubscriberInput{UserType: typ, UserID: part})
 	}
 	if subs == nil {
 		subs = []api.AutopilotSubscriberInput{}
@@ -587,7 +601,9 @@ func (m Model) handleAutoKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 			}
 			return m, nil, true
 		case "down", "j":
-			m.wsScroll++
+			if m.wsScroll < len(m.wsAutoDeliveries) {
+				m.wsScroll++
+			}
 			return m, nil, true
 		}
 		return m, nil, true
@@ -839,14 +855,17 @@ func (m Model) wsAutoRunLines(width, height int) []string {
 	return lines
 }
 
-func (m Model) wsAutoTemplateLines() []string {
+func (m Model) wsAutoTemplateLines(width, height int) []string {
 	lines := []string{"Autopilot templates (Enter applies, esc back)"}
 	for i, tpl := range api.AutopilotTemplates() {
 		prefix := "  "
 		if i == m.autoTemplateCursor {
 			prefix = "> "
 		}
-		lines = append(lines, prefix+tpl.Title+" · "+tpl.Schedule+" · "+tpl.Summary)
+		lines = append(lines, truncateRunes(prefix+tpl.Title+" · "+tpl.Schedule+" · "+tpl.Summary, width))
+	}
+	if height > 0 && len(lines) > height {
+		lines = lines[:height]
 	}
 	return lines
 }
@@ -859,6 +878,9 @@ func (m Model) wsAutoDeliveryLines(width, height int) []string {
 	}
 	if len(m.wsAutoDeliveries) == 0 {
 		lines = append(lines, "  No deliveries yet.")
+	}
+	if m.autoDeliveriesErr != nil {
+		lines = append(lines, "error: "+m.autoDeliveriesErr.Error())
 	}
 	for _, d := range m.wsAutoDeliveries {
 		loc := d.Status

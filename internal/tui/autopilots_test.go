@@ -223,6 +223,43 @@ func TestAutopilotsTemplatesDeliveriesSubscribers(t *testing.T) {
 	}
 }
 
+func TestAutopilotsDeliveriesAndSubscribersErrors(t *testing.T) {
+	m := autoModel(t)
+	m = m.WithAutopilotDeliveries(func(context.Context, string, int) ([]api.WebhookDelivery, error) {
+		return nil, errBoom
+	})
+	m = wsGo(t, m, "enter")
+	m = wsGo(t, m, "v")
+	if m.wsMode != wsAutoDeliveries || len(m.wsAutoDeliveries) != 0 || m.autoDeliveriesErr == nil {
+		t.Fatalf("deliveries err mode=%v d=%+v err=%v", m.wsMode, m.wsAutoDeliveries, m.autoDeliveriesErr)
+	}
+	if v := m.View(); !strings.Contains(v, "error: boom") {
+		t.Errorf("deliveries view missing error:\n%s", v)
+	}
+	m = wsGo(t, m, "esc")
+	// Existing subscriber type is preserved; a failed save stays visible.
+	m.wsAuto = api.Autopilot{ID: "a1", Title: "Nightly", Subscribers: []api.AutopilotSubscriber{{UserType: "agent", UserID: "u9"}}}
+	var updReq api.UpdateAutopilotRequest
+	m.autoUpdateFn = func(_ context.Context, _ string, req api.UpdateAutopilotRequest) (api.Autopilot, error) {
+		updReq = req
+		return api.Autopilot{}, errBoom
+	}
+	m = wsGo(t, m, "u")
+	if m.wsMode != wsAutoSubscribers || m.autoSubscribers.Value() != "u9" {
+		t.Fatalf("subscribers open mode=%v value=%q", m.wsMode, m.autoSubscribers.Value())
+	}
+	m = wsGo(t, m, "enter")
+	if m.wsMode != wsAutoSubscribers || m.autoSubsErr == nil {
+		t.Fatalf("save err mode=%v autoSubsErr=%v", m.wsMode, m.autoSubsErr)
+	}
+	if v := m.View(); !strings.Contains(v, "boom") {
+		t.Errorf("subscribers view missing error:\n%s", v)
+	}
+	if updReq.Subscribers == nil || len(*updReq.Subscribers) != 1 || (*updReq.Subscribers)[0].UserType != "agent" {
+		t.Fatalf("subscribers req = %+v", updReq)
+	}
+}
+
 var errBoom = &boomErr{}
 
 type boomErr struct{}

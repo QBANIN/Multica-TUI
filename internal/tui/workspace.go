@@ -1469,7 +1469,7 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 	case wsAutoRun:
 		return m.wsAutoRunLines(width, height)
 	case wsAutoTemplates:
-		return m.wsAutoTemplateLines()
+		return m.wsAutoTemplateLines(width, height)
 	case wsAutoDeliveries:
 		return m.wsAutoDeliveryLines(width, height)
 	case wsAutoSubscribers:
@@ -2197,7 +2197,7 @@ func (m Model) wsFooter(width int) string {
 		}
 		return "↑/↓ scroll · c write · 1-9 quick action · g refresh actions · v voice · n restart · ? help · q quit"
 	case wsAutoDetail:
-		return "↑/↓ j/k move · Enter open run · e edit · d delete · w webhook · s schedule · p pause/resume · T run now · v deliveries · u subscribers · t templates · r refresh · Esc back · ? help · q quit"
+		return "↑/↓ j/k move · Enter open run · e edit · d delete · w webhook · s schedule · p pause/resume · T run now · v deliveries · u subscribers · r refresh · Esc back · ? help · q quit"
 	case wsAutoForm:
 		return "tab switch · E mode · S status · ctrl+s save · esc back"
 	case wsAutoConfirm:
