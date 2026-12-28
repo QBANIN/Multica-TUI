@@ -121,6 +121,10 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	}
 	m.fetch, m.detailFetch, m.postComment, m.createIssue, m.commentAction = fetch, detail, post, create, commentAction
 	m.updateIssue, m.assigneesFn = client.UpdateIssue, client.ListAssignees
+	m.labelsFn = func(ctx context.Context) ([]api.Label, error) { return client.ListLabels(ctx, "issue") }
+	m.issueLabelsFn = client.ListIssueLabels
+	m.propsFn = func(ctx context.Context) ([]api.IssueProperty, error) { return client.ListProperties(ctx, false) }
+	m.setLabelsFn, m.setPropFn, m.unsetPropFn = client.SetIssueLabels, client.SetIssueProperty, client.UnsetIssueProperty
 	m.upload, m.deleteAttachment = upload, del
 	m.deleteIssue = client.DeleteIssue
 	m = m.WithExtras(client.MarkIssueRead, client.MarkIssueUnread, client.SubscribeToIssue, client.UnsubscribeFromIssue, client.AddIssueReaction, client.RemoveIssueReaction, client.AddCommentReaction, client.RemoveCommentReaction, client.ListIssueViews, client.CreateIssueView, client.UpdateIssueView, client.DeleteIssueView, client.ListIssueWorkflows, client.CreateIssueWorkflow, client.DeleteIssueWorkflow, client.SetWorkflowHandoff, client.PreviewWorkflowHandoff, client.ListIssueSubscribers, client.ListCommentReactions, client.UnsubscribeFromIssueSubtree)

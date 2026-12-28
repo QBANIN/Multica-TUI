@@ -278,14 +278,24 @@ func (c *Client) ArchiveIssueStatus(ctx context.Context, id string) (IssueStatus
 
 // IssueProperty is one entry of GET /api/properties.
 type IssueProperty struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Type        string `json:"type"`
-	Description string `json:"description"`
-	Icon        string `json:"icon"`
-	Position    int    `json:"position"`
-	Archived    bool   `json:"archived"`
-	UsageCount  int    `json:"usage_count"`
+	ID          string         `json:"id"`
+	Name        string         `json:"name"`
+	Type        string         `json:"type"`
+	Description string         `json:"description"`
+	Icon        string         `json:"icon"`
+	Position    int            `json:"position"`
+	Archived    bool           `json:"archived"`
+	UsageCount  int            `json:"usage_count"`
+	Config      PropertyConfig `json:"config"`
+}
+
+// PropertyOption / PropertyConfig: selectable options of choice properties.
+type PropertyOption struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+type PropertyConfig struct {
+	Options []PropertyOption `json:"options"`
 }
 
 type CreatePropertyRequest struct {

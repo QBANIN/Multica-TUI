@@ -52,7 +52,14 @@ type ClipboardFunc func() (string, error)
 type CreateIssueFunc func(ctx context.Context, req api.CreateIssueRequest) (api.Issue, error)
 
 // UpdateIssueFunc updates status/priority/assignee (M5 write path).
-type UpdateIssueFunc func(ctx context.Context, id, status, priority string, assigneeID *string, assigneeType string) (api.Issue, error)
+type UpdateIssueFunc func(ctx context.Context, id, status, priority string, assigneeID *string, assigneeType string, startDate, dueDate *string, stage *int) (api.Issue, error)
+
+type LabelsFunc func(ctx context.Context) ([]api.Label, error)
+type IssueLabelsFunc func(ctx context.Context, issueID string) ([]api.Label, error)
+type PropertiesFunc func(ctx context.Context) ([]api.IssueProperty, error)
+type SetIssueLabelsFunc func(ctx context.Context, issueID string, labelIDs []string) ([]api.Label, error)
+type SetIssuePropertyFunc func(ctx context.Context, issueID, propertyID string, value any) (map[string]any, error)
+type UnsetIssuePropertyFunc func(ctx context.Context, issueID, propertyID string) (map[string]any, error)
 
 // AssigneesFunc loads selectable assignees (members + agents).
 type AssigneesFunc func(ctx context.Context) ([]api.Assignee, error)
@@ -201,6 +208,12 @@ type Model struct {
 
 	updateIssue     UpdateIssueFunc
 	assigneesFn     AssigneesFunc
+	labelsFn        LabelsFunc
+	issueLabelsFn   IssueLabelsFunc
+	propsFn         PropertiesFunc
+	setLabelsFn     SetIssueLabelsFunc
+	setPropFn       SetIssuePropertyFunc
+	unsetPropFn     UnsetIssuePropertyFunc
 	assignees       []api.Assignee
 	assigneeErr     error
 	selectCreatedID string
@@ -209,13 +222,26 @@ type Model struct {
 	saveFn          SaveFunc
 	preview         previewState
 	previewClear    string // Kitty delete emitted while closing
-	// Detail edit bar (write.go): 0 status, 1 priority, 2 assignee.
-	editFocus    int
-	editStatus   int
-	editPriority int
-	editAssignee int
-	editSaving   bool
-	editErr      error
+	// Detail edit bar (write.go): 0 status, 1 priority, 2 assignee,
+	// 3 start date, 4 due date, 5 stage, 6 labels, 7 property.
+	editFocus        int
+	editStatus       int
+	editPriority     int
+	editAssignee     int
+	editStart        string
+	editDue          string
+	editStage        int
+	editLabels       []api.Label
+	editCurrent      []api.Label
+	editLabelSel     map[string]bool
+	editLabelCursor  int
+	editLabelTouched bool
+	editProps        []api.IssueProperty
+	editPropValues   map[string]string
+	editPropOrig     map[string]string
+	editPropIdx      int
+	editSaving       bool
+	editErr          error
 	// M6 workspace screens (workspace.go).
 	wsAgentsFn        AgentsFunc
 	wsAgentRunsFn     AgentRunsFunc
@@ -1056,8 +1082,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyCommentAction(msg)
 	case assigneesLoadedMsg:
 		return m.applyAssigneesLoaded(msg)
+	case editMetaLoadedMsg:
+		return m.applyEditMetaLoaded(msg)
 	case issueUpdatedMsg:
 		return m.applyIssueUpdated(msg)
+	case issueExtrasMsg:
+		return m.applyIssueExtras(msg)
 	case attachmentUploadedMsg:
 		return m.applyAttachmentUploaded(msg)
 	case relLoadedMsg:
