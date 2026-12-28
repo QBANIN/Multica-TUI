@@ -87,7 +87,8 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 				iss.Attachments = atts
 			}
 		}
-		return Detail{Issue: iss, Comments: comments, Activity: activity, ActivityErr: actErr != nil}, nil
+		pulls, _ := client.IssuePullRequests(ctx, id)
+		return Detail{Issue: iss, Comments: comments, Activity: activity, ActivityErr: actErr != nil, PullRequests: pulls}, nil
 	}
 	post := func(ctx context.Context, id, body string, ids []string) (api.Comment, error) {
 		return client.PostCommentWithAttachments(ctx, id, body, ids)
@@ -187,6 +188,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	m = m.WithTasks(client.ListIssueTasks, client.RerunIssue, client.CancelTask)
 	m = m.WithWakeups(client.ListIssueWakeups, client.ListIssueSystemWakeups, client.CreateIssueWakeup, client.EnableIssueWakeup, func(ctx context.Context, id, w string, _ int) error { return client.DisableIssueWakeup(ctx, id, w) }, client.RestoreIssueWakeup, func(ctx context.Context, id, w string, _ int) error { return client.TriggerIssueWakeup(ctx, id, w) }, func(ctx context.Context, id, w string, _ int) error { return client.DeleteIssueWakeup(ctx, id, w) }, client.EditIssueWakeupInstruction, client.UpdateIssueSystemWakeup)
 	m = m.WithAgents(client.CreateAgent, client.UpdateAgent, client.ArchiveAgent, client.RestoreAgent, client.CancelAgentTasks, client.ListRuntimes, client.CreateAgentBuilderSession)
+	m = m.WithP2(client.ListAgentTemplates, client.AgentBuilderSend, client.AgentBuilderMessages, client.SendChatMessageWithContext, client.ListSquadActivity)
 	m = m.WithSquads(client.CreateSquad, client.UpdateSquad, client.DeleteSquad, client.AddSquadMember, client.RemoveSquadMember, client.UpdateSquadMemberRole)
 	m = m.WithSquadExtras(
 		func(ctx context.Context, id string) (string, []byte, error) { return client.ExportSquad(ctx, id, nil) }, client.ImportSquad,

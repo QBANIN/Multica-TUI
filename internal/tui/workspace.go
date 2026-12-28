@@ -64,17 +64,18 @@ type wsLoadedMsg struct {
 }
 
 type wsDetailLoadedMsg struct {
-	kind     string // agent, squad, run, chat
-	id       string
-	agent    api.Agent
-	agents   []api.Agent
-	squad    api.Squad
-	members  []api.SquadMember
-	runs     []api.Run
-	run      api.Run
-	msgs     []api.RunMessage
-	messages []api.ChatMessage
-	err      error
+	squadActivity []api.ActivityEntry // PRIV-288
+	kind          string              // agent, squad, run, chat
+	id            string
+	agent         api.Agent
+	agents        []api.Agent
+	squad         api.Squad
+	members       []api.SquadMember
+	runs          []api.Run
+	run           api.Run
+	msgs          []api.RunMessage
+	messages      []api.ChatMessage
+	err           error
 }
 
 type wsChatSentMsg struct{ err error }
@@ -414,6 +415,9 @@ func (m Model) wsOpenSquad(id string) (Model, tea.Cmd) {
 		if msg.err == nil && runs != nil {
 			msg.runs, msg.err = runs(context.Background())
 		}
+		if msg.err == nil && m.sqActivityFn != nil {
+			msg.squadActivity, _ = m.sqActivityFn(context.Background(), id)
+		}
 		if msg.err == nil && msg.squad.ID == "" {
 			msg.err = fmt.Errorf("squad not found")
 		}
@@ -424,7 +428,7 @@ func (m Model) wsOpenSquad(id string) (Model, tea.Cmd) {
 func (m Model) wsOpenRun(id string) (Model, tea.Cmd) {
 	m.wsMode, m.wsRunID, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsRunDetail, id, 0, 0, true
 	runs, runMsgs := m.wsRunsFn, m.wsRunMsgsFn
-	return m, func() tea.Msg {
+	return m, tea.Batch(func() tea.Msg {
 		msg := wsDetailLoadedMsg{kind: "run", id: id}
 		if runs != nil {
 			var all []api.Run
@@ -442,7 +446,7 @@ func (m Model) wsOpenRun(id string) (Model, tea.Cmd) {
 			msg.err = fmt.Errorf("run not found")
 		}
 		return msg
-	}
+	}, runDetailTickCmd())
 }
 
 func (m Model) wsOpenChat(id string) (Model, tea.Cmd) {
@@ -476,6 +480,7 @@ func (m Model) applyWSDetail(msg wsDetailLoadedMsg) (Model, tea.Cmd) {
 		}
 	case "squad":
 		m.wsSquad, m.wsMembers, m.wsRuns = msg.squad, msg.members, msg.runs
+		m.sqActivity = msg.squadActivity
 		if len(msg.agents) > 0 {
 			m.wsAgents = msg.agents
 		}
@@ -510,6 +515,9 @@ func (m Model) wsSendChat() (Model, tea.Cmd) {
 	return m, func() tea.Msg {
 		if send == nil {
 			return wsChatSentMsg{err: fmt.Errorf("no send function")}
+		}
+		if m.wsChatCtxFn != nil {
+			return wsChatSentMsg{err: m.wsChatCtxFn(context.Background(), id, body, m.chatQuoteID, m.chatProjectID)}
 		}
 		return wsChatSentMsg{err: send(context.Background(), id, body)}
 	}
@@ -963,6 +971,12 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 				return m.wsPickQuickAction(int(key[0] - '1'))
 			}
 			return m, nil // no actions: stay, don't switch screens
+		case key == "q":
+			m.chatSetQuote()
+			return m, nil
+		case key == "p":
+			m.chatCycleProject()
+			return m, nil
 		case key == "g":
 			return m.wsRegenerateQuickActions()
 		case key == "v":
@@ -1169,13 +1183,17 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case m.railVisible() && m.wsMode == wsList && (matches(Keys.Left, key) || matches(Keys.Right, key)):
 		return m, nil // rail takes Up/Down; Left/Right are no-ops here
 	case matches(Keys.Left, key):
-		if m.wsMode == wsAgentDetail || m.wsMode == wsSquadDetail {
+		if m.wsMode == wsSquadDetail {
+			m.wsTab, m.wsCursor, m.wsScroll = (m.wsTab+2)%3, 0, 0
+		} else if m.wsMode == wsAgentDetail {
 			m.wsTab, m.wsCursor, m.wsScroll = 1-m.wsTab, 0, 0
 		} else {
 			return m.switchRelative(-1)
 		}
 	case matches(Keys.Right, key):
-		if m.wsMode == wsAgentDetail || m.wsMode == wsSquadDetail {
+		if m.wsMode == wsSquadDetail {
+			m.wsTab, m.wsCursor, m.wsScroll = (m.wsTab+1)%3, 0, 0
+		} else if m.wsMode == wsAgentDetail {
 			m.wsTab, m.wsCursor, m.wsScroll = 1-m.wsTab, 0, 0
 		} else {
 			return m.switchRelative(1)
@@ -1244,7 +1262,7 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.wsMove(m.pageSize())
 	case matches(Keys.ToggleFeed, key):
 		if m.wsMode == wsSquadDetail {
-			m.wsTab, m.wsCursor, m.wsScroll = 1-m.wsTab, 0, 0
+			m.wsTab, m.wsCursor, m.wsScroll = (m.wsTab+1)%3, 0, 0
 		}
 	}
 	return m, nil
@@ -1911,10 +1929,26 @@ func (m Model) wsSquadDetailLines(width, height int) []string {
 		lines = append(lines, truncateRunes("leader: "+s.LeaderID, width))
 	}
 	tab := "Members"
-	if m.wsTab == 1 {
+	switch m.wsTab {
+	case 1:
 		tab = "Runs"
+	case 2:
+		tab = "Activity"
 	}
 	lines = append(lines, "— "+tab+" (a to switch) —")
+	if m.wsTab == 2 {
+		if len(m.sqActivity) == 0 {
+			return append(lines, "No activity yet.")
+		}
+		for _, a := range m.sqActivity {
+			line := activityHead(a)
+			if txt := a.Text(); txt != "" {
+				line += " — " + txt
+			}
+			lines = append(lines, truncateRunes(line, width))
+		}
+		return lines
+	}
 	avail := height - len(lines)
 	if avail <= 0 {
 		return lines[:min(height, len(lines))]
@@ -1945,7 +1979,7 @@ func (m Model) wsSquadDetailLines(width, height int) []string {
 			}
 			lines = append(lines, truncateRunes(prefix+row, width))
 		}
-		lines = append(lines, "  + add member · r role · x remove · e edit · d delete")
+		lines = append(lines, "  + add member · r role · x remove · e edit · d delete · L leader · H handoff · E export · i import")
 		return lines
 	}
 	runs := m.wsSquadRuns()
@@ -1994,6 +2028,9 @@ func (m Model) wsRunDetailLines(width, height int) []string {
 		lines = append(lines, truncateRunes("error: "+r.FailureReason, width))
 	} else if r.Status == "failed" && r.Error != nil && *r.Error != "" {
 		lines = append(lines, truncateRunes("error: "+*r.Error, width))
+	}
+	if el := runLiveElapsed(r, m.wsRunTickAt); el != "" {
+		lines = append(lines, "elapsed: "+el+" (live)")
 	}
 	if r.IssueID != "" {
 		lines = append(lines, "c cancel · R rerun")
