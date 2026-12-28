@@ -101,3 +101,12 @@ func contains(ss []string, want string) bool {
 	}
 	return false
 }
+
+func TestInboxReadEmptyBody(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}, config.Config{Token: "t"})
+	if _, err := c.MarkInboxRead(context.Background(), "n1"); err != nil {
+		t.Fatalf("empty body: %v", err)
+	}
+}

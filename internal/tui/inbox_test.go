@@ -137,3 +137,29 @@ func TestInboxNarrowView(t *testing.T) {
 	}
 	_ = tea.KeyMsg{}
 }
+
+func TestInboxEnterRefetchesAfterError(t *testing.T) {
+	m := wsModel(t, 120)
+	calls := 0
+	m = m.WithInbox(
+		func(context.Context) ([]api.InboxItem, error) {
+			calls++
+			if calls == 1 {
+				return nil, errors.New("boom")
+			}
+			return []api.InboxItem{{ID: "n1", Type: "mentioned", Title: "hi"}}, nil
+		}, nil, nil, nil, nil, nil)
+	m, cmd := m.inboxEnter()
+	m, _ = applyCmd(m, cmd())
+	if m.inboxErr == nil {
+		t.Fatal("first load should error")
+	}
+	m, cmd = m.inboxEnter()
+	if cmd == nil {
+		t.Fatal("re-enter after error should refetch")
+	}
+	m, _ = applyCmd(m, cmd())
+	if m.inboxErr != nil || len(m.inboxItems) != 1 {
+		t.Fatalf("second load: err=%v items=%v", m.inboxErr, m.inboxItems)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -69,7 +70,19 @@ func drain(t *testing.T, m Model, cmd tea.Cmd) Model {
 	if cmd == nil {
 		return m
 	}
-	msg := cmd()
+	// Some cmds block on a timer (textarea cursor BlinkCmd ~530ms,
+	// tea.Tick 5s). Run in a goroutine and skip if not done in 50ms:
+	// the timer goroutine finishes on its own and is harmless.
+	type res struct{ msg tea.Msg }
+	done := make(chan res, 1)
+	go func() { done <- res{cmd()} }()
+	var msg tea.Msg
+	select {
+	case r := <-done:
+		msg = r.msg
+	case <-time.After(50 * time.Millisecond):
+		return m
+	}
 	if batch, ok := msg.(tea.BatchMsg); ok {
 		// Batch from wsEnterScreen(Runs): [list fetch, 5s tick]. Only
 		// drain the first: calling the tick cmd would block 5s.

@@ -17,8 +17,6 @@ import (
 
 type InboxListFunc func(ctx context.Context) ([]api.InboxItem, error)
 type InboxReadFunc func(ctx context.Context, id string) error
-type InboxUnreadFunc func(ctx context.Context, id string) error
-type InboxArchiveFunc func(ctx context.Context, id string) error
 type InboxSnoozeFunc func(ctx context.Context, id string, until time.Time) error
 type InboxMarkAllFunc func(ctx context.Context) error
 
@@ -50,7 +48,7 @@ func (m Model) inboxListCmd() tea.Cmd {
 
 func (m Model) inboxEnter() (Model, tea.Cmd) {
 	m.currentScreen, m.view = ScreenInbox, viewList
-	if m.inboxFetched {
+	if m.inboxFetched && m.inboxErr == nil {
 		return m, nil
 	}
 	m.inboxLoading = true
@@ -58,7 +56,10 @@ func (m Model) inboxEnter() (Model, tea.Cmd) {
 }
 
 func (m Model) applyInboxLoaded(msg inboxLoadedMsg) (Model, tea.Cmd) {
-	m.inboxLoading, m.inboxFetched = false, true
+	m.inboxLoading = false
+	if msg.err == nil {
+		m.inboxFetched = true
+	}
 	if msg.err != nil {
 		m.inboxErr = msg.err
 		return m, m.apiErrorCmd("inbox", msg.err)
@@ -172,12 +173,6 @@ func (m Model) handleInboxKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.wsCursor2 = 0
 		m.pushOverlay(overlayWorkspace)
 		return m, nil
-	case key == "ctrl+right" || key == "ctrl+left":
-		return m.handleKey(msg)
-	case m.railVisible() && matches(Keys.Up, key):
-		return m.switchRail(-1)
-	case m.railVisible() && matches(Keys.Down, key):
-		return m.switchRail(1)
 	case key == "ctrl+right" || key == "ctrl+left":
 		return m.handleKey(msg)
 	case m.railVisible() && matches(Keys.Up, key):
@@ -342,7 +337,7 @@ func (m Model) inboxBodyLines(width, height int) string {
 	})
 }
 
-func (m Model) inboxPlainLines(width, height int) []string {
+func (m *Model) inboxPlainLines(width, height int) []string {
 	end := min(m.inboxOffset+height, len(m.inboxItems))
 	if m.inboxOffset < 0 || m.inboxOffset >= len(m.inboxItems) {
 		m.inboxOffset, end = 0, min(height, len(m.inboxItems))
@@ -372,6 +367,10 @@ func (m Model) inboxPlainLines(width, height int) []string {
 func inboxFooter(width int) string {
 	if width < 40 {
 		return "? help · q quit"
+	}
+	if width >= 80 {
+		// Rail takes ↑/↓ j/k at this width; PgUp/PgDn/g/G move the list.
+		return "PgUp/PgDn g/G move · x read/unread · a archive · s snooze 1h · M mark all read · r refresh · ? help · q quit"
 	}
 	return "↑/↓ j/k move · x read/unread · a archive · s snooze 1h · M mark all read · r refresh · ? help · q quit"
 }

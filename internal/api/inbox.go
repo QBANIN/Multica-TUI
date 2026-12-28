@@ -114,6 +114,9 @@ func (c *Client) MarkAllInboxRead(ctx context.Context) error {
 }
 
 func decodeInboxItem(raw json.RawMessage) (InboxItem, error) {
+	if len(bytes.TrimSpace(raw)) == 0 { // 204 / empty body: action succeeded
+		return InboxItem{}, nil
+	}
 	if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 && trimmed[0] == '{' {
 		var env struct {
 			Item *InboxItem `json:"item"`
