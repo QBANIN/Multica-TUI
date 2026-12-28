@@ -13,12 +13,12 @@ import (
 // addSquadMember/removeSquadMember/updateSquadMemberRole.
 
 type CreateSquadRequest struct {
-	Name        string  `json:"name"`
-	Description string  `json:"description,omitempty"`
+	Name         string `json:"name"`
+	Description  string `json:"description,omitempty"`
 	Instructions string `json:"instructions,omitempty"`
-	HandoffMode string  `json:"handoff_mode,omitempty"`
-	LeaderID    string  `json:"leader_id"`
-	AvatarURL   string  `json:"avatar_url,omitempty"`
+	HandoffMode  string `json:"handoff_mode,omitempty"`
+	LeaderID     string `json:"leader_id"`
+	AvatarURL    string `json:"avatar_url,omitempty"`
 }
 
 type UpdateSquadRequest struct {
