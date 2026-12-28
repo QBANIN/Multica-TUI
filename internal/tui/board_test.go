@@ -210,13 +210,46 @@ func TestBoardMouseClickSelectsAndDoubleOpens(t *testing.T) {
 	}
 }
 
-func TestBoardEnterOpensDetail(t *testing.T) {
+func TestBoardEmptyDoesNotPanic(t *testing.T) {
+	m := newModelWithWrite(fakeFetch(nil, nil), nil, nil, nil, nil, nil, "https://api.multica.ai", newStyles(false), false)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	m = apply(m, issuesLoadedMsg{issues: nil})
+	m, _ = send(t, m, "2")
+	m, _ = send(t, m, "v")
+	if !m.board {
+		t.Fatal("empty board should still enter board mode")
+	}
+	for _, k := range []string{"j", "k", "l", "h", "G", "g", "pgdn", "pgup", ">", "<", "enter"} {
+		m, _ = send(t, m, k) // must not panic
+	}
+	m, _ = send(t, m, "v")
+	if m.board {
+		t.Fatal("v should exit empty board")
+	}
+}
+
+func TestBoardMoveBareResponseKeepsCard(t *testing.T) {
+	m := boardModel(t, func(context.Context, string, string, string, *string, string) (api.Issue, error) {
+		return api.Issue{ID: "1"}, nil // bare: no title/status
+	})
+	m, _ = send(t, m, "v")
+	m, cmd := send(t, m, ">")
+	m = apply(m, cmd())
+	if m.issues[0].Title != "First issue" || m.issues[0].Identifier != "PRIV-1" || m.issues[0].Status != "in_progress" {
+		t.Fatalf("bare response wiped card: %+v", m.issues[0])
+	}
+	if !strings.Contains(m.notice, "Moved PRIV-1 to in_progress") {
+		t.Fatalf("notice = %q", m.notice)
+	}
+}
+
+func TestBoardEnterOpensFloatingWindow(t *testing.T) {
 	m := boardModel(t, nil)
 	m, _ = send(t, m, "v")
 	m, _ = send(t, m, "l") // PRIV-3
 	m, _ = send(t, m, "enter")
-	if m.detailID != "3" {
-		t.Fatalf("enter detailID = %q, want 3", m.detailID)
+	if m.detailID != "3" || !m.multiActive() || m.view != viewList {
+		t.Fatalf("enter: id=%q multi=%v view=%v, want 3/true/viewList", m.detailID, m.multiActive(), m.view)
 	}
 }
 

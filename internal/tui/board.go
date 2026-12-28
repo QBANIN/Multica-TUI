@@ -16,8 +16,10 @@ import (
 // `v` toggles list <-> board; the list stays the default. Columns are
 // the statuses present in the fetched page (canonical order, unknown
 // statuses sorted last); cards come from filtered() so search/filters
-// still apply. Moves persist through the existing UpdateIssue func,
-// preserving priority and assignee.
+// Moves persist through the existing UpdateIssue func,
+// preserving priority and assignee. `>` / `<` move to the adjacent
+// *present* column (not the next canonical status), so an empty
+// in_progress does not become a target.
 
 type boardColumn struct {
 	status string
@@ -25,9 +27,10 @@ type boardColumn struct {
 }
 
 type boardMovedMsg struct {
-	issue api.Issue
-	id    string // issue id before the move (returned issue may be bare)
-	err   error
+	issue  api.Issue
+	id     string // issue id before the move (returned issue may be bare)
+	status string // target status, fallback when the returned issue is bare
+	err    error
 }
 
 func (m Model) boardColumns() []boardColumn {
@@ -194,10 +197,10 @@ func (m Model) boardMove(delta int) (Model, tea.Cmd) {
 		return m, nil
 	}
 	iss, ok := m.boardSelected()
-	if !ok || m.updateIssue == nil || m.boardMoving {
-		if !ok {
-			return m, nil
-		}
+	if !ok || m.boardMoving {
+		return m, nil
+	}
+	if m.updateIssue == nil {
 		m.notice = "No update function"
 		return m, nil
 	}
@@ -213,7 +216,7 @@ func (m Model) boardMove(delta int) (Model, tea.Cmd) {
 	m.notice = ""
 	return m, func() tea.Msg {
 		updated, err := fn(context.Background(), id, status, priority, aid, typ)
-		return boardMovedMsg{issue: updated, id: id, err: err}
+		return boardMovedMsg{issue: updated, id: id, status: status, err: err}
 	}
 }
 
@@ -227,11 +230,24 @@ func (m Model) applyBoardMoved(msg boardMovedMsg) (Model, tea.Cmd) {
 	if msg.issue.ID != "" {
 		id = msg.issue.ID
 	}
+	// Merge only Status into the local entry: a bare server response
+	// (no Title/Identifier) must not wipe the card.
+	status := msg.issue.Status
+	if status == "" {
+		status = msg.status
+	}
+	found := false
 	for i := range m.issues {
 		if m.issues[i].ID == id {
-			m.issues[i] = msg.issue
+			m.issues[i].Status = status
+			found = true
 			break
 		}
+	}
+	if !found {
+		iss := msg.issue
+		iss.ID, iss.Status = id, status
+		m.issues = append(m.issues, iss)
 	}
 	for i, c := range m.boardColumns() {
 		for j, card := range c.cards {
@@ -242,16 +258,26 @@ func (m Model) applyBoardMoved(msg boardMovedMsg) (Model, tea.Cmd) {
 		}
 	}
 	m.clampBoard()
-	m.notice = fmt.Sprintf("Moved %s to %s", displayIdent(msg.issue), msg.issue.Status)
+	m.notice = fmt.Sprintf("Moved %s to %s", displayIdent(msg.issue), status)
+	for _, iss := range m.issues {
+		if iss.ID == id {
+			m.notice = fmt.Sprintf("Moved %s to %s", displayIdent(iss), status)
+			break
+		}
+	}
 	return m, nil
 }
 
 func (m Model) handleBoardKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
-	cols := m.boardColumns()
-	switch {
-	case key == "v":
+	if key == "v" {
 		return m.exitBoard()
+	}
+	cols := m.boardColumns()
+	if len(cols) == 0 {
+		return m, nil
+	}
+	switch {
 	case matches(Keys.Up, key):
 		if m.boardRow > 0 {
 			m.boardRow--
@@ -302,6 +328,9 @@ func (m Model) handleBoardKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 					m.cursor = i
 					break
 				}
+			}
+			if m.width >= 40 && m.height >= 8 {
+				return m.addWin(winDetail)
 			}
 			m2, cmd := m.openDetail(iss)
 			m2.backStack = append(m2.backStack, ScreenIssues)

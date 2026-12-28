@@ -613,20 +613,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		}
+		if m.board && m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone && !m.multiActive() && m.winFocus == WinBody {
+			return m.handleBoardKey(msg)
+		}
 		// Enter on the Issues list opens detail as a floating window
 		// (list keeps cursor/offset); <40 columns keeps the old switch.
 		if msg.String() == "enter" && !m.preview.open && m.overlay == overlayNone &&
 			m.view == viewList && m.currentScreen == ScreenIssues && m.width >= 40 && m.height >= 8 {
-			if m.board {
-				if iss, ok := m.boardSelected(); ok {
-					for i, f := range m.filtered() {
-						if f.ID == iss.ID {
-							m.cursor = i
-							break
-						}
-					}
-				}
-			}
 			if filtered := m.filtered(); len(filtered) > 0 {
 				return m.addWin(winDetail)
 			}
@@ -642,9 +635,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
-		}
-		if m.board && m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone && !m.multiActive() && m.winFocus == WinBody {
-			return m.handleBoardKey(msg)
 		}
 		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 			if m.overlay != overlayNone {
