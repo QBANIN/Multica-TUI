@@ -130,7 +130,7 @@ func TestParity275SkillFilesAndVisibility(t *testing.T) {
 func TestParity275RuntimeConnectAndHeatmap(t *testing.T) {
 	lines := rtUsageHeatmap([]api.RuntimeUsage{
 		{Date: "2026-12-26", TaskCount: 10}, {Date: "2026-12-27", TaskCount: 5},
-	})
+	}, 80)
 	if len(lines) != 3 || !strings.Contains(lines[1], "2026-12-26") || !strings.Contains(lines[2], "2026-12-27") {
 		t.Fatalf("heatmap = %v", lines)
 	}

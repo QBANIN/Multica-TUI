@@ -38,7 +38,17 @@ const (
 	wsRuntimeForm
 	wsRuntimeConfirm
 	wsRuntimeConnect
+	wsRuntimeProfiles
+	wsRuntimePricing
+	wsRuntimeGuide
 )
+
+type RuntimeProfilesFunc func(ctx context.Context) ([]api.RuntimeProfile, error)
+
+type rtProfilesMsg struct {
+	profiles []api.RuntimeProfile
+	err      error
+}
 
 type rtLoadedMsg struct {
 	runtimes []api.Runtime
@@ -85,6 +95,30 @@ func (m Model) rtListCmd() tea.Cmd {
 		r, err := f(context.Background())
 		return rtLoadedMsg{runtimes: r, err: err}
 	}
+}
+
+func (m Model) WithRuntimeProfiles(list RuntimeProfilesFunc) Model {
+	m.rtProfilesFn = list
+	return m
+}
+
+func (m Model) rtProfilesCmd() tea.Cmd {
+	f := m.rtProfilesFn
+	return func() tea.Msg {
+		if f == nil {
+			return rtProfilesMsg{err: fmt.Errorf("no runtime profiles function")}
+		}
+		p, err := f(context.Background())
+		return rtProfilesMsg{profiles: p, err: err}
+	}
+}
+
+func (m Model) applyRtProfilesMsg(msg rtProfilesMsg) (Model, tea.Cmd) {
+	m.rtProfiles, m.rtProfilesErr, m.rtProfileCursor = msg.profiles, msg.err, 0
+	if m.rtProfiles == nil {
+		m.rtProfiles = []api.RuntimeProfile{}
+	}
+	return m, nil
 }
 
 func (m Model) rtOpen(id string) (Model, tea.Cmd) {
@@ -267,6 +301,24 @@ func (m Model) handleRuntimeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		}
 		return m, nil, true
 	}
+	if m.wsMode == wsRuntimeProfiles || m.wsMode == wsRuntimePricing || m.wsMode == wsRuntimeGuide {
+		switch key {
+		case "esc", "r":
+			m2, c := m.rtOpen(m.wsDetailID)
+			return m2, c, true
+		case "j", "down":
+			if m.wsMode == wsRuntimeProfiles && m.rtProfileCursor+1 < len(m.rtProfiles) {
+				m.rtProfileCursor++
+			}
+			return m, nil, true
+		case "k", "up":
+			if m.wsMode == wsRuntimeProfiles && m.rtProfileCursor > 0 {
+				m.rtProfileCursor--
+			}
+			return m, nil, true
+		}
+		return m, nil, true
+	}
 	switch m.wsMode {
 	case wsRuntimeForm:
 		if m.rtSaving {
@@ -330,6 +382,21 @@ func (m Model) handleRuntimeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		if m.wsMode == wsRuntimeDetail {
 			m2, c := m.rtOpen(m.wsDetailID)
 			return m2, c, true
+		}
+	case "p":
+		if m.wsMode == wsRuntimeDetail {
+			m.wsMode = wsRuntimeProfiles
+			return m, m.rtProfilesCmd(), true
+		}
+	case "P":
+		if m.wsMode == wsRuntimeDetail {
+			m.wsMode = wsRuntimePricing
+			return m, nil, true
+		}
+	case "g":
+		if m.wsMode == wsRuntimeDetail {
+			m.wsMode = wsRuntimeGuide
+			return m, nil, true
 		}
 	case "e":
 		if r, ok := cur(); ok {
@@ -458,14 +525,16 @@ func (m Model) wsRuntimeDetailLines(width, height int) []string {
 	} else {
 		lines = append(lines, "Rate limits: not reported yet.")
 	}
-	lines = append(lines, "", "e edit · d delete · n connect remote · r refresh · esc back")
-	lines = append(lines, rtUsageHeatmap(m.rtUsage)...)
+	lines = append(lines, "", "e edit · d delete · n connect · p profiles · P pricing · g restart guide · r refresh · esc back")
+	lines = append(lines, rtUsageHeatmap(m.rtUsage, width)...)
+	lines = append(lines, rtUsageCostChart(m.rtUsage, width)...)
 	return lines
 }
 
 // rtUsageHeatmap renders a text heatmap: one bar per day (tasks), so
-// usage is scannable without a chart library.
-func rtUsageHeatmap(usage []api.RuntimeUsage) []string {
+// usage is scannable without a chart library. Bar width scales to the
+// terminal so narrow views do not overflow.
+func rtUsageHeatmap(usage []api.RuntimeUsage, width int) []string {
 	byDay := map[string]int{}
 	for _, u := range usage {
 		if u.Date != "" {
@@ -486,14 +555,183 @@ func rtUsageHeatmap(usage []api.RuntimeUsage) []string {
 			max = byDay[d]
 		}
 	}
+	maxBar := 20
+	if width > 0 {
+		if w := width - 14; w < maxBar {
+			maxBar = w
+		}
+	}
+	if maxBar < 1 {
+		maxBar = 1
+	}
 	lines := []string{"Usage heatmap (tasks/day, 30 days):"}
 	for _, d := range days {
-		n := int(float64(byDay[d]) / float64(max) * 20)
+		n := int(float64(byDay[d]) / float64(max) * float64(maxBar))
 		if n == 0 && byDay[d] > 0 {
 			n = 1
 		}
-		lines = append(lines, fmt.Sprintf("  %s %s %d", d, strings.Repeat("█", n), byDay[d]))
+		lines = append(lines, truncateRunes(fmt.Sprintf("  %s %s %d", d, strings.Repeat("█", n), byDay[d]), maxInt(width-2, 1)))
 	}
+	return lines
+}
+
+// rtUsageCostChart renders daily cost ($) as text bars from cost_usd_ticks.
+func rtUsageCostChart(usage []api.RuntimeUsage, width int) []string {
+	byDay := map[string]float64{}
+	for _, u := range usage {
+		if u.Date != "" && u.CostUSD() > 0 {
+			byDay[u.Date] += u.CostUSD()
+		}
+	}
+	if len(byDay) == 0 {
+		return nil
+	}
+	days := make([]string, 0, len(byDay))
+	for d := range byDay {
+		days = append(days, d)
+	}
+	sort.Strings(days)
+	max := 0.0
+	for _, d := range days {
+		if byDay[d] > max {
+			max = byDay[d]
+		}
+	}
+	maxBar := 20
+	if width > 0 {
+		if w := width - 18; w < maxBar {
+			maxBar = w
+		}
+	}
+	if maxBar < 1 {
+		maxBar = 1
+	}
+	lines := []string{"Daily cost (USD, 30 days):"}
+	for _, d := range days {
+		n := int(byDay[d] / max * float64(maxBar))
+		if n == 0 {
+			n = 1
+		}
+		lines = append(lines, truncateRunes(fmt.Sprintf("  %s %s $%.4f", d, strings.Repeat("█", n), byDay[d]), maxInt(width-2, 1)))
+	}
+	return lines
+}
+
+func maxInt(a, b int) int {
+	if a < b {
+		return b
+	}
+	return a
+}
+
+func (m Model) wsRuntimeProfilesLines(width int) []string {
+	lines := []string{"Runtime profiles"}
+	if m.rtProfilesErr != nil {
+		lines = append(lines, "error: "+m.rtProfilesErr.Error())
+	} else if len(m.rtProfiles) == 0 {
+		lines = append(lines, "No custom profiles. Built-in targets:")
+	} else {
+		for i, p := range m.rtProfiles {
+			marker := "  "
+			if i == m.rtProfileCursor {
+				marker = "> "
+			}
+			state := "enabled"
+			if !p.Enabled {
+				state = "disabled"
+			}
+			lines = append(lines, truncateRunes(marker+p.DisplayName+" · "+p.Type()+" · "+state+" · "+p.Visibility, width))
+		}
+		if m.rtProfileCursor < len(m.rtProfiles) {
+			p := m.rtProfiles[m.rtProfileCursor]
+			lines = append(lines, "", "command: "+p.CommandLine())
+			if p.Description != nil && *p.Description != "" {
+				lines = append(lines, "description: "+*p.Description)
+			}
+			if p.DaemonID != nil && *p.DaemonID != "" {
+				lines = append(lines, "daemon: "+*p.DaemonID)
+			}
+			if p.UpdatedAt != "" {
+				lines = append(lines, "updated: "+formatUpdated(p.UpdatedAt))
+			}
+		}
+	}
+	lines = append(lines, "", "Built-in targets (read-only): "+strings.Join(api.RuntimeProfileTypes, ", "))
+	lines = append(lines, "j/k: select · r/esc: back to detail")
+	return lines
+}
+
+func (m Model) wsRuntimePricingLines(width int) []string {
+	type agg struct {
+		key                  string
+		in, out, cache, cost float64
+		tasks                int
+	}
+	byModel := map[string]*agg{}
+	var order []string
+	var total float64
+	for _, u := range m.rtUsage {
+		key := u.Provider
+		if u.Model != "" {
+			key += "/" + u.Model
+		}
+		if key == "" {
+			key = "(unknown)"
+		}
+		a, ok := byModel[key]
+		if !ok {
+			a = &agg{key: key}
+			byModel[key] = a
+			order = append(order, key)
+		}
+		a.in += float64(u.InputTokens)
+		a.out += float64(u.OutputTokens)
+		a.cache += float64(u.CacheReadTokens + u.CacheWriteTokens)
+		a.cost += u.CostUSD()
+		a.tasks += u.TaskCount
+		total += u.CostUSD()
+	}
+	sort.Strings(order)
+	lines := []string{"Pricing (30 days, from server cost_usd_ticks)"}
+	if len(order) == 0 {
+		lines = append(lines, "No usage data to price.")
+		return lines
+	}
+	for _, key := range order {
+		a := byModel[key]
+		lines = append(lines, truncateRunes(fmt.Sprintf("  %s · in %.0f · out %.0f · cache %.0f · %d tasks · $%.4f", a.key, a.in, a.out, a.cache, a.tasks, a.cost), width))
+	}
+	lines = append(lines, fmt.Sprintf("Total: $%.4f", total))
+	lines = append(lines, "Custom per-model rates (upstream local store) are not server data; server ticks win when reported.")
+	lines = append(lines, "r/esc: back to detail")
+	return lines
+}
+
+func (m Model) wsRuntimeGuideLines(width int) []string {
+	profile := ""
+	if m.wsRuntime.ProfileID != nil {
+		profile = *m.wsRuntime.ProfileID
+	}
+	args := ""
+	if profile != "" {
+		args = " --profile " + profile
+	}
+	lines := []string{"Restart guide — " + m.wsRuntime.DisplayName()}
+	if profile != "" {
+		lines = append(lines, "profile: "+profile)
+	} else {
+		lines = append(lines, "profile: default (none set on this runtime)")
+	}
+	lines = append(lines, "", "On the machine running the daemon:")
+	lines = append(lines, "  1. Check status")
+	lines = append(lines, "     multica daemon status"+args+" --output json")
+	lines = append(lines, "  2. Restart (keeps the original launch profile)")
+	lines = append(lines, "     multica daemon restart"+args)
+	lines = append(lines, "  3. Verify")
+	lines = append(lines, "     multica daemon status"+args+" --output json")
+	lines = append(lines, "", "Profile names must match [a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127};")
+	lines = append(lines, "never interpolate untrusted names into these commands.")
+	lines = append(lines, "r/esc: back to detail")
 	return lines
 }
 

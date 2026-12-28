@@ -146,6 +146,7 @@ func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
 	m = m.WithAgentDetail(client.GetAgentDetail, client.UpdateAgent, client.GetAgentEnv, client.UpdateAgentEnv, client.ListAgentSkills, client.ListSkills, client.SetAgentSkills, client.AddAgentSkills, client.SetAgentSkillEnabled, client.RemoveAgentSkill, client.ListAgentApps, client.UpdateAgentApps)
 	m = m.WithMembers(client.ListMembers, client.CreateMember, client.UpdateMember, client.SetMemberProjects, client.DeleteMember, client.LeaveCurrentWorkspace, client.ListWorkspaceInvitations, client.RevokeInvitation, client.ListMyInvitations, client.GetInvitation, client.AcceptInvitation, client.DeclineInvitation, client.CreateShareLink, client.ListShareLinks, client.RevokeShareLink)
 	m = m.WithRuntimes(client.ListRuntimes, client.GetRuntime, client.UpdateRuntime, client.DeleteRuntime, client.UnbindAgentsAndDeleteRuntime, client.GetRuntimeUsage, client.GetRuntimeUsageByAgent, client.GetRuntimeRateLimits)
+	m = m.WithRuntimeProfiles(client.ListRuntimeProfiles)
 	m = m.WithUsage(client.UsageAll)
 	m = m.WithPins(client.ListPins, client.CreatePin, client.DeletePin, client.ReorderPins, client.CreateFeedback, client.MarkWhatsNewSeen)
 	m = m.WithProjects(func(ctx context.Context) ([]api.Project, error) { return client.ListProjects(ctx, true) }, client.GetProject, client.CreateProject, client.UpdateProject, client.DeleteProject, client.ArchiveProject, client.RestoreProject, func(ctx context.Context, id string) ([]api.Issue, error) {

@@ -129,3 +129,41 @@ func TestRuntimesListGolden(t *testing.T) {
 		})
 	}
 }
+
+func TestRuntimesProfilesPricingGuide(t *testing.T) {
+	m := rtModel(t)
+	m = m.WithRuntimeProfiles(func(context.Context) ([]api.RuntimeProfile, error) {
+		return []api.RuntimeProfile{{ID: "p1", DisplayName: "Dev", ProtocolFamily: "claude", CommandName: "claude", FixedArgs: []string{"--fast"}, Visibility: "workspace", Enabled: true}}, nil
+	})
+	m = wsGo(t, m, "enter")
+	ticks := 25_000_000_000
+	m.rtUsage = []api.RuntimeUsage{{Date: "2026-12-25", Provider: "claude", Model: "opus", InputTokens: 10, OutputTokens: 20, TaskCount: 2, CostUSDTicks: &ticks}}
+	m = wsGo(t, m, "p")
+	if m.wsMode != wsRuntimeProfiles || len(m.rtProfiles) != 1 {
+		t.Fatalf("profiles mode=%v profiles=%v err=%v", m.wsMode, m.rtProfiles, m.rtProfilesErr)
+	}
+	if v := m.View(); !strings.Contains(v, "Dev") || !strings.Contains(v, "claude --fast") || !strings.Contains(v, "Built-in targets") {
+		t.Errorf("profiles view:\n%s", v)
+	}
+	m = wsGo(t, m, "esc")
+	if m.wsMode != wsRuntimeDetail {
+		t.Fatalf("after esc mode=%v", m.wsMode)
+	}
+	// esc reloads usage via mock; restore priced usage for pricing view.
+	m.rtUsage = []api.RuntimeUsage{{Date: "2026-12-25", Provider: "claude", Model: "opus", InputTokens: 10, OutputTokens: 20, TaskCount: 2, CostUSDTicks: &ticks}}
+	m = wsGo(t, m, "P")
+	if v := m.View(); m.wsMode != wsRuntimePricing || !strings.Contains(v, "claude/opus") || !strings.Contains(v, "$2.5000") {
+		t.Fatalf("pricing mode=%v view:\n%s", m.wsMode, v)
+	}
+	m = wsGo(t, m, "esc")
+	m = wsGo(t, m, "g")
+	if v := m.View(); m.wsMode != wsRuntimeGuide || !strings.Contains(v, "multica daemon restart") || !strings.Contains(v, "profile: default") {
+		t.Fatalf("guide mode=%v view:\n%s", m.wsMode, v)
+	}
+	// Cost chart appears on detail.
+	m = wsGo(t, m, "esc")
+	m.rtUsage = []api.RuntimeUsage{{Date: "2026-12-25", Provider: "claude", Model: "opus", InputTokens: 10, OutputTokens: 20, TaskCount: 2, CostUSDTicks: &ticks}}
+	if v := m.View(); !strings.Contains(v, "Daily cost") {
+		t.Errorf("detail missing cost chart:\n%s", v)
+	}
+}

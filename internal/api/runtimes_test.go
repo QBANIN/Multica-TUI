@@ -103,3 +103,49 @@ func TestActiveAgentsConflict(t *testing.T) {
 		t.Error("other code should not be conflict")
 	}
 }
+
+func TestRuntimeProfilesEndpoints(t *testing.T) {
+	var postBody string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/workspaces/ws-1/runtime-profiles":
+			_, _ = w.Write([]byte(`{"runtime_profiles":[{"id":"p1","display_name":"Dev","protocol_family":"claude","command_name":"claude","fixed_args":["--fast"],"visibility":"workspace","enabled":true}]}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/workspaces/ws-1/runtime-profiles":
+			b := make([]byte, 1024)
+			n, _ := r.Body.Read(b)
+			postBody = string(b[:n])
+			_, _ = w.Write([]byte(`{"id":"p2","display_name":"New","command_name":"codex","enabled":true}`))
+		case r.Method == http.MethodPatch && r.URL.Path == "/api/workspaces/ws-1/runtime-profiles/p1":
+			_, _ = w.Write([]byte(`{"id":"p1","display_name":"Dev2","command_name":"claude","enabled":false}`))
+		case r.Method == http.MethodDelete && r.URL.Path == "/api/workspaces/ws-1/runtime-profiles/p1":
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
+	ctx := context.Background()
+	ps, err := c.ListRuntimeProfiles(ctx)
+	if err != nil || len(ps) != 1 || ps[0].DisplayName != "Dev" || ps[0].Type() != "claude" || ps[0].CommandLine() != "claude --fast" {
+		t.Fatalf("ListRuntimeProfiles = %+v err=%v", ps, err)
+	}
+	en := true
+	created, err := c.CreateRuntimeProfile(ctx, CreateRuntimeProfileRequest{DisplayName: "New", CommandName: "codex", Enabled: &en})
+	if err != nil || created.ID != "p2" || !strings.Contains(postBody, `"display_name":"New"`) || !strings.Contains(postBody, `"enabled":true`) {
+		t.Fatalf("Create = %+v err=%v body=%s", created, err, postBody)
+	}
+	name := "Dev2"
+	upd, err := c.UpdateRuntimeProfile(ctx, "p1", UpdateRuntimeProfileRequest{DisplayName: &name, Enabled: apiBoolPtr(false)})
+	if err != nil || upd.DisplayName != "Dev2" {
+		t.Fatalf("Update = %+v err=%v", upd, err)
+	}
+	if err := c.DeleteRuntimeProfile(ctx, "p1"); err != nil {
+		t.Fatalf("Delete err=%v", err)
+	}
+	ticks := 25_000_000_000
+	if (RuntimeUsage{CostUSDTicks: &ticks}).CostUSD() != 2.5 {
+		t.Error("CostUSD ticks conversion")
+	}
+}
+func apiBoolPtr(b bool) *bool { return &b }
