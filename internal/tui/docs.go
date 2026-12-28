@@ -243,6 +243,7 @@ func (m Model) applyDocLoaded(msg docLoadedMsg) (Model, tea.Cmd) {
 
 func (m Model) docOpen(id string) (Model, tea.Cmd) {
 	m.wsMode, m.wsDetailID, m.wsCursor, m.wsScroll, m.wsDetailLoading = wsDocDetail, id, 0, 0, true
+	m.docPresence, m.docPresenceErr = false, nil
 	f := m.docGetFn
 	return m, func() tea.Msg {
 		if f == nil {
@@ -772,6 +773,9 @@ func (m Model) handleDocKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
 		case "h":
 			m2, c := m.docOpenHistory()
 			return m2, c, true
+		case "p":
+			m2, c := m.docTogglePresence()
+			return m2, c, true
 		}
 		return m, nil, true
 	case wsDocVersion:
@@ -905,6 +909,9 @@ func (m Model) wsDocLines() []string {
 		meta += " · updated " + formatUpdated(d.UpdatedAt)
 	}
 	lines = append(lines, meta, "")
+	if pl := m.docPresenceLine(); pl != "" {
+		lines = append(lines, pl)
+	}
 	if strings.TrimSpace(d.Content) == "" {
 		lines = append(lines, "(empty)")
 	} else {

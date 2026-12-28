@@ -276,6 +276,16 @@ func (a Attachment) IsImage() bool {
 	return false
 }
 
+// IsHTML reports whether att is an HTML document (text/html or
+// application/xhtml+xml), rendered as stripped text in preview.
+func (a Attachment) IsHTML() bool {
+	switch strings.ToLower(strings.SplitN(a.ContentType, ";", 2)[0]) {
+	case "text/html", "application/xhtml+xml":
+		return true
+	}
+	return false
+}
+
 // IsText reports whether att's content type is text.
 func (a Attachment) IsText() bool {
 	return strings.HasPrefix(strings.ToLower(strings.SplitN(a.ContentType, ";", 2)[0]), "text/")

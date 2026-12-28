@@ -558,6 +558,12 @@ type Model struct {
 	usageErr      error
 	// Docs (PRIV-229, docs.go).
 	docTreeFn          DocTreeFunc
+	docCollabFn        DocCollabFunc
+	docPresence        bool
+	docPresenceEnabled bool
+	docPresenceRev     int
+	docPresenceAt      time.Time
+	docPresenceErr     error
 	docGetFn           DocFunc
 	docCreateFn        CreateDocFunc
 	docUpdateFn        UpdateDocFunc
@@ -856,6 +862,13 @@ type Model struct {
 	settingsCode        *textarea.Model
 	settingsTaxName     *textarea.Model
 	settingsTaxDesc     *textarea.Model
+	stGetWorkspace      func(ctx context.Context, id string) (api.Workspace, error)
+	stUpdateWorkspace   func(ctx context.Context, id string, req api.UpdateWorkspaceRequest) (api.Workspace, error)
+	settingsWorkspace   api.Workspace
+	settingsWSName      *textarea.Model
+	settingsWSDesc      *textarea.Model
+	settingsWSContext   *textarea.Model
+	settingsWSPrefix    *textarea.Model
 	settingsPrefs       api.UserPreferences // loaded (server)
 	settingsPrefsDraft  api.UserPreferences // edited in Preferences tab
 	settingsPrefChat    *textarea.Model     // comma-separated chat agent IDs
@@ -987,6 +1000,7 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		settingsName: newTA(), settingsDesc: newTA(), settingsTimezone: newTA(),
 		settingsLanguage: newTA(), settingsGitName: newTA(), settingsGitEmail: newTA(),
 		settingsCode: newTA(), settingsTaxName: newTA(), settingsTaxDesc: newTA(),
+		settingsWSName: newTA(), settingsWSDesc: newTA(), settingsWSContext: newTA(), settingsWSPrefix: newTA(),
 		settingsPrefChat: newTA(), keyOverrides: map[string]string{},
 		fetch:          fetch,
 		detailFetch:    detail,
@@ -1251,6 +1265,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.wsDetailErr = msg.err
 		} else {
 			m.wsDetailErr, m.wsDocVersions = nil, msg.versions
+		}
+		return m, nil
+	case docPresenceMsg:
+		return m.applyDocPresence(msg)
+	case docPresenceTickMsg:
+		if m.docPresence && m.wsMode == wsDocDetail && msg.id == m.wsDetailID {
+			return m, tea.Batch(m.docPresencePoll(msg.id), m.docPresenceTick(msg.id))
 		}
 		return m, nil
 	case docVersionMsg:

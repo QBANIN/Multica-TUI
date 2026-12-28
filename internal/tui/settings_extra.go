@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -49,10 +50,18 @@ type SettingsExtraFuncs struct {
 	CreateApiKey func(ctx context.Context, req api.CreatePersonalAccessTokenRequest) (api.PersonalAccessToken, error)
 	RevokeApiKey func(ctx context.Context, id string) error
 
-	Summary  func(ctx context.Context) (*api.SubscriptionSummary, error)
-	Balance  func(ctx context.Context) (api.BillingBalance, error)
-	Checkout func(ctx context.Context, plan, interval string) (api.SubscriptionCheckout, error)
-	Portal   func(ctx context.Context) (api.SubscriptionCheckout, error)
+	Summary         func(ctx context.Context) (*api.SubscriptionSummary, error)
+	Balance         func(ctx context.Context) (api.BillingBalance, error)
+	Checkout        func(ctx context.Context, plan, interval string) (api.SubscriptionCheckout, error)
+	Portal          func(ctx context.Context) (api.SubscriptionCheckout, error)
+	PreviewPlan     func(ctx context.Context, plan string) (api.PlanChangePreview, error)
+	ChangePlan      func(ctx context.Context, plan, idempotencyKey string, preview api.PlanChangePreview) (api.ChangePlanResponse, error)
+	CancelScheduled func(ctx context.Context) error
+	StartTrial      func(ctx context.Context, triggerSource string) (*api.SubscriptionSummary, error)
+	// VoicePref persists the voice-input enabled toggle (local config,
+	// mirroring the WebUI local voice-settings store).
+	VoicePref    func(ctx context.Context, enabled bool) error
+	VoiceEnabled bool // initial value from config
 
 	ScanSettings func(ctx context.Context) (api.SecretScanSettings, error)
 	SetScanMode  func(ctx context.Context, mode string) (api.SecretScanSettings, error)
@@ -76,32 +85,35 @@ type extrasForm struct {
 }
 
 type extrasState struct {
-	tab         int
-	cursor      int
-	loading     bool
-	err         error
-	channels    []api.ChannelInstallation
-	quick       []api.QuickAction
-	plugins     []api.PluginInstallation
-	mcpServers  []api.WorkspaceMcpServer
-	grants      []api.McpOAuthGrant
-	mcpLogs     []api.McpCallLog
-	pluginInv   []api.PluginInvocation
-	pluginInvID string
-	tokens      []api.PersonalAccessToken
-	apiKeys     []api.PersonalAccessToken
-	lastToken   string
-	summary     *api.SubscriptionSummary
-	balance     api.BillingBalance
-	lastURL     string
-	scan        api.SecretScanSettings
-	findings    api.SecretFindings
-	scanStatus  string
-	folders     api.ProjectFolderList
-	eeSection   int // 0 findings, 1 folders
-	form        *extrasForm
-	voice       bool
-	voiceText   string
+	tab            int
+	cursor         int
+	loading        bool
+	err            error
+	channels       []api.ChannelInstallation
+	quick          []api.QuickAction
+	plugins        []api.PluginInstallation
+	mcpServers     []api.WorkspaceMcpServer
+	grants         []api.McpOAuthGrant
+	mcpLogs        []api.McpCallLog
+	pluginInv      []api.PluginInvocation
+	pluginInvID    string
+	tokens         []api.PersonalAccessToken
+	lastToken      string
+	summary        *api.SubscriptionSummary
+	balance        api.BillingBalance
+	lastURL        string
+	scan           api.SecretScanSettings
+	findings       api.SecretFindings
+	scanStatus     string
+	folders        api.ProjectFolderList
+	eeSection      int // 0 findings, 1 folders
+	form           *extrasForm
+	voice          bool
+	voiceText      string
+	voiceEnabled   bool // persisted toggle (upstream voice-input-tab)
+	planPreview    *api.PlanChangePreview
+	planPreviewFor string
+	apiKeys        []api.PersonalAccessToken
 }
 
 type seLoadedMsg struct {
@@ -127,14 +139,20 @@ type seLoadedMsg struct {
 	pluginInvID string
 }
 type seActionMsg struct {
-	err    error
-	notice string
-	secret string // newly created token value, shown once
-	url    string // checkout/portal URL
-	reload bool
+	err        error
+	notice     string
+	secret     string // newly created token value, shown once
+	url        string // checkout/portal URL
+	reload     bool
+	preview    *api.PlanChangePreview
+	previewFor string
 }
 
-func (m Model) WithSettingsExtra(f SettingsExtraFuncs) Model { m.extrasFn = f; return m }
+func (m Model) WithSettingsExtra(f SettingsExtraFuncs) Model {
+	m.extrasFn = f
+	m.extras.voiceEnabled = f.VoiceEnabled
+	return m
+}
 
 func (m Model) seLoadCmd() tea.Cmd {
 	fn := m.extrasFn
@@ -327,6 +345,9 @@ func (m Model) applySeAction(msg seActionMsg) (Model, tea.Cmd) {
 	if msg.url != "" {
 		m.extras.lastURL = msg.url
 	}
+	if msg.preview != nil {
+		m.extras.planPreview, m.extras.planPreviewFor = msg.preview, msg.previewFor
+	}
 	if msg.notice != "" {
 		m.notice = msg.notice
 	}
@@ -487,8 +508,18 @@ func (m Model) extrasKey(key string) (Model, tea.Cmd) {
 	case "d":
 		return m.extrasDelete()
 	case "x":
+		if m.extras.tab == 4 && m.extrasFn.CancelScheduled != nil {
+			fn := m.extrasFn
+			return m, func() tea.Msg {
+				return seActionMsg{err: fn.CancelScheduled(context.Background()), notice: "Scheduled plan change cancelled", reload: true}
+			}
+		}
 		return m.extrasRun()
 	case "c":
+		if m.extras.tab == 4 && m.extrasFn.PreviewPlan != nil {
+			m.extras.form = &extrasForm{kind: "plan-change", fields: []string{"plan (free|pro|business|scale)"}, values: []string{"business"}}
+			return m, nil
+		}
 		if m.extras.tab == 3 && m.extrasFn.CliToken != nil {
 			fn := m.extrasFn
 			return m, func() tea.Msg {
@@ -539,11 +570,40 @@ func (m Model) extrasKey(key string) (Model, tea.Cmd) {
 			return m, m.seLoadCmd()
 		}
 	case "t":
+		if m.extras.tab == 4 && m.extrasFn.StartTrial != nil {
+			fn := m.extrasFn
+			return m, func() tea.Msg {
+				sum, err := fn.StartTrial(context.Background(), "tui")
+				notice := "Trial started"
+				if sum != nil && sum.Trial != nil && sum.Trial.EndsAt != "" {
+					notice += " until " + sum.Trial.EndsAt
+				}
+				return seActionMsg{err: err, notice: notice, reload: true}
+			}
+		}
 		if m.extras.tab == 5 {
 			m.extras.eeSection = 1 - m.extras.eeSection
 			m.extras.cursor = 0
 			m.extras.loading = true
 			return m, m.seLoadCmd()
+		}
+	case "u":
+		if m.extras.tab == 1 {
+			m.extras.voiceEnabled = !m.extras.voiceEnabled
+			enabled, fn := m.extras.voiceEnabled, m.extrasFn.VoicePref
+			m.notice = fmt.Sprintf("Voice input %s", map[bool]string{true: "enabled", false: "disabled"}[enabled])
+			if fn != nil {
+				return m, func() tea.Msg { return seActionMsg{err: fn(context.Background(), enabled), notice: m.notice} }
+			}
+		}
+	case "y":
+		if m.extras.tab == 4 && m.extras.planPreview != nil && m.extrasFn.ChangePlan != nil {
+			preview, fn, plan := *m.extras.planPreview, m.extrasFn, m.extras.planPreviewFor
+			m.extras.planPreview = nil
+			return m, func() tea.Msg {
+				_, err := fn.ChangePlan(context.Background(), plan, fmt.Sprintf("tui-%d", time.Now().UnixNano()), preview)
+				return seActionMsg{err: err, notice: "Plan changed to " + plan, reload: true}
+			}
 		}
 	case "enter":
 		return m.extrasEnter()
@@ -705,6 +765,17 @@ func (m Model) extrasSubmitForm() (Model, tea.Cmd) {
 			return m, func() tea.Msg {
 				co, err := fn.Checkout(context.Background(), v(0), v(1))
 				return seActionMsg{err: err, notice: "Checkout", url: co.URL}
+			}
+		}
+	case "plan-change":
+		if fn.PreviewPlan != nil {
+			plan := v(0)
+			return m, func() tea.Msg {
+				pv, err := fn.PreviewPlan(context.Background(), plan)
+				if err == nil {
+					return seActionMsg{notice: fmt.Sprintf("Preview %s: proration %.2f %s · effective %s · y apply", plan, pv.ProrationAmount, pv.Currency, pv.EffectiveAt), preview: &pv, previewFor: plan}
+				}
+				return seActionMsg{err: err}
 			}
 		}
 	case "folder":
@@ -885,10 +956,22 @@ func (m Model) extrasBodyLines(width, height int) []string {
 	if e.voice {
 		lines = append(lines, "🎤 listening (keyboard): "+e.voiceText+"▌  Enter commit · Esc stop")
 	}
+	if e.tab == 1 {
+		lines = append(lines, fmt.Sprintf("Voice input: %s (u toggle, persisted) · v dictation (keyboard)", map[bool]string{true: "enabled", false: "disabled"}[e.voiceEnabled]))
+	}
 	switch e.tab {
 	case 4:
 		if e.summary != nil {
 			lines = append(lines, fmt.Sprintf("Plan: %s · interval: %s · members: %d", extrasFirst(e.summary.Entitlement.Plan, "free"), extrasFirst(e.summary.BillingInterval, "—"), e.summary.HumanMembers))
+			if e.summary.Trial != nil {
+				lines = append(lines, fmt.Sprintf("Trial: %s · ends %s", e.summary.Trial.Kind, e.summary.Trial.EndsAt))
+			}
+			if e.summary.ScheduledPlanChange != nil {
+				lines = append(lines, fmt.Sprintf("Scheduled: %s at %s (x cancels)", e.summary.ScheduledPlanChange.TargetPlan, e.summary.ScheduledPlanChange.EffectiveAt))
+			}
+			if e.planPreview != nil {
+				lines = append(lines, fmt.Sprintf("Preview %s: proration %.2f %s · y apply", e.planPreviewFor, e.planPreview.ProrationAmount, e.planPreview.Currency))
+			}
 			if e.summary.SeatCapacity != nil {
 				lines = append(lines, fmt.Sprintf("Seats: %d purchased · %d used", e.summary.SeatCapacity.Purchased, e.summary.SeatCapacity.Used))
 			}
@@ -896,11 +979,7 @@ func (m Model) extrasBodyLines(width, height int) []string {
 			lines = append(lines, "No subscription (free / not loaded).")
 		}
 		lines = append(lines, fmt.Sprintf("Balance: %.2f %s", e.balance.Balance, e.balance.Currency))
-		lines = append(lines, "n checkout · p portal")
-	case 6:
-		lines = append(lines, "API keys (MCP scopes) — separate from personal access tokens · n new · d revoke")
-	case 7:
-		lines = append(lines, "Developer access (upstream DeveloperAccessTab) — Enter jumps to MCP / Logs / Tokens / API keys")
+		lines = append(lines, "n checkout · c change plan (preview, then y) · t start trial · x cancel scheduled · p portal")
 	case 5:
 		if e.eeSection == 0 {
 			lines = append(lines, fmt.Sprintf("Secret scanning (EE) · mode=%s · status=%s · open=%d redacted=%d dismissed=%d", e.scan.Mode, e.scanStatus, e.findings.Counts.Open, e.findings.Counts.Redacted, e.findings.Counts.Dismissed))
@@ -908,6 +987,10 @@ func (m Model) extrasBodyLines(width, height int) []string {
 		} else {
 			lines = append(lines, "Project folders (EE) · n create · e rename · Enter move to root · d delete · t findings")
 		}
+	case 6:
+		lines = append(lines, "API keys (MCP): n create · d revoke")
+	case 7:
+		lines = append(lines, "Developer access · Enter jumps to the target tab")
 		if e.tab == 1 {
 		}
 	default:
