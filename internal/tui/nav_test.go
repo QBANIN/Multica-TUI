@@ -9,14 +9,65 @@ import (
 	"github.com/QBANIN/multicatui/internal/api"
 )
 
+func TestEveryScreenReachableByKey(t *testing.T) {
+	// PRIV-261: every registered screen has a key (gotoKey), not just
+	// the 9 rail screens; Tab cycles the whole registry.
+	for _, want := range []struct {
+		key    string
+		screen ScreenID
+	}{
+		{"1", ScreenHome}, {"2", ScreenIssues}, {"3", ScreenInbox},
+		{"4", ScreenChat}, {"5", ScreenAgents}, {"6", ScreenSquads},
+		{"7", ScreenRuns}, {"8", ScreenProjects}, {"9", ScreenConfig},
+		{"0", ScreenRuntimes}, {"m", ScreenMyIssues}, {"i", ScreenIssueDetail},
+		{"u", ScreenAutopilots}, {"p", ScreenPlan},
+	} {
+		m := loadedModel(t, sampleIssues(), nil)
+		m, _ = send(t, m, want.key)
+		if m.currentScreen != want.screen {
+			t.Errorf("key %q -> %q, want %q", want.key, m.currentScreen, want.screen)
+		}
+	}
+	// Tab cycle reaches every screen in registry order.
+	var m Model
+	m = loadedModel(t, sampleIssues(), nil)
+	seen := map[ScreenID]bool{m.currentScreen: true}
+	for range len(RegisteredScreens()) {
+		m, _ = m.switchRelative(1)
+		seen[m.currentScreen] = true
+	}
+	if len(seen) != len(RegisteredScreens()) {
+		t.Fatalf("Tab cycle saw %d of %d screens", len(seen), len(RegisteredScreens()))
+	}
+	// Help fits 80x24 and 120x35 with no scrolling (no tab bar under help).
+	for _, tc := range []struct{ w, h int }{{80, 24}, {120, 35}} {
+		m := loadedModel(t, sampleIssues(), nil)
+		m = apply(m, tea.WindowSizeMsg{Width: tc.w, Height: tc.h})
+		m, _ = send(t, m, "?")
+		if len(m.helpLines()) > m.helpHeight() {
+			t.Errorf("%dx%d: help %d lines > viewport %d", tc.w, tc.h, len(m.helpLines()), m.helpHeight())
+		}
+		if !strings.Contains(stripANSI(m.View()), "[cancelled]") || !strings.Contains(stripANSI(m.View()), "Esc / ? / q close") {
+			t.Errorf("%dx%d: help not fully visible with footer:\n%s", tc.w, tc.h, stripANSI(m.View()))
+		}
+	}
+	// 40 cols: frame + header + footer visible, footer pinned at bottom.
+	m = loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
+	v := stripANSI(m.View())
+	lines := strings.Split(v, "\n")
+	if len(lines) != 20 || !strings.HasPrefix(lines[0], "multicatui — ") || lines[19] == "" {
+		t.Fatalf("40x20 frame/header/footer wrong (%d lines):\n%s", len(lines), v)
+	}
+}
 func TestSwitchByNumberAndTab(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m, _ = m.gotoScreen(ScreenMyIssues) // My issues is Tab-only (not in rail)
 	if m.currentScreen != ScreenMyIssues {
 		t.Fatalf("gotoScreen My issues = %q", m.currentScreen)
 	}
-	if !strings.Contains(m.View(), "Not yet available: My issues") {
-		t.Errorf("placeholder view missing:\n%s", m.View())
+	if !strings.Contains(m.View(), "My issues") {
+		t.Errorf("my-issues view missing:\n%s", m.View())
 	}
 	// Tab cycles window focus first; the tabbar Tab switches screens.
 	for range 3 {
@@ -38,6 +89,18 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 	for range 3 { // focus cycle, then tabbar Tab switches
 		m, _ = send(t, m, "tab")
 	}
+	if m.currentScreen != ScreenDocs {
+		t.Fatalf("Tab to docs = %q", m.currentScreen)
+	}
+	for range 3 {
+		m, _ = send(t, m, "tab")
+	}
+	if m.currentScreen != ScreenSkills {
+		t.Fatalf("Tab to skills = %q", m.currentScreen)
+	}
+	for range 3 {
+		m, _ = send(t, m, "tab")
+	}
 	if m.currentScreen != ScreenRuntimes {
 		t.Fatalf("Tab to runtimes = %q", m.currentScreen)
 	}
@@ -45,6 +108,7 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 
 func TestSwitchToDetailOpensSelected(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m, _ = send(t, m, "enter")
 	m, _ = send(t, m, "enter") // promote floating detail
@@ -59,6 +123,7 @@ func TestSwitchToDetailOpensSelected(t *testing.T) {
 
 func TestBackForwardRestoresCursorScrollFilter(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m, _ = send(t, m, "f")
 	m, _ = send(t, m, "down")
@@ -147,15 +212,19 @@ func TestMouseNonActionableNoOp(t *testing.T) {
 	}
 }
 
-func TestTabBarAbsentAt39PresentAt40(t *testing.T) {
+func TestTabBarAbsentBelow80PresentAt80(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 39, Height: 24})
 	if v := m.View(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
 		t.Errorf("39-col view should have no tab bar:\n%s", v)
 	}
-	m = apply(m, tea.WindowSizeMsg{Width: 41, Height: 24})
-	if !strings.Contains(stripANSIForTest(m.View()), "Issues│Detail") {
-		t.Errorf("41-col view should have a tab bar:\n%s", m.View())
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24})
+	if v := m.View(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
+		t.Errorf("79-col view should have no tab bar:\n%s", v)
+	}
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	if v := m.View(); !strings.Contains(stripANSIForTest(v), "▸") || strings.Contains(stripANSIForTest(v), "Issues│Detail") {
+		t.Errorf("80-col view should have rail, not tab bar:\n%s", v)
 	}
 }
 
@@ -183,7 +252,7 @@ func TestEveryScreenClickableAt80(t *testing.T) {
 
 func TestTabWindowSlidesAtNarrowWidth(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m = apply(m, tea.WindowSizeMsg{Width: 45, Height: 24})
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	for _, want := range RegisteredScreens()[1:] {
 		found := false
 		for _, r := range m.tabRects() {
