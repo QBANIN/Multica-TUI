@@ -22,6 +22,9 @@ type runsTickMsg struct{}
 func (m Model) WithDeleteIssue(d DeleteIssueFunc) Model { m.deleteIssue = d; return m }
 
 func (m Model) homeEnter() (Model, tea.Cmd) {
+	if m.wsLoading {
+		return m, nil // a Home fetch is already in flight; don't double it
+	}
 	m.wsLoading = true
 	return m, tea.Batch(m.wsListCmd(ScreenAgents), m.wsListCmd(ScreenRuns))
 }
@@ -63,7 +66,11 @@ func (m Model) homeBodyLines(width, height int) []string {
 	}
 	lines = append(lines, "", "> Agents", "")
 	if total == 0 && m.wsFetched {
-		lines = append(lines, "No agents yet. [r] retry")
+		if m.wsAgentsErr {
+			lines = append(lines, "Agents unavailable. [r] retry")
+		} else {
+			lines = append(lines, "No agents yet. [r] retry")
+		}
 	} else if total == 0 {
 		lines = append(lines, "Agents: loading…")
 	} else {

@@ -114,5 +114,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m.view, m.currentScreen = viewList, InitialScreen()
 	m.config.gate, m.config.errMsg = false, ""
 	m.loading, m.fetched, m.err = true, false, nil
-	return m, m.fetchCmd()
+	// Home aggregates need agents+runs too; Init re-issues these when
+	// Run discards this cmd, and configStart returns it directly.
+	return m, tea.Batch(m.fetchCmd(), m.wsListCmd(ScreenAgents), m.wsListCmd(ScreenRuns))
 }
