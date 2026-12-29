@@ -155,6 +155,7 @@ func (m *Model) rebuildRunAggregates() {
 	m.wsActiveByAgent = map[string]int{}
 	m.wsLastByAgent = map[string]string{}
 	m.wsActiveBySquad = map[string]int{}
+	m.wsAggRuns = m.wsRuns
 	for _, r := range m.wsRuns {
 		if r.Status == "running" || r.Status == "queued" {
 			m.wsActiveByAgent[r.AgentID]++
@@ -173,7 +174,11 @@ func (m *Model) rebuildRunAggregates() {
 }
 
 func (m *Model) ensureRunAggregates() {
-	if m.wsActiveByAgent != nil {
+	// Model is copied by value through View/render paths: the aggregates
+	// stay valid on every copy while wsRuns still aliases the same
+	// backing array they were built from.
+	if m.wsActiveByAgent != nil && len(m.wsAggRuns) == len(m.wsRuns) &&
+		(len(m.wsRuns) == 0 || &m.wsAggRuns[0] == &m.wsRuns[0]) {
 		return
 	}
 	m.rebuildRunAggregates()

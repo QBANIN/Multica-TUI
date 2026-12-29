@@ -1632,6 +1632,7 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 }
 
 func (m Model) wsListLines(width, height int) []string {
+	m.ensureRunAggregates() // once per render, not per row copy (PRIV-306)
 	if m.wsScreenErr() != nil && m.wsListCount() == 0 {
 		return []string{fmt.Sprintf("%s unavailable — press r to retry.", wsScreenName(m.currentScreen))}
 	}

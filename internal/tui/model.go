@@ -287,6 +287,7 @@ type Model struct {
 	wsActiveByAgent map[string]int    // running/queued runs per agent id
 	wsLastByAgent   map[string]string // latest StartedAt/CreatedAt per agent id
 	wsActiveBySquad map[string]int    // active runs per squad id
+	wsAggRuns       []api.Run         // wsRuns backing array the aggregates were built from
 	wsAgentRuns     []api.Run
 	wsSentBody      string
 	wsSavedCursor   int

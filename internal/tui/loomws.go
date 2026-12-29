@@ -16,6 +16,7 @@ import (
 // (spec §2.1). Detail/chat modes keep their plain rendering. Falls back
 // to workspaceBodyLines on loading/error/empty or any loom error.
 func (m Model) loomWSBody(width, height int) string {
+	m.ensureRunAggregates() // once per render, not per row copy (PRIV-306)
 	if m.wsMode != wsList || m.wsLoading && !m.wsFetched || m.wsErr != nil && !m.wsFetched || m.wsListCount() == 0 {
 		return joinLines(m.workspaceBodyLines(width, height))
 	}
