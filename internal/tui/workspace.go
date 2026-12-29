@@ -502,6 +502,7 @@ func (m Model) applyWSDetail(msg wsDetailLoadedMsg) (Model, tea.Cmd) {
 		}
 	case "squad":
 		m.wsSquad, m.wsMembers, m.wsRuns = msg.squad, msg.members, msg.runs
+		m.rebuildRunAggregates()
 		m.sqActivity = msg.squadActivity
 		if len(msg.agents) > 0 {
 			m.wsAgents = msg.agents

@@ -18,7 +18,7 @@ func execBounded(cmd tea.Cmd) (tea.Msg, bool) {
 	select {
 	case m := <-ch:
 		return m, true
-	case <-time.After(150 * time.Millisecond):
+	case <-time.After(50 * time.Millisecond):
 		return nil, false
 	}
 }
