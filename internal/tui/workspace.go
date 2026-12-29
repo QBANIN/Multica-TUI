@@ -327,6 +327,7 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 			m.wsRuntimes = []api.Runtime{}
 		}
 	}
+	m.rebuildRunAggregates()
 	if m.wsErrScreen == msg.screen {
 		m.wsErr = nil
 	}
@@ -1833,19 +1834,9 @@ func (m Model) wsAgentRow(a api.Agent, width int) string {
 	return truncateRunes(line, width-2)
 }
 
-func (m Model) wsLastActivity(agentID string) string {
-	var latest string
-	for _, r := range m.wsRuns {
-		if r.AgentID != agentID {
-			continue
-		}
-		if r.StartedAt != nil && *r.StartedAt > latest {
-			latest = *r.StartedAt
-		} else if r.CreatedAt > latest {
-			latest = r.CreatedAt
-		}
-	}
-	return formatUpdated(latest)
+func (m *Model) wsLastActivity(agentID string) string {
+	m.ensureRunAggregates()
+	return formatUpdated(m.wsLastByAgent[agentID])
 }
 
 func (m Model) wsSquadRow(s api.Squad, width int) string {
@@ -1863,14 +1854,9 @@ func (m Model) wsSquadRow(s api.Squad, width int) string {
 	return truncateRunes(line, width-2)
 }
 
-func (m Model) wsActiveRunsForSquad(squadID string) int {
-	n := 0
-	for _, r := range m.wsRuns {
-		if r.SquadID == squadID && (r.Status == "running" || r.Status == "queued" || r.Status == "dispatched" || r.Status == "waiting_local_directory") {
-			n++
-		}
-	}
-	return n
+func (m *Model) wsActiveRunsForSquad(squadID string) int {
+	m.ensureRunAggregates()
+	return m.wsActiveBySquad[squadID]
 }
 
 func (m Model) wsRunRow(r api.Run, width int) string {

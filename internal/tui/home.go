@@ -148,14 +148,40 @@ func sectionHeader(name string, width int) string {
 	return prefix + strings.Repeat("─", width-cellWidth(prefix))
 }
 
-func (m Model) wsActiveRunsForAgent(id string) int {
-	n := 0
+// rebuildRunAggregates rebuilds the per-agent/per-squad run aggregates
+// from m.wsRuns in one pass (PRIV-306). Callers that set m.wsRuns
+// directly (tests) get a lazy rebuild via the accessors below.
+func (m *Model) rebuildRunAggregates() {
+	m.wsActiveByAgent = map[string]int{}
+	m.wsLastByAgent = map[string]string{}
+	m.wsActiveBySquad = map[string]int{}
 	for _, r := range m.wsRuns {
-		if r.AgentID == id && (r.Status == "running" || r.Status == "queued") {
-			n++
+		if r.Status == "running" || r.Status == "queued" {
+			m.wsActiveByAgent[r.AgentID]++
+		}
+		if r.Status == "running" || r.Status == "queued" || r.Status == "dispatched" || r.Status == "waiting_local_directory" {
+			m.wsActiveBySquad[r.SquadID]++
+		}
+		cand := r.CreatedAt
+		if r.StartedAt != nil && *r.StartedAt > cand {
+			cand = *r.StartedAt
+		}
+		if cand > m.wsLastByAgent[r.AgentID] {
+			m.wsLastByAgent[r.AgentID] = cand
 		}
 	}
-	return n
+}
+
+func (m *Model) ensureRunAggregates() {
+	if m.wsActiveByAgent != nil {
+		return
+	}
+	m.rebuildRunAggregates()
+}
+
+func (m *Model) wsActiveRunsForAgent(id string) int {
+	m.ensureRunAggregates()
+	return m.wsActiveByAgent[id]
 }
 
 func isSimpleScreen(id ScreenID) bool {

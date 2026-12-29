@@ -282,6 +282,11 @@ type Model struct {
 	wsSquad         api.Squad
 	wsMembers       []api.SquadMember
 	wsRuns          []api.Run
+	// Run aggregates over wsRuns, rebuilt once per applyWSLoaded (PRIV-306):
+	// per-row O(len(wsRuns)) scans made View() quadratic in agents×runs.
+	wsActiveByAgent map[string]int    // running/queued runs per agent id
+	wsLastByAgent   map[string]string // latest StartedAt/CreatedAt per agent id
+	wsActiveBySquad map[string]int    // active runs per squad id
 	wsAgentRuns     []api.Run
 	wsSentBody      string
 	wsSavedCursor   int
