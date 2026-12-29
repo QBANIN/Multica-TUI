@@ -1,0 +1,35 @@
+multicatui — Runtimes · host: https://api.multica.ai · status: loading
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  PRACA                             │ > ● mac · [online] · claude / local / MacBook                                   │
+│   1  Home · Start: statystyki, naj…│                                                                                 │
+│   2  Issues · Wszystkie issue work…│                                                                                 │
+│  WSPÓŁPRACA                        │                                                                                 │
+│   3  Inbox · Wiadomości i powiadom…│                                                                                 │
+│   4  Chat · Rozmowy z agentami i z…│                                                                                 │
+│  EKIPA I PRACE                     │                                                                                 │
+│   5  Agents · Agenci: kto jest onl…│                                                                                 │
+│   6  Squads · Zespoły agentów: skł…│                                                                                 │
+│   7  Runs · Przebiegi agentów: trw…│                                                                                 │
+│  ORGANIZACJA                       │                                                                                 │
+│   8  Projects · Projekty workspace…│                                                                                 │
+│  USTAWIENIA                        │                                                                                 │
+│   9  Config · Ustawienia klienta: …│                                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+1-9/Tab switch · b/B back/fwd · ? help · q quit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,5 +1,7 @@
 multicatui — Config
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Multica — work with coding agents                                                                                    │
+│ Sign in below to open your workspaces.                                                                               │
 │ ★ Configuration                                                                                                      │
 │ ┃ Server URL [file]                                                                                                  │
 │   ▸https://api.multica.ai                                                                                            │
@@ -16,8 +18,6 @@ multicatui — Config
 │ · Test notification — Enter                                                                                          │
 │ ✗ no daemon (no D-Bus session)                                                                                       │
 │ · Sign in by email — Enter                                                                                           │
-│                                                                                                                      │
-│                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │

@@ -42,6 +42,7 @@ func resizeManyIssues(n int) []api.Issue {
 
 func TestResizeSequenceList(t *testing.T) {
 	m := loadedModel(t, resizeManyIssues(30), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	for range 25 {
 		m, _ = send(t, m, "j")
 	}
@@ -132,7 +133,9 @@ func TestResizeSequenceWSAgents(t *testing.T) {
 
 func TestResizeSequenceSplitDegradesAndRestores(t *testing.T) {
 	m := multiModel(t, 120, 40)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 40}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 40}) // split needs >=80
 	m, _ = send(t, m, "\\")
 	if !m.multi.split {
 		t.Fatal("no split at 120")

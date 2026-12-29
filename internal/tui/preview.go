@@ -112,6 +112,9 @@ func (m Model) applyPreviewLoaded(msg previewLoadedMsg) (Model, tea.Cmd) {
 		switch {
 		case att.IsImage():
 			m.preview.img, m.preview.decodeErr = DecodeImage(msg.data)
+		case att.IsHTML() && int64(len(msg.data)) <= 64<<10:
+			// Terminal fallback: strip markup, keep readable text.
+			m.preview.textLines = strings.Split(htmlText(string(msg.data)), "\n")
 		case att.IsText() && int64(len(msg.data)) <= 64<<10:
 			m.preview.textLines = strings.Split(string(msg.data), "\n")
 		}
@@ -243,9 +246,9 @@ func (m Model) handlePreviewKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m.preview.focusPane && m.preview.img != nil {
 		switch key {
-		case "left":
+		case "left", "h":
 			m.preview.panX--
-		case "right":
+		case "right", "l":
 			m.preview.panX++
 		case "up", "k":
 			m.preview.panY--
@@ -264,6 +267,14 @@ func (m Model) handlePreviewKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	switch key {
+	case "left", "h":
+		if m.preview.textLines == nil {
+			return m.previewSelect(max(0, m.preview.index-1))
+		}
+	case "right", "l":
+		if m.preview.textLines == nil {
+			return m.previewSelect(min(len(m.preview.atts)-1, m.preview.index+1))
+		}
 	case "up", "k":
 		if m.preview.textLines != nil {
 			if m.preview.textOff > 0 {
@@ -325,6 +336,79 @@ func (m Model) downloadFileCmd() tea.Cmd {
 		path, err := save(att.Filename, data)
 		return previewSavedMsg{path: path, err: err}
 	}
+}
+
+// htmlText renders an HTML document as plain terminal text: block
+// elements become line breaks, tags and comments are dropped, a few
+// entities unescaped. Good enough for a preview; o opens it externally.
+func htmlText(s string) string {
+	var b strings.Builder
+	inTag := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == '<':
+			inTag = true
+			if i+1 < len(s) && s[i+1] == '!' { // comment/doctype: skip to >
+				for i++; i+1 < len(s) && !(s[i] == '-' && s[i+1] == '>'); i++ {
+				}
+				i++
+				inTag = false
+			}
+		case c == '>' && inTag:
+			inTag = false
+			// Block-level closers/openers start a new line.
+			if start := strings.LastIndexFunc(s[:i], func(r rune) bool { return r == ' ' || r == '\t' || r == '\n' || r == '<' }); start >= 0 {
+				tag := strings.ToLower(s[start+1 : i])
+				if strings.HasPrefix(tag, "/p") || strings.HasPrefix(tag, "/div") || strings.HasPrefix(tag, "/h") || strings.HasPrefix(tag, "/li") || strings.HasPrefix(tag, "/tr") || tag == "br" || strings.HasPrefix(tag, "br ") {
+					b.WriteByte('\n')
+				}
+			}
+		case !inTag:
+			switch {
+			case strings.HasPrefix(s[i:], "&amp;"):
+				b.WriteByte('&')
+				i += 4
+			case strings.HasPrefix(s[i:], "&lt;"):
+				b.WriteByte('<')
+				i += 3
+			case strings.HasPrefix(s[i:], "&gt;"):
+				b.WriteByte('>')
+				i += 3
+			case strings.HasPrefix(s[i:], "&quot;"):
+				b.WriteByte('"')
+				i += 5
+			case strings.HasPrefix(s[i:], "&#39;"):
+				b.WriteByte('\'')
+				i += 4
+			case strings.HasPrefix(s[i:], "&apos;"):
+				b.WriteByte('\'')
+				i += 5
+			case strings.HasPrefix(s[i:], "&nbsp;"):
+				b.WriteByte(' ')
+				i += 5
+			default:
+				b.WriteByte(c)
+			}
+		}
+	}
+	// Collapse runs of blank lines.
+	lines := strings.Split(b.String(), "\n")
+	var out []string
+	blank := false
+	for _, l := range lines {
+		l = strings.TrimRight(l, " \t")
+		if l == "" {
+			if blank {
+				continue
+			}
+			blank = true
+		} else {
+			blank = false
+		}
+		out = append(out, l)
+	}
+	return strings.Trim(strings.Join(out, "\n"), "\n")
 }
 
 // writeTempAttachment writes bytes to $TMPDIR/multicatui-<id>-<name>

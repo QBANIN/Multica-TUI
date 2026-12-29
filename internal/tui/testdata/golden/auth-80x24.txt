@@ -1,0 +1,24 @@
+multicatui — Auth · host: https://api.multica.ai · status: loading
+╭──────────────────────────────────────────────────────────────────────────────╮
+│  PRACA                     │ Auth — j/k select · Enter run · Tab switch scr… │
+│   1  Home · Start i statys…│ > Refresh session — POST /api/auth/refresh (re… │
+│   2  Issues · Lista i szcz…│   Logout — POST /auth/logout, clear saved token │
+│  WSPÓŁPRACA                │   CLI token — POST /api/cli-token               │
+│   3  Inbox · Twoje powiado…│   CLI login code — PKCE challenge → POST /api/… │
+│   4  Chat · Czat z agentami│   MCP OAuth authorize — POST /api/oauth/mcp/au… │
+│  EKIPA I PRACE             │   Billing checkout — POST /api/cloud-subscript… │
+│   5  Agents · Status agent…│   Complete onboarding — POST /api/me/onboardin… │
+│   6  Squads · Zespoły agen…│   Bind Slack/Lark/DingTalk/WeCom/Telegram — PO… │
+│   7  Runs · Przebiegi agen…│   OAuth callback — paste /auth/callback URL → … │
+│  ORGANIZACJA               │                                                 │
+│   8  Projects · Projekty   │                                                 │
+│  USTAWIENIA                │                                                 │
+│   9  Config · Token i usta…│                                                 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+1-9/Tab switch · b/B back/fwd · ? help · q quit
+
+
+
+
+
+

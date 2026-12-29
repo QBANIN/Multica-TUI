@@ -35,6 +35,10 @@ type DetailFetchFunc func(ctx context.Context, issueID string) (Detail, error)
 // PostCommentFunc posts a comment and returns the created one.
 type PostCommentFunc func(ctx context.Context, issueID, body string, attachmentIDs []string) (api.Comment, error)
 
+// CommentActionFunc applies one state change to a comment and returns it.
+// action is "resolve", "unresolve", "pin", "unpin" or "restore".
+type CommentActionFunc func(ctx context.Context, id, action string) (api.Comment, error)
+
 // UploadFunc uploads one local file for an issue; injected for tests.
 type UploadFunc func(ctx context.Context, path, issueID string) (api.Attachment, error)
 
@@ -48,7 +52,14 @@ type ClipboardFunc func() (string, error)
 type CreateIssueFunc func(ctx context.Context, req api.CreateIssueRequest) (api.Issue, error)
 
 // UpdateIssueFunc updates status/priority/assignee (M5 write path).
-type UpdateIssueFunc func(ctx context.Context, id, status, priority string, assigneeID *string, assigneeType string) (api.Issue, error)
+type UpdateIssueFunc func(ctx context.Context, id, status, priority string, assigneeID *string, assigneeType string, startDate, dueDate *string, stage *int) (api.Issue, error)
+
+type LabelsFunc func(ctx context.Context) ([]api.Label, error)
+type IssueLabelsFunc func(ctx context.Context, issueID string) ([]api.Label, error)
+type PropertiesFunc func(ctx context.Context) ([]api.IssueProperty, error)
+type SetIssueLabelsFunc func(ctx context.Context, issueID string, labelIDs []string) ([]api.Label, error)
+type SetIssuePropertyFunc func(ctx context.Context, issueID, propertyID string, value any) (map[string]any, error)
+type UnsetIssuePropertyFunc func(ctx context.Context, issueID, propertyID string) (map[string]any, error)
 
 // AssigneesFunc loads selectable assignees (members + agents).
 type AssigneesFunc func(ctx context.Context) ([]api.Assignee, error)
@@ -60,6 +71,7 @@ const (
 	viewDetail
 	viewPlan
 	viewConfig
+	viewExtras
 )
 
 type detailMode int
@@ -80,6 +92,9 @@ const (
 	overlaySearch
 	overlayConfirm   // destructive y/n (PRIV-200 §2)
 	overlayWorkspace // Ctrl+W workspace switcher (PRIV-200 §5.9)
+	overlayQuick     // quick-create prompt (PRIV-212)
+	overlayGlobalActions
+	overlayGlobalSearch
 )
 
 type issuesLoadedMsg struct {
@@ -93,6 +108,7 @@ type issuesLoadedMsg struct {
 // focus target; number/Tab/click activate it and focus lands on the
 // target screen's pane. An open overlay captures focus until closed.
 type Model struct {
+	planReturn     ScreenID // screen Plan was opened from (Esc returns here)
 	fetch          FetchFunc
 	host           string
 	st             styles
@@ -144,22 +160,28 @@ type Model struct {
 	now          func() time.Time
 	lastClick    clickMark
 
-	detailFetch  DetailFetchFunc
-	postComment  PostCommentFunc
-	createIssue  CreateIssueFunc
-	plan         planState
-	notifBackend notify.Backend
-	notifCfg     config.Notifications
-	lastAPIKey   string
-	lastAPITime  time.Time
-	config       configState
-	view         viewKind
-	themePicker  themePickerState
-	themeCfg     config.Config
-	themeSave    func(config.Config) error
+	detailFetch   DetailFetchFunc
+	postComment   PostCommentFunc
+	commentAction CommentActionFunc
+	commentBusy   bool
+	createIssue   CreateIssueFunc
+	plan          planState
+	notifBackend  notify.Backend
+	notifCfg      config.Notifications
+	lastAPIKey    string
+	lastAPITime   time.Time
+	config        configState
+	view          viewKind
+	themePicker   themePickerState
+	themeCfg      config.Config
+	themeSave     func(config.Config) error
 
+	auth             authState
+	authFn           authFuncs
 	detailID         string
 	detailIssue      api.Issue
+	detailPulls      []api.PullRequest // PRIV-288
+	detailPullErr    bool
 	comments         []api.Comment
 	activity         []api.ActivityEntry
 	activityErr      bool
@@ -171,7 +193,7 @@ type Model struct {
 	detailCursor     int
 	detailOffset     int // first rendered feed line (viewport)
 	detailMode       detailMode
-	composer         textarea.Model
+	composer         *textarea.Model
 	attach           ComposerState
 	upload           UploadFunc
 	deleteAttachment DeleteAttachmentFunc
@@ -188,6 +210,12 @@ type Model struct {
 
 	updateIssue     UpdateIssueFunc
 	assigneesFn     AssigneesFunc
+	labelsFn        LabelsFunc
+	issueLabelsFn   IssueLabelsFunc
+	propsFn         PropertiesFunc
+	setLabelsFn     SetIssueLabelsFunc
+	setPropFn       SetIssuePropertyFunc
+	unsetPropFn     UnsetIssuePropertyFunc
 	assignees       []api.Assignee
 	assigneeErr     error
 	selectCreatedID string
@@ -196,23 +224,58 @@ type Model struct {
 	saveFn          SaveFunc
 	preview         previewState
 	previewClear    string // Kitty delete emitted while closing
-	// Detail edit bar (write.go): 0 status, 1 priority, 2 assignee.
-	editFocus    int
-	editStatus   int
-	editPriority int
-	editAssignee int
-	editSaving   bool
-	editErr      error
+	// Detail edit bar (write.go): 0 status, 1 priority, 2 assignee,
+	// 3 start date, 4 due date, 5 stage, 6 labels, 7 property.
+	editFocus        int
+	editStatus       int
+	editPriority     int
+	editAssignee     int
+	editStart        string
+	editDue          string
+	editStage        int
+	editLabels       []api.Label
+	editCurrent      []api.Label
+	editLabelSel     map[string]bool
+	editLabelCursor  int
+	editLabelTouched bool
+	editProps        []api.IssueProperty
+	editPropValues   map[string]string
+	editPropOrig     map[string]string
+	editPropIdx      int
+	editSaving       bool
+	editErr          error
 	// M6 workspace screens (workspace.go).
-	wsAgentsFn      AgentsFunc
-	wsAgentRunsFn   AgentRunsFunc
-	wsSquadsFn      SquadsFunc
-	wsMembersFn     SquadMembersFunc
-	wsRunsFn        RunsFunc
-	wsRunMsgsFn     RunMessagesFunc
-	wsSessionsFn    ChatSessionsFunc
-	wsMessagesFn    ChatMessagesFunc
-	wsSendFn        SendChatFunc
+	wsAgentsFn        AgentsFunc
+	wsAgentRunsFn     AgentRunsFunc
+	wsSquadsFn        SquadsFunc
+	wsMembersFn       SquadMembersFunc
+	wsRunsFn          RunsFunc
+	wsRunMsgsFn       RunMessagesFunc
+	wsSessionsFn      ChatSessionsFunc
+	wsMessagesFn      ChatMessagesFunc
+	wsSendFn          SendChatFunc
+	wsChatCtxFn       ChatSendCtxFunc            // PRIV-288 quote/project context
+	wsRegenFn         RegenerateQuickActionsFunc // PRIV-228
+	wsCreateSessionFn RestartChatSessionFunc     // PRIV-228 restart
+	wsVoiceFn         VoiceTranscribeFunc        // PRIV-228 voice
+	wsChatErr         error                      // PRIV-228 quick/voice/restart error
+	wsQuickBase       string                     // PRIV-228 signature before regenerate
+	wsQuickPoll       int                        // PRIV-228 remaining history re-polls
+	// Chat session CRUD (PRIV-218, chat.go).
+	chatCreateFn    CreateChatSessionFunc
+	chatDeleteFn    DeleteChatSessionFunc
+	chatUpdateFn    UpdateChatSessionFunc
+	chatPinFn       SetChatPinnedFunc
+	chatArchiveFn   SetChatArchivedFunc
+	chatForm        *textarea.Model
+	chatFormEdit    bool
+	chatFormID      string
+	chatFormAgent   string
+	chatSaving      bool
+	chatErr         error
+	chatDeleteID    string
+	chatPickAgents  []api.Agent
+	chatPickErr     error
 	wsAgents        []api.Agent
 	wsAgent         api.Agent
 	wsSquads        []api.Squad
@@ -230,7 +293,8 @@ type Model struct {
 	wsLoading       bool
 	wsRefreshing    bool
 	wsFetched       bool
-	wsAgentsErr     bool // last Agents fetch failed (Home aggregate)
+	wsAgentsErr     bool     // last Agents fetch failed (Home aggregate)
+	wsErrScreen     ScreenID // screen that set wsErr (per-screen error)
 	wsListScreen    ScreenID
 	wsErr           error
 	wsDetailLoading bool
@@ -246,66 +310,667 @@ type Model struct {
 	wsStatusFilter  string
 	wsFilterDraft   string
 	wsSearch        string
-	wsComposer      textarea.Model
+	wsComposer      *textarea.Model
 	wsSending       bool
 	wsSendErr       error
 	// Projects (PRIV-214, projects.go).
-	projListFn      ProjectsFunc
-	projGetFn       ProjectFunc
-	projCreateFn    CreateProjectFunc
-	projUpdateFn    UpdateProjectFunc
-	projDeleteFn    DeleteProjectFunc
-	projArchiveFn   ArchiveProjectFunc
-	projRestoreFn   RestoreProjectFunc
-	projIssuesFn    ProjectIssuesFunc
-	projSetIssueFn  SetIssueProjectFunc
-	wsProjects      []api.Project
-	wsProject       api.Project
-	wsProjectIssues []api.Issue
-	projFormEdit    bool
-	projFormID      string
-	projTitle       textarea.Model
-	projDesc        textarea.Model
-	projFormFocus   int // 0 title, 1 description
-	projStatus      string
-	projPriority    string
-	projFormErr     error
-	projSaving      bool
-	projConfirm     string // delete, archive, restore
-	projAddIssues   []api.Issue
-	projAddLoading  bool
+
+	projListFn         ProjectsFunc
+	projGetFn          ProjectFunc
+	projCreateFn       CreateProjectFunc
+	projUpdateFn       UpdateProjectFunc
+	projDeleteFn       DeleteProjectFunc
+	projArchiveFn      ArchiveProjectFunc
+	projRestoreFn      RestoreProjectFunc
+	projIssuesFn       ProjectIssuesFunc
+	projSetIssueFn     SetIssueProjectFunc
+	projMembersFn      ProjectMembersFunc
+	projAddMembersFn   AddProjectMembersFunc
+	projRemoveMemberFn RemoveProjectMemberFunc
+	projWSMembersFn    WorkspaceMembersFunc
+	projResourcesFn    ProjectResourcesFunc
+	projCreateResFn    CreateProjectResourceFunc
+	projUpdateResFn    UpdateProjectResourceFunc
+	projDeleteResFn    DeleteProjectResourceFunc
+	wsProjects         []api.Project
+	pinListFn          PinsFunc
+	pinCreateFn        CreatePinFunc
+	pinDeleteFn        DeletePinFunc
+	pinReorderFn       ReorderPinsFunc
+	feedbackFn         FeedbackFunc
+	whatsNewSeenFn     WhatsNewSeenFunc
+	wsPins             []api.Pin
+	pinForm            [2]string
+	pinFormFocus       int
+	feedbackKind       string
+	wsProject          api.Project
+	wsProjectIssues    []api.Issue
+	wsProjectMembers   []api.ProjectMember
+	wsProjectResources []api.ProjectResource
+	projFormEdit       bool
+	projFormID         string
+	projTitle          *textarea.Model
+	projDesc           *textarea.Model
+	projFormFocus      int // 0 title, 1 description
+	projStatus         string
+	projPriority       string
+	projFormErr        error
+	projSaving         bool
+	projConfirm        string // delete, archive, restore, remove-member, delete-resource
+	projConfirmTarget  string // member user_id or resource id
+	projConfirmReturn  string // "members" | "resources" | "" (cancel destination)
+	projConfirmDetail  bool   // confirm opened from detail (cancel returns there)
+	projAddIssues      []api.Issue
+	projAddLoading     bool
+	// Project members/resources (PRIV-225).
+	projMembersLoading bool
+	projResLoading     bool
+	projWSLoading      bool
+	projWSMembers      []api.WorkspaceMember
+	projResFormEdit    bool
+	projResFormID      string
+	projResType        string // github_repo | local_directory
+	projResValue       *textarea.Model
+	projResRef         *textarea.Model
+	projResLabel       *textarea.Model
+	projResFocus       int // 0 value, 1 ref, 2 label
+	// Project lead / check-in (PRIV-287).
+	projLeadFn      func(ctx context.Context) ([]api.WorkspaceMember, []api.Agent, error)
+	projCheckinFn   func(ctx context.Context, id string) (api.ProjectCheckinStatus, error)
+	projRunFn       func(ctx context.Context, id string) (api.ProjectCheckinStatus, error)
+	projLeadCands   []leadChoice
+	projCheckin     api.ProjectCheckinStatus
+	projLeadLoad    bool
+	projCheckinLoad bool
+	// Runtimes (PRIV-227, runtimes.go).
+	rtListFn         RuntimesFunc
+	rtGetFn          RuntimeFunc
+	rtUpdateFn       UpdateRuntimeFunc
+	rtDeleteFn       DeleteRuntimeFunc
+	rtUnbindFn       UnbindRuntimeFunc
+	rtUsageFn        RuntimeUsageFunc
+	rtUsageByAgentFn RuntimeUsageByAgentFunc
+	rtLimitsFn       RuntimeRateLimitsFunc
+	rtProfilesFn     RuntimeProfilesFunc
+	rtProfiles       []api.RuntimeProfile
+	rtProfilesErr    error
+	rtProfileCursor  int
+	wsRuntimes       []api.Runtime
+	wsRuntime        api.Runtime
+	rtUsage          []api.RuntimeUsage
+	rtUsageByAgent   []api.RuntimeUsage
+	rtUsageErr       error
+	rtLimitsErr      error
+	rtLimits         *api.RuntimeRateLimits
+	rtFormID         string
+	rtName, rtMax    *textarea.Model
+	rtFormFocus      int // 0 name, 1 max
+	rtVisibility     string
+	rtFormErr        error
+	rtSaving         bool
+	rtConfirm        string // delete, unbind
+	rtConflictIDs    []string
+	rtConflictNames  []string
+	// Apps (PRIV-231, apps.go).
+	appOverviewFn        AppsOverviewFunc
+	appCatalogFn         AppCatalogFunc
+	appConnectTeamFn     ConnectAppFunc
+	appConnectPersonalFn ConnectAppFunc
+	appDisconnectFn      DisconnectAppFunc
+	appRequestFn         RequestTeamAppFunc
+	appDismissFn         DismissTeamAppFunc
+	wsApps               api.AppsOverview
+	wsAppCatalog         []api.AppCatalogEntry
+	wsAppSlug            string
+	appErr               error
+	// Members & invitations (PRIV-222, members.go).
+	memListFn       MembersFunc
+	memCreateFn     CreateMemberFunc
+	memUpdateFn     UpdateMemberFunc
+	memSetProjFn    SetMemberProjectsFunc
+	memDeleteFn     DeleteMemberFunc
+	memLeaveFn      LeaveCurrentWorkspaceFunc
+	memWsInvFn      WorkspaceInvitationsFunc
+	memRevokeInvFn  RevokeInvitationFunc
+	memMyInvFn      MyInvitationsFunc
+	memGetInvFn     GetInvitationFunc
+	memAcceptFn     AcceptInvitationFunc
+	memDeclineFn    DeclineInvitationFunc
+	memCreateLinkFn CreateShareLinkFunc
+	memLinksFn      ShareLinksFunc
+	memRevokeLinkFn RevokeShareLinkFunc
+	wsMemList       []api.Member
+	wsInvitations   []api.Invitation
+	wsMyInvitations []api.Invitation
+	wsShareLinks    []api.ShareLink
+	wsMemDetail     api.Member
+	wsMemInv        api.Invitation
+	memInvMine      bool
+	memEmail        *textarea.Model
+	memRole         string
+	memFormID       string
+	memFormMember   api.Member
+	memPick         []bool
+	memPickCursor   int
+	memConfirm      string
+	memConfirmID    string
+	memErr          error
+	memSaving       bool
+	// Workspaces (PRIV-221, workspaces.go).
+	wsListFn           WorkspacesFunc
+	wsUpdateFn         UpdateWorkspaceFunc
+	wsDeleteFn         DeleteWorkspaceFunc
+	wsLeaveFn          LeaveWorkspaceFunc
+	wsListSwitchFn     SwitchWorkspaceFunc
+	wsWorkspaces       []api.Workspace
+	currentWorkspaceID string
+	wsNeedSwitch       bool
+	wsEditID           string
+	wsEditFocus        int // 0 name, 1 description, 2 context, 3 prefix
+	wsName             *textarea.Model
+	wsDesc             *textarea.Model
+	wsCtx              *textarea.Model
+	wsPrefix           *textarea.Model
+	wsEditErr          error
+	wsEditSaving       bool
+	wsEditConfirm      string // delete, leave
+	wsCreateSwitchFn   SwitchWorkspaceFunc
+	wsCreateFocus      int // 0 name, 1 slug, 2 description
+	wsCreateErr        error
+	// Skills (PRIV-230, skills.go).
+	skillListFn       SkillsFunc
+	skillGetFn        SkillFunc
+	skillCreateFn     CreateSkillFunc
+	skillUpdateFn     UpdateSkillFunc
+	skillDeleteFn     DeleteSkillFunc
+	skillImportFn     ImportSkillFunc
+	skillRefreshFn    RefreshSkillFunc
+	skillVersionsFn   SkillVersionsFunc
+	skillVersionFn    SkillVersionFunc
+	skillRestoreFn    RestoreSkillVersionFunc
+	wsSkills          []api.SkillSummary
+	wsSkill           api.Skill
+	wsSkillVersions   []api.SkillVersionSummary
+	wsSkillVersion    api.SkillVersion
+	wsSkillVersionNum int
+	skillFormEdit     bool
+	skillFormID       string
+	skillName         *textarea.Model
+	skillDesc         *textarea.Model
+	skillContent      *textarea.Model
+	skillFiles        *textarea.Model
+	skillImportURL    *textarea.Model
+	skillFormFocus    int
+	skillVisibility   string
+	skillFormErr      error
+	skillSaving       bool
+	skillConfirm      string // delete, restore-version
+	// Agents CRUD (PRIV-215, agents.go).
+	agCreateFn        CreateAgentFunc
+	agUpdateFn        UpdateAgentFunc
+	agArchiveFn       ArchiveAgentFunc
+	agRestoreFn       RestoreAgentFunc
+	agCancelFn        CancelAgentTasksFunc
+	agRuntimesFn      RuntimesFunc
+	agBuilderFn       BuilderSessionFunc
+	agRuntimes        []api.Runtime
+	agRuntime         string
+	agFormEdit        bool
+	agFormID          string
+	agName            *textarea.Model
+	agDesc            *textarea.Model
+	agInstr           *textarea.Model
+	agModel           *textarea.Model
+	agFormFocus       int // 0 name, 1 description, 2 instructions, 3 model
+	agVisibility      string
+	agPermission      string
+	agMaxConc         int
+	agTemplate        string
+	agFormErr         error
+	agSaving          bool
+	agConfirm         string // archive, restore, cancel-tasks
+	agFromDetail      bool
+	agNewErr          error
+	agBuilderSession  api.AgentBuilderSession
+	agTemplateFn      AgentTemplatesFunc // PRIV-288 catalog
+	agTemplates       []api.AgentTemplate
+	agBuilderSendFn   BuilderSendFunc
+	agBuilderMsgsFn   BuilderMsgsFunc
+	agBuilderMsgs     []api.ChatMessage
+	agBuilderComposer *textarea.Model
+	agBuilderEditing  bool
+	sqActivityFn      SquadActivityFunc // PRIV-288
+	sqActivity        []api.ActivityEntry
+	wsRunTickAt       time.Time // PRIV-288 run-detail tick
+	chatQuoteID       string
+	chatQuoteText     string
+	chatProjectID     string
+	// Usage dashboard (PRIV-232, usage.go).
+	usageFn       UsageFunc
+	usageDaily    []api.UsageDaily
+	usageByAgent  []api.UsageByAgent
+	usageBySquad  []api.UsageBySquad
+	usageStorage  api.StorageUsage
+	usageAppCalls api.AppCallUsage
+	usageTab      int
+	usageDays     int
+	usageLoading  bool
+	usageSeq      int // generation counter; stale usageLoadedMsg is dropped
+	usageFetched  bool
+	usageErr      error
+	// Docs (PRIV-229, docs.go).
+	docTreeFn          DocTreeFunc
+	docCollabFn        DocCollabFunc
+	docPresence        bool
+	docPresenceEnabled bool
+	docPresenceRev     int
+	docPresenceAt      time.Time
+	docPresenceErr     error
+	docGetFn           DocFunc
+	docCreateFn        CreateDocFunc
+	docUpdateFn        UpdateDocFunc
+	docMoveFn          MoveDocFunc
+	docDeleteFn        DeleteDocFunc
+	docCommentsFn      DocCommentsFunc
+	docCreateCommentFn CreateDocCommentFunc
+	docResolveFn       SetDocCommentResolvedFunc
+	docDeleteCommentFn DeleteDocCommentFunc
+	docVersionsFn      DocVersionsFunc
+	docVersionFn       DocVersionFunc
+	docCreateFolderFn  CreateDocFolderFunc
+	docRenameFolderFn  RenameDocFolderFunc
+	docMoveFolderFn    MoveDocFolderFunc
+	docDeleteFolderFn  DeleteDocFolderFunc
+	docReorderFn       ReorderDocTreeFunc
+	wsDocFolders       []api.DocFolder
+	wsDocs             []api.DocSummary
+	wsDoc              api.Doc
+	wsDocComments      []api.DocComment
+	wsDocVersions      []api.DocVersion
+	wsDocVersion       api.DocVersion
+	docCollapsed       map[string]bool
+	docFormEdit        bool
+	docFormID          string
+	docFormFolder      *string
+	docTitle           *textarea.Model
+	docContent         *textarea.Model
+	docFormFocus       int
+	docFormErr         error
+	docSaving          bool
+	docConfirm         string
+	docConfirmID       string
+	docFolderEdit      bool
+	docFolderID        string
+	docFolderParent    *string
+	docFolderTitle     *textarea.Model
+	docCommentBody     *textarea.Model
+	docPickKind        string
+	docPickID          string
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	sqCreateFn       SquadCreateFunc
+	sqUpdateFn       SquadUpdateFunc
+	sqDeleteFn       SquadDeleteFunc
+	sqAddMemFn       SquadAddMemberFunc
+	sqRemMemFn       SquadRemoveMemberFunc
+	sqRoleFn         SquadMemberRoleFunc
+	sqFormEdit       bool
+	sqFormID         string
+	sqName           *textarea.Model
+	sqDesc           *textarea.Model
+	sqInstr          *textarea.Model
+	sqFormFocus      int // 0 name, 1 description, 2 instructions
+	sqHandoff        string
+	sqLeaderIdx      int // -1 = target leader not yet resolved
+	sqLeaderIDTarget string
+	sqAgents         []api.Agent
+	sqFormErr        error
+	sqSaving         bool
+	sqConfirm        string // delete, remove-member
+	sqPick           []api.Assignee
+	sqPickCursor     int
+	sqPickLoad       bool
+	sqRole           *textarea.Model
+	sqRoleIsAdd      bool // role form: true = add member, false = edit member role
+	sqPending        api.Assignee
+	sqPendingMem     api.SquadMember
+	exView           string
+	exCursor         int
+	exErr            error
+	exNotice         string
+	exLoading        bool
+	exWorkspaceID    string
+	exQoder          api.QoderConnection
+	exQForm          [6]*textarea.Model
+	exQFocus         int
+	exQEdit          bool
+	exQEnvs          []map[string]any
+	exSkills         []api.RuntimeLocalSkillSummary
+	exRuntimeID      string
+	exWakeups        []api.ChatWakeup
+	exPinned         []api.ChatPinnedAgent
+	exPending        []api.PendingChatTaskItem
+	exChatTab        int
+	exImp            [4]*textarea.Model
+	exImpFocus       int
+	exImpAgent       int
+	exExportFn       SquadExportFunc
+	exImportFn       SquadImportFunc
+	exQGetFn         QoderGetFunc
+	exQSaveFn        QoderSaveFunc
+	exQResumeFn      QoderResumeFunc
+	exQCheckFn       QoderCheckFunc
+	exQStopFn        QoderStopFunc
+	exQDiscFn        QoderDisconnectFunc
+	exQEnvFn         QoderEnvsFunc
+	exSkillListFn    SkillListFunc
+	exSkillImpFn     SkillImportFunc
+	exWakeFn         ChatWakeupsFunc
+	exMyWakeFn       MyChatWakeupsFunc
+	exWakeActFn      ChatWakeupActionFunc
+	exPinListFn      ChatPinnedListFunc
+	exPinFn          ChatPinFunc
+	exUnpinFn        ChatUnpinFunc
+	exPendFn         PendingTasksFunc
+	exPendClearFn    ClearPendingFunc
+	wsNotice         string
+	extras           extrasState
+	extrasFn         SettingsExtraFuncs
+	wsAtBottom       bool
+	wsWasAtBottom    bool
+	homeCursor       int
+	deleteIssue      DeleteIssueFunc
+	wsCursor2        int // workspace-switcher cursor
+	board            bool
+	boardCol         int
+	boardRow         int
+	boardOffset      int // first visible column (narrow terminals)
+	boardMoving      bool
+	// Inbox (PRIV-279, inbox.go).
+	inboxListFn    InboxListFunc
+	inboxReadFn    InboxReadFunc
+	inboxUnreadFn  InboxReadFunc
+	inboxArchiveFn InboxReadFunc
+	inboxSnoozeFn  InboxSnoozeFunc
+	inboxMarkAllFn InboxMarkAllFunc
+	inboxItems     []api.InboxItem
+	inboxCursor    int
+	inboxOffset    int
+	inboxLoading   bool
+	inboxBusy      bool
+	inboxFetched   bool
+	inboxErr       error
+	// Issue extras (PRIV-237, extras.go).
+	exMarkRead          MarkReadFunc
+	exMarkUnread        MarkUnreadFunc
+	exSubscribe         SubscribeFunc
+	exUnsubscribe       UnsubscribeFunc
+	exAddIssueReac      AddIssueReactionFunc
+	exAddCommentReac    AddCommentReactionFunc
+	exRemoveIssueReac   RemoveIssueReactionFunc
+	exRemoveCommentReac RemoveCommentReactionFunc
+	exListViews         ListIssueViewsFunc
+	exCreateView        CreateIssueViewFunc
+	exUpdateView        UpdateIssueViewFunc
+	exDeleteView        DeleteIssueViewFunc
+	exListWorkflows     ListWorkflowsFunc
+	exCreateWorkflow    CreateWorkflowFunc
+	exDeleteWorkflow    DeleteWorkflowFunc
+	exSetHandoff        SetHandoffFunc
+	exPreviewHandoff    PreviewHandoffFunc
+	exKind              int
+	exViews             []api.IssueView
+	exWorkflows         []api.IssueWorkflow
+	exWorkflow          api.IssueWorkflow
+	exForm              bool
+	exFormPrompt        string
+	exFormTA            *textarea.Model
+	exConfirm           string
+	exReacIdx           int
+	exReturnDetail      bool // extras opened from detail: Esc returns there
+	exExportConfirm     bool // x on an existing issues.csv: y/n first
+	exListSubscribers   ListSubscribersFunc
+	exListCommentReacts ListCommentReactionsFunc
+	exUnsubSubtree      UnsubscribeFunc
+	exSubscribers       []api.Subscriber
+	exCommentReacts     []api.Reaction
+	exCommentID         string
+	// Global actions + search (PRIV-223).
+	globalSearchFn SearchFunc
+	gsQuery        string
+	gsSeq          int
+	gsCursor       int
+	gsLoading      bool
+	gsErr          error
+	gsIssues       []api.SearchIssueResult
+	gsProjects     []api.SearchProjectResult
+	gsDocs         []api.SearchDocResult
+	gsFilter       int // gsFilterAll|Issues|Projects|Docs|Commands
+	gaCursor       int
+	wsCreateFn     CreateWorkspaceFunc
+	wsSwitchFn     SwitchWorkspaceFunc
+	wsFormOpen     bool
+	wsFormName     *textarea.Model
+	wsFormSlug     *textarea.Model
+	wsFormDesc     *textarea.Model
+	wsFormFocus    int // 0 name, 1 slug, 2 description
+	wsFormErr      error
+	wsCreating     bool
+	// Agent details (PRIV-226, agentdetail.go).
+	adGetFn       AgentDetailFunc
+	adUpdFn       AgentUpdateFunc
+	adEnvGetFn    AgentEnvGetFunc
+	adEnvPutFn    AgentEnvPutFunc
+	adSkillsFn    AgentSkillsFunc
+	adCatalogFn   AgentCatalogFunc
+	adSetFn       AgentSkillsSetFunc
+	adAddFn       AgentSkillsAddFunc
+	adToggleFn    AgentSkillToggleFunc
+	adRemoveFn    AgentSkillRemoveFunc
+	adAppsGetFn   AgentAppsGetFunc
+	adAppsPutFn   AgentAppsPutFunc
+	wsEnv         api.AgentEnv
+	wsAgentSkills []api.AgentSkillSummary
+	wsAgentApps   []api.AgentApp
+	wsChannels    []api.ChannelInstallation
+	adEditor      *textarea.Model
+	adPick        []api.AgentSkillSummary
+	adPickSet     bool
+	adPickSel     map[string]bool
+	adPickLoading bool
+	adSaving      bool
+	adErr         error
+	// Code settings (PRIV-234, code.go).
+	codeWsFn         CurrentWorkspaceFunc
+	codeUpdFn        UpdateWorkspaceFunc
+	codeGHListFn     GHInstallationsFunc
+	codeGHConnectFn  GHConnectURLFunc
+	codeGHDelFn      GHDeleteFunc
+	codeGHReposFn    GHReposFunc
+	codeVCSListFn    VCSListFunc
+	codeVCSConnectFn VCSConnectFunc
+	codeVCSDelFn     VCSDeleteFunc
+	codeVCSRotateFn  VCSRotateFunc
+	codePluginsFn    PluginsFunc
+	wsWorkspace      api.Workspace
+	codeGH           api.GitHubInstallationsResponse
+	codeVCS          api.VCSConnectionsResponse
+	codePlugins      []api.PluginInstallation
+	codeErr          error
+	codeFormKind     string
+	codeFormFocus    int
+	codeProvider     api.VCSProvider
+	codeF0, codeF1   *textarea.Model
+	codeConfirm      string
+	codeConfirmID    string
+	codePickRepos    []api.GitHubRepository
+	codePickSel      map[int64]bool
+	// Settings (PRIV-233).
+	workspaceID         string
+	stGetMe             func(ctx context.Context) (api.User, error)
+	stUpdateMe          func(ctx context.Context, req api.UpdateMeRequest) (api.User, error)
+	stGHConnect         func(ctx context.Context) (api.MeGitHubConnectResponse, error)
+	stGHDisc            func(ctx context.Context) (api.User, error)
+	stDeleteAcct        func(ctx context.Context, email, code string, workspaceIDs []string) error
+	stTFStatus          func(ctx context.Context) (api.TwoFactorStatus, error)
+	stTFSetup           func(ctx context.Context, emailCode string) (api.TotpSetup, error)
+	stTFConfirm         func(ctx context.Context, code string) ([]string, error)
+	stTFDisable         func(ctx context.Context, code string) (api.TwoFactorStatus, error)
+	stNotifGet          func(ctx context.Context) (api.NotificationPreferences, error)
+	stNotifSet          func(ctx context.Context, prefs map[string]string) (api.NotificationPreferences, error)
+	stPrefsGet          func(ctx context.Context) (api.UserPreferences, error)
+	stPrefsSet          func(ctx context.Context, p api.UserPreferences) (api.UserPreferences, error)
+	stLabels            func(ctx context.Context) ([]api.Label, error)
+	stLabelCreate       func(ctx context.Context, req api.CreateLabelRequest) (api.Label, error)
+	stLabelUpdate       func(ctx context.Context, id string, req api.UpdateLabelRequest) (api.Label, error)
+	stLabelDel          func(ctx context.Context, id string) error
+	stStatuses          func(ctx context.Context) ([]api.IssueStatusEntry, error)
+	stStatusCreate      func(ctx context.Context, req api.CreateIssueStatusRequest) (api.IssueStatusEntry, error)
+	stStatusUpdate      func(ctx context.Context, id string, req api.UpdateIssueStatusRequest) (api.IssueStatusEntry, error)
+	stStatusArch        func(ctx context.Context, id string) (api.IssueStatusEntry, error)
+	stProps             func(ctx context.Context) ([]api.IssueProperty, error)
+	stPropCreate        func(ctx context.Context, req api.CreatePropertyRequest) (api.IssueProperty, error)
+	stPropUpdate        func(ctx context.Context, id string, req api.UpdatePropertyRequest) (api.IssueProperty, error)
+	settingsTab         int
+	settingsMode        int
+	settingsCursor      int
+	settingsLoading     bool
+	settingsFetched     bool
+	settingsErr         error
+	settingsNotice      string
+	settingsMe          api.User
+	settingsTF          api.TwoFactorStatus
+	settingsTotp        api.TotpSetup
+	settingsGHURL       string
+	settingsRecovery    []string
+	settingsNotif       map[string]string
+	settingsNotifDraft  map[string]string
+	settingsLabels      []api.Label
+	settingsStatuses    []api.IssueStatusEntry
+	settingsProps       []api.IssueProperty
+	settingsFormFocus   int
+	settingsTaxKind     int
+	settingsTaxEdit     bool
+	settingsTaxID       string
+	settingsTaxFocus    int
+	settingsTaxColor    string
+	settingsTaxCategory string
+	settingsTaxType     string
+	settingsName        *textarea.Model
+	settingsDesc        *textarea.Model
+	settingsTimezone    *textarea.Model
+	settingsLanguage    *textarea.Model
+	settingsGitName     *textarea.Model
+	settingsGitEmail    *textarea.Model
+	settingsCode        *textarea.Model
+	settingsTaxName     *textarea.Model
+	settingsTaxDesc     *textarea.Model
+	stGetWorkspace      func(ctx context.Context, id string) (api.Workspace, error)
+	stUpdateWorkspace   func(ctx context.Context, id string, req api.UpdateWorkspaceRequest) (api.Workspace, error)
+	settingsWorkspace   api.Workspace
+	settingsWSName      *textarea.Model
+	settingsWSDesc      *textarea.Model
+	settingsWSContext   *textarea.Model
+	settingsWSPrefix    *textarea.Model
+	settingsPrefs       api.UserPreferences // loaded (server)
+	settingsPrefsDraft  api.UserPreferences // edited in Preferences tab
+	settingsPrefChat    *textarea.Model     // comma-separated chat agent IDs
+	settingsPrefCapture string              // shortcut action awaiting a key, "" = none
+	keyOverrides        map[string]string   // action -> key, applied by keyFor
+
+	// Autopilots (PRIV-217, autopilots.go).
+	autoListFn                                          AutopilotsFunc
+	autoGetFn                                           AutopilotFunc
+	autoCreateFn                                        CreateAutopilotFunc
+	autoUpdateFn                                        UpdateAutopilotFunc
+	autoDeleteFn                                        DeleteAutopilotFunc
+	autoCreateTrigFn                                    CreateTriggerFunc
+	autoDeleteTrigFn                                    DeleteTriggerFunc
+	autoRunsFn                                          AutopilotRunsFunc
+	autoRunFn                                           AutopilotRunFunc
+	autoTriggerFn                                       TriggerAutopilotFunc
+	autoWakeupsFn                                       SystemWakeupsFunc
+	autoDeliveriesFn                                    AutopilotDeliveriesFunc
+	wsAutopilots                                        []api.Autopilot
+	wsAuto                                              api.Autopilot
+	wsAutoTriggers                                      []api.AutopilotTrigger
+	wsAutoRuns                                          []api.AutopilotRun
+	wsAutoDeliveries                                    []api.WebhookDelivery
+	wsWakeups                                           []api.WorkspaceSystemWakeup
+	wsAutoRun                                           api.AutopilotRun
+	autoFormEdit                                        bool
+	autoFormID                                          string
+	autoFormFocus                                       int
+	autoExecMode, autoStatus                            string
+	autoTitle, autoDesc, autoAssignee, autoWebhookLabel *textarea.Model
+	autoCron, autoTimezone, autoScheduleLabel           *textarea.Model
+	autoSubscribers                                     *textarea.Model
+	autoFormErr                                         error
+	autoSaving                                          bool
+	autoConfirm, autoConfirmTriggerID                   string
+	autoWebhookErr, autoScheduleErr                     error
+	autoTemplate                                        *api.AutopilotTemplate
+	autoTemplateCursor                                  int
+	autoSubsErr                                         error
+	autoDeliveriesErr                                   error
+
+	autoTriggerCursor int
+	fetchQuery        FetchQueryFunc
+	moveIssue         MoveIssueFunc
+	batchDelete       BatchDeleteFunc
+	quickCreate       QuickCreateFunc
+	updateCommentFn   UpdateCommentFunc
+	deleteCommentFn   DeleteCommentFunc
+	meFn              MeFunc
+	listSort, listDir string
+	listOffset        int
+	selected          map[string]bool
+	batchPending      bool
+	myScope           string // assigned|created|agents|all
+	quickPrompt       string
+	quickMode         bool
+	editingComment    string // comment id edited in composer, "" = new
+	// Issue relations / tasks / wakeups (PRIV-213, relations.go).
+	relChildren         ChildrenFunc
+	relDups             DuplicatesFunc
+	relSetParent        SetParentFunc
+	relAddBlocker       BinaryIssueFunc
+	relRemoveBlocker    BinaryIssueFunc
+	relAddBlocking      BinaryIssueFunc
+	relRemoveBlocking   BinaryIssueFunc
+	relMarkDup          BinaryIssueFunc
+	relTasks            TasksFunc
+	relRerun            RerunFunc
+	relCancel           CancelTaskFunc
+	relWakeups          WakeupsFunc
+	relSysWakeups       IssueSystemWakeupsFunc
+	relCreateWakeup     CreateWakeupFunc
+	wkEnable            WakeupActionFunc
+	wkDisable           WakeupActionFunc
+	wkRestore           WakeupActionFunc
+	wkTrigger           WakeupActionFunc
+	wkDelete            WakeupActionFunc
+	wkEdit              EditWakeupFunc
+	wkSysUpdate         SystemWakeupUpdateFunc
+	children            []api.Issue
+	dups                api.Duplicates
+	tasks               []api.AgentTask
+	wakeups             []api.IssueWakeup
+	sysWakeups          []api.SystemWakeup
+	relErr              error
+	pickKind            string
+	lastPickKind        string
+	pickCursor          int
+	wakeForm            bool
+	wakeFormFocus       int
+	wakeFormAgent       int
+	wakeFormKind        int
+	wakeFormInstruction string
+	wakeFormValue       string
+	wakeEdit            bool
+	wakeEditSystem      bool
+	wakeEditID          string
+	wakeEditExpected    string
+	wakeEditRevision    int
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -334,6 +999,11 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 	ta.SetHeight(3)
 	ta.ShowLineNumbers = false
 	return Model{
+		settingsName: newTA(), settingsDesc: newTA(), settingsTimezone: newTA(),
+		settingsLanguage: newTA(), settingsGitName: newTA(), settingsGitEmail: newTA(),
+		settingsCode: newTA(), settingsTaxName: newTA(), settingsTaxDesc: newTA(),
+		settingsWSName: newTA(), settingsWSDesc: newTA(), settingsWSContext: newTA(), settingsWSPrefix: newTA(),
+		settingsPrefChat: newTA(), keyOverrides: map[string]string{},
 		fetch:          fetch,
 		detailFetch:    detail,
 		postComment:    post,
@@ -341,6 +1011,7 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		updateIssue:    update,
 		assigneesFn:    assignees,
 		plan:           newPlanState(),
+		docCollapsed:   map[string]bool{},
 		host:           host,
 		st:             st,
 		dumb:           dumb,
@@ -361,13 +1032,13 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		currentScreen:  InitialScreen(),
 		states:         map[ScreenID]screenState{},
 		now:            time.Now,
-		composer:       ta,
-		wsComposer: func() textarea.Model {
+		composer:       &ta,
+		wsComposer: func() *textarea.Model {
 			wc := textarea.New()
 			wc.Placeholder = "Write a message…"
 			wc.SetHeight(3)
 			wc.ShowLineNumbers = false
-			return wc
+			return &wc
 		}(),
 		clipboard: ClipboardImagePath,
 	}
@@ -375,6 +1046,13 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 
 func newModelWithPlan(fetch FetchFunc, detail DetailFetchFunc, post PostCommentFunc, create CreateIssueFunc, host string, st styles, dumb bool) Model {
 	return newModelWithWrite(fetch, detail, post, create, nil, nil, host, st, dumb)
+}
+
+func newTA() *textarea.Model { t := textarea.New(); return &t }
+
+func updTA(ta *textarea.Model, msg tea.Msg) (*textarea.Model, tea.Cmd) {
+	u, c := ta.Update(msg)
+	return &u, c
 }
 
 // NewModelWithWrite is NewModelWithDetail plus the M5 write functions.
@@ -407,14 +1085,26 @@ func (m Model) WithDownload(dl DownloadFunc, op OpenFunc, save SaveFunc) Model {
 	return m
 }
 
+// batchInitModel runs applyClient's cmd (fetch + Home agents/runs)
+// together with the inner model's Init, exactly once each.
+type batchInitModel struct {
+	Model
+	init tea.Cmd
+}
+
+func (b batchInitModel) Init() tea.Cmd { return tea.Batch(b.init, b.Model.Init()) }
+func (b batchInitModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	return b.Model.Update(msg)
+}
+
 func (m Model) Init() tea.Cmd {
 	if m.view == viewConfig {
 		return nil // gate: no API client/fetch until config is valid
 	}
-	// Home shows agents/runs aggregates; fetch them once at startup too
-	// (applyClient's cmd is discarded by Run, so Init is the entry point
-	// that must issue the workspace fetches — see PRIV-304).
-	if m.currentScreen == ScreenHome && m.wsAgentsFn != nil {
+	// Home shows agents/runs aggregates. applyClient already issued
+	// them via homeEnter (wsLoading set); only fetch here when no
+	// Home fetch is in flight or done, so startup fetches exactly once.
+	if m.currentScreen == ScreenHome && m.wsAgentsFn != nil && !m.wsLoading && !m.wsFetched {
 		if m.dumb || reducedMotion(os.LookupEnv) {
 			return tea.Batch(m.fetchCmd(), m.wsListCmd(ScreenAgents), m.wsListCmd(ScreenRuns))
 		}
@@ -424,6 +1114,15 @@ func (m Model) Init() tea.Cmd {
 		return m.fetchCmd() // reduced motion: no spinner ticks
 	}
 	return tea.Batch(m.fetchCmd(), spinner.Tick)
+}
+
+// wsScreenErr is wsErr only when it belongs to the current screen:
+// a success on another screen must not clobber this screen's error.
+func (m Model) wsScreenErr() error {
+	if m.wsErrScreen == m.currentScreen {
+		return m.wsErr
+	}
+	return nil
 }
 
 func (m Model) fetchCmd() tea.Cmd {
@@ -464,6 +1163,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewList && m.currentScreen == ScreenIssues {
 			m.clampOffset()
+			if m.board {
+				m.clampBoard()
+			}
+		} else if m.view == viewList && m.currentScreen == ScreenInbox {
+			m.inboxClamp()
 		} else if m.view == viewList && isWorkspaceScreen(m.currentScreen) {
 			m.clampWSList()
 		}
@@ -487,31 +1191,220 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.err = nil
 		m.cursor, m.offset = 0, 0
+		m.boardMoving = false
+		if m.board {
+			m.clampBoard()
+		}
 		return m, nil
 	case detailLoadedMsg:
 		return m.applyDetailLoaded(msg)
 	case commentPostedMsg:
 		return m.applyCommentPosted(msg)
+	case commentActionMsg:
+		return m.applyCommentAction(msg)
 	case assigneesLoadedMsg:
 		return m.applyAssigneesLoaded(msg)
+	case editMetaLoadedMsg:
+		return m.applyEditMetaLoaded(msg)
 	case issueUpdatedMsg:
 		return m.applyIssueUpdated(msg)
+	case boardMovedMsg:
+		return m.applyBoardMoved(msg)
+	case issueExtrasMsg:
+		return m.applyIssueExtras(msg)
 	case attachmentUploadedMsg:
 		return m.applyAttachmentUploaded(msg)
+	case relLoadedMsg:
+		return m.applyRelLoaded(msg)
+	case relActionMsg:
+		return m.applyRelAction(msg)
 	case planCreatedMsg:
 		return m.applyPlanCreated(msg)
 	case loginSentMsg:
 		return m.applyLoginSent(msg)
 	case loginVerifiedMsg:
 		return m.applyLoginVerified(msg)
+	case globalSearchMsg:
+		return m.applyGlobalSearch(msg)
+	case loginFirstMsg:
+		return m.applyLoginFirst(msg)
+	case loginConfigMsg:
+		return m.applyLoginConfig(msg)
+	case loginPasskeyBeginMsg:
+		return m.applyLoginPasskeyBegin(msg)
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
-	case projLoadedMsg:
-		return m.applyProjLoaded(msg)
+	case pinActionMsg:
+		if msg.err != nil {
+			m.notice = msg.err.Error()
+		} else {
+			m.notice = msg.notice
+			return m, m.pinLoad()
+		}
+		return m, nil
+	case usageLoadedMsg:
+		return m.applyUsageLoaded(msg)
+	case codeLoadedMsg:
+		return m.applyCodeLoaded(msg)
+	case codeActionMsg:
+		return m.applyCodeAction(msg)
+	case codePickerMsg:
+		m.wsMode, m.codePickRepos, m.codePickSel, m.wsCursor = wsCodePicker, msg.repos, map[int64]bool{}, 0
+		return m, nil
 	case projDetailMsg:
 		return m.applyProjDetailMsg(msg)
+	case projLeadMsg:
+		m.projLeadLoad = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.projLeadCands, m.wsCursor = msg.cands, 0
+		}
+		return m, nil
+	case projCheckinMsg:
+		m.projCheckinLoad = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.projCheckin = msg.status
+		}
+		return m, nil
+	case authDoneMsg:
+		return m.applyAuthDone(msg)
 	case projActionMsg:
 		return m.applyProjAction(msg)
+	case docLoadedMsg:
+		return m.applyDocLoaded(msg)
+	case docDetailMsg:
+		m.wsDetailLoading = false
+		if msg.err != nil {
+			m.wsDetailErr = msg.err
+		} else {
+			m.wsDetailErr, m.wsDoc = nil, msg.doc
+		}
+		return m, nil
+	case docCommentsMsg:
+		m.wsDetailLoading = false
+		if msg.err != nil {
+			m.wsDetailErr = msg.err
+		} else {
+			m.wsDetailErr, m.wsDocComments = nil, msg.comments
+		}
+		return m, nil
+	case docHistoryMsg:
+		m.wsDetailLoading = false
+		if msg.err != nil {
+			m.wsDetailErr = msg.err
+		} else {
+			m.wsDetailErr, m.wsDocVersions = nil, msg.versions
+		}
+		return m, nil
+	case docPresenceMsg:
+		return m.applyDocPresence(msg)
+	case docPresenceTickMsg:
+		if m.docPresence && m.wsMode == wsDocDetail && msg.id == m.wsDetailID {
+			return m, tea.Batch(m.docPresencePoll(msg.id), m.docPresenceTick(msg.id))
+		}
+		return m, nil
+	case docVersionMsg:
+		m.wsDetailLoading = false
+		if msg.err != nil {
+			m.wsDetailErr = msg.err
+		} else {
+			m.wsDetailErr, m.wsDocVersion = nil, msg.version
+		}
+		return m, nil
+	case docActionMsg:
+		return m.applyDocAction(msg)
+	case memLoadedMsg:
+		return m.applyMemLoaded(msg)
+	case memInvMsg:
+		return m.applyMemInv(msg)
+	case memActionMsg:
+		return m.applyMemAction(msg)
+	case wsActionMsg:
+		return m.applyWSAction(msg)
+	case appActionMsg:
+		return m.applyAppAction(msg)
+	case agRuntimesMsg:
+		if msg.err != nil {
+			m.agNewErr = msg.err
+			return m, nil
+		}
+		m.agRuntimes = msg.runtimes
+		if m.agRuntime == "" && len(m.agRuntimes) > 0 {
+			m.agRuntime = m.agRuntimes[0].ID
+		}
+		return m, nil
+	case agActionMsg:
+		m.agSaving = false
+		if msg.err != nil {
+			m.agFormErr = msg.err
+			return m, nil
+		}
+		m.wsNotice = msg.notice
+		if msg.toList {
+			m.wsMode = wsList
+			return m, m.wsListCmd(ScreenAgents)
+		}
+		if msg.refresh && m.wsDetailID != "" {
+			return m.wsOpenAgent(m.wsDetailID)
+		}
+		m.wsMode = wsList
+		return m, m.wsListCmd(ScreenAgents)
+	case sqCycleMsg:
+		if msg.err != nil {
+			m.wsNotice = "squad update: " + msg.err.Error()
+			m.wsSquad.LeaderID, m.wsSquad.HandoffMode = msg.prevLeader, msg.prevHandoff
+		}
+		return m, nil
+	case sqActivityMsg:
+		return m.applySqActivity(msg)
+	case agTemplatesMsg:
+		if msg.err == nil && len(msg.templates) > 0 {
+			m.agTemplates = msg.templates
+		}
+		return m, nil
+	case agBuilderMsgsMsg:
+		if msg.err == nil {
+			m.agBuilderMsgs = msg.msgs
+		}
+		return m, nil
+	case agBuilderSentMsg:
+		return m, m.agBuilderLoadCmd()
+	case runDetailTickMsg:
+		return m.applyRunDetailTick()
+	case agBuilderMsg:
+		m.wsMode = wsAgentBuilder
+		if msg.err != nil {
+			m.agNewErr = msg.err
+		}
+		m.agBuilderSession = msg.session
+		return m, m.agBuilderLoadCmd()
+	case wsCreatedMsg:
+		return m.applyWSCreated(msg)
+	case autoDetailMsg:
+		return m.applyAutoDetail(msg)
+	case autoDeliveriesMsg:
+		return m.applyAutoDeliveries(msg)
+	case autoRunMsg:
+		return m.applyAutoRun(msg)
+	case autoActionMsg:
+		return m.applyAutoAction(msg)
+	case runActionMsg:
+		return m.applyRunAction(msg)
+	case skillDetailMsg:
+		return m.applySkillDetailMsg(msg)
+	case skillActionMsg:
+		return m.applySkillAction(msg)
+	case skillVersionMsg:
+		m.wsDetailLoading = false
+		if msg.err != nil {
+			m.wsDetailErr = msg.err
+		} else {
+			m.wsDetailErr, m.wsSkillVersion = nil, msg.version
+		}
+		return m, nil
 	case projIssuesMsg:
 		m.projAddLoading = false
 		if msg.err != nil {
@@ -520,8 +1413,54 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projAddIssues = msg.issues
 		}
 		return m, nil
+
+	case projMembersMsg:
+		m.projMembersLoading = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.wsProjectMembers = msg.members
+			m.wsCursor = 0
+		}
+		return m, nil
+	case projWSMembersMsg:
+		m.projWSLoading = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.projWSMembers = msg.members
+		}
+		return m, nil
+	case projResourcesMsg:
+		m.projResLoading = false
+		if msg.err != nil {
+			m.projFormErr = msg.err
+		} else {
+			m.wsProjectResources = msg.resources
+			m.wsCursor = 0
+		}
+		return m, nil
+	case rtLoadedMsg:
+		return m.applyRtLoaded(msg)
+	case rtDetailMsg:
+		return m.applyRtDetailMsg(msg)
+	case rtActionMsg:
+		return m.applyRtAction(msg)
+	case rtProfilesMsg:
+		return m.applyRtProfilesMsg(msg)
+
+	case extrasLoadedMsg:
+		return m.applyExtrasLoaded(msg)
+	case extrasActionMsg:
+		return m.applyExtrasAction(msg)
 	case sqActionMsg:
 		return m.applySqAction(msg)
+	case inboxLoadedMsg:
+		return m.applyInboxLoaded(msg)
+	case inboxActionMsg:
+		return m.applyInboxAction(msg)
+	case exQoderMsg, exSkillsMsg, exChatMsg, exActionMsg, exImportMsg, exEnvsMsg:
+		return m.exApply(msg)
 	case sqPickMsg:
 		m.sqPickLoad = false
 		if msg.err != nil {
@@ -530,10 +1469,60 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sqPick = msg.assignees
 		}
 		return m, nil
+	case settingsLoadedMsg:
+		return m.applySettingsLoaded(msg)
+	case settingsActionMsg:
+		return m.applySettingsAction(msg)
+	case seLoadedMsg:
+		return m.applySeLoaded(msg)
+	case seActionMsg:
+		return m.applySeAction(msg)
+	case sqAgentsMsg:
+		if msg.err == nil {
+			m.sqAgents = msg.agents
+			m.sqLeaderIdx = -1
+			for i, a := range m.sqAgents {
+				if a.ID == m.sqLeaderIDTarget {
+					m.sqLeaderIdx = i
+					break
+				}
+			}
+			if m.sqLeaderIdx < 0 && !m.sqFormEdit && len(m.sqAgents) > 0 {
+				m.sqLeaderIdx = 0
+			}
+		}
+		return m, nil
 	case wsDetailLoadedMsg:
 		return m.applyWSDetail(msg)
+	case adLoadedMsg:
+		return m.applyADLoaded(msg)
+	case adActionMsg:
+		if len(msg.apps) > 0 {
+			m.wsAgentApps = msg.apps
+		}
+		return m.applyADAction(msg)
+	case adCatalogMsg:
+		m.adPickLoading = false
+		if msg.err != nil {
+			m.adErr = msg.err
+		} else {
+			m.adPick = msg.skills
+		}
+		return m, nil
 	case wsChatSentMsg:
 		return m.applyWSSent(msg)
+	case wsQuickMsg:
+		return m.applyWSQuick(msg)
+	case wsQuickTickMsg:
+		return m.wsQuickTick()
+	case wsRestartMsg:
+		return m.applyWSRestart(msg)
+	case wsVoiceMsg:
+		return m.applyWSVoice(msg)
+	case chatPickMsg:
+		return m.applyChatPick(msg)
+	case chatActionMsg:
+		return m.applyChatAction(msg)
 	case runsTickMsg:
 		if m.currentScreen != ScreenRuns || m.wsMode != wsList {
 			return m, nil
@@ -542,6 +1531,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m2, tea.Batch(cmd, tea.Tick(5*time.Second, func(time.Time) tea.Msg { return runsTickMsg{} }))
 	case deletedMsg:
 		return m.applyDeleted(msg)
+	case batchDeletedMsg:
+		return m.applyBatchDeleted(msg)
+	case movedMsg:
+		return m.applyMoved(msg)
+	case quickCreatedMsg:
+		return m.applyQuickCreated(msg)
+	case meLoadedMsg:
+		return m.applyMeLoaded(msg)
+	case commentEditedMsg:
+		return m.applyCommentEdited(msg)
+	case commentDeletedMsg:
+		return m.applyCommentDeleted(msg)
 	case notifyDoneMsg:
 		if msg.err != nil {
 			m.notice = "Notification failed: " + msg.err.Error()
@@ -573,10 +1574,26 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.KeyMsg:
+		if m.currentScreen == ScreenAuth && m.view == viewList && m.auth.mode == authForm {
+			return m.handleAuthKey(msg)
+		}
 		if m.overlay == overlayTheme {
 			return m.handleThemeKey(msg.String())
 		}
-		if msg.String() == "t" && !themeEditing(m) {
+		if m.overlay == overlayGlobalActions || m.overlay == overlayGlobalSearch {
+			return m.globalKey(msg)
+		}
+		if m.overlay == overlayNone {
+			switch {
+			case matches(Keys.GlobalSearch, msg.String()) || msg.String() == m.keyFor("global_search"):
+				return m.openGlobalSearch()
+			case matches(Keys.GlobalActions, msg.String()) || msg.String() == m.keyFor("global_actions"):
+				m.gaCursor = 0
+				m.pushOverlay(overlayGlobalActions)
+				return m, nil
+			}
+		}
+		if msg.String() == "t" && !themeEditing(m) && m.wsMode != wsAgentForm {
 			m.openThemePicker()
 			return m, nil
 		}
@@ -604,10 +1621,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m.handleDetailKey(msg)
 				}
 				switch msg.String() {
-				case "c", "e", "a", "v", "o", "d", "r", "esc", "b":
+				case "c", "e", "a", "v", "o", "d", "r", "esc", "b", "R", "P", "U", "h", "l", "left", "right":
 					return m.handleDetailKey(msg)
 				}
 			}
+		}
+		if m.board && m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone && !m.multiActive() && m.winFocus == WinBody {
+			return m.handleBoardKey(msg)
 		}
 		// Enter on the Issues list opens detail as a floating window
 		// (list keeps cursor/offset); <40 columns keeps the old switch.
@@ -620,14 +1640,47 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.preview.open {
 			return m.handlePreviewKey(msg)
 		}
+		if m.currentScreen == ScreenHome && m.view == viewList && m.overlay == overlayNone {
+			if m.wsFormOpen {
+				if m2, cmd, ok := m.handleWSCreateKey(msg); ok {
+					return m2, cmd
+				}
+			} else if msg.String() == "w" {
+				return m.wsCreateFormCmd(), nil
+			}
+		}
 		if m.view == viewConfig {
 			return m.handleConfigKey(msg)
+		}
+		if m.view == viewExtras {
+			return m.handleExtrasKey(msg)
 		}
 		if m.view == viewPlan {
 			return m.handlePlanKey(msg)
 		}
+		if m.exView == "" && m.currentScreen == ScreenRuntimes && (msg.String() == "q" || msg.String() == "s") {
+			view := "qoder"
+			if msg.String() == "s" {
+				view = "skills"
+			}
+			return m.exOpen(view)
+		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
+		}
+		if m.currentScreen == ScreenSettings && m.view == viewList {
+			if m2, cmd, ok := m.handleSettingsKey(msg); ok {
+				return m2, cmd
+			}
+		}
+		if m.exView != "" {
+			return m.exViewKey(msg)
+		}
+		if m.currentScreen == ScreenAuth && m.view == viewList {
+			return m.handleAuthKey(msg)
+		}
+		if m.currentScreen == ScreenInbox && m.view == viewList && m.overlay == overlayNone {
+			return m.handleInboxKey(msg)
 		}
 		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 			if m.overlay != overlayNone {
@@ -682,8 +1735,8 @@ func (m *Model) scrollHelp(key string) bool {
 }
 
 func (m Model) helpHeight() int {
-	h := m.height - 2 // header + footer
-	if m.showTabBar() {
+	h := m.height - 2 // header + footer (tab bar is hidden under help)
+	if m.showTabBar() && m.overlay != overlayHelp {
 		h--
 	}
 	h -= 2 // root <modal> border rows (rootView renders innerH lines)
@@ -710,6 +1763,9 @@ func (m Model) helpWindow(height int) []string {
 
 func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	if m.currentScreen == ScreenSettingsExtras && m.view == viewList && m.overlay == overlayNone {
+		return m.extrasKey(key)
+	}
 	if m.view == viewList {
 		if (key == "tab" || key == "shift+tab") && m.overlay != overlayFilter {
 			if m.winFocus == WinTabbar {
@@ -743,10 +1799,18 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
 	}
+	if m.currentScreen == ScreenUsage {
+		if m2, cmd, ok := m.handleUsageKey(key); ok {
+			return m2, cmd
+		}
+	}
+	if m2, cmd, ok := m.handleIssueCoreKey(key); ok {
+		return m2, cmd
+	}
 	switch {
-	case matches(Keys.Quit, key):
+	case matches(Keys.Quit, key) || key == m.keyFor("quit"):
 		return m, tea.Quit
-	case matches(Keys.Help, key):
+	case matches(Keys.Help, key) || key == m.keyFor("help"):
 		if m.view == viewList && m.currentScreen == ScreenIssues {
 			m.pushOverlay(overlayHelp)
 		} else {
@@ -760,23 +1824,58 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
+	case key == "ctrl+left":
+		return m.switchRelative(-1)
+	case key == "ctrl+right":
+		return m.switchRelative(1)
+	case m.railVisible() && (matches(Keys.Left, key) || matches(Keys.Right, key)):
+		return m, nil // rail takes Up/Down; Left/Right are no-ops here
+	case matches(Keys.Left, key):
+		return m.switchRelative(-1)
+	case matches(Keys.Right, key):
+		return m.switchRelative(1)
+	case m.exExportConfirm:
+		switch key {
+		case "y":
+			m.exExportConfirm = false
+			return m.writeIssuesCSV()
+		case "n", "esc":
+			m.exExportConfirm = false
+			m.notice = ""
+		}
+		return m, nil
+	case key == "x" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		return m.exportIssuesCSV()
+	case key == "V" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		return m.openExtras(exViews)
+	case key == "W" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		return m.openExtras(exWorkflows)
 	case key == "ctrl+w":
 		m.wsCursor2 = 0
 		m.pushOverlay(overlayWorkspace)
-	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
+	case len(key) == 1 && ((key[0] >= '1' && key[0] <= '9') || key[0] == '0'):
 		return m.switchByNumber(int(key[0] - '0'))
+	case key == "m" || key == "i" || key == "u" || key == "p":
+		if m2, cmd, ok := m.gotoByKey(key); ok {
+			return m2, cmd
+		}
+	case key == "v" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+		m2, cmd := m.enterBoard()
+		return m2, cmd
 	case key == "d" && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
 		if len(m.filtered()) > 0 {
 			m.pushOverlay(overlayConfirm)
 		}
-	case matches(Keys.Filter, key):
+	case key == "W" && m.currentScreen == ScreenHome && m.overlay == overlayNone:
+		return m.gotoScreen(ScreenWorkspaces)
+	case matches(Keys.Filter, key) || key == m.keyFor("filter"):
 		if m.currentScreen == ScreenIssues {
 			m.draftFilters = m.filters.clone()
 			m.filterDim = 0
 			m.filterCursor = m.filterCursorForDim(0)
 			m.pushOverlay(overlayFilter)
 		}
-	case matches(Keys.Search, key):
+	case matches(Keys.Search, key) || key == m.keyFor("search"):
 		if m.currentScreen == ScreenIssues {
 			m.prevSearch = m.search
 			m.pushOverlay(overlaySearch)
@@ -785,7 +1884,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		if m.currentScreen == ScreenIssues {
 			m.filters, m.search, m.cursor, m.offset = Filters{}, "", 0, 0
 		}
-	case matches(Keys.Refresh, key):
+	case matches(Keys.Refresh, key) || key == m.keyFor("refresh"):
 		if m.loading || m.refreshing {
 			return m, nil
 		}
@@ -811,7 +1910,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m2.backStack = append(m2.backStack, ScreenIssues)
 			return m2, cmd
 		}
-	case matches(Keys.Up, key):
+	case m.railVisible() && (matches(Keys.Up, key) || key == m.keyFor("up")):
+		return m.switchRail(-1)
+	case m.railVisible() && (matches(Keys.Down, key) || key == m.keyFor("down")):
+		return m.switchRail(1)
+	case matches(Keys.Up, key) || key == m.keyFor("up"):
 		if m.currentScreen == ScreenHome {
 			if m.homeCursor > 0 {
 				m.homeCursor--
@@ -819,7 +1922,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		m.move(-1)
-	case matches(Keys.Down, key):
+	case matches(Keys.Down, key) || key == m.keyFor("down"):
 		if m.currentScreen == ScreenHome {
 			if m.homeCursor < len(m.issues)-1 {
 				m.homeCursor++
@@ -874,20 +1977,51 @@ func (m Model) enterScreen(id ScreenID) (Model, tea.Cmd) {
 	case ScreenConfig:
 		return m.openConfig()
 	case ScreenPlan:
-		return m.openPlan()
+		m2 := m
+		m2.resetPlan()
+		m2.view, m2.currentScreen = viewPlan, ScreenPlan
+		m2.overlay, m2.notice = overlayNone, ""
+		return m2, m2.assigneesCmd()
+	case ScreenSettings:
+		m.currentScreen, m.view = id, viewList
+		m.settingsLoading, m.settingsMode, m.settingsTab, m.settingsCursor = true, stBrowse, 0, 0
+		return m, m.settingsEnterCmd()
 	case ScreenHome:
 		m.currentScreen, m.view = id, viewList
 		return m.homeEnter()
+	case ScreenInbox:
+		return m.inboxEnter()
 	case ScreenIssues:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
 		return m, nil
+	case ScreenUsage:
+		m.currentScreen, m.view = id, viewList
+		if m.usageDays == 0 {
+			m.usageDays = 30
+		}
+		m.usageLoading = true
+		m, cmd := m.usageCmd()
+		return m, cmd
+	case ScreenMyIssues:
+		m.currentScreen, m.view = id, viewList
+		if m.myScope == "" {
+			m.myScope = "assigned"
+		}
+		if m.meFn != nil && m.meID == "" {
+			return m, m.meCmd()
+		}
+		return m, m.fetchQueryCmd()
 	case ScreenRuntimes:
 		m.currentScreen, m.view = id, viewList
-		if m.wsAgentsFn != nil {
-			return m, m.wsListCmd(ScreenAgents)
+		return m.wsEnterScreen()
+	case ScreenSettingsExtras:
+		m.currentScreen, m.view = id, viewList
+		if m.extras.scanStatus == "" {
+			m.extras.scanStatus = "open"
 		}
-		return m, nil
+		m.extras.loading = true
+		return m, m.seLoadCmd()
 	default:
 		m.currentScreen, m.view = id, viewList
 		m.restoreState()
@@ -914,11 +2048,53 @@ func (m Model) gotoScreen(id ScreenID) (Model, tea.Cmd) {
 }
 
 func (m Model) switchByNumber(n int) (Model, tea.Cmd) {
+	if n == 0 {
+		return m.gotoScreen(ScreenRuntimes)
+	}
 	if n < 1 || n > len(railScreens) {
 		m.notice = fmt.Sprintf("No screen %d", n)
 		return m, nil
 	}
 	return m.gotoScreen(railScreens[n-1])
+}
+
+// gotoByKey jumps to the screen gotoKey maps key to, if any.
+func (m Model) gotoByKey(key string) (Model, tea.Cmd, bool) {
+	id, ok := gotoKey(key)
+	if !ok {
+		return m, nil, false
+	}
+	m2, cmd := m.gotoScreen(id)
+	return m2, cmd, true
+}
+
+// railVisible reports the rail navigation state: list view at >=80 cols
+// with no overlay (detail view never reaches handleKey).
+func (m Model) railVisible() bool {
+	return m.view == viewList && m.overlay == overlayNone && railWidth(m.width) > 0 && railHas(m.currentScreen)
+}
+
+func railHas(id ScreenID) bool {
+	for _, r := range railScreens {
+		if r == id {
+			return true
+		}
+	}
+	return false
+}
+
+// switchRail cycles railScreens only, wrapping at both ends. A screen
+// outside the rail enters at the first (Down) or last (Up) entry.
+func (m Model) switchRail(delta int) (Model, tea.Cmd) {
+	for i, id := range railScreens {
+		if id == m.currentScreen {
+			return m.gotoScreen(railScreens[(i+delta+len(railScreens))%len(railScreens)])
+		}
+	}
+	if delta > 0 {
+		return m.gotoScreen(railScreens[0])
+	}
+	return m.gotoScreen(railScreens[len(railScreens)-1])
 }
 
 func (m Model) switchRelative(delta int) (Model, tea.Cmd) {
@@ -996,6 +2172,15 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 	case overlayConfirm:
 		switch key {
 		case "y":
+			if m.batchPending && m.batchDelete != nil && len(m.selected) > 0 {
+				ids := make([]string, 0, len(m.selected))
+				for id := range m.selected {
+					ids = append(ids, id)
+				}
+				fn := m.batchDelete
+				m.overlay, m.batchPending = overlayNone, false
+				return m, func() tea.Msg { _, err := fn(context.Background(), ids); return batchDeletedMsg{ids: ids, err: err} }
+			}
 			if f := m.filtered(); len(f) > 0 && m.cursor < len(f) && m.deleteIssue != nil {
 				id := f[m.cursor].ID
 				fn := m.deleteIssue
@@ -1007,9 +2192,11 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 				m.notice = "No delete function"
 			}
 		case "n", "esc", "enter":
-			m.overlay = overlayNone
+			m.overlay, m.batchPending = overlayNone, false
 		}
 		return m, nil
+	case overlayQuick:
+		return m.handleQuickKey(key)
 	case overlayWorkspace:
 		switch key {
 		case "esc":
@@ -1029,12 +2216,12 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 				m.overlay = overlayNone
 			case matches(Keys.Enter, key):
 				m.wsStatusFilter, m.overlay, m.wsCursor, m.wsOffset = m.wsFilterDraft, overlayNone, 0, 0
-			case matches(Keys.Up, key):
+			case matches(Keys.Left, key) || matches(Keys.Up, key):
 				if m.filterCursor > 0 {
 					m.filterCursor--
 				}
 				m.wsFilterDraft = vals[m.filterCursor]
-			case matches(Keys.Down, key):
+			case matches(Keys.Right, key) || matches(Keys.Down, key):
 				if m.filterCursor < len(vals)-1 {
 					m.filterCursor++
 				}
@@ -1068,6 +2255,14 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 			if m.scrollHelp(key) {
 				return m, nil
 			}
+			if key == "ctrl+right" || key == "ctrl+left" {
+				m.popOverlay()
+				dir := 1
+				if key == "ctrl+left" {
+					dir = -1
+				}
+				return m.switchRelative(dir)
+			}
 			if matches(Keys.Close, key) || matches(Keys.Help, key) || key == "q" || key == "ctrl+c" {
 				m.popOverlay()
 			}
@@ -1078,6 +2273,14 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 	case overlayHelp:
 		if m.scrollHelp(key) {
 			return m, nil
+		}
+		if key == "ctrl+right" || key == "ctrl+left" {
+			m.popOverlay()
+			dir := 1
+			if key == "ctrl+left" {
+				dir = -1
+			}
+			return m.switchRelative(dir)
 		}
 		if matches(Keys.Close, key) || matches(Keys.Help, key) || key == "q" || key == "ctrl+c" {
 			m.popOverlay()
@@ -1115,6 +2318,12 @@ func (m Model) handleOverlayKey(key string) (Model, tea.Cmd) {
 			m.filterCursor = m.filterCursorForDim(m.filterDim)
 		case key == "shift+tab":
 			m.filterDim = (m.filterDim + 2) % 3
+			m.filterCursor = m.filterCursorForDim(m.filterDim)
+		case matches(Keys.Left, key):
+			m.filterDim = (m.filterDim + 2) % 3
+			m.filterCursor = m.filterCursorForDim(m.filterDim)
+		case matches(Keys.Right, key):
+			m.filterDim = (m.filterDim + 1) % 3
 			m.filterCursor = m.filterCursorForDim(m.filterDim)
 		case key == " ":
 			m.draftFilters.toggle(m.filterDim, vals[m.filterCursor])
@@ -1178,7 +2387,14 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 			d = 3
 		}
 		if m.currentScreen == ScreenIssues && m.view == viewList {
-			m.move(d)
+			if m.board {
+				m.boardRow = max(0, m.boardRow+d)
+				m.clampBoard()
+			} else {
+				m.move(d)
+			}
+		} else if m.currentScreen == ScreenInbox && m.view == viewList {
+			m.inboxMove(d)
 		} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList && m.wsMode == wsList {
 			m.wsMove(d)
 		} else if m.view == viewDetail && m.detailMode == detailBrowse {
@@ -1247,6 +2463,11 @@ func (m Model) handleMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 			return m.handleDetailFeedClick(msg)
 		}
 		return m, nil
+	}
+	if m.view == viewList && m.currentScreen == ScreenIssues && m.board && m.overlay == overlayNone {
+		if m2, cmd, hit := m.boardHandleMouse(msg); hit {
+			return m2, cmd
+		}
 	}
 	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone {
 		if m2, cmd, hit := m.loomHandleMouse(msg); hit {
@@ -1326,8 +2547,9 @@ func (m Model) bodyTop() int {
 	return top
 }
 
-// showTabBar: hidden below 40 cols; from 40 the tabbar shows (PRIV-168).
-func (m Model) showTabBar() bool { return m.view != viewConfig && m.width >= 40 }
+// showTabBar: hidden below 80 cols (rail takes over at >=80; below
+// 80 there is no rail and no tabbar, the menu lives in `?` — PRIV-249).
+func (m Model) showTabBar() bool { return m.view != viewConfig && m.width >= 80 }
 
 func (m Model) tabLabel(s screen) string { return m.tabLabelAt(s, m.width) }
 
@@ -1643,8 +2865,11 @@ func (m Model) viewBody() string {
 		return out + footer
 	}
 	if rw > 0 {
-		rail := railLines(m, width)
+		rail := railLines(m, width, bodyHeight)
 		blines := strings.Split(body, "\n")
+		for len(blines) < len(rail) {
+			blines = append(blines, "")
+		}
 		for i := range blines {
 			r := " " + strings.Repeat(" ", rw-1) + "│"
 			if i < len(rail) {
@@ -1680,9 +2905,15 @@ func (m Model) bannerLine(width int) string {
 			err, hasData = m.assigneeErr, len(m.assignees) > 0
 		}
 	case viewList:
-		if isWorkspaceScreen(m.currentScreen) {
+		if m.currentScreen == ScreenInbox {
+			if m.inboxFetched && len(m.inboxItems) > 0 {
+				err, hasData = m.inboxErr, true
+			} else {
+				err = m.inboxErr
+			}
+		} else if isWorkspaceScreen(m.currentScreen) {
 			if m.wsFetched && m.wsListCount() > 0 {
-				err, hasData = m.wsErr, true
+				err, hasData = m.wsScreenErr(), true
 			} else {
 				err = m.wsErr
 			}
@@ -1710,24 +2941,30 @@ func (m Model) renderHeader(width int) string {
 		if ident == "" {
 			ident = m.detailIssue.ID
 		}
-		if width < 40 {
-			return m.st.header.Render(truncateRunes("multicatui — Issue "+ident, width))
-		}
-		if m.host != "" {
-			return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · host: %s · status: %s", ident, m.host, m.statusText()), width))
-		}
-		return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · status: %s", ident, m.statusText()), width))
+		_ = width
+		return m.st.header.Render(truncateRunes("multicatui — Issue "+ident, width))
 	}
-	var line string
-	if width < 40 {
-		line = "multicatui — " + screenTitle(m.currentScreen)
-	} else if m.host != "" {
-		line = fmt.Sprintf("multicatui — %s · host: %s · status: %s", screenTitle(m.currentScreen), m.host, m.statusText())
-	} else {
-		line = fmt.Sprintf("multicatui — %s · status: %s", screenTitle(m.currentScreen), m.statusText())
+	// Header stays short below 80 cols (PRIV-261 40-col fix); at >=80
+	// host/status return to the header, out of the footer (PRIV-249/261).
+	line := "multicatui — " + screenTitle(m.currentScreen)
+	if width >= 80 && m.host != "" {
+		line += fmt.Sprintf(" · host: %s · status: %s", m.host, m.statusText())
 	}
 	if active := m.activeFilterText(); active != "" && m.view == viewList && m.currentScreen == ScreenIssues {
 		line += " · Filters: " + active + fmt.Sprintf(" (%d)", len(m.filtered()))
+	}
+	if m.view == viewList && isWorkspaceScreen(m.currentScreen) && m.currentScreen != ScreenRuns && (m.wsStatusFilter != "" || m.wsSearch != "") {
+		chip := ""
+		if m.wsStatusFilter != "" {
+			chip = "status:" + m.wsStatusFilter
+		}
+		if m.wsSearch != "" {
+			if chip != "" {
+				chip += ","
+			}
+			chip += fmt.Sprintf("search:%q", m.wsSearch)
+		}
+		line += " · Filters: " + chip
 	}
 	if m.view == viewList && m.currentScreen == ScreenRuns {
 		if m.wsStatusFilter != "" || m.wsSearch != "" {
@@ -1754,6 +2991,20 @@ func (m Model) renderFooter(width int) string {
 	} else if m.view == viewPlan {
 		line = m.st.footer.Render(truncateRunes(planFooterText(width, m), width))
 		return line
+	} else if m.overlay == overlayGlobalActions {
+		line = "↑/↓ move · Enter select · Esc close"
+	} else if m.overlay == overlayGlobalSearch {
+		line = "Type to search · ↑/↓ move · Enter open · Esc close"
+	} else if m.currentScreen == ScreenSettings && m.view == viewList {
+		return m.st.footer.Render(truncateRunes("1-4/tab tabs · ↑/↓ move · r refresh · esc back · q quit", width))
+	} else if m.view == viewList && m.currentScreen == ScreenInbox {
+		if m.overlay == overlayHelp {
+			line = "Esc / ? / q close"
+		} else {
+			line = inboxFooter(width)
+		}
+		line = m.st.footer.Render(truncateRunes(line, width))
+		return line
 	} else if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 		if m.overlay == overlayHelp {
 			line = "Esc / ? / q close"
@@ -1775,9 +3026,15 @@ func (m Model) renderFooter(width int) string {
 		case m.overlay == overlayWorkspace:
 			line = "Enter select · Esc close · Ctrl+W workspaces"
 		case m.currentScreen == ScreenHome:
-			line = "1–9 rail · Enter Issues · Ctrl+W workspace · ? help · q quit"
+		case m.currentScreen == ScreenHome && m.wsFormOpen:
+			line = "tab switch field · ctrl+s create · esc back"
+			line = "↑/↓ j/k move · Enter otwórz · [n] nowe issue · [w] następne okno · r odśwież · ? pomoc · q"
+		case m.currentScreen == ScreenSettingsExtras:
+			line = "h/l tab · j/k move · n new · d delete · r refresh · ? help · q quit"
 		case isSimpleScreen(m.currentScreen):
-			line = "1–9 rail · r refresh · ? help · q quit"
+			line = "1-9/0 screens · m/i/u/p · r refresh · ? help · q quit"
+		case m.board && m.currentScreen == ScreenIssues && m.overlay == overlayNone:
+			line = "↑/↓ j/k card · ←/→ h/l column · >/< move · Enter open · v list · r refresh · ? help · q"
 		case width < 40 && m.overlay == overlayNone:
 			line = "? help · q quit"
 		case m.overlay == overlayHelp:
@@ -1787,19 +3044,27 @@ func (m Model) renderFooter(width int) string {
 		case m.overlay == overlaySearch:
 			line = "Enter accept · Esc/Ctrl+C cancel · Ctrl+U clear · Backspace delete"
 		case m.refreshing:
-			line = "Refreshing… · " + footerText()
+			line = "Refreshing… · " + footerText(width)
 		case m.notice != "":
 			line = m.notice
+		case m.currentScreen == ScreenMyIssues:
+			line = fmt.Sprintf("My issues: %s · 1 assigned · 2 created · 3 agents · 4 all · %s", m.myScope, footerText(width))
 		case m.currentScreen != ScreenIssues:
 			line = placeholderFooterText()
 		default:
-			line = footerText()
+			line = footerText(width)
 		}
 	}
 	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone {
 		if active := m.activeFilterText(); active != "" {
 			line += fmt.Sprintf(" · Filter: %s · %d issues", active, len(m.filtered()))
 		}
+	}
+	if width >= 60 && m.overlay == overlayNone && m.host != "" && len([]rune(line))+len([]rune(fmt.Sprintf(" · host: %s · status: %s", m.host, m.statusText()))) <= width {
+		line += fmt.Sprintf(" · host: %s · status: %s", m.host, m.statusText())
+	}
+	if m.view == viewList && m.overlay == overlayNone && m.sortLabel() != "" {
+		line += " · " + m.sortLabel()
 	}
 	if m.view == viewList && m.currentScreen == ScreenIssues && m.overlay == overlayNone && len(m.issues) >= api.DefaultIssueLimit {
 		line += fmt.Sprintf(" · Showing first %d issues", api.DefaultIssueLimit)
@@ -1808,14 +3073,25 @@ func (m Model) renderFooter(width int) string {
 }
 
 func (m Model) renderBody(width, height int) string {
+	if m.exView != "" {
+		return joinLines(m.extrasLines(width, height))
+	}
 	var lines []string
 	switch {
+	case m.overlay == overlayGlobalActions:
+		lines = m.globalActionsLines()
+	case m.overlay == overlayGlobalSearch:
+		lines = m.globalSearchLines(width)
+	case m.view == viewExtras:
+		return m.extrasBody(width, height)
 	case m.view == viewConfig && m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
 	case m.view == viewConfig:
 		return m.loomConfigBody(width, height)
 	case m.view == viewPlan && m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
+	case m.currentScreen == ScreenSettings && m.view == viewList:
+		return m.settingsBody(width, height)
 	case m.view == viewPlan:
 		return m.loomPlanBody(width, height)
 	case m.view == viewDetail && m.overlay == overlayHelp:
@@ -1824,6 +3100,8 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.detailBodyLines(width, height) // viewBody re-renders with composer height; skip loom Patch
 	case m.view == viewDetail:
 		return m.loomDetailBody(width, height)
+	case m.currentScreen == ScreenInbox && m.overlay == overlayNone:
+		return m.inboxBodyLines(width, height)
 	case m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)
 	case isWorkspaceScreen(m.currentScreen) && m.overlay == overlayNone && m.wsMode == wsList:
@@ -1848,12 +3126,25 @@ func (m Model) renderBody(width, height int) string {
 		lines = m.confirmLines(width)
 	case m.overlay == overlayWorkspace:
 		lines = m.workspaceLines(width)
+	case m.currentScreen == ScreenUsage:
+		lines = m.usageBodyLines(width, height)
+	case m.currentScreen == ScreenMyIssues && m.overlay == overlayNone:
+		return m.loomListBody(width, height)
+	case m.overlay == overlayQuick:
+		lines = []string{"Quick-create — prompt for an agent (Enter dispatch · Esc cancel)", "> " + m.quickPrompt + cursorIcon()}
 	case m.currentScreen == ScreenHome:
 		lines = m.homeBodyLines(width, height)
+	case m.currentScreen == ScreenAuth:
+		lines = m.authBodyLines(width, height)
+	case m.currentScreen == ScreenHome:
+	case m.currentScreen == ScreenSettingsExtras:
+		lines = m.extrasBodyLines(width, height)
 	case isSimpleScreen(m.currentScreen):
 		lines = m.simpleBodyLines(width, height)
 	case m.currentScreen != ScreenIssues:
 		lines = m.placeholderBodyLines()
+	case m.board:
+		return joinLines(m.boardBodyLines(width, height))
 	default:
 		return m.loomListBody(width, height)
 	}
