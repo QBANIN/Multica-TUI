@@ -593,3 +593,7 @@ func crudCommands(getFlags func() flagsFrom, factory clientFactory) []*cobra.Com
 
 	return []*cobra.Command{issues, projects, agents, docs}
 }
+
+func cliCmd() []*cobra.Command {
+	return []*cobra.Command{}
+}

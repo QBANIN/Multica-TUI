@@ -10,6 +10,8 @@ import (
 	"github.com/QBANIN/multicatui/internal/config"
 )
 
+func sp(s string) *string { return &s }
+
 func TestProjectRuntimeWritesAndSearch(t *testing.T) {
 	var seen []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -47,25 +49,25 @@ func TestProjectRuntimeWritesAndSearch(t *testing.T) {
 	if p, err := c.GetProject(ctx, "p1"); err != nil || p.IssueCount != 3 || p.DoneCount != 1 {
 		t.Fatalf("GetProject: %+v %v", p, err)
 	}
-	if p, err := c.CreateProject(ctx, "New"); err != nil || p.ID != "p2" {
+	if p, err := c.CreateProject(ctx, CreateProjectRequest{Title: "New"}); err != nil || p.ID != "p2" {
 		t.Fatalf("CreateProject: %+v %v", p, err)
 	}
-	if p, err := c.UpdateProject(ctx, "p1", "Renamed"); err != nil || p.Title != "Renamed" {
+	if p, err := c.UpdateProject(ctx, "p1", UpdateProjectRequest{Title: sp("Renamed")}); err != nil || p.Title != "Renamed" {
 		t.Fatalf("UpdateProject: %+v %v", p, err)
 	}
 	if err := c.DeleteProject(ctx, "p1"); err != nil {
 		t.Fatalf("DeleteProject: %v", err)
 	}
-	if rt, err := c.UpdateRuntime(ctx, "r1", "Mine"); err != nil || rt.DisplayName() != "Mine" {
+	if rt, err := c.UpdateRuntime(ctx, "r1", UpdateRuntimeRequest{CustomName: sp("Mine")}); err != nil || rt.DisplayName() != "Mine" {
 		t.Fatalf("UpdateRuntime: %+v %v", rt, err)
 	}
 	if err := c.DeleteRuntime(ctx, "r1"); err != nil {
 		t.Fatalf("DeleteRuntime: %v", err)
 	}
-	if iss, err := c.SearchIssues(ctx, "launch", 20); err != nil || len(iss) != 1 || iss[0].Identifier != "PRIV-1" {
+	if iss, err := c.SearchIssues(ctx, "launch", 20); err != nil || len(iss) != 1 || iss[0].Issue.Identifier != "PRIV-1" {
 		t.Fatalf("SearchIssues: %+v %v", iss, err)
 	}
-	if a, err := c.CreateAgentFull(ctx, "Bot", "r1", "d", "opus"); err != nil || a.Model != "opus" {
+	if a, err := c.CreateAgent(ctx, CreateAgentRequest{Name: "Bot", RuntimeID: "r1", Description: "d", Model: "opus"}); err != nil || a.Model != "opus" {
 		t.Fatalf("CreateAgentFull: %+v %v", a, err)
 	}
 	if !strings.Contains(strings.Join(seen, ","), "PATCH /api/runtimes/r1") {
