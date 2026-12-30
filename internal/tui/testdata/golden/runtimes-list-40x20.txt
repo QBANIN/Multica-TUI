@@ -1,7 +1,7 @@
 multicatui — Runtimes
 ╭──────────────────────────────────────╮
-│ > ● mac · [online] · claude / local… │
-│                                      │
+│ > @ RUNTIMES · 1                     │
+│   ● mac · [online] · claude / local… │
 │                                      │
 │                                      │
 │                                      │
