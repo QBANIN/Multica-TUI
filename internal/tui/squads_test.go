@@ -107,8 +107,8 @@ func TestSquadsEditDeleteAndMembers(t *testing.T) {
 	if m.wsMode != wsList || m.wsNotice != "Squad deleted" {
 		t.Fatalf("after delete mode=%v notice=%q", m.wsMode, m.wsNotice)
 	}
-	if !strings.Contains(m.View(), "No squads yet") && m.wsNotice != "Squad deleted" {
-		t.Errorf("view after delete:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "No squads yet") && m.wsNotice != "Squad deleted" {
+		t.Errorf("view after delete:\n%s", m.renderString())
 	}
 }
 
@@ -143,7 +143,7 @@ func TestSquadsConfirmShowsDeleteError(t *testing.T) {
 	if m.wsMode != wsSquadConfirm || m.sqFormErr == nil {
 		t.Fatalf("mode=%v err=%v", m.wsMode, m.sqFormErr)
 	}
-	if !strings.Contains(m.View(), "context deadline exceeded") {
-		t.Fatalf("confirm view missing error:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "context deadline exceeded") {
+		t.Fatalf("confirm view missing error:\n%s", m.renderString())
 	}
 }

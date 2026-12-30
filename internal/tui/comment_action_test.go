@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -55,15 +55,15 @@ func runCommentAction(t *testing.T, m Model, key string) Model {
 func TestCommentResolvePinRestoreKeys(t *testing.T) {
 	m, actions := commentActionModel(t)
 	m = runCommentAction(t, m, "R")
-	if !m.comments[0].Resolved() || !strings.Contains(m.View(), "[resolved]") {
-		t.Fatalf("R should resolve: %+v\n%s", m.comments[0], m.View())
+	if !m.comments[0].Resolved() || !strings.Contains(m.renderString(), "[resolved]") {
+		t.Fatalf("R should resolve: %+v\n%s", m.comments[0], m.renderString())
 	}
 	m = runCommentAction(t, m, "R") // toggle back
 	if m.comments[0].Resolved() {
 		t.Fatal("R should unresolve")
 	}
 	m = runCommentAction(t, m, "P")
-	if !m.comments[0].Pinned() || !strings.Contains(m.View(), "[pinned]") {
+	if !m.comments[0].Pinned() || !strings.Contains(m.renderString(), "[pinned]") {
 		t.Fatalf("P should pin: %+v", m.comments[0])
 	}
 	m = runCommentAction(t, m, "U") // restore = unresolve + unpin

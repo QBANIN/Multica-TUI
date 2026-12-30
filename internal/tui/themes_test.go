@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/config"
 	"tuios.dev/loom"
@@ -142,22 +142,22 @@ func TestThemePaletteForInjectable(t *testing.T) {
 	if p.Color("fg") != nil {
 		t.Error("mono fg should be nil")
 	}
-	_ = tea.KeyMsg{}
+	_ = keyMsg{}
 }
 
 func TestThemePickerSave(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	var saved string
 	m = m.WithTheme(config.Config{}, func(c config.Config) error { saved = c.Theme; return nil })
-	m = apply(m, keyMsg("t"))
+	m = apply(m, keyMsg{s: "t"})
 	if m.overlay != overlayTheme {
 		t.Fatalf("overlay = %v, want theme picker", m.overlay)
 	}
-	m = apply(m, keyMsg("down"))
+	m = apply(m, keyMsg{s: "down"})
 	if themePreview != "light" {
 		t.Fatalf("preview = %q, want light", themePreview)
 	}
-	m = apply(m, keyMsg("enter"))
+	m = apply(m, keyMsg{s: "enter"})
 	if saved != "light" {
 		t.Errorf("saved theme = %q, want light", saved)
 	}
@@ -212,12 +212,12 @@ func TestThemePickerEscRestores(t *testing.T) {
 	setThemeSources("", "")
 	defer setThemeSources("", "")
 	m = m.WithTheme(config.Config{Theme: "dark"}, func(c config.Config) error { return nil })
-	m = apply(m, keyMsg("t"))
-	m = apply(m, keyMsg("down"))
+	m = apply(m, keyMsg{s: "t"})
+	m = apply(m, keyMsg{s: "down"})
 	if themePreview != "light" {
 		t.Fatalf("preview = %q, want light", themePreview)
 	}
-	m = apply(m, keyMsg("esc"))
+	m = apply(m, keyMsg{s: "esc"})
 	if m.overlay != overlayNone || themePreview != "" {
 		t.Errorf("esc: overlay=%v preview=%q", m.overlay, themePreview)
 	}
@@ -231,9 +231,9 @@ func TestThemePickerEnterReloadsFreshConfig(t *testing.T) {
 	fresh := config.Config{ServerURL: "https://fresh.example", Token: "fresh-tok", WorkspaceID: "ws1"}
 	m = m.WithTheme(config.Config{ServerURL: "https://stale.example", Token: "stale"}, func(c config.Config) error { saved = c; return nil })
 	m.config.reload = func() (config.Config, []config.FieldOrigin, error) { return fresh, nil, nil }
-	m = apply(m, keyMsg("t"))
-	m = apply(m, keyMsg("down"))
-	m = apply(m, keyMsg("enter"))
+	m = apply(m, keyMsg{s: "t"})
+	m = apply(m, keyMsg{s: "down"})
+	m = apply(m, keyMsg{s: "enter"})
 	if saved != (config.Config{ServerURL: "https://fresh.example", Token: "fresh-tok", WorkspaceID: "ws1", Theme: "light"}) {
 		t.Errorf("picker saved = %+v, want fresh fields + light", saved)
 	}
@@ -262,9 +262,9 @@ func TestThemePickerThenConfigSaveKeepsTheme(t *testing.T) {
 	fresh := config.Config{ServerURL: "https://fresh.example", Token: "fresh-tok", WorkspaceID: "ws1"}
 	m = m.WithTheme(config.Config{ServerURL: "https://stale.example", Token: "stale"}, func(c config.Config) error { return nil })
 	m.config.reload = func() (config.Config, []config.FieldOrigin, error) { return fresh, nil, nil }
-	m = apply(m, keyMsg("t"))
-	m = apply(m, keyMsg("down"))
-	m = apply(m, keyMsg("enter"))
+	m = apply(m, keyMsg{s: "t"})
+	m = apply(m, keyMsg{s: "down"})
+	m = apply(m, keyMsg{s: "enter"})
 	if m.config.effective.Theme != "light" {
 		t.Fatalf("after picker Enter: effective.Theme = %q, want light", m.config.effective.Theme)
 	}

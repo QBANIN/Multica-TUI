@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -86,12 +86,12 @@ func TestSettingsAccountAndTabs(t *testing.T) {
 	if !m.settingsFetched || m.settingsMe.Name != "Qba" {
 		t.Fatalf("loaded %+v err=%v", m.settingsMe, m.settingsErr)
 	}
-	if v := m.View(); !strings.Contains(v, "Qba") || !strings.Contains(v, "GitHub: qba") {
+	if v := m.renderString(); !strings.Contains(v, "Qba") || !strings.Contains(v, "GitHub: qba") {
 		t.Errorf("account view:\n%s", v)
 	}
 	m = wsGo(t, m, "3")
-	if m.settingsTab != settingsTabNotifications || !strings.Contains(m.View(), "comments: muted") {
-		t.Errorf("notifications tab %d:\n%s", m.settingsTab, m.View())
+	if m.settingsTab != settingsTabNotifications || !strings.Contains(m.renderString(), "comments: muted") {
+		t.Errorf("notifications tab %d:\n%s", m.settingsTab, m.renderString())
 	}
 	m = wsGo(t, m, "down")
 	m = wsGo(t, m, "down") // cursor on comments (index 2)
@@ -104,16 +104,16 @@ func TestSettingsAccountAndTabs(t *testing.T) {
 		t.Errorf("saved notif = %v", m.settingsNotif)
 	}
 	m = wsGo(t, m, "4")
-	if !strings.Contains(m.View(), "Bug") {
-		t.Errorf("taxonomy view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Bug") {
+		t.Errorf("taxonomy view:\n%s", m.renderString())
 	}
 	m = wsGo(t, m, "s")
-	if !strings.Contains(m.View(), "To do") {
-		t.Errorf("statuses view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "To do") {
+		t.Errorf("statuses view:\n%s", m.renderString())
 	}
 	m = wsGo(t, m, "p")
-	if !strings.Contains(m.View(), "Estimate") {
-		t.Errorf("properties view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Estimate") {
+		t.Errorf("properties view:\n%s", m.renderString())
 	}
 }
 
@@ -132,7 +132,7 @@ func TestSettingsAccountEditAndTotp(t *testing.T) {
 		t.Fatalf("mode=%v", m.settingsMode)
 	}
 	m = wsGo(t, m, "enter") // setup
-	if m.settingsMode != stTotpSetup || m.settingsTotp.Secret != "SECRET" || !strings.Contains(m.View(), "Secret: SECRET") {
+	if m.settingsMode != stTotpSetup || m.settingsTotp.Secret != "SECRET" || !strings.Contains(m.renderString(), "Secret: SECRET") {
 		t.Fatalf("after setup mode=%v setup=%+v view missing secret", m.settingsMode, m.settingsTotp)
 	}
 	m = wsGo(t, m, "enter") // -> confirm, code cleared
@@ -166,8 +166,8 @@ func TestSettingsPrefsEditableAndPersist(t *testing.T) {
 		t.Fatalf("loaded prefs = %+v", m.settingsPrefs)
 	}
 	m = wsGo(t, m, "2") // Preferences tab
-	if !strings.Contains(m.View(), "Font: inter") || !strings.Contains(m.View(), "up: (default)") {
-		t.Fatalf("prefs view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Font: inter") || !strings.Contains(m.renderString(), "up: (default)") {
+		t.Fatalf("prefs view:\n%s", m.renderString())
 	}
 	m = wsGo(t, m, "right") // Font -> system
 	if m.settingsPrefsDraft.Font != "system" {
@@ -262,13 +262,13 @@ func TestSettingsBrowseUnhandledKeysAndDeleteConfirm(t *testing.T) {
 	m := settingsModel(t)
 	m.stDeleteAcct = func(context.Context, string, string, []string) error { deleted = true; return nil }
 	// q/?/, must fall through (ok=false) so global quit/help/config work.
-	if _, _, ok := m.handleSettingsKey(keyMsg("q")); ok {
+	if _, _, ok := m.handleSettingsKey(keyMsg{s: "q"}); ok {
 		t.Error("q handled locally")
 	}
-	if _, _, ok := m.handleSettingsKey(keyMsg("?")); ok {
+	if _, _, ok := m.handleSettingsKey(keyMsg{s: "?"}); ok {
 		t.Error("? handled locally")
 	}
-	if _, _, ok := m.handleSettingsKey(keyMsg(",")); ok {
+	if _, _, ok := m.handleSettingsKey(keyMsg{s: ","}); ok {
 		t.Error(", handled locally")
 	}
 	m.settingsMe.GitHubLogin = nil

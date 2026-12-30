@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -387,7 +387,7 @@ func (m Model) memAccept() (Model, tea.Cmd) {
 }
 
 // handleMemberKey reports handled=true for keys the members screen owns.
-func (m Model) handleMemberKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleMemberKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	switch m.wsMode {
 	case wsMemberForm:

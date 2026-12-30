@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // Multi-window manager (PRIV-172, proposal PRIV-171): floating windows
@@ -936,7 +936,7 @@ func (m Model) closeFocused() Model {
 	return m.closeWin(m.multi.focus)
 }
 
-func (m Model) handleMultiKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleMultiKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	if m.overlay != overlayNone || m.preview.open {
 		return m, nil, false
@@ -1219,7 +1219,7 @@ func (m *Model) applyResizeMotion(x, y int) {
 	}
 }
 
-func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleMultiMouse(msg mouseMsg) (Model, tea.Cmd, bool) {
 	if !m.multiActive() || m.width < 40 || m.height < 8 {
 		return m, nil, false
 	}
@@ -1255,7 +1255,7 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 		}
 		return ""
 	}
-	if msg.Action == tea.MouseActionMotion {
+	if msg.Action == mouseMotion {
 		if m.multi.drag == "divider" {
 			innerW, _ := m.multiBodySize()
 			if innerW > 2 {
@@ -1311,7 +1311,7 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 		m.multi.hoverWin, m.multi.hoverBtn, m.multi.hoverHandle = -1, "", ""
 		return m, nil, false
 	}
-	if msg.Action == tea.MouseActionRelease {
+	if msg.Action == mouseRelease {
 		if m.multi.drag != "" {
 			m.multi.drag = ""
 			m.multi.hoverHandle = ""
@@ -1320,15 +1320,15 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 		m.multi.hoverWin, m.multi.hoverBtn, m.multi.hoverHandle = -1, "", ""
 		return m, nil, false
 	}
-	if msg.Action != tea.MouseActionPress {
+	if msg.Action != mousePress {
 		return m, nil, false
 	}
-	if msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown {
+	if msg.Button == tea.MouseWheelUp || msg.Button == tea.MouseWheelDown {
 		if p, _, ok := hitPane(); ok {
 			m.focusWin(p.winIdx)
 			m.multi.focus = p.winIdx
 			d := -3
-			if msg.Button == tea.MouseButtonWheelDown {
+			if msg.Button == tea.MouseWheelDown {
 				d = 3
 			}
 			saved := m.multi.focus
@@ -1349,7 +1349,7 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	}
 	// Resize handles (topmost resizable pane first, incl. ±1 outside the
 	// border); title-bar buttons beat corners, corners beat title move.
-	if msg.Button == tea.MouseButtonLeft {
+	if msg.Button == tea.MouseLeft {
 		for i := len(panes) - 1; i >= 0; i-- {
 			if !m.resizablePane(panes[i]) {
 				continue
@@ -1371,13 +1371,13 @@ func (m Model) handleMultiMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 		return m, nil, false
 	}
 	win := &m.multi.wins[p.winIdx]
-	if msg.Button == tea.MouseButtonRight && onTitle {
+	if msg.Button == tea.MouseRight && onTitle {
 		if win.kind != m.primaryKind() {
 			m = m.closeWin(p.winIdx)
 		}
 		return m, nil, true
 	}
-	if msg.Button != tea.MouseButtonLeft {
+	if msg.Button != tea.MouseLeft {
 		return m, nil, false
 	}
 	// Title-bar buttons first.

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -249,7 +249,7 @@ func (m Model) sqCursor() (api.Squad, bool) {
 	return api.Squad{}, false
 }
 
-func (m Model) handleSquadKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleSquadKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	switch m.wsMode {
 	case wsSquadForm:

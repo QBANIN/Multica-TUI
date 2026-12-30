@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -202,7 +202,7 @@ func (m Model) agCursor() (api.Agent, bool) {
 	return api.Agent{}, false
 }
 
-func (m Model) handleAgentKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleAgentKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	switch m.wsMode {
 	case wsAgentNew:

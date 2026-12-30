@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -441,7 +441,7 @@ func (m Model) chatSelected() *api.ChatSession {
 
 // handleChatKey handles chat CRUD modes and list/history actions.
 // Returns ok=false when the key is not a chat action.
-func (m Model) handleChatKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleChatKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	switch m.wsMode {
 	case wsChatPickAgent:

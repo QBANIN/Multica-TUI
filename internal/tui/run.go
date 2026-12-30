@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
@@ -40,19 +40,11 @@ func Run(flags config.Flags) error {
 	if loadErr == nil && cfg.Validate() == nil {
 		// Valid startup config: main screen, no config gate.
 		// Init re-issues the first fetch.
-		m, applyCmd := m.applyClientAt(cfg, path)
-		opts := []tea.ProgramOption{tea.WithAltScreen()}
-		if os.Getenv("TERM") != "dumb" {
-			opts = append(opts, tea.WithMouseAllMotion())
-		}
-		_, err := tea.NewProgram(batchInitModel{Model: m, init: applyCmd}, opts...).Run()
+		m, _ = m.applyClient(cfg)
+		_, err := tea.NewProgram(m).Run()
 		return err
 	}
-	opts := []tea.ProgramOption{tea.WithAltScreen()}
-	if os.Getenv("TERM") != "dumb" {
-		opts = append(opts, tea.WithMouseAllMotion())
-	}
-	_, err := tea.NewProgram(m, opts...).Run()
+	_, err := tea.NewProgram(m).Run()
 	return err
 }
 

@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -355,7 +355,7 @@ func (m Model) extrasBody(width, height int) string {
 	return joinLines(lines)
 }
 
-func (m Model) handleExtrasKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleExtrasKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.exConfirm != "" {
 		switch key {
@@ -982,7 +982,7 @@ func (m Model) exPinnedIDs() map[string]bool {
 	return out
 }
 
-func (m Model) exQoderKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) exQoderKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.exQEdit {
 		if key == "enter" {
@@ -1059,7 +1059,7 @@ func (m Model) exQoderKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m Model) exSkillsKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) exSkillsKey(msg keyMsg) (Model, tea.Cmd) {
 	switch msg.String() {
 	case "up", "k":
 		if m.exCursor > 0 {
@@ -1087,7 +1087,7 @@ func (m Model) exSkillsKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) exChatKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) exChatKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	switch key {
 	case "a":
@@ -1170,7 +1170,7 @@ func (m Model) exChatCount() int {
 	}
 }
 
-func (m Model) exImportKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) exImportKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	switch key {
 	case "tab":
@@ -1360,7 +1360,7 @@ func (m Model) WithSquadExtras(export SquadExportFunc, imp SquadImportFunc,
 	return m
 }
 
-func (m Model) exViewKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) exViewKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if key == "esc" || key == "ctrl+c" {
 		m.exView = ""

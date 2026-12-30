@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -34,8 +34,8 @@ func TestGlobalActionsNewProject(t *testing.T) {
 	m := globalModel(t)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m, _ = send(t, m, "ctrl+n")
-	if m.overlay != overlayGlobalActions || !strings.Contains(m.View(), "New project") {
-		t.Fatalf("menu overlay=%v view:\n%s", m.overlay, m.View())
+	if m.overlay != overlayGlobalActions || !strings.Contains(m.renderString(), "New project") {
+		t.Fatalf("menu overlay=%v view:\n%s", m.overlay, m.renderString())
 	}
 	m, _ = send(t, m, "down")
 	m, cmd := send(t, m, "enter")
@@ -65,7 +65,7 @@ func TestGlobalSearchAllKinds(t *testing.T) {
 	if len(m.gsIssues) != 1 || len(m.gsProjects) != 1 || len(m.gsDocs) != 1 {
 		t.Fatalf("results = %d/%d/%d err=%v", len(m.gsIssues), len(m.gsProjects), len(m.gsDocs), m.gsErr)
 	}
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"PRIV-1", "Alpha", "Runbook"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("search view missing %q:\n%s", want, v)
@@ -140,12 +140,12 @@ func TestGlobalOverlayVisibleInDetail(t *testing.T) {
 		return nil, nil, nil, nil
 	})
 	m, _ = send(t, m, "ctrl+k")
-	if m.overlay != overlayGlobalSearch || !strings.Contains(m.View(), "Type to search") {
-		t.Fatalf("detail ctrl+k: overlay=%v\n%s", m.overlay, m.View())
+	if m.overlay != overlayGlobalSearch || !strings.Contains(m.renderString(), "Type to search") {
+		t.Fatalf("detail ctrl+k: overlay=%v\n%s", m.overlay, m.renderString())
 	}
 	m, _ = send(t, m, "esc")
 	m, _ = send(t, m, "ctrl+n")
-	if m.overlay != overlayGlobalActions || !strings.Contains(m.View(), "Global actions") {
-		t.Fatalf("detail ctrl+n: overlay=%v\n%s", m.overlay, m.View())
+	if m.overlay != overlayGlobalActions || !strings.Contains(m.renderString(), "Global actions") {
+		t.Fatalf("detail ctrl+n: overlay=%v\n%s", m.overlay, m.renderString())
 	}
 }

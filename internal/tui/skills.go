@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -268,7 +268,7 @@ func (m Model) skillCursor() (api.SkillSummary, bool) {
 	return api.SkillSummary{}, false
 }
 
-func (m Model) handleSkillKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleSkillKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	switch m.wsMode {
 	case wsSkillForm:

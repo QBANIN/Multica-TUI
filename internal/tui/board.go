@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -274,7 +274,7 @@ func (m Model) applyBoardMoved(msg boardMovedMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) handleBoardKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleBoardKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if key == "v" {
 		return m.exitBoard()
@@ -443,8 +443,8 @@ func repeatSpaces(n int) string {
 
 // boardHandleMouse selects a column/card by click; double click opens
 // the detail. X is absolute; bodyX0 is rail + modal border.
-func (m Model) boardHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
-	if msg.Button != tea.MouseButtonLeft || msg.Action != tea.MouseActionPress {
+func (m Model) boardHandleMouse(msg mouseMsg) (Model, tea.Cmd, bool) {
+	if msg.Button != tea.MouseLeft || msg.Action != mousePress {
 		return m, nil, false
 	}
 	cols := m.boardColumns()

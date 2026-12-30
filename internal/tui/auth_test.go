@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
@@ -23,22 +23,22 @@ func authTestModel(t *testing.T, f authFuncs) Model {
 
 func typeKeys(m Model, keys ...string) Model {
 	for _, k := range keys {
-		var msg tea.KeyMsg
+		var msg keyMsg
 		switch k {
 		case "enter":
-			msg = tea.KeyMsg{Type: tea.KeyEnter}
+			msg = keyMsg{s: "enter"}
 		case "down":
-			msg = tea.KeyMsg{Type: tea.KeyDown}
+			msg = keyMsg{s: "down"}
 		case "up":
-			msg = tea.KeyMsg{Type: tea.KeyUp}
+			msg = keyMsg{s: "up"}
 		case "tab":
-			msg = tea.KeyMsg{Type: tea.KeyTab}
+			msg = keyMsg{s: "tab"}
 		case "esc":
-			msg = tea.KeyMsg{Type: tea.KeyEscape}
+			msg = keyMsg{s: "esc"}
 		case "backspace":
-			msg = tea.KeyMsg{Type: tea.KeyBackspace}
+			msg = keyMsg{s: "backspace"}
 		default:
-			msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
+			msg = keyMsg{s: k, text: k}
 		}
 		var cmd tea.Cmd
 		m, cmd = applyCmd(m, msg)
@@ -50,7 +50,7 @@ func typeKeys(m Model, keys ...string) Model {
 func runAuthCmd(t *testing.T, m Model) authDoneMsg {
 	t.Helper()
 	// Drive Enter on the selected action, then execute the returned cmd.
-	m, cmd := applyCmd(m, tea.KeyMsg{Type: tea.KeyEnter})
+	m, cmd := applyCmd(m, keyMsg{s: "enter"})
 	if cmd == nil {
 		t.Fatal("Enter returned no cmd")
 	}
@@ -138,7 +138,7 @@ func TestAuthMCPAndBillingForms(t *testing.T) {
 		m = typeKeys(m, string(r))
 	}
 	m = typeKeys(m, "enter") // access field
-	m, cmd := applyCmd(m, tea.KeyMsg{Type: tea.KeyEnter})
+	m, cmd := applyCmd(m, keyMsg{s: "enter"})
 	if cmd == nil {
 		t.Fatal("MCP form did not submit")
 	}
@@ -153,7 +153,7 @@ func TestAuthMCPAndBillingForms(t *testing.T) {
 		m = typeKeys(m, string(r))
 	}
 	m = typeKeys(m, "enter") // interval field
-	m, cmd = applyCmd(m, tea.KeyMsg{Type: tea.KeyEnter})
+	m, cmd = applyCmd(m, keyMsg{s: "enter"})
 	if cmd == nil {
 		t.Fatal("billing form did not submit")
 	}
@@ -190,7 +190,7 @@ func TestAuthCallbackSavesTokenAndCursorRestores(t *testing.T) {
 	for _, r := range "https://api.multica.ai/auth/callback?code=abc&state=s1" {
 		m = typeKeys(m, string(r))
 	}
-	m, cmd := applyCmd(m, tea.KeyMsg{Type: tea.KeyEnter})
+	m, cmd := applyCmd(m, keyMsg{s: "enter"})
 	if cmd == nil {
 		t.Fatal("callback form did not submit")
 	}
@@ -220,9 +220,9 @@ func TestAuthGolden(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	m := authTestModel(t, authFuncs{})
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	v, _ := m.View(), m
+	v, _ := m.renderString(), m
 	_ = v
-	got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+	got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 	path := "testdata/golden/auth-80x24.txt"
 	if *updateGolden {
 		if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {

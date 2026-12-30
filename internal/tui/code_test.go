@@ -57,7 +57,7 @@ func TestCodeListToggleIdentity(t *testing.T) {
 	if m.currentScreen != ScreenCode || m.wsMode != wsCode {
 		t.Fatalf("screen=%q mode=%v err=%v", m.currentScreen, m.wsMode, m.wsErr)
 	}
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"acme", "https://github.com/a/b", "gitea", "Demo"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("view missing %q:\n%s", want, v)

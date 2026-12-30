@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
 	"github.com/QBANIN/multicatui/internal/api"
-	"github.com/charmbracelet/bubbles/spinner"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // drainAll executes every cmd in a BatchMsg (except the 5s runs tick,
@@ -50,11 +50,11 @@ func TestPriv304InitFetchesAgentsOnHome(t *testing.T) {
 		t.Fatalf("wsModel screen=%q, want home", m.currentScreen)
 	}
 	m = drain304(t, m, m.Init())
-	if len(m.wsAgents) != 2 || !strings.Contains(m.View(), "Alpha") {
-		t.Fatalf("Init did not load agents: n=%d view:\n%s", len(m.wsAgents), m.View())
+	if len(m.wsAgents) != 2 || !strings.Contains(m.renderString(), "Alpha") {
+		t.Fatalf("Init did not load agents: n=%d view:\n%s", len(m.wsAgents), m.renderString())
 	}
-	if strings.Contains(m.View(), "Agents: loading…") {
-		t.Errorf("home stuck on loading after Init:\n%s", m.View())
+	if strings.Contains(m.renderString(), "Agents: loading…") {
+		t.Errorf("home stuck on loading after Init:\n%s", m.renderString())
 	}
 }
 
@@ -73,8 +73,8 @@ func TestPriv304DownArrowsDuringAgentsFetchSuccess(t *testing.T) {
 	if m2.wsLoading || m2.wsFetched != true {
 		t.Fatalf("after fetch: wsLoading=%v wsFetched=%v", m2.wsLoading, m2.wsFetched)
 	}
-	if strings.Contains(m2.View(), "Loading agents") || !strings.Contains(m2.View(), "Alpha") {
-		t.Errorf("agents view after downs+fetch:\n%s", m2.View())
+	if strings.Contains(m2.renderString(), "Loading agents") || !strings.Contains(m2.renderString(), "Alpha") {
+		t.Errorf("agents view after downs+fetch:\n%s", m2.renderString())
 	}
 	for i := 0; i < 5; i++ {
 		m2, _ = send(t, m2, "down")
@@ -95,11 +95,11 @@ func TestPriv304AgentsErrorDoesNotStickHomeLoading(t *testing.T) {
 		t.Fatal("homeEnter returned no cmd")
 	}
 	m2 = drain304(t, m2, cmd)
-	if strings.Contains(m2.View(), "Agents: loading…") {
-		t.Errorf("home stuck on loading after agents error:\n%s", m2.View())
+	if strings.Contains(m2.renderString(), "Agents: loading…") {
+		t.Errorf("home stuck on loading after agents error:\n%s", m2.renderString())
 	}
-	if !strings.Contains(m2.View(), "Błąd wczytywania agentów") {
-		t.Errorf("home should show agents unavailable:\n%s", m2.View())
+	if !strings.Contains(m2.renderString(), "Błąd wczytywania agentów") {
+		t.Errorf("home should show agents unavailable:\n%s", m2.renderString())
 	}
 	if m2.wsFetched != true {
 		t.Errorf("wsFetched=%v after completed (failed) fetch", m2.wsFetched)
@@ -127,8 +127,8 @@ func TestPriv304ReenterAgentsAfterErrorRefetches(t *testing.T) {
 		t.Fatalf("re-entering Agents after error returned nil cmd (cache pinned error view)")
 	}
 	m3 = drain304(t, m3, cmd3)
-	if !strings.Contains(m3.View(), "agents unavailable") {
-		t.Errorf("agents error view:\n%s", m3.View())
+	if !strings.Contains(m3.renderString(), "agents unavailable") {
+		t.Errorf("agents error view:\n%s", m3.renderString())
 	}
 }
 
@@ -144,8 +144,8 @@ func TestPriv304NoAgentsFuncClearsLoading(t *testing.T) {
 	if m2.wsLoading {
 		t.Errorf("wsLoading stuck with nil agents func")
 	}
-	if strings.Contains(m2.View(), "Loading agents") {
-		t.Errorf("agents view stuck on loading with nil func:\n%s", m2.View())
+	if strings.Contains(m2.renderString(), "Loading agents") {
+		t.Errorf("agents view stuck on loading with nil func:\n%s", m2.renderString())
 	}
 }
 

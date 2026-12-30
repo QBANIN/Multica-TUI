@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -153,7 +153,7 @@ func TestBoardMoveErrorKeepsColumn(t *testing.T) {
 func TestBoardRendersColumnsAndSelection(t *testing.T) {
 	m := boardModel(t, nil)
 	m, _ = send(t, m, "v")
-	v := ansiRe.ReplaceAllString(m.View(), "")
+	v := ansiRe.ReplaceAllString(m.renderString(), "")
 	for _, want := range []string{"BOARD · 5 issues", "todo (2)", "in_progress (1)", "done (1)", "> PRIV-1", "PRIV-2"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("board view missing %q\n%s", want, v)
@@ -163,7 +163,7 @@ func TestBoardRendersColumnsAndSelection(t *testing.T) {
 	m, _ = send(t, m, "l")
 	m, _ = send(t, m, "l")
 	m, _ = send(t, m, "l")
-	if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, "custom_status (1)") {
+	if v := ansiRe.ReplaceAllString(m.renderString(), ""); !strings.Contains(v, "custom_status (1)") {
 		t.Errorf("board after l,l should show custom_status column\n%s", v)
 	}
 	if strings.Contains(v, "in_review") {
@@ -175,7 +175,7 @@ func TestBoardNarrowShowsOneColumn(t *testing.T) {
 	m := boardModel(t, nil)
 	m, _ = send(t, m, "v")
 	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
-	v := ansiRe.ReplaceAllString(m.View(), "")
+	v := ansiRe.ReplaceAllString(m.renderString(), "")
 	if !strings.Contains(v, "PRIV-1") || strings.Contains(v, "in_progress (1)") {
 		t.Errorf("40-col board should show one column only\n%s", v)
 	}
@@ -188,7 +188,7 @@ func TestBoardNarrowShowsOneColumn(t *testing.T) {
 	if m.boardCol != 1 || m.boardOffset != 1 {
 		t.Fatalf("narrow l: col=%d offset=%d, want 1/1", m.boardCol, m.boardOffset)
 	}
-	if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, "PRIV-3") {
+	if v := ansiRe.ReplaceAllString(m.renderString(), ""); !strings.Contains(v, "PRIV-3") {
 		t.Errorf("narrow board after l should show in_progress card\n%s", v)
 	}
 }
@@ -196,11 +196,11 @@ func TestBoardNarrowShowsOneColumn(t *testing.T) {
 func TestBoardMouseClickSelectsAndDoubleOpens(t *testing.T) {
 	m := boardModel(t, nil)
 	m, _ = send(t, m, "v")
-	_ = m.View() // lay out
+	_ = m.renderString() // lay out
 	colW, _ := boardGeom(rootBodyWidth(m.width, railWidth(m.width)), len(m.boardColumns()))
 	x0 := railWidth(m.width) + 2
 	click := func(mm Model, x, y int) Model {
-		m2, _ := mm.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: x, Y: y})
+		m2, _ := mm.Update(mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: x, Y: y})
 		return m2.(Model)
 	}
 	y := m.bodyTop() + 2 // first card row
@@ -272,7 +272,7 @@ func TestBoardGolden(t *testing.T) {
 			m := boardModel(t, nil)
 			m, _ = send(t, m, "v")
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/board-" + tc.name + ".txt"
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {

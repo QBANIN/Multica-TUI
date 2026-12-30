@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -452,7 +452,7 @@ func (m Model) projOpenAddIssue() (Model, tea.Cmd) {
 	}
 }
 
-func (m Model) handleProjectKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleProjectKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	switch m.wsMode {
 	case wsProjectForm:
@@ -1105,7 +1105,7 @@ func (m Model) projResFormCmd(edit bool, r api.ProjectResource) Model {
 	return m
 }
 
-func (m Model) handleProjResForm(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleProjResForm(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	if m.projSaving {
 		return m, nil, true

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -295,7 +295,7 @@ func (m Model) rtConnectCmd() Model {
 	return m
 }
 
-func (m Model) handleRuntimeKey(msg tea.KeyMsg) (Model, tea.Cmd, bool) {
+func (m Model) handleRuntimeKey(msg keyMsg) (Model, tea.Cmd, bool) {
 	key := msg.String()
 	if m.wsMode == wsRuntimeConnect {
 		if key == "r" || key == "esc" {

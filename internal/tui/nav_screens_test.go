@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // PRIV-260: every registered screen must be reachable by keyboard
@@ -95,8 +95,8 @@ func TestFrameInvariantNarrowAndWide(t *testing.T) {
 	for _, tc := range []struct{ w, h int }{{40, 20}, {39, 18}, {80, 24}, {120, 35}} {
 		m := loadedModel(t, sampleIssues(), nil)
 		m = apply(m, tea.WindowSizeMsg{Width: tc.w, Height: tc.h})
-		_ = m.View()
-		lines := strings.Split(strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H"), "\n")
+		_ = m.renderString()
+		lines := strings.Split(strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H"), "\n")
 		if len(lines) != tc.h {
 			t.Errorf("%dx%d: %d lines, want %d", tc.w, tc.h, len(lines), tc.h)
 		}
@@ -115,7 +115,7 @@ func TestFrameInvariantNarrowAndWide(t *testing.T) {
 			}
 		}
 		if !top || !bottom {
-			t.Errorf("%dx%d: modal borders top=%v bottom=%v:\n%s", tc.w, tc.h, top, bottom, m.View())
+			t.Errorf("%dx%d: modal borders top=%v bottom=%v:\n%s", tc.w, tc.h, top, bottom, m.renderString())
 		}
 		if lines[tc.h-1] == "" {
 			t.Errorf("%dx%d: footer missing", tc.w, tc.h)

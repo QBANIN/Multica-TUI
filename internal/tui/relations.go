@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -512,7 +512,7 @@ func (m Model) handleWakeFormKey(key string) (Model, tea.Cmd) {
 	default:
 		if m.wakeFormFocus == 1 || m.wakeFormFocus == 3 {
 			var cmd tea.Cmd
-			m.composer, cmd = updTA(m.composer, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)})
+			m.composer, cmd = updTA(m.composer, keyMsg{s: key, text: key})
 			return m, cmd
 		}
 	}
@@ -592,7 +592,7 @@ func (m Model) handleWakeEditKey(key string) (Model, tea.Cmd) {
 		}, "wakeups", "Instruction updated")
 	default:
 		var cmd tea.Cmd
-		m.composer, cmd = updTA(m.composer, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)})
+		m.composer, cmd = updTA(m.composer, keyMsg{s: key, text: key})
 		return m, cmd
 	}
 	return m, nil

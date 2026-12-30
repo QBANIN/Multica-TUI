@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 func TestHomeInitialAndDigits(t *testing.T) {
@@ -18,7 +18,7 @@ func TestHomeInitialAndDigits(t *testing.T) {
 	if m.currentScreen != ScreenHome {
 		t.Fatalf("digit 1 = %q, want home", m.currentScreen)
 	}
-	if v := m.View(); !strings.Contains(v, "Home") || !strings.Contains(v, "My issues") {
+	if v := m.renderString(); !strings.Contains(v, "Home") || !strings.Contains(v, "My issues") {
 		t.Errorf("home view:\n%s", v)
 	}
 	m, _ = send(t, m, "2")
@@ -39,8 +39,8 @@ func TestHomeInitialAndDigits(t *testing.T) {
 func TestCtrlWWorkspaceOverlay(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m, _ = send(t, m, "ctrl+w")
-	if m.overlay != overlayWorkspace || !strings.Contains(m.View(), "Workspaces") {
-		t.Fatalf("ctrl+w overlay=%v view:\n%s", m.overlay, m.View())
+	if m.overlay != overlayWorkspace || !strings.Contains(m.renderString(), "Workspaces") {
+		t.Fatalf("ctrl+w overlay=%v view:\n%s", m.overlay, m.renderString())
 	}
 	m, _ = send(t, m, "esc")
 	if m.overlay != overlayNone {
@@ -89,7 +89,7 @@ func TestHomeGolden(t *testing.T) {
 			m := wsModel(t, tc.width)
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
 			m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/home-" + tc.name + ".txt"
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
@@ -113,7 +113,7 @@ func TestHomeGoldenDumb(t *testing.T) {
 	m := wsModel(t, 80)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
-	got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+	got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 	path := "testdata/golden/home-80x24-dumb.txt"
 	if *updateGolden {
 		if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
@@ -135,7 +135,7 @@ func TestHomeGolden40x20(t *testing.T) {
 	m := wsModel(t, 40)
 	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
-	got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+	got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 	path := "testdata/golden/home-40x20.txt"
 	if *updateGolden {
 		if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {

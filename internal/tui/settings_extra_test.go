@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/QBANIN/multicatui/internal/api"
 )
 
@@ -19,14 +17,14 @@ func seExtrasModel(t *testing.T, f SettingsExtraFuncs) Model {
 }
 
 func extrasKeyPress(m Model, s string) Model {
-	var msg tea.KeyMsg
+	var msg keyMsg
 	switch s {
 	case "\r":
-		msg = tea.KeyMsg{Type: tea.KeyEnter}
+		msg = keyMsg{s: "enter"}
 	case "\t":
-		msg = tea.KeyMsg{Type: tea.KeyTab}
+		msg = keyMsg{s: "tab"}
 	default:
-		msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+		msg = keyMsg{s: s, text: s}
 	}
 	m2i, cmd := m.Update(msg)
 	m2 := m2i.(Model)
@@ -54,8 +52,8 @@ func TestExtrasChannelsLoadAndDelete(t *testing.T) {
 	if cmd := m.seLoadCmd(); cmd != nil {
 		m = apply(m, cmd())
 	}
-	if !strings.Contains(m.View(), "slack") || m.extrasRows()[0].id != "s1" {
-		t.Fatalf("channels not loaded: %+v view=%s", m.extras.channels, m.View())
+	if !strings.Contains(m.renderString(), "slack") || m.extrasRows()[0].id != "s1" {
+		t.Fatalf("channels not loaded: %+v view=%s", m.extras.channels, m.renderString())
 	}
 	m2, cmd := m.extrasKey("d")
 	if cmd != nil {
@@ -153,8 +151,8 @@ func TestExtrasTokensBillingEE(t *testing.T) {
 	// Billing
 	m = extrasKeyPress(m, "l")
 	m = apply(m, m.seLoadCmd()())
-	if !strings.Contains(m.View(), "pro") || !strings.Contains(m.View(), "3.00 usd") {
-		t.Fatalf("billing view missing: %s", m.View())
+	if !strings.Contains(m.renderString(), "pro") || !strings.Contains(m.renderString(), "3.00 usd") {
+		t.Fatalf("billing view missing: %s", m.renderString())
 	}
 	// EE findings
 	m = extrasKeyPress(m, "l")

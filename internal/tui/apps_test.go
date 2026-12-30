@@ -55,7 +55,7 @@ func appsModel(t *testing.T) Model {
 
 func TestAppsListAndDetail(t *testing.T) {
 	m := appsModel(t)
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"GitHub", "team connected", "Slack", "personal connected", "Notion", "team requested"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("apps list missing %q:\n%s", want, v)
@@ -65,7 +65,7 @@ func TestAppsListAndDetail(t *testing.T) {
 	if m.wsMode != wsAppDetail || m.wsAppSlug != "github" {
 		t.Fatalf("detail mode=%v slug=%q", m.wsMode, m.wsAppSlug)
 	}
-	v = m.View()
+	v = m.renderString()
 	for _, want := range []string{"Team accounts:", "c1", "Agents using this app:", "a1", "C connect team", "d disconnect team"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("detail missing %q:\n%s", want, v)
