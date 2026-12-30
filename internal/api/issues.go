@@ -574,3 +574,4 @@ func (c *Client) UpdateComment(ctx context.Context, id, content string) (Comment
 func (c *Client) DeleteComment(ctx context.Context, id string) error {
 	return c.DeleteJSON(ctx, "/api/comments/"+url.PathEscape(id), nil)
 }
+
