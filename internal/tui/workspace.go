@@ -642,6 +642,8 @@ func (m Model) wsListCount() int {
 		return len(m.wsFilteredApps())
 	case ScreenAutopilots:
 		return len(m.wsFilteredAutopilots())
+	case ScreenRuntimes:
+		return len(m.wsFilteredRuntimes())
 	case ScreenMembers:
 		switch m.wsTab {
 		case 1:
