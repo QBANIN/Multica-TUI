@@ -1,7 +1,7 @@
 multicatui — Runtimes · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│  PRACA                             │ > ● mac · [online] · claude / local / MacBook                                   │
-│   1  Home · Start: statystyki, naj…│                                                                                 │
+│  PRACA                             │ > @ RUNTIMES · 1                                                                │
+│   1  Home · Start: statystyki, naj…│ ▌  ● mac · [online] · claude / local / MacBook                                  │
 │   2  Issues · Wszystkie issue work…│                                                                                 │
 │  WSPÓŁPRACA                        │                                                                                 │
 │   3  Inbox · Wiadomości i powiadom…│                                                                                 │
@@ -14,22 +14,22 @@ multicatui — Runtimes · host: https://api.multica.ai · status: loading
 │   8  Projects · Projekty workspace…│                                                                                 │
 │  USTAWIENIA                        │                                                                                 │
 │   9  Config · Ustawienia klienta: …│                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
+│                                    │                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 1-9/Tab switch · b/B back/fwd · ? help · q quit
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

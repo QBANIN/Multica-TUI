@@ -110,11 +110,6 @@ var (
 	themeWarnSeen bool
 )
 
-var loomThemeGen int64
-
-func invalidateLoomTheme()       { loomThemeGen++ }
-func currentLoomThemeGen() int64 { return loomThemeGen }
-
 func setThemeSources(flag, file string) {
 	themeFlag, themeFileCfg, themePreview, themeWarn, themeWarnSeen = flag, file, "", "", false
 	invalidateLoomTheme()

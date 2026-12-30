@@ -56,6 +56,7 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 }
 
 func (m Model) applyClientAt(cfg config.Config, path string) (Model, tea.Cmd) {
+	m.rtClient = api.NewRealtime(cfg.ServerURL, cfg.Token)
 	client, err := api.New(cfg)
 	if err != nil {
 		m.config.mode, m.config.errMsg = configEditing, err.Error()

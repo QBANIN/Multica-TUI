@@ -239,7 +239,23 @@ func monoFor(lookup func(string) (string, bool)) bool {
 var (
 	loomThemeCache = map[string]swatch.Palette{}
 	loomThemeMu    sync.RWMutex
+	loomThemeGen   int64 // bumped by invalidateLoomTheme
 )
+
+// invalidateLoomTheme drops the cached file palette and bumps the
+// generation so every loom surface re-renders with the new theme.
+func invalidateLoomTheme() {
+	loomThemeMu.Lock()
+	loomThemeCache = map[string]swatch.Palette{}
+	loomThemeGen++
+	loomThemeMu.Unlock()
+}
+
+func currentLoomThemeGen() int64 {
+	loomThemeMu.RLock()
+	defer loomThemeMu.RUnlock()
+	return loomThemeGen
+}
 
 // loomPalette feeds roles from a static swatch termconfig palette at
 // $MULTICATUI_THEME when set; ErrNotFound/other errors -> DefaultPalette.
