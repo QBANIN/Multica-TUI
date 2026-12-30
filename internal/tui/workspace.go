@@ -61,6 +61,8 @@ type wsLoadedMsg struct {
 	err        error
 	autopilots []api.Autopilot
 	runtimes   []api.Runtime
+	myIssues   []api.Issue
+	inbox      []api.InboxItem
 }
 
 type wsDetailLoadedMsg struct {
@@ -90,6 +92,10 @@ func isWorkspaceScreen(id ScreenID) bool {
 
 func wsScreenName(id ScreenID) string {
 	switch id {
+	case ScreenMyIssues:
+		return "my issues"
+	case ScreenInbox:
+		return "inbox"
 	case ScreenAgents:
 		return "agents"
 	case ScreenSquads:
@@ -185,6 +191,18 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 				msg.err = fmt.Errorf("no autopilots function")
 			} else {
 				msg.autopilots, msg.err = m.autoListFn(context.Background(), m.wsStatusFilter)
+			}
+		case ScreenMyIssues:
+			if m.wsMyIssuesFn != nil {
+				msg.myIssues, msg.err = m.wsMyIssuesFn(context.Background())
+			} else {
+				msg.err = fmt.Errorf("no my issues function")
+			}
+		case ScreenInbox:
+			if m.wsInboxFn != nil {
+				msg.inbox, msg.err = m.wsInboxFn(context.Background())
+			} else {
+				msg.err = fmt.Errorf("no inbox function")
 			}
 		case ScreenRuntimes:
 			if f := m.rtListFn; f != nil {
@@ -321,6 +339,10 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 		}
 	case ScreenAutopilots:
 		m.wsAutopilots = msg.autopilots
+	case ScreenMyIssues:
+		m.wsMyIssues = msg.myIssues
+	case ScreenInbox:
+		m.wsInbox = msg.inbox
 	case ScreenRuntimes:
 		m.wsRuntimes = msg.runtimes
 		if m.wsRuntimes == nil {
@@ -1325,6 +1347,14 @@ func (m Model) wsEnter() (Model, tea.Cmd) {
 		case ScreenRuns:
 			if f := m.wsFilteredRuns(); len(f) > 0 && m.wsCursor < len(f) {
 				return m.wsOpenRun(f[m.wsCursor].ID)
+			}
+		case ScreenMyIssues:
+			if f := m.wsFilteredMyIssues(); len(f) > 0 && m.wsCursor < len(f) {
+				return m.openDetail(f[m.wsCursor])
+			}
+		case ScreenInbox:
+			if f := m.wsFilteredInbox(); len(f) > 0 && m.wsCursor < len(f) && f[m.wsCursor].IssueID != nil {
+				return m.openDetail(api.Issue{ID: *f[m.wsCursor].IssueID})
 			}
 		case ScreenChat:
 			if f := m.wsFilteredSessions(); len(f) > 0 && m.wsCursor < len(f) {
@@ -2408,4 +2438,36 @@ func (m Model) wsProjectRow(p api.Project, width int) string {
 		line += " · " + formatUpdated(p.UpdatedAt)
 	}
 	return line
+}
+
+func (m Model) wsFilteredMyIssues() []api.Issue {
+	var out []api.Issue
+	for _, iss := range m.wsMyIssues {
+		if m.wsSearch != "" {
+			q := strings.ToLower(m.wsSearch)
+			if !strings.Contains(strings.ToLower(iss.Title), q) && !strings.Contains(strings.ToLower(iss.Identifier), q) && !strings.Contains(strings.ToLower(iss.Status), q) {
+				continue
+			}
+		}
+		out = append(out, iss)
+	}
+	return out
+}
+
+func (m Model) wsFilteredInbox() []api.InboxItem {
+	var out []api.InboxItem
+	for _, it := range m.wsInbox {
+		if m.wsSearch != "" {
+			q := strings.ToLower(m.wsSearch)
+			body := ""
+			if it.Body != nil {
+				body = *it.Body
+			}
+			if !strings.Contains(strings.ToLower(it.Title), q) && !strings.Contains(strings.ToLower(body), q) && !strings.Contains(strings.ToLower(it.Type), q) {
+				continue
+			}
+		}
+		out = append(out, it)
+	}
+	return out
 }
