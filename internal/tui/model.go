@@ -245,6 +245,10 @@ type Model struct {
 	editSaving       bool
 	editErr          error
 	// M6 workspace screens (workspace.go).
+	wsMyIssues []api.Issue
+	wsInbox    []api.InboxItem
+	wsMyIssuesFn func(ctx context.Context) ([]api.Issue, error)
+	wsInboxFn    func(ctx context.Context) ([]api.InboxItem, error)
 	wsAgentsFn        AgentsFunc
 	wsAgentRunsFn     AgentRunsFunc
 	wsSquadsFn        SquadsFunc
