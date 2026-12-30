@@ -245,11 +245,34 @@ type Model struct {
 	editSaving       bool
 	editErr          error
 	// M6 workspace screens (workspace.go).
-	wsMyIssues []api.Issue
-	wsInbox    []api.InboxItem
-	wsMyIssuesFn func(ctx context.Context) ([]api.Issue, error)
-	wsInboxFn    func(ctx context.Context) ([]api.InboxItem, error)
+	wsMyIssues        []api.Issue
+	wsInbox           []api.InboxItem
+	wsMyIssuesFn      func(ctx context.Context) ([]api.Issue, error)
+	wsInboxFn         func(ctx context.Context) ([]api.InboxItem, error)
+	rtClient          *api.RealtimeClient
+	wsProjectsFn      func(ctx context.Context) ([]api.Project, error)
+	wsRuntimesFn      func(ctx context.Context) ([]api.Runtime, error)
+	wsProjectDetail   api.Project
+	wsRuntimeDetail   api.Runtime
+	wsGetProjectFn    func(ctx context.Context, id string) (api.Project, error)
+	wsCreateProjectFn func(ctx context.Context, title string) (api.Project, error)
+	wsDeleteProjectFn func(ctx context.Context, id string) error
+	wsUpdateProjectFn func(ctx context.Context, id, title string) (api.Project, error)
+	wsGetRuntimeFn    func(ctx context.Context, id string) (api.Runtime, error)
+	wsUpdateRuntimeFn func(ctx context.Context, id, customName string) (api.Runtime, error)
+	wsDeleteRuntimeFn func(ctx context.Context, id string) error
 	wsAgentsFn        AgentsFunc
+	wsWriteErr        error
+	wsWriteID         string
+	wsCreateAgentFn   func(ctx context.Context, name, runtimeID string) (api.Agent, error)
+	wsUpdateAgentFn   func(ctx context.Context, id, name string) (api.Agent, error)
+	wsDeleteAgentFn   func(ctx context.Context, id string) error
+	wsCreateSquadFn   func(ctx context.Context, name, leaderID string) (api.Squad, error)
+	wsUpdateSquadFn   func(ctx context.Context, id, name string) (api.Squad, error)
+	wsDeleteSquadFn   func(ctx context.Context, id string) error
+	wsCreateAutoFn    func(ctx context.Context, title, assigneeID string) (api.Autopilot, error)
+	wsUpdateAutoFn    func(ctx context.Context, id, title string) (api.Autopilot, error)
+	wsDeleteAutoFn    func(ctx context.Context, id string) error
 	wsAgentRunsFn     AgentRunsFunc
 	wsSquadsFn        SquadsFunc
 	wsMembersFn       SquadMembersFunc
@@ -1252,6 +1275,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.pinLoad()
 		}
 		return m, nil
+	case rtEventMsg:
+		return m.applyRTEvent(msg)
 	case usageLoadedMsg:
 		return m.applyUsageLoaded(msg)
 	case codeLoadedMsg:
