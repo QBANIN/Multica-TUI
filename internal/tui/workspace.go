@@ -43,6 +43,9 @@ const (
 	wsSquadConfirm
 	wsSquadAddMember
 	wsSquadRoleForm
+	wsCreate
+	wsEdit
+	wsDeleteConfirm
 )
 
 type wsLoadedMsg struct {
