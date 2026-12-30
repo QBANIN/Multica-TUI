@@ -39,6 +39,9 @@ const (
 	wsChatComposer
 	wsChatConfirm
 	wsChatDiscard
+	wsCreate
+	wsEdit
+	wsDeleteConfirm
 	wsSquadForm
 	wsSquadConfirm
 	wsSquadAddMember
@@ -949,6 +952,11 @@ func (m Model) wsBack() (Model, tea.Cmd) {
 
 func (m Model) handleWorkspaceKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	if m.wsMode == wsCreate || m.wsMode == wsEdit || m.wsMode == wsDeleteConfirm {
+		if m2, cmd, ok := m.handleWSWriteKey(msg); ok {
+			return m2, cmd
+		}
+	}
 	if m.wsSending {
 		return m, nil
 	}
@@ -972,6 +980,9 @@ func (m Model) handleWorkspaceKey(msg keyMsg) (Model, tea.Cmd) {
 			m.wsComposer = &u
 			return m, cmd
 		}
+	}
+	if m2, cmd, ok := m.handleWSWriteKey(msg); ok {
+		return m2, cmd
 	}
 	if m.wsMode == wsChatConfirm {
 		switch key {
@@ -1256,6 +1267,12 @@ func (m Model) handleWorkspaceKey(msg keyMsg) (Model, tea.Cmd) {
 		m.wsSendErr = nil
 		m.wsComposer.Focus()
 		m.wsMode = wsChatComposer
+	case m.wsMode == wsList && wsWritable(m.currentScreen) && key == "n":
+		return m.wsStartCreate()
+	case m.wsMode == wsList && wsWritable(m.currentScreen) && key == "e":
+		return m.wsStartEdit()
+	case m.wsMode == wsList && wsWritable(m.currentScreen) && key == "d":
+		return m.wsStartDelete()
 	case matches(Keys.Enter, key):
 		return m.wsEnter()
 	case m.railVisible() && m.wsMode == wsList && matches(Keys.Up, key):

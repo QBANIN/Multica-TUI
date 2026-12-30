@@ -246,6 +246,17 @@ type Model struct {
 	editErr          error
 	// M6 workspace screens (workspace.go).
 	rtClient          *api.RealtimeClient
+	wsCreateAgentFn   func(ctx context.Context, name, runtimeID string) (api.Agent, error)
+	wsUpdateAgentFn   func(ctx context.Context, id, name string) (api.Agent, error)
+	wsDeleteAgentFn   func(ctx context.Context, id string) error
+	wsCreateSquadFn   func(ctx context.Context, name, leaderID string) (api.Squad, error)
+	wsUpdateSquadFn   func(ctx context.Context, id, name string) (api.Squad, error)
+	wsDeleteSquadFn   func(ctx context.Context, id string) error
+	wsCreateAutoFn    func(ctx context.Context, title, assigneeID string) (api.Autopilot, error)
+	wsUpdateAutoFn    func(ctx context.Context, id, title string) (api.Autopilot, error)
+	wsDeleteAutoFn    func(ctx context.Context, id string) error
+	wsWriteErr        error
+	wsWriteID         string
 	wsAgentsFn        AgentsFunc
 	wsAgentRunsFn     AgentRunsFunc
 	wsSquadsFn        SquadsFunc
@@ -1585,6 +1596,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case rtEventMsg:
 		m2, cmd := m.applyRTEvent(msg)
 		return m2, tea.Batch(cmd, m2.rtEventCmd())
+	case wsWriteMsg:
+		return m.applyWSWrite(msg)
 	case themeChangedMsg:
 		invalidateLoomTheme()
 		return m, themeWatchCmd()
