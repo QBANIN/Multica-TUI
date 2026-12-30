@@ -38,8 +38,10 @@ func TestMembersSkillsUsageScreens(t *testing.T) {
 			return []api.UsageDaily{{Date: "2026-12-25", Provider: "claude", Model: "opus", InputTokens: 100, OutputTokens: 50, CostUSDTicks: &cost}}, nil, nil, api.StorageUsage{}, api.AppCallUsage{}, nil
 		})
 		m, cmd := m.gotoScreen(ScreenUsage)
-		m = drain(t, m, cmd)
-		if v := m.renderString(); !strings.Contains(v, "150") || !strings.Contains(v, "$1.00") {
+		if cmd != nil {
+			m2, _ := m.Update(cmd()); m = m2.(Model)
+		}
+		if v := m.renderString(); !strings.Contains(v, "in 100") || !strings.Contains(v, "$1.00") {
 			t.Errorf("usage view:\n%s", v)
 		}
 	})
