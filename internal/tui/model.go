@@ -246,6 +246,10 @@ type Model struct {
 	editErr          error
 	// M6 workspace screens (workspace.go).
 	rtClient          *api.RealtimeClient
+	wsMyIssues     []api.Issue
+	wsInboxFn      func(ctx context.Context) ([]api.InboxItem, error)
+	wsMyIssuesFn   func(ctx context.Context) ([]api.Issue, error)
+	wsInbox        []api.InboxItem
 	wsCreateAgentFn   func(ctx context.Context, name, runtimeID string) (api.Agent, error)
 	wsUpdateAgentFn   func(ctx context.Context, id, name string) (api.Agent, error)
 	wsDeleteAgentFn   func(ctx context.Context, id string) error
