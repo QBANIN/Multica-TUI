@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"tuios.dev/loom"
 
 	"github.com/QBANIN/multicatui/internal/api"
@@ -36,6 +36,9 @@ func (m Model) loomListBody(width, height int) string {
 		}
 	}
 	header := "ISSUES · " + fmt.Sprint(len(filtered))
+	if m.currentScreen == ScreenMyIssues {
+		header = "MY ISSUES (" + m.myScope + ") · " + fmt.Sprint(len(filtered))
+	}
 	if m.winFocus == WinBody {
 		header = cursorIcon() + " " + header
 	}
@@ -113,10 +116,14 @@ func typeRole(kind string) string {
 		return "warning"
 	case "project":
 		return "series3"
+	case "skill":
+		return "series4"
 	case "runtime":
 		return "series5"
 	case "autopilot":
 		return "series4"
+	case "workspace":
+		return "series6"
 	}
 	return "dim"
 }
@@ -155,7 +162,7 @@ func issueLoomRow(iss api.Issue, width int) loomRow {
 
 // loomHandleMouse routes a left press on the loom Issues list to a row:
 // single click selects, double click (<=500ms) opens the detail (spec §4).
-func (m Model) loomHandleMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
+func (m Model) loomHandleMouse(msg mouseMsg) (Model, tea.Cmd, bool) {
 	lm := convertMouse(msg)
 	if lm.Button != loom.MouseLeft || lm.Action != loom.Press {
 		return m, nil, false

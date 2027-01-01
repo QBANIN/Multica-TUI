@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
@@ -20,7 +20,7 @@ var resizeSeqSizes = [][2]int{{120, 40}, {80, 24}, {40, 20}, {39, 24}, {41, 24},
 // lines than h (after stripping the resize clear prefix).
 func assertResizeFit(t *testing.T, label string, m Model, w, h int) {
 	t.Helper()
-	v := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H")
+	v := strings.TrimPrefix(m.renderString(), "\x1b[2J\x1b[H")
 	lines := strings.Split(v, "\n")
 	if len(lines) > h {
 		t.Errorf("%s %dx%d: %d lines > height %d:\n%s", label, w, h, len(lines), h, v)
@@ -42,6 +42,7 @@ func resizeManyIssues(n int) []api.Issue {
 
 func TestResizeSequenceList(t *testing.T) {
 	m := loadedModel(t, resizeManyIssues(30), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	for range 25 {
 		m, _ = send(t, m, "j")
 	}
@@ -132,7 +133,9 @@ func TestResizeSequenceWSAgents(t *testing.T) {
 
 func TestResizeSequenceSplitDegradesAndRestores(t *testing.T) {
 	m := multiModel(t, 120, 40)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 40}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 40}) // split needs >=80
 	m, _ = send(t, m, "\\")
 	if !m.multi.split {
 		t.Fatal("no split at 120")
@@ -206,7 +209,7 @@ func TestResizeTinyAndZeroNoPanic(t *testing.T) {
 		if sz[0] > 0 && sz[1] > 0 {
 			assertResizeFit(t, "tiny-list", m, sz[0], sz[1])
 		} else {
-			_ = m.View() // no panic
+			_ = m.renderString() // no panic
 		}
 		d := detailModel(t, sampleDetail(), nil)
 		d, _ = send(t, d, "c")
@@ -215,7 +218,7 @@ func TestResizeTinyAndZeroNoPanic(t *testing.T) {
 		if sz[0] > 0 && sz[1] > 0 {
 			assertResizeFit(t, "tiny-detail-composer", d, sz[0], sz[1])
 		} else {
-			_ = d.View()
+			_ = d.renderString()
 		}
 	}
 }

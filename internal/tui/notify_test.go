@@ -41,8 +41,8 @@ func TestNotifSectionToggleAndPriority(t *testing.T) {
 	if m.config.notif.Urgency != "critical" {
 		t.Fatalf("priority cycle: %s", m.config.notif.Urgency)
 	}
-	if !strings.Contains(m.View(), "Notifications") || !strings.Contains(m.View(), "no daemon") {
-		t.Errorf("view missing section\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Notifications") || !strings.Contains(m.renderString(), "no daemon") {
+		t.Errorf("view missing section\n%s", m.renderString())
 	}
 }
 
