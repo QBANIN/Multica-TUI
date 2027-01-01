@@ -22,8 +22,14 @@ type runsTickMsg struct{}
 func (m Model) WithDeleteIssue(d DeleteIssueFunc) Model { m.deleteIssue = d; return m }
 
 func (m Model) homeEnter() (Model, tea.Cmd) {
-	m.wsLoading = true
-	return m, tea.Batch(m.wsListCmd(ScreenAgents), m.wsListCmd(ScreenRuns))
+	// Deduped per screen: re-entering Home must not refetch agents
+	// (and re-notify on a failing fetch) every time.
+	m2, cmd1 := m.wsListOnce(ScreenAgents)
+	m3, cmd2 := m2.wsListOnce(ScreenRuns)
+	if cmd1 == nil && cmd2 == nil {
+		return m3, nil
+	}
+	return m3, tea.Batch(cmd1, cmd2)
 }
 
 // homeBodyLines renders aggregate cards from already-fetched data.

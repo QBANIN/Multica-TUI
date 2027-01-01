@@ -321,20 +321,21 @@ func (c *Client) ListAssignees(ctx context.Context) ([]Assignee, error) {
 			}
 		}
 	}
-	var agents []struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
-	}
-	agentPath := "/api/agents"
+	// No workspace: /api/agents without workspace_id is a guaranteed
+	// 400, so skip it (as ListAgents does) instead of erroring.
 	if c.WorkspaceID != "" {
-		agentPath += "?workspace_id=" + url.QueryEscape(c.WorkspaceID)
-	}
-	if err := c.GetJSON(ctx, agentPath, &agents); err != nil {
-		errs = append(errs, err)
-	} else {
-		for _, a := range agents {
-			if a.ID != "" {
-				out = append(out, Assignee{ID: a.ID, Type: "agent", Label: a.Name})
+		agentPath := "/api/agents?workspace_id=" + url.QueryEscape(c.WorkspaceID)
+		var agents []struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		}
+		if err := c.GetJSON(ctx, agentPath, &agents); err != nil {
+			errs = append(errs, err)
+		} else {
+			for _, a := range agents {
+				if a.ID != "" {
+					out = append(out, Assignee{ID: a.ID, Type: "agent", Label: a.Name})
+				}
 			}
 		}
 	}

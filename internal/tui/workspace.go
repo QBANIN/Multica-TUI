@@ -110,77 +110,108 @@ func (m Model) wsListCmd(screen ScreenID) tea.Cmd {
 	_ = runMsgs
 	_ = messages
 	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), wsFetchTimeout)
+		defer cancel()
 		msg := wsLoadedMsg{screen: screen}
 		switch screen {
 		case ScreenAgents:
-			msg.agents, msg.err = callAgents(agents)
+			msg.agents, msg.err = callAgents(ctx, agents)
 			if msg.err == nil {
-				msg.runs, msg.err = callRuns(runs)
+				msg.runs, msg.err = callRuns(ctx, runs)
 			}
 		case ScreenSquads:
-			msg.squads, msg.err = callSquads(squads)
+			msg.squads, msg.err = callSquads(ctx, squads)
 			if msg.err == nil {
-				msg.runs, msg.err = callRuns(runs)
+				msg.runs, msg.err = callRuns(ctx, runs)
 			}
 		case ScreenRuns:
-			msg.runs, msg.err = callRuns(runs)
+			msg.runs, msg.err = callRuns(ctx, runs)
 		case ScreenChat:
-			msg.sessions, msg.err = callSessions(sessions)
+			msg.sessions, msg.err = callSessions(ctx, sessions)
 		case ScreenProjects:
-			msg.projects, msg.err = callProjects(m.projListFn)
+			msg.projects, msg.err = callProjects(ctx, m.projListFn)
 		}
 		return msg
 	}
 }
 
-func callAgents(f AgentsFunc) ([]api.Agent, error) {
+func callAgents(ctx context.Context, f AgentsFunc) ([]api.Agent, error) {
 	if f == nil {
 		return nil, fmt.Errorf("no agents function")
 	}
-	return f(context.Background())
+	return f(ctx)
 }
-func callSquads(f SquadsFunc) ([]api.Squad, error) {
+func callSquads(ctx context.Context, f SquadsFunc) ([]api.Squad, error) {
 	if f == nil {
 		return nil, fmt.Errorf("no squads function")
 	}
-	return f(context.Background())
+	return f(ctx)
 }
-func callRuns(f RunsFunc) ([]api.Run, error) {
+func callRuns(ctx context.Context, f RunsFunc) ([]api.Run, error) {
 	if f == nil {
 		return nil, fmt.Errorf("no runs function")
 	}
-	return f(context.Background())
+	return f(ctx)
 }
-func callProjects(f ProjectsFunc) ([]api.Project, error) {
+func callProjects(ctx context.Context, f ProjectsFunc) ([]api.Project, error) {
 	if f == nil {
 		return nil, fmt.Errorf("no projects function")
 	}
-	return f(context.Background())
+	return f(ctx)
 }
 
-func callSessions(f ChatSessionsFunc) ([]api.ChatSession, error) {
+func callSessions(ctx context.Context, f ChatSessionsFunc) ([]api.ChatSession, error) {
 	if f == nil {
 		return nil, fmt.Errorf("no chat sessions function")
 	}
-	return f(context.Background())
+	return f(ctx)
+}
+
+// wsFetchTimeout bounds one list fetch. Cmds run in goroutines, so a
+// hung server would not block Update directly — but with
+// context.Background() each re-entry stacked another fetch that only
+// the HTTP client's timeout eventually released. A per-fetch context
+// caps the pile-up.
+const wsFetchTimeout = 15 * time.Second
+
+// wsListOnce dispatches a list fetch for screen unless one is already
+// in flight or has completed (success or error). Manual retry goes
+// through wsRefresh, which clears wsAttempted first.
+func (m Model) wsListOnce(screen ScreenID) (Model, tea.Cmd) {
+	if m.wsAttempted[screen] || m.wsLoadingScreens[screen] {
+		return m, nil
+	}
+	if m.wsLoadingScreens == nil {
+		m.wsLoadingScreens = map[ScreenID]bool{}
+	}
+	m.wsLoadingScreens[screen] = true
+	m.wsLoading, m.wsRefreshing, m.wsListScreen = true, false, screen
+	return m, m.wsListCmd(screen)
 }
 
 // wsEnter resets to the list and fetches once per screen.
 func (m Model) wsEnterScreen() (Model, tea.Cmd) {
 	m.wsMode, m.wsTab, m.wsScroll = wsList, 0, 0
 	m.wsDetailLoading = false
-	if m.wsListScreen == m.currentScreen && m.wsFetched {
-		return m, nil
+	m2, cmd := m.wsListOnce(m.currentScreen)
+	if cmd == nil {
+		return m2, nil
 	}
-	m.wsLoading, m.wsRefreshing, m.wsListScreen = true, false, m.currentScreen
 	if m.currentScreen == ScreenRuns {
-		return m, tea.Batch(m.wsListCmd(m.currentScreen), tea.Tick(5*time.Second, func(time.Time) tea.Msg { return runsTickMsg{} }))
+		return m2, tea.Batch(cmd, tea.Tick(5*time.Second, func(time.Time) tea.Msg { return runsTickMsg{} }))
 	}
-	return m, m.wsListCmd(m.currentScreen)
+	return m2, cmd
 }
 
 func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 	m.wsLoading, m.wsRefreshing = false, false
+	delete(m.wsLoadingScreens, msg.screen)
+	if m.wsAttempted == nil {
+		m.wsAttempted = map[ScreenID]bool{}
+	}
+	// Attempted even on error: re-entry must not refetch (and
+	// re-notify) until an explicit retry clears it in wsRefresh.
+	m.wsAttempted[msg.screen] = true
 	first := !m.wsFetched
 	if msg.err != nil {
 		m.wsErr = msg.err
@@ -208,7 +239,7 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 }
 
 func (m Model) wsRefresh() (Model, tea.Cmd) {
-	if m.wsLoading || m.wsRefreshing {
+	if m.wsRefreshing || m.wsLoadingScreens[m.currentScreen] {
 		return m, nil
 	}
 	switch m.wsMode {
@@ -236,7 +267,8 @@ func (m Model) wsRefresh() (Model, tea.Cmd) {
 		return m.wsOpenChat(m.wsChatID)
 	default:
 		m.wsRefreshing, m.wsNotice = true, ""
-		return m, m.wsListCmd(m.currentScreen)
+		delete(m.wsAttempted, m.currentScreen)
+		return m.wsListOnce(m.currentScreen)
 	}
 }
 

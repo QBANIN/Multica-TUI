@@ -114,5 +114,6 @@ func (m Model) applyClient(cfg config.Config) (Model, tea.Cmd) {
 	m.view, m.currentScreen = viewList, InitialScreen()
 	m.config.gate, m.config.errMsg = false, ""
 	m.loading, m.fetched, m.err = true, false, nil
+	m.wsAttempted, m.wsLoadingScreens, m.wsFetched, m.wsErr = nil, nil, false, nil
 	return m, m.fetchCmd()
 }
