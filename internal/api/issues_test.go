@@ -255,3 +255,14 @@ func TestDeleteIssue(t *testing.T) {
 		t.Errorf("delete = %s %s", gotMethod, gotPath)
 	}
 }
+
+func TestListAssigneesNoWorkspace(t *testing.T) {
+	calls := 0
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+	}, config.Config{Token: "tok"})
+	got, err := c.ListAssignees(context.Background())
+	if err != nil || len(got) != 0 || calls != 0 {
+		t.Fatalf("ListAssignees() = %v, %v, calls=%d; want empty, nil, 0", got, err, calls)
+	}
+}

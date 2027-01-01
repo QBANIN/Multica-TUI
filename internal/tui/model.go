@@ -324,85 +324,33 @@ type Model struct {
 	wsSessions      []api.ChatSession
 	wsMessages      []api.ChatMessage
 	wsLoading       bool
-	wsRefreshing    bool
-	wsFetched       bool
-	wsAgentsErr     bool     // last Agents fetch failed (Home aggregate)
-	wsErrScreen     ScreenID // screen that set wsErr (per-screen error)
-	wsListScreen    ScreenID
-	wsErr           error
-	wsDetailLoading bool
-	wsDetailErr     error
-	wsMode          wsMode
-	wsDetailID      string
-	wsRunID         string
-	wsChatID        string
-	wsTab           int
-	wsCursor        int
-	wsOffset        int
-	wsScroll        int
-	wsStatusFilter  string
-	wsFilterDraft   string
-	wsSearch        string
-	wsComposer      *textarea.Model
-	wsSending       bool
-	wsSendErr       error
+	// wsAttempted marks screens whose list fetch completed, success or
+	// error; wsLoadingScreens is the in-flight twin (PRIV-350).
+	wsAttempted      map[ScreenID]bool
+	wsLoadingScreens map[ScreenID]bool
+	wsRefreshing     bool
+	wsFetched        bool
+	wsAgentsErr      bool     // last Agents fetch failed (Home aggregate)
+	wsErrScreen      ScreenID // screen that set wsErr (per-screen error)
+	wsListScreen     ScreenID
+	wsErr            error
+	wsDetailLoading  bool
+	wsDetailErr      error
+	wsMode           wsMode
+	wsDetailID       string
+	wsRunID          string
+	wsChatID         string
+	wsTab            int
+	wsCursor         int
+	wsOffset         int
+	wsScroll         int
+	wsStatusFilter   string
+	wsFilterDraft    string
+	wsSearch         string
+	wsComposer       *textarea.Model
+	wsSending        bool
+	wsSendErr        error
 	// Projects (PRIV-214, projects.go).
-	projListFn      ProjectsFunc
-	projGetFn       ProjectFunc
-	projCreateFn    CreateProjectFunc
-	projUpdateFn    UpdateProjectFunc
-	projDeleteFn    DeleteProjectFunc
-	projArchiveFn   ArchiveProjectFunc
-	projRestoreFn   RestoreProjectFunc
-	projIssuesFn    ProjectIssuesFunc
-	projSetIssueFn  SetIssueProjectFunc
-	wsProjects      []api.Project
-	wsProject       api.Project
-	wsProjectIssues []api.Issue
-	projFormEdit    bool
-	projFormID      string
-	projTitle       textarea.Model
-	projDesc        textarea.Model
-	projFormFocus   int // 0 title, 1 description
-	projStatus      string
-	projPriority    string
-	projFormErr     error
-	projSaving      bool
-	projConfirm     string // delete, archive, restore
-	projAddIssues   []api.Issue
-	projAddLoading  bool
-	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn    SquadCreateFunc
-	sqUpdateFn    SquadUpdateFunc
-	sqDeleteFn    SquadDeleteFunc
-	sqAddMemFn    SquadAddMemberFunc
-	sqRemMemFn    SquadRemoveMemberFunc
-	sqRoleFn      SquadMemberRoleFunc
-	sqFormEdit    bool
-	sqFormID      string
-	sqName        textarea.Model
-	sqDesc        textarea.Model
-	sqInstr       textarea.Model
-	sqFormFocus   int // 0 name, 1 description, 2 instructions
-	sqHandoff     string
-	sqLeaderIdx   int
-	sqAgents      []api.Agent
-	sqFormErr     error
-	sqSaving      bool
-	sqConfirm     string // delete, remove-member
-	sqPick        []api.Assignee
-	sqPickCursor  int
-	sqPickLoad    bool
-	sqRole        textarea.Model
-	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
-	sqPending     api.Assignee
-	sqPendingMem  api.SquadMember
-	wsNotice      string
-	wsAtBottom    bool
-	wsWasAtBottom bool
-	homeCursor    int
-	deleteIssue   DeleteIssueFunc
-	wsCursor2     int // workspace-switcher cursor
 
 	projListFn         ProjectsFunc
 	projGetFn          ProjectFunc
@@ -1546,8 +1494,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyExtrasLoaded(msg)
 	case extrasActionMsg:
 		return m.applyExtrasAction(msg)
-	case sqActionMsg:
-		return m.applySqAction(msg)
 	case inboxLoadedMsg:
 		return m.applyInboxLoaded(msg)
 	case inboxActionMsg:

@@ -125,3 +125,26 @@ func TestChatQuickActionsAndCreate(t *testing.T) {
 		}
 	}
 }
+
+// TestNoWorkspaceSkipsAgentsAndSquads: with no workspace_id the
+// upstream /api/agents and /api/squads endpoints 400, so ListAgents
+// and ListSquads must issue no request at all (PRIV-350).
+func TestNoWorkspaceSkipsAgentsAndSquads(t *testing.T) {
+	calls := 0
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		t.Errorf("unexpected request %s %s", r.Method, r.URL)
+	}, config.Config{Token: "tok"})
+	ctx := context.Background()
+	agents, err := c.ListAgents(ctx)
+	if err != nil || len(agents) != 0 {
+		t.Fatalf("ListAgents() = %v, %v; want empty, nil", agents, err)
+	}
+	squads, err := c.ListSquads(ctx)
+	if err != nil || len(squads) != 0 {
+		t.Fatalf("ListSquads() = %v, %v; want empty, nil", squads, err)
+	}
+	if calls != 0 {
+		t.Fatalf("HTTP calls = %d, want 0", calls)
+	}
+}
