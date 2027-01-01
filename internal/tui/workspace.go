@@ -271,6 +271,20 @@ func callSessions(f ChatSessionsFunc) ([]api.ChatSession, error) {
 	return f(context.Background())
 }
 
+// wsListOnce dispatches a list fetch unless one is already in flight
+// or completed (success or error) for this screen (PRIV-350).
+func (m Model) wsListOnce(screen ScreenID) (Model, tea.Cmd) {
+	if m.wsAttempted[screen] || m.wsLoadingScreens[screen] {
+		return m, nil
+	}
+	if m.wsLoadingScreens == nil {
+		m.wsLoadingScreens = map[ScreenID]bool{}
+	}
+	m.wsLoadingScreens[screen] = true
+	m.wsLoading, m.wsRefreshing, m.wsListScreen = true, false, screen
+	return m, m.wsListCmd(screen)
+}
+
 // wsEnter resets to the list and fetches once per screen.
 func (m Model) wsEnterScreen() (Model, tea.Cmd) {
 	if m.currentScreen == ScreenCode {
@@ -278,24 +292,30 @@ func (m Model) wsEnterScreen() (Model, tea.Cmd) {
 	}
 	m.wsMode, m.wsTab, m.wsScroll = wsList, 0, 0
 	m.wsDetailLoading = false
-	// Cache only a clean success: an error must refetch on re-entry,
-	// otherwise wsFetched (set on error too) would pin the error view.
-	if m.wsListScreen == m.currentScreen && m.wsFetched && m.wsScreenErr() == nil {
-		m.wsLoading = false
-		return m, nil
-	}
-	m.wsLoading, m.wsRefreshing, m.wsListScreen = true, false, m.currentScreen
 	if m.currentScreen == ScreenMembers {
+		m.wsLoading = true
 		return m, m.memListCmd()
 	}
-	if m.currentScreen == ScreenRuns {
-		return m, tea.Batch(m.wsListCmd(m.currentScreen), tea.Tick(5*time.Second, func(time.Time) tea.Msg { return runsTickMsg{} }))
+	m2, cmd := m.wsListOnce(m.currentScreen)
+	if cmd == nil {
+		m2.wsLoading = false
+		return m2, nil
 	}
-	return m, m.wsListCmd(m.currentScreen)
+	if m.currentScreen == ScreenRuns {
+		return m2, tea.Batch(cmd, tea.Tick(5*time.Second, func(time.Time) tea.Msg { return runsTickMsg{} }))
+	}
+	return m2, cmd
 }
 
 func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 	m.wsLoading, m.wsRefreshing = false, false
+	delete(m.wsLoadingScreens, msg.screen)
+	if m.wsAttempted == nil {
+		m.wsAttempted = map[ScreenID]bool{}
+	}
+	if m.currentScreen != ScreenHome {
+		m.wsAttempted[msg.screen] = true // Home aggregates must not pin dedup (PRIV-304)
+	}
 	first := !m.wsFetched
 	if msg.err != nil {
 		m.wsErr, m.wsErrScreen = msg.err, msg.screen
@@ -417,7 +437,8 @@ func (m Model) wsRefresh() (Model, tea.Cmd) {
 		m.wsRefreshing, m.wsNotice = true, ""
 		return m, m.codeLoadCmd()
 	default:
-		return m, m.wsListCmd(m.currentScreen)
+		delete(m.wsAttempted, m.currentScreen)
+		return m.wsListOnce(m.currentScreen)
 	}
 }
 

@@ -89,14 +89,16 @@ func decodeList(raw json.RawMessage, key string, out any) error {
 	return nil
 }
 
-// ListAgents fetches agents (bare array upstream). Workspace is passed
-// as a query param only when the client has one.
+// ListAgents fetches agents (bare array upstream). Upstream requires
+// workspace_id or workspace_slug, so with no workspace set no request
+// is issued at all: an empty list is returned instead of a guaranteed
+// 400 on every screen entry (PRIV-350).
 func (c *Client) ListAgents(ctx context.Context) ([]Agent, error) {
-	// include_archived so archived agents can be restored from the list.
-	path := "/api/agents?include_archived=true"
-	if c.WorkspaceID != "" {
-		path += "&workspace_id=" + url.QueryEscape(c.WorkspaceID)
+	if c.WorkspaceID == "" {
+		return []Agent{}, nil
 	}
+	// include_archived so archived agents can be restored from the list.
+	path := "/api/agents?include_archived=true&workspace_id=" + url.QueryEscape(c.WorkspaceID)
 	var agents []Agent
 	if err := c.GetListJSON(ctx, path, "agents", &agents); err != nil {
 		return nil, err
@@ -135,12 +137,14 @@ type Squad struct {
 
 // ListSquads fetches squads. Upstream requires workspace_id as a URL
 // segment (chi route /api/squads?workspace_id= parsed by
-// workspaceIDFromURL), so it is sent as a query param.
+// workspaceIDFromURL), so it is sent as a query param. As with
+// ListAgents, no workspace means no request: an empty list, not a 400
+// (PRIV-350).
 func (c *Client) ListSquads(ctx context.Context) ([]Squad, error) {
-	path := "/api/squads"
-	if c.WorkspaceID != "" {
-		path += "?workspace_id=" + url.QueryEscape(c.WorkspaceID)
+	if c.WorkspaceID == "" {
+		return []Squad{}, nil
 	}
+	path := "/api/squads?workspace_id=" + url.QueryEscape(c.WorkspaceID)
 	var squads []Squad
 	if err := c.GetListJSON(ctx, path, "squads", &squads); err != nil {
 		return nil, err

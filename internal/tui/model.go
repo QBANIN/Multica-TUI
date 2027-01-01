@@ -324,28 +324,32 @@ type Model struct {
 	wsSessions      []api.ChatSession
 	wsMessages      []api.ChatMessage
 	wsLoading       bool
-	wsRefreshing    bool
-	wsFetched       bool
-	wsAgentsErr     bool     // last Agents fetch failed (Home aggregate)
-	wsErrScreen     ScreenID // screen that set wsErr (per-screen error)
-	wsListScreen    ScreenID
-	wsErr           error
-	wsDetailLoading bool
-	wsDetailErr     error
-	wsMode          wsMode
-	wsDetailID      string
-	wsRunID         string
-	wsChatID        string
-	wsTab           int
-	wsCursor        int
-	wsOffset        int
-	wsScroll        int
-	wsStatusFilter  string
-	wsFilterDraft   string
-	wsSearch        string
-	wsComposer      *textarea.Model
-	wsSending       bool
-	wsSendErr       error
+	// wsAttempted marks screens whose list fetch completed, success or
+	// error; wsLoadingScreens is the in-flight twin (PRIV-350).
+	wsAttempted      map[ScreenID]bool
+	wsLoadingScreens map[ScreenID]bool
+	wsRefreshing     bool
+	wsFetched        bool
+	wsAgentsErr      bool     // last Agents fetch failed (Home aggregate)
+	wsErrScreen      ScreenID // screen that set wsErr (per-screen error)
+	wsListScreen     ScreenID
+	wsErr            error
+	wsDetailLoading  bool
+	wsDetailErr      error
+	wsMode           wsMode
+	wsDetailID       string
+	wsRunID          string
+	wsChatID         string
+	wsTab            int
+	wsCursor         int
+	wsOffset         int
+	wsScroll         int
+	wsStatusFilter   string
+	wsFilterDraft    string
+	wsSearch         string
+	wsComposer       *textarea.Model
+	wsSending        bool
+	wsSendErr        error
 	// Projects (PRIV-214, projects.go).
 
 	projListFn         ProjectsFunc
@@ -1448,6 +1452,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.projAddIssues = msg.issues
 		}
 		return m, nil
+	case sqActionMsg:
+		return m.applySqAction(msg)
 
 	case projMembersMsg:
 		m.projMembersLoading = false
@@ -1488,8 +1494,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyExtrasLoaded(msg)
 	case extrasActionMsg:
 		return m.applyExtrasAction(msg)
-	case sqActionMsg:
-		return m.applySqAction(msg)
 	case inboxLoadedMsg:
 		return m.applyInboxLoaded(msg)
 	case inboxActionMsg:

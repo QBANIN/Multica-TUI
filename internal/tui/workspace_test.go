@@ -376,3 +376,75 @@ func TestWorkspaceNOColor(t *testing.T) {
 		}
 	}
 }
+
+// TestAgentsErrorFetchedOncePerMenuPass (PRIV-350): a failing agents
+// fetch must fire once per screen entry, not on every navigation.
+// Re-entering Agents after leaving must not refetch until `r`.
+func TestAgentsErrorFetchedOncePerMenuPass(t *testing.T) {
+	m := wsModel(t, 120)
+	calls := 0
+	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) {
+		calls++
+		return nil, errors.New("multica: 400: workspace_id or workspace_slug is required")
+	}
+	m = wsGo(t, m, "5") // Agents: fetch, error
+	if calls != 1 || m.wsErr == nil {
+		t.Fatalf("first entry: calls=%d err=%v", calls, m.wsErr)
+	}
+	m = wsGo(t, m, "6") // Squads (ok; may fetch agents for leaders)
+	base := calls
+	m = wsGo(t, m, "5") // Agents again: cached error, no fetch
+	if calls != base {
+		t.Fatalf("re-entry refetched: calls=%d, want %d", calls, base)
+	}
+	m = wsGo(t, m, "r") // explicit retry
+	if calls != base+1 {
+		t.Fatalf("retry: calls=%d, want %d", calls, base+1)
+	}
+}
+
+// TestAgentsSuccessFetchedOnceAcrossScreens: success also dedups
+// per screen, even after visiting another screen in between.
+func TestAgentsSuccessFetchedOnceAcrossScreens(t *testing.T) {
+	m := wsModel(t, 120)
+	calls := 0
+	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) {
+		calls++
+		return []api.Agent{{ID: "a1", Name: "Alpha"}}, nil
+	}
+	m = wsGo(t, m, "5") // Agents
+	m = wsGo(t, m, "6") // Squads (changes wsListScreen; may fetch agents)
+	base := calls
+	m = wsGo(t, m, "5") // Agents again
+	if calls != base {
+		t.Fatalf("agents calls=%d, want %d (no re-entry fetch)", calls, base)
+	}
+}
+
+// TestAgentsInFlightEntryDedup: entering Agents twice before the
+// first fetch returns must dispatch only one fetch.
+func TestAgentsInFlightEntryDedup(t *testing.T) {
+	m := wsModel(t, 120)
+	calls := 0
+	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) {
+		calls++
+		return []api.Agent{}, nil
+	}
+	m2, cmd := m.enterScreen(ScreenAgents)
+	if cmd == nil {
+		t.Fatal("first entry: no fetch cmd")
+	}
+	m3, cmd2 := m2.enterScreen(ScreenAgents)
+	if cmd2 != nil {
+		t.Fatal("second entry while loading: duplicate fetch cmd")
+	}
+	if msg := cmd(); msg == nil {
+		t.Fatal("fetch cmd returned nil msg")
+	} else if _, ok := msg.(wsLoadedMsg); !ok {
+		t.Fatalf("fetch msg = %T, want wsLoadedMsg", msg)
+	}
+	if calls != 1 {
+		t.Fatalf("agents calls=%d, want 1", calls)
+	}
+	_ = m3
+}

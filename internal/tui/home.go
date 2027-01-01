@@ -26,8 +26,16 @@ func (m Model) homeEnter() (Model, tea.Cmd) {
 	if m.wsLoading {
 		return m, nil // a Home fetch is already in flight; don't double it
 	}
-	m.wsLoading = true
-	return m, tea.Batch(m.wsListCmd(ScreenAgents), m.wsListCmd(ScreenRuns))
+	// Home is a distinct aggregate entry point: clear per-screen
+	// dedup so a failed Agents fetch can refetch after Home (PRIV-304).
+	delete(m.wsAttempted, ScreenAgents)
+	delete(m.wsAttempted, ScreenRuns)
+	m2, cmd1 := m.wsListOnce(ScreenAgents)
+	m3, cmd2 := m2.wsListOnce(ScreenRuns)
+	if cmd1 == nil && cmd2 == nil {
+		return m3, nil
+	}
+	return m3, tea.Batch(cmd1, cmd2)
 }
 
 // homeBodyLines renders aggregate cards from already-fetched data.
