@@ -203,8 +203,7 @@ func (m Model) WithConfig(cfg config.Config, origins []config.FieldOrigin, saveP
 	if c.notifBackend == nil {
 		c.notifBackend = notify.NewDBusBackend()
 	}
-	c.notifStatus = notify.StatusText(c.notifBackend.HasOwner(), c.notifDesktop, os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "")
-	c.snapshot = c.values
+	c.notifStatus = "checking D-Bus…" // Init's notifStatusCmd fills it in
 	for i := 0; i < 3 && i < len(origins); i++ {
 		c.origins[i] = origins[i]
 	}
@@ -224,20 +223,6 @@ func (m Model) openConfig() (Model, tea.Cmd) {
 	c.returnScreen, c.returnDetail, c.returnID = m.currentScreen, m.view == viewDetail, m.detailID
 	c.gate, c.mode, c.focus, c.errMsg, c.shadow, c.warning = false, configEditing, configServer, "", "", ""
 	c.fieldErr = map[configField]string{}
-	if c.reload != nil {
-		if cfg, origins, err := c.reload(); err == nil {
-			c.values = [3]string{cfg.ServerURL, cfg.Token, cfg.WorkspaceID}
-			if cfg.Notifications.Urgency != "" {
-				c.notif = cfg.Notifications
-			}
-			c.effective, c.appURL = cfg, cfg.AppURL
-			for i := 0; i < 3 && i < len(origins); i++ {
-				c.origins[i] = origins[i]
-			}
-		} else {
-			c.warning = err.Error()
-		}
-	}
 	c.notifSnap = c.notif
 	if c.notifBackend == nil {
 		c.notifBackend = notify.NewDBusBackend()
@@ -247,7 +232,46 @@ func (m Model) openConfig() (Model, tea.Cmd) {
 	c.cursors = [3]int{}
 	m.config = c
 	m.view, m.currentScreen, m.overlay = viewConfig, ScreenConfig, overlayNone
-	return m, m.notifStatusCmd()
+	// reload() reads the config file from disk: run it in a tea.Cmd so a
+	// slow filesystem cannot freeze Update (and the keyboard) on 9.
+	return m, tea.Batch(m.configReloadCmd(), m.notifStatusCmd())
+}
+
+// configReloadCmd re-reads the effective config from disk in a tea.Cmd.
+func (m Model) configReloadCmd() tea.Cmd {
+	reload := m.config.reload
+	if reload == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		cfg, origins, err := reload()
+		return configReloadMsg{cfg: cfg, origins: origins, err: err}
+	}
+}
+
+type configReloadMsg struct {
+	cfg     config.Config
+	origins []config.FieldOrigin
+	err     error
+}
+
+func (m Model) applyConfigReload(msg configReloadMsg) Model {
+	if m.view != viewConfig {
+		return m
+	}
+	if msg.err != nil {
+		m.config.warning = msg.err.Error()
+		return m
+	}
+	m.config.values = [3]string{msg.cfg.ServerURL, msg.cfg.Token, msg.cfg.WorkspaceID}
+	if msg.cfg.Notifications.Urgency != "" {
+		m.config.notif = msg.cfg.Notifications
+	}
+	m.config.effective, m.config.appURL = msg.cfg, msg.cfg.AppURL
+	for i := 0; i < 3 && i < len(msg.origins); i++ {
+		m.config.origins[i] = msg.origins[i]
+	}
+	return m
 }
 
 func (m Model) configBack() (Model, tea.Cmd) {
