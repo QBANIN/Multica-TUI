@@ -32,6 +32,11 @@ func (m Model) homeEnter() (Model, tea.Cmd) {
 	delete(m.wsAttempted, ScreenRuns)
 	m2, cmd1 := m.wsListOnce(ScreenAgents)
 	m3, cmd2 := m2.wsListOnce(ScreenRuns)
+	if !m3.homeWelcomed {
+		m3.homeWelcomed = true
+		m3, ac := m3.startAnim(animWelcome, "")
+		return m3, tea.Batch(cmd1, cmd2, ac)
+	}
 	if cmd1 == nil && cmd2 == nil {
 		return m3, nil
 	}
@@ -61,7 +66,7 @@ func (m Model) homeBodyLines(width, height int) []string {
 	if m.host != "" {
 		head += " · " + m.host
 	}
-	lines := []string{head, "Start workspace'u"}
+	lines := []string{revealRunes(head, animFrameOr(m.anim, animWelcome, animFrames(animWelcome)), animFrames(animWelcome)), "Start workspace'u"}
 	labels := []string{"My issues", "Agents online", "Active runs"}
 	values := []string{fmt.Sprintf("%d", len(m.issues)), fmt.Sprintf("%d/%d", online, total), fmt.Sprintf("%d", active)}
 	if width >= 75 {
