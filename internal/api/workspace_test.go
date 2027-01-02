@@ -121,3 +121,25 @@ func TestNoWorkspaceAssigneesSkipsAgents(t *testing.T) {
 		t.Fatalf("HTTP calls = %d, want 0", calls)
 	}
 }
+
+// ListRuns/ListChatSessions resolve workspace from the header, so
+// with none set they must also issue no request (PRIV-350: the
+// snapshot 400 was reported as "agents: 400 …" after ListAgents
+// was already guarded).
+func TestNoWorkspaceSkipsRunsAndChatSessions(t *testing.T) {
+	calls := 0
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		t.Errorf("unexpected request %s %s", r.Method, r.URL)
+	}, config.Config{Token: "tok"})
+	ctx := context.Background()
+	if runs, err := c.ListRuns(ctx); err != nil || len(runs) != 0 {
+		t.Fatalf("ListRuns() = %v, %v; want empty, nil", runs, err)
+	}
+	if sessions, err := c.ListChatSessions(ctx); err != nil || len(sessions) != 0 {
+		t.Fatalf("ListChatSessions() = %v, %v; want empty, nil", sessions, err)
+	}
+	if calls != 0 {
+		t.Fatalf("HTTP calls = %d, want 0", calls)
+	}
+}

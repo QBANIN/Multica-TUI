@@ -195,6 +195,9 @@ var RunStatuses = []string{"queued", "dispatched", "running", "waiting_local_dir
 // agent's most recent outcome task).
 func (c *Client) ListRuns(ctx context.Context) ([]Run, error) {
 	var runs []Run
+	if c.WorkspaceID == "" {
+		return []Run{}, nil // snapshot resolves workspace from the header
+	}
 	if err := c.GetListJSON(ctx, "/api/agent-task-snapshot", "tasks", &runs); err != nil {
 		return nil, err
 	}
@@ -284,6 +287,9 @@ type ChatLastMsg struct {
 // ListChatSessions fetches sessions (status=all includes archived).
 func (c *Client) ListChatSessions(ctx context.Context) ([]ChatSession, error) {
 	var sessions []ChatSession
+	if c.WorkspaceID == "" {
+		return []ChatSession{}, nil // sessions resolve workspace from the header
+	}
 	if err := c.GetListJSON(ctx, "/api/chat/sessions?status=all", "sessions", &sessions); err != nil {
 		return nil, err
 	}
