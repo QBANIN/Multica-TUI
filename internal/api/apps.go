@@ -106,6 +106,9 @@ func (c *Client) GetAppsOverview(ctx context.Context) (AppsOverview, error) {
 // viewAll asks admins for every app, including ones the workspace
 // catalog leaves out (marked Allowed=false).
 func (c *Client) ListAppCatalog(ctx context.Context, viewAll bool) ([]AppCatalogEntry, error) {
+	if c.WorkspaceID == "" {
+		return []AppCatalogEntry{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	path := "/api/apps/catalog"
 	if viewAll {
 		path += "?view=all"

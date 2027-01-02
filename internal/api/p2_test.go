@@ -101,7 +101,7 @@ func TestP2Endpoints(t *testing.T) {
 		case "/api/chat/sessions/c1/messages":
 			_, _ = w.Write([]byte(`{}`))
 		}
-	}, config.Config{Token: "tok"})
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
 
 	prs, err := c.IssuePullRequests(context.Background(), "i1")
 	if err != nil || len(prs) != 1 || prs[0].Number != 42 {

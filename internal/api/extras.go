@@ -228,6 +228,9 @@ type IssueWorkflow struct {
 }
 
 func (c *Client) ListIssueWorkflows(ctx context.Context) ([]IssueWorkflow, error) {
+	if c.WorkspaceID == "" {
+		return []IssueWorkflow{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var raw json.RawMessage
 	if err := c.GetJSON(ctx, "/api/issue-workflows", &raw); err != nil {
 		return nil, err
@@ -617,6 +620,9 @@ type ChatPinnedAgent struct {
 }
 
 func (c *Client) ListChatPinnedAgents(ctx context.Context) ([]ChatPinnedAgent, error) {
+	if c.WorkspaceID == "" {
+		return []ChatPinnedAgent{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var out []ChatPinnedAgent
 	if err := c.GetJSON(ctx, "/api/chat/pinned-agents", &out); err != nil {
 		return nil, err
@@ -680,6 +686,9 @@ func (c *Client) ListChatSessionWakeups(ctx context.Context, sessionID string) (
 }
 
 func (c *Client) ListMyChatWakeups(ctx context.Context) ([]ChatWakeup, error) {
+	if c.WorkspaceID == "" {
+		return []ChatWakeup{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var out []ChatWakeup
 	err := c.GetJSON(ctx, "/api/chat/my-wakeups", &out)
 	if err != nil {
@@ -732,6 +741,9 @@ type ChatPendingTask struct {
 }
 
 func (c *Client) ListPendingChatTasks(ctx context.Context) (PendingChatTasksResponse, error) {
+	if c.WorkspaceID == "" {
+		return PendingChatTasksResponse{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var r PendingChatTasksResponse
 	err := c.GetJSON(ctx, "/api/chat/pending-tasks", &r)
 	if r.Tasks == nil {

@@ -68,6 +68,9 @@ func (c *Client) ListInbox(ctx context.Context) ([]InboxItem, error) {
 // ListNotifications is an alias for ListInbox: upstream has one inbox
 // endpoint; notifications are its items.
 func (c *Client) ListNotifications(ctx context.Context) ([]InboxItem, error) {
+	if c.WorkspaceID == "" {
+		return []InboxItem{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	return c.ListInbox(ctx)
 }
 

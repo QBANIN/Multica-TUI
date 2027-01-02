@@ -157,6 +157,9 @@ type AgentTemplate struct {
 }
 
 func (c *Client) ListAgentTemplates(ctx context.Context) ([]AgentTemplate, error) {
+	if c.WorkspaceID == "" {
+		return []AgentTemplate{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var out []AgentTemplate
 	if err := c.GetListJSON(ctx, "/api/agent-templates", "templates", &out); err != nil {
 		return nil, err

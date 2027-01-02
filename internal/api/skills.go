@@ -102,6 +102,9 @@ type SkillImportResult struct {
 
 // ListSkillSummaries fetches workspace skills (upstream listSkills).
 func (c *Client) ListSkillSummaries(ctx context.Context) ([]SkillSummary, error) {
+	if c.WorkspaceID == "" {
+		return []SkillSummary{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var skills []SkillSummary
 	if err := c.GetListJSON(ctx, "/api/skills", "skills", &skills); err != nil {
 		return nil, err

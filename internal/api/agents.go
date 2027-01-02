@@ -182,6 +182,9 @@ func (c *Client) ListAgentSkills(ctx context.Context, agentID string) ([]AgentSk
 
 // ListSkills fetches the workspace skill catalog (for adding skills).
 func (c *Client) ListSkills(ctx context.Context) ([]AgentSkillSummary, error) {
+	if c.WorkspaceID == "" {
+		return []AgentSkillSummary{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var skills []AgentSkillSummary
 	if err := c.GetListJSON(ctx, "/api/skills", "skills", &skills); err != nil {
 		return nil, err

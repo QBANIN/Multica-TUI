@@ -63,7 +63,7 @@ func TestLabelsCatalogAndSetIssueLabelsDiff(t *testing.T) {
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
 		}
-	}, config.Config{Token: "tok"})
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
 	labels, err := c.ListLabels(context.Background(), "issue")
 	if err != nil || len(labels) != 2 || labels[1].Name != "ui" {
 		t.Fatalf("ListLabels() = %+v, err %v", labels, err)
@@ -99,7 +99,7 @@ func TestPropertiesCatalogAndSetUnset(t *testing.T) {
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
 		}
-	}, config.Config{Token: "tok"})
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
 	props, err := c.ListProperties(context.Background(), false)
 	if err != nil || len(props) != 2 || props[1].Config.Options[0].ID != "o1" {
 		t.Fatalf("ListProperties() = %+v, err %v", props, err)

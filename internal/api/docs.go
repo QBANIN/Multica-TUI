@@ -151,6 +151,9 @@ func (c *Client) docWSPath(path string) string {
 
 // ListDocTree fetches the workspace doc tree (upstream listDocTree).
 func (c *Client) ListDocTree(ctx context.Context) (DocTree, error) {
+	if c.WorkspaceID == "" {
+		return DocTree{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var tree DocTree
 	if err := c.GetJSON(ctx, c.docWSPath("/api/docs"), &tree); err != nil {
 		return DocTree{}, err

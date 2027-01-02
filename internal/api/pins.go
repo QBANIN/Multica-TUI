@@ -33,6 +33,9 @@ type ReorderPinsRequest struct {
 
 // ListPins fetches pins (upstream listPins, include=view opt-in).
 func (c *Client) ListPins(ctx context.Context) ([]Pin, error) {
+	if c.WorkspaceID == "" {
+		return []Pin{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var pins []Pin
 	if err := c.GetJSON(ctx, "/api/pins?include=view", &pins); err != nil {
 		return nil, err

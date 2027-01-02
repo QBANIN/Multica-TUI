@@ -116,6 +116,9 @@ type CreateQuickActionRequest struct {
 
 // ListQuickActions fetches quick actions (GET /api/quick-actions).
 func (c *Client) ListQuickActions(ctx context.Context, includeArchived bool) ([]QuickAction, error) {
+	if c.WorkspaceID == "" {
+		return []QuickAction{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	path := "/api/quick-actions"
 	if includeArchived {
 		path += "?include_archived=true"
@@ -256,6 +259,9 @@ type McpCallLog struct {
 
 // ListMcpCallLogs fetches MCP call logs (GET /api/mcp/logs).
 func (c *Client) ListMcpCallLogs(ctx context.Context) ([]McpCallLog, error) {
+	if c.WorkspaceID == "" {
+		return []McpCallLog{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var env struct {
 		Logs []McpCallLog `json:"logs"`
 	}
@@ -308,6 +314,9 @@ type CreatePersonalAccessTokenRequest struct {
 
 // ListPersonalAccessTokens fetches PATs (GET /api/tokens).
 func (c *Client) ListPersonalAccessTokens(ctx context.Context) ([]PersonalAccessToken, error) {
+	if c.WorkspaceID == "" {
+		return []PersonalAccessToken{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var toks []PersonalAccessToken
 	if err := c.GetJSON(ctx, "/api/tokens", &toks); err != nil {
 		return nil, err
@@ -336,6 +345,9 @@ func (c *Client) RevokePersonalAccessToken(ctx context.Context, id string) error
 // ListApiKeys fetches API keys: the /api/tokens entries with MCP-only
 // scopes (upstream has no separate keys endpoint).
 func (c *Client) ListApiKeys(ctx context.Context) ([]PersonalAccessToken, error) {
+	if c.WorkspaceID == "" {
+		return []PersonalAccessToken{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	all, err := c.ListPersonalAccessTokens(ctx)
 	if err != nil {
 		return nil, err
@@ -489,6 +501,9 @@ func (c *Client) SetSecretScanMode(ctx context.Context, mode string) (SecretScan
 
 // ListSecretFindings lists EE findings by status.
 func (c *Client) ListSecretFindings(ctx context.Context, status string) (SecretFindings, error) {
+	if c.WorkspaceID == "" {
+		return SecretFindings{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var out SecretFindings
 	if err := c.GetJSON(ctx, "/api/secret-scan/findings?status="+url.QueryEscape(status), &out); err != nil {
 		return SecretFindings{}, err
@@ -527,6 +542,9 @@ type ProjectFolderList struct {
 
 // ListProjectFolders fetches EE project folders.
 func (c *Client) ListProjectFolders(ctx context.Context) (ProjectFolderList, error) {
+	if c.WorkspaceID == "" {
+		return ProjectFolderList{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var out ProjectFolderList
 	if err := c.GetJSON(ctx, "/api/project-folders", &out); err != nil {
 		return ProjectFolderList{}, err
