@@ -150,3 +150,19 @@ func TestBannerSweepOneShot(t *testing.T) {
 		t.Fatal("final frame must be the full static banner")
 	}
 }
+
+func TestNewRowHighlight(t *testing.T) {
+	m := animTestModel(t, 120)
+	m.seenIssueIDs = map[string]bool{"a": true}
+	nm, cmd := m.Update(issuesLoadedMsg{issues: []api.Issue{{ID: "a"}, {ID: "b", Title: "New"}}})
+	m = nm.(Model)
+	if cmd == nil || m.anim.kind != animHighlight || m.anim.id != "b" {
+		t.Fatalf("new row must start highlight, got kind=%v id=%q cmd=%v", m.anim.kind, m.anim.id, cmd)
+	}
+	if got := m.renderRow(api.Issue{ID: "b", Title: "New"}, false, 120); !strings.HasPrefix(got, "✦") {
+		t.Fatalf("highlighted row must have ✦ prefix, got %q", got)
+	}
+	if got := m.renderRow(api.Issue{ID: "a"}, false, 120); strings.HasPrefix(got, "✦") {
+		t.Fatalf("old row must not highlight, got %q", got)
+	}
+}
