@@ -15,6 +15,8 @@ func TestNotifSectionToggleAndPriority(t *testing.T) {
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "")
 	m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok"}, nil, 80, 24, false)
 	m.config.notifBackend = &notify.FakeBackend{}
+	m2, _ := m.Update(m.Init()()) // drain async D-Bus status probe
+	m = m2.(Model)
 	for i := 0; i < 3; i++ {
 		m, _ = send(t, m, "tab")
 	}
@@ -41,8 +43,8 @@ func TestNotifSectionToggleAndPriority(t *testing.T) {
 	if m.config.notif.Urgency != "critical" {
 		t.Fatalf("priority cycle: %s", m.config.notif.Urgency)
 	}
-	m2, _ := m.Update(notifStatusMsg{status: "✗ no daemon (no D-Bus session)"})
-	m = m2.(Model)
+	mm, _ := m.Update(notifStatusMsg{status: "✗ no daemon (no D-Bus session)"})
+	m = mm.(Model)
 	if !strings.Contains(m.renderString(), "Notifications") || !strings.Contains(m.renderString(), "no daemon") {
 		t.Errorf("view missing section\n%s", m.renderString())
 	}

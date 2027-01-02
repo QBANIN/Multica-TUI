@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"image/color"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"tuios.dev/loom"
 )
@@ -154,7 +156,7 @@ func themeDirs(lookup func(string) (string, bool), home, cwd string) []string {
 func findThemeFile(name string, lookup func(string) (string, bool), home, cwd string) (string, bool) {
 	for _, d := range themeDirs(lookup, home, cwd) {
 		p := filepath.Join(d, name+".json")
-		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() {
 			return p, true
 		}
 	}
@@ -194,6 +196,22 @@ type themeFile struct {
 	Roles map[string]string `json:"roles"`
 }
 
+// maxThemeSize bounds a theme file read (PRIV-356): View must not
+// block on a FIFO/device theme or OOM on a runaway file.
+const maxThemeSize = 1 << 20
+
+type cachedTheme struct {
+	mod, size int64
+	roles     map[string]specRole
+	warn      string
+	err       error
+}
+
+var (
+	themeFileCache   = map[string]cachedTheme{}
+	themeFileCacheMu sync.Mutex
+)
+
 func loadThemeFile(path string, lookup func(string) (string, bool), home, cwd string, seen map[string]bool) (map[string]specRole, string, error) {
 	abs := path
 	if !filepath.IsAbs(abs) && cwd != "" {
@@ -203,10 +221,52 @@ func loadThemeFile(path string, lookup func(string) (string, bool), home, cwd st
 		return nil, "", fmt.Errorf("base cycle at %s", path)
 	}
 	seen[abs] = true
-	data, err := os.ReadFile(abs)
+	if info, err := os.Stat(abs); err != nil {
+		return nil, "", err
+	} else if !info.Mode().IsRegular() {
+		return nil, "", fmt.Errorf("theme %s: not a regular file", abs)
+	}
+	f, err := os.Open(abs)
 	if err != nil {
 		return nil, "", err
 	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, "", err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, "", fmt.Errorf("theme %s: not a regular file", abs)
+	}
+	themeFileCacheMu.Lock()
+	if c, ok := themeFileCache[abs]; ok && c.mod == info.ModTime().UnixNano() && c.size == info.Size() {
+		themeFileCacheMu.Unlock()
+		return c.roles, c.warn, c.err
+	}
+	themeFileCacheMu.Unlock()
+	data, err := io.ReadAll(io.LimitReader(f, maxThemeSize+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(data) > maxThemeSize {
+		return nil, "", fmt.Errorf("theme %s exceeds %d bytes", abs, maxThemeSize)
+	}
+	roles, warn, err := parseThemeFile(data, lookup, home, cwd, seen, abs)
+	// Only cache base-less files: a cached leaf would keep showing
+	// the old base palette after the base file changes.
+	var probe struct {
+		Base string `json:"base"`
+	}
+	if json.Unmarshal(data, &probe) == nil && probe.Base == "" {
+		themeFileCacheMu.Lock()
+		themeFileCache[abs] = cachedTheme{mod: info.ModTime().UnixNano(), size: info.Size(), roles: roles, warn: warn, err: err}
+		themeFileCacheMu.Unlock()
+	}
+	return roles, warn, err
+}
+
+func parseThemeFile(data []byte, lookup func(string) (string, bool), home, cwd string, seen map[string]bool, abs string) (map[string]specRole, string, error) {
+	_ = abs
 	var tf themeFile
 	if err := json.Unmarshal(data, &tf); err != nil {
 		return nil, "", err
@@ -217,6 +277,7 @@ func loadThemeFile(path string, lookup func(string) (string, bool), home, cwd st
 	}
 	var base map[string]specRole
 	var warn string
+	var err error
 	if p, ok := builtinPalette(baseName); ok {
 		base = p
 	} else if isThemePath(baseName) {

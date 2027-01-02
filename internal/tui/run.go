@@ -18,12 +18,25 @@ import (
 // screen, mouse cell motion). With an incomplete or unparsable config it
 // opens the config screen first — no API client, no fetch — and only
 // builds the client after a saved config validates.
+// startupGateErr gates MULTICA_HTTP_TIMEOUT before NewProgram, not
+// only in api.New: an invalid value must reach the config screen.
+func startupGateErr(cfg config.Config, loadErr error, timeoutFromEnv func(func(string) string) (time.Duration, error)) error {
+	if loadErr != nil || cfg.Validate() != nil {
+		return loadErr
+	}
+	if _, err := timeoutFromEnv(os.Getenv); err != nil {
+		return err
+	}
+	return nil
+}
+
 func Run(flags config.Flags) error {
 	if flags.Color != nil {
 		setColorOverride(*flags.Color)
 	}
 	path := config.SavePath(flags)
 	cfg, origins, loadErr := config.ResolveWithOrigins(flags, os.Getenv, path)
+	loadErr = startupGateErr(cfg, loadErr, api.TimeoutFromEnv)
 	if loadErr != nil {
 		cfg = config.Config{ServerURL: config.DefaultServerURL}
 	}

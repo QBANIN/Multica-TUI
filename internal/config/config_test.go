@@ -4,7 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func writeConfig(t *testing.T, content string) string {
@@ -218,5 +220,96 @@ func TestNotificationsPartialMergeKeepsDefaults(t *testing.T) {
 	}
 	if got.Notifications.Enabled || !got.Notifications.RunFinished || !got.Notifications.APIError || got.Notifications.Urgency != "normal" {
 		t.Fatalf("partial merge: %+v", got.Notifications)
+	}
+}
+
+func TestResolveFIFOAndHugeConfig(t *testing.T) {
+	dir := t.TempDir()
+	fifo := filepath.Join(dir, "fifo.json")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Skipf("mkfifo: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := Resolve(Flags{}, envOf(nil), fifo)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("FIFO config: want error")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("FIFO config blocked Resolve")
+	}
+	big := filepath.Join(dir, "big.json")
+	if err := os.WriteFile(big, []byte(strings.Repeat(" ", MaxConfigSize+1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Resolve(Flags{}, envOf(nil), big); err == nil {
+		t.Error("oversize config: want error")
+	}
+	// Discovery skips a FIFO ancestor.
+	t.Chdir(t.TempDir())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, k := range []string{EnvServerURL, EnvToken, EnvWorkspaceID, EnvHTTPTimeout} {
+		t.Setenv(k, "")
+	}
+	if err := os.MkdirAll(filepath.Join(home, ".multica"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(filepath.Join(home, ".multica", "config.json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(Flags{}); err != nil {
+		t.Errorf("LoadConfig with FIFO home config: %v", err)
+	}
+}
+
+func TestResolveTrimsAndValidateWhitespace(t *testing.T) {
+	cfg, err := Resolve(Flags{}, envOf(map[string]string{EnvServerURL: "  https://x.example  ", EnvToken: " tok ", EnvWorkspaceID: " ws "}), "")
+	if err != nil || cfg.ServerURL != "https://x.example" || cfg.Token != "tok" || cfg.WorkspaceID != "ws" {
+		t.Fatalf("trim: %+v %v", cfg, err)
+	}
+	if err := (Config{ServerURL: "https://x.example", Token: "tok", WorkspaceID: "  "}).Validate(); err == nil {
+		t.Error("whitespace workspace_id: want error")
+	}
+	if err := (Config{ServerURL: "https://x.example", Token: "  "}).Validate(); err == nil {
+		t.Error("whitespace token: want error")
+	}
+}
+
+func TestSaveEmptyTokenDropsKeyKeepsUnknown(t *testing.T) {
+	path := writeConfig(t, `{"server_url":"https://old.example","token":"old","custom":"keep"}`)
+	if err := Save(path, Config{ServerURL: "https://new.example"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	if strings.Contains(string(data), `"token"`) || !strings.Contains(string(data), `"custom": "keep"`) {
+		t.Errorf("save empty token:\n%s", data)
+	}
+}
+
+func TestLoadConfigExplicitPathSkipsDiscovery(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, k := range []string{EnvServerURL, EnvToken, EnvWorkspaceID, EnvHTTPTimeout} {
+		t.Setenv(k, "")
+	}
+	_ = os.MkdirAll(filepath.Join(home, ".multica"), 0o700)
+	if err := syscall.Mkfifo(filepath.Join(home, ".multica", "config.json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	good := writeConfig(t, `{"server_url":"https://good.example","token":"tok"}`)
+	done := make(chan Config, 1)
+	go func() { cfg, _ := LoadConfig(Flags{ConfigPath: good}); done <- cfg }()
+	select {
+	case cfg := <-done:
+		if cfg.ServerURL != "https://good.example" {
+			t.Errorf("ConfigPath bypass: %+v", cfg)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("LoadConfig with --config blocked on FIFO ancestor")
 	}
 }

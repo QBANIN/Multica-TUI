@@ -8,6 +8,9 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/QBANIN/multicatui/internal/config"
 )
 
 func jsonDecode(r *http.Request, v any) { json.NewDecoder(r.Body).Decode(v) }
@@ -145,5 +148,23 @@ func TestGoogleLoginFlow(t *testing.T) {
 	}
 	if !strings.Contains(GoogleAuthURL("id1", "http://127.0.0.1:9/callback", "st"), "response_type=code") {
 		t.Error("auth url")
+	}
+}
+
+func TestAuthClientUsesEnvTimeout(t *testing.T) {
+	t.Setenv(config.EnvHTTPTimeout, "50ms")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+		}
+	}))
+	defer srv.Close()
+	start := time.Now()
+	if _, err := VerifyCode(context.Background(), srv.URL, "a@b.example", "123456"); err == nil {
+		t.Fatal("VerifyCode: want timeout error")
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Errorf("VerifyCode blocked %v", time.Since(start))
 	}
 }

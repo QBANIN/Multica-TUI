@@ -1585,6 +1585,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyCommentDeleted(msg)
 	case configReloadMsg:
 		return m.applyConfigReload(msg), nil
+	case configSavedMsg:
+		return m.handleConfigSavedMsg(msg)
 	case notifStatusMsg:
 		m.config.notifStatus = msg.status
 		return m, nil

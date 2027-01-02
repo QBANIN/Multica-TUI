@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
 	"runtime"
 	"strings"
@@ -25,9 +26,13 @@ import (
 // the browser's credential JSON, mirroring the upstream web client.
 
 func authClient(baseURL string) *Client {
+	timeout, err := TimeoutFromEnv(os.Getenv)
+	if err != nil {
+		timeout = DefaultTimeout
+	}
 	return &Client{
 		BaseURL:    strings.TrimRight(baseURL, "/"),
-		HTTPClient: &http.Client{Timeout: DefaultTimeout},
+		HTTPClient: &http.Client{Timeout: timeout},
 	}
 }
 

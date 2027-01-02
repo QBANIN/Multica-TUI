@@ -2,9 +2,11 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/QBANIN/multicatui/internal/config"
 )
@@ -26,5 +28,23 @@ func TestApplyClientWiresDeleteIssue(t *testing.T) {
 	}
 	if gotMethod != http.MethodDelete || gotPath != "/api/issues/1" {
 		t.Errorf("delete = %s %s", gotMethod, gotPath)
+	}
+}
+
+func TestStartupGateErr(t *testing.T) {
+	valid := config.Config{ServerURL: "https://x.example", Token: "tok"}
+	badTimeout := func(func(string) string) (time.Duration, error) { return 0, errors.New("bad timeout") }
+	goodTimeout := func(func(string) string) (time.Duration, error) { return time.Second, nil }
+	if err := startupGateErr(valid, nil, badTimeout); err == nil {
+		t.Error("bad MULTICA_HTTP_TIMEOUT should gate")
+	}
+	if err := startupGateErr(valid, nil, goodTimeout); err != nil {
+		t.Errorf("good timeout: %v", err)
+	}
+	if err := startupGateErr(config.Config{}, nil, badTimeout); err != nil {
+		t.Errorf("invalid config already gates: %v", err)
+	}
+	if err := startupGateErr(valid, errors.New("load"), badTimeout); err.Error() != "load" {
+		t.Errorf("load error wins: %v", err)
 	}
 }
