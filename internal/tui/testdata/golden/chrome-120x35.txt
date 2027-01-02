@@ -1,3 +1,3 @@
-multicatui — Issues · host: https://api.multica.ai · status: online
- Home │ Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots
-↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q
+multicatui — Issues · host: https://api.multica.ai · status: online · build: dev unknown
+ Home │ Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Docs │ Skills │ Runtimes
+↑/↓ rail · f filter · s sort · ]/[ page · Space sel · D batch · ? help · q

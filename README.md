@@ -14,8 +14,8 @@ squads, projects, chat and runs without a browser.
 The interactive TUI provides:
 
 - **Issues** — list, detail, My issues, create and update, with comments.
-- **Agents, squads and runs** — browse agents and squads, inspect agent
-  runs and their history.
+- **Agents, squads and runs** — browse agents and inspect agent runs;
+  squads support create, update, delete and member management.
 - **Projects and workspaces** — list, detail and create projects, manage
   workspaces and members.
 - **Chat** — conversations with agents and the team.
@@ -31,15 +31,17 @@ Non-interactive subcommands (no TUI started) cover:
 
 - `issues list|get|create|update`, `projects list|get|create`,
   `agents list|get` and `docs list|get`, accepting `--output text|json`.
-- `auth` commands for logout, OAuth callback, session refresh and CLI
-  tokens, plus `version` and Cobra's generated `completion`.
+- `auth logout|callback|refresh|cli-token|cli-code`, `auth mcp authorize`,
+  `auth billing-checkout`, `auth onboard` and `auth bind`, plus
+  `version` and Cobra's generated `completion`.
 
 ## Installation
 
 Prebuilt binaries are published on the
 [GitHub Releases](https://github.com/QBANIN/Multica-TUI/releases) page
-(linux/darwin/windows, amd64/arm64). Replace `<version>` with the tag of
-the release you want (for example the latest release).
+(linux/darwin/windows, amd64/arm64). In file names, `<version>` is the
+release tag without the leading `v` (for example `0.2.0` for tag
+`v0.2.0`); see the [latest release](https://github.com/QBANIN/Multica-TUI/releases/latest).
 
 ### Debian / Ubuntu
 
@@ -98,8 +100,7 @@ export MULTICA_WORKSPACE_ID='…'       # optional
 ### Build and run
 
 ```bash
-make build
-./multicatui                       # TUI (needs a TTY)
+./multicatui                       # TUI (needs a TTY) — build first, see above
 ./multicatui --help                # all flags and subcommands
 ./multicatui version               # print build info
 # No build needed for a quick try:

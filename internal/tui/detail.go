@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -16,10 +17,12 @@ import (
 // Detail is one issue with its comments and activity, as loaded by
 // DetailFetchFunc. ActivityErr marks a missing activity endpoint.
 type Detail struct {
-	Issue       api.Issue
-	Comments    []api.Comment
-	Activity    []api.ActivityEntry
-	ActivityErr bool
+	PullRequests []api.PullRequest // PRIV-288
+	PullErr      bool
+	Issue        api.Issue
+	Comments     []api.Comment
+	Activity     []api.ActivityEntry
+	ActivityErr  bool
 }
 
 type detailLoadedMsg struct {
@@ -32,6 +35,13 @@ type commentPostedMsg struct {
 	err     error
 }
 
+type commentActionMsg struct {
+	index   int
+	action  string
+	comment api.Comment
+	err     error
+}
+
 func (m Model) openDetail(iss api.Issue) (Model, tea.Cmd) {
 	m.view = viewDetail
 	m.currentScreen = ScreenIssueDetail
@@ -40,9 +50,12 @@ func (m Model) openDetail(iss api.Issue) (Model, tea.Cmd) {
 	m.detailLoading = true
 	m.detailRefreshing = false
 	m.detailMode = detailBrowse
+	m.editingComment = ""
 	m.detailTab, m.detailCursor, m.detailOffset = 0, 0, 0
 	m.posting, m.postErr = false, nil
 	m.notice = ""
+	m.children, m.dups, m.tasks, m.wakeups, m.sysWakeups = nil, api.Duplicates{}, nil, nil, nil
+	m.pickKind, m.wakeForm, m.wakeEdit, m.relErr = "", false, false, nil
 	m.attach.Reset()
 	m.picker, m.uploading, m.chipFocus = false, false, false
 	m.composer.Blur()
@@ -69,6 +82,76 @@ func (m Model) postCmd(body string, ids []string) tea.Cmd {
 		c, err := post(context.Background(), id, body, ids)
 		return commentPostedMsg{comment: c, err: err}
 	}
+}
+
+func (m Model) commentActionCmd(index int, action string) tea.Cmd {
+	fn, id := m.commentAction, m.comments[index].ID
+	return func() tea.Msg {
+		if fn == nil {
+			return commentActionMsg{index: index, action: action, err: fmt.Errorf("no comment action function")}
+		}
+		c, err := fn(context.Background(), id, action)
+		return commentActionMsg{index: index, action: action, comment: c, err: err}
+	}
+}
+
+func (m Model) applyCommentAction(msg commentActionMsg) (Model, tea.Cmd) {
+	m.commentBusy = false
+	if msg.err != nil {
+		m.notice = "Comment " + msg.action + " failed: " + msg.err.Error()
+		return m, nil
+	}
+	ci := msg.index
+	if msg.comment.ID != "" {
+		for i := range m.comments {
+			if m.comments[i].ID == msg.comment.ID {
+				ci = i
+				break
+			}
+		}
+	}
+	if ci >= 0 && ci < len(m.comments) {
+		m.comments[ci] = msg.comment
+	}
+	m.notice = "Comment " + msg.action + "."
+	// Follow the acted comment through pinned-first reordering.
+	for fi, item := range m.feedItems() {
+		if item.kind == feedComment && item.comment == ci {
+			m.detailCursor = fi
+			break
+		}
+	}
+	m.clampDetailCursor()
+	return m, nil
+}
+
+// commentActionFor returns the toggle action for the selected comment, or
+// "" when the selection is not a comment.
+func (m *Model) commentActionFor(key string) (int, string, bool) {
+	item, ok := m.selectedFeedItem()
+	if !ok || item.kind != feedComment {
+		return 0, "", false
+	}
+	cm := m.comments[item.comment]
+	switch {
+	case matches(Keys.ResolveComment, key):
+		if cm.Resolved() {
+			return item.comment, "unresolve", true
+		}
+		return item.comment, "resolve", true
+	case matches(Keys.PinComment, key):
+		if cm.Pinned() {
+			return item.comment, "unpin", true
+		}
+		return item.comment, "pin", true
+	case matches(Keys.RestoreComment, key):
+		if !cm.Resolved() && !cm.Pinned() {
+			m.notice = "Comment is already open and unpinned."
+			return 0, "", false
+		}
+		return item.comment, "restore", true
+	}
+	return 0, "", false
 }
 
 type attachmentUploadedMsg struct {
@@ -136,6 +219,15 @@ func (m Model) sendComposer() (Model, tea.Cmd) {
 		}
 		return m, cmd
 	}
+	if m.editingComment != "" {
+		id, fn, body := m.editingComment, m.updateCommentFn, m.composer.Value()
+		if fn == nil {
+			m.notice = "No update-comment function"
+			return m, nil
+		}
+		m.posting = true
+		return m, func() tea.Msg { c, err := fn(context.Background(), id, body); return commentEditedMsg{c, err} }
+	}
 	m.posting, m.notice, m.postErr = true, "", nil
 	return m, m.postCmd(m.composer.Value(), m.attach.AttachmentIDs())
 }
@@ -167,6 +259,7 @@ func (m Model) addChip(path string) (Model, tea.Cmd) {
 func (m Model) cancelComposer() (Model, tea.Cmd) {
 	if m.attach.Empty(m.composer.Value()) {
 		m.detailMode = detailBrowse
+		m.editingComment = ""
 		m.composer.Blur()
 	} else {
 		m.detailMode = detailDiscard
@@ -232,6 +325,10 @@ func (m Model) handlePickerKey(key string) (Model, tea.Cmd) {
 		if parent := filepath.Dir(m.pickerDir); parent != m.pickerDir {
 			return m.openPickerAt(parent)
 		}
+	case "l", "right":
+		if m.pickerCursor >= 0 && m.pickerCursor < len(m.pickerEntries) && m.pickerEntries[m.pickerCursor].IsDir {
+			return m.openPickerAt(m.pickerEntries[m.pickerCursor].Path)
+		}
 	case "enter":
 		if m.pickerCursor < 0 || m.pickerCursor >= len(m.pickerEntries) {
 			return m, nil
@@ -271,6 +368,7 @@ func (m Model) applyDetailLoaded(msg detailLoadedMsg) (Model, tea.Cmd) {
 	if msg.detail.Issue.ID != "" {
 		m.detailIssue = msg.detail.Issue
 	}
+	m.detailPulls, m.detailPullErr = msg.detail.PullRequests, msg.detail.PullErr
 	m.comments, m.activity = msg.detail.Comments, msg.detail.Activity
 	if m.comments == nil {
 		m.comments = []api.Comment{}
@@ -301,8 +399,17 @@ func (m Model) applyCommentPosted(msg commentPostedMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) handleDetailKey(msg keyMsg) (Model, tea.Cmd) {
 	key := msg.String()
+	if m.wakeForm {
+		return m.handleWakeFormKey(key)
+	}
+	if m.wakeEdit {
+		return m.handleWakeEditKey(key)
+	}
+	if m.pickKind != "" {
+		return m.handlePickKey(key)
+	}
 	if m.overlay != overlayNone {
 		return m.handleOverlayKey(key)
 	}
@@ -361,6 +468,10 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 				m.attach.Move(m.attach.ChipCursor, -1)
 			case "alt+right":
 				m.attach.Move(m.attach.ChipCursor, 1)
+			case "left", "h":
+				m.attach.Move(m.attach.ChipCursor, -1)
+			case "right", "l":
+				m.attach.Move(m.attach.ChipCursor, 1)
 			default:
 				m.chipFocus = false
 			}
@@ -392,15 +503,26 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 				return m, nil
 			}
 			var cmd tea.Cmd
-			m.composer, cmd = m.composer.Update(msg)
+			u, cmd := m.composer.Update(toTeaKey(msg))
+			m.composer = &u
 			return m, cmd
 		default:
 			var cmd tea.Cmd
-			m.composer, cmd = m.composer.Update(msg)
+			u, cmd := m.composer.Update(toTeaKey(msg))
+			m.composer = &u
 			return m, cmd
 		}
 	}
 	// Browse mode. Attachment rows first: v/Enter preview, o open, d download.
+	if m.detailTab == 0 {
+		if idx, action, ok := m.commentActionFor(key); ok {
+			if m.commentBusy {
+				return m, nil
+			}
+			m.commentBusy, m.notice = true, ""
+			return m, m.commentActionCmd(idx, action)
+		}
+	}
 	if item, ok := m.selectedFeedItem(); ok && item.kind == feedAttachment {
 		switch {
 		case matches(Keys.Preview, key) || matches(Keys.Enter, key):
@@ -413,7 +535,35 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, m.downloadFileCmd()
 		}
 	}
+	if m.wakeForm {
+		return m.handleWakeFormKey(key)
+	}
+	if m.wakeEdit {
+		return m.handleWakeEditKey(key)
+	}
+	if m.pickKind != "" {
+		return m.handlePickKey(key)
+	}
+	if m.detailTab >= detailTabRelations {
+		return m.handleRelTabKey(key)
+	}
+	if m2, cmd, ok := m.handleDetailCoreKey(key); ok {
+		return m2, cmd
+	}
+	if m2, cmd, ok := m.extrasDetailKey(key); ok {
+		return m2, cmd
+	}
 	switch {
+	case key == "ctrl+right":
+		return m.switchRelative(1)
+	case key == "ctrl+left":
+		return m.switchRelative(-1)
+	case key == "m":
+		return m.gotoScreen(ScreenMyIssues)
+	case key == "u":
+		return m.gotoScreen(ScreenRuntimes)
+	case key == "p":
+		return m.gotoScreen(ScreenAutopilots)
 	case matches(Keys.OpenConfig, key):
 		return m.openConfig()
 	case matches(Keys.Forward, key):
@@ -422,8 +572,12 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.switchRelative(1)
 	case matches(Keys.Prev, key):
 		return m.switchRelative(-1)
-	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
+	case len(key) == 1 && ((key[0] >= '1' && key[0] <= '9') || key[0] == '0'):
 		return m.switchByNumber(int(key[0] - '0'))
+	case key == "m" || key == "u" || key == "p":
+		if m2, cmd, ok := m.gotoByKey(key); ok {
+			return m2, cmd
+		}
 	case matches(Keys.Quit, key):
 		return m, tea.Quit
 	case matches(Keys.Help, key):
@@ -444,8 +598,11 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case matches(Keys.EditIssue, key):
 		return m.openEdit()
 	case matches(Keys.ToggleFeed, key):
-		m.detailTab = 1 - m.detailTab
-		m.detailCursor, m.detailOffset = 0, 0
+		return m.enterDetailTab((m.detailTab + 1) % 5)
+	case matches(Keys.Left, key):
+		return m.enterDetailTab((m.detailTab + 4) % 5)
+	case matches(Keys.Right, key):
+		return m.enterDetailTab((m.detailTab + 1) % 5)
 	case matches(Keys.Refresh, key):
 		if m.detailLoading || m.detailRefreshing {
 			return m, nil
@@ -473,6 +630,10 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 }
 
 func (m *Model) moveDetail(delta int) {
+	if m.detailTab >= detailTabRelations {
+		m.moveDetailTab(delta)
+		return
+	}
 	n := m.feedCount()
 	if n == 0 {
 		return
@@ -518,7 +679,15 @@ func (m Model) feedItems() []feedItem {
 	for i := range m.detailIssue.Attachments {
 		items = append(items, feedItem{kind: feedAttachment, atts: m.detailIssue.Attachments, attIndex: i})
 	}
-	for ci, cm := range m.comments {
+	// Pinned comments first (stable), as in the WebUI; attachments stay
+	// grouped under their comment.
+	order := make([]int, len(m.comments))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return m.comments[order[a]].Pinned() && !m.comments[order[b]].Pinned() })
+	for _, ci := range order {
+		cm := m.comments[ci]
 		items = append(items, feedItem{kind: feedComment, comment: ci})
 		for i := range cm.Attachments {
 			items = append(items, feedItem{kind: feedAttachment, comment: ci, atts: cm.Attachments, attIndex: i})
@@ -537,7 +706,7 @@ func (m Model) selectedFeedItem() (feedItem, bool) {
 
 func (m Model) feedCount() int { return len(m.feedItems()) }
 
-func (m Model) handleDetailFeedClick(msg tea.MouseMsg) (Model, tea.Cmd) {
+func (m Model) handleDetailFeedClick(msg mouseMsg) (Model, tea.Cmd) {
 	// Hit-test through the window registry (feed rows, headerLen from
 	// layoutDetail) instead of manual bodyTop/header arithmetic.
 	// Rail clicks are read-only: WinRail is outside WinFeed.
@@ -640,7 +809,7 @@ func (m Model) detailFooter(width int) string {
 		if width < 40 {
 			line = "Enter save · Esc cancel"
 		} else {
-			line = "Tab next field · ↑/↓ change · Enter/Ctrl+S save · Esc cancel"
+			line = "Tab next field · ↑/↓ change · type dates/properties · Space label · Enter/Ctrl+S save · Esc cancel"
 		}
 	case m.uploading:
 		line = "Uploading…"
@@ -698,7 +867,7 @@ func (m Model) detailBodyLines(width, height int) []string {
 	}
 	railW := 0
 	if width >= 120 && m.detailFetched && m.detailMode != detailEdit {
-		railW = min(36, width/4)
+		railW = min(24, width/5) // cap: rail must stay narrower than content
 	}
 	effW := width - railW
 	if railW > 0 {
@@ -712,6 +881,19 @@ func (m Model) detailBodyLines(width, height int) []string {
 	}
 	if len(header) >= height {
 		return header[:height]
+	}
+	if m.detailTab == 0 {
+		if chip := m.prChipsLine(); chip != "" {
+			header = append(header, chip)
+		}
+	}
+	if m.detailTab >= detailTabRelations {
+		lines := append([]string{}, header...)
+		lines = append(lines, m.detailTabLines()...)
+		if len(lines) > height {
+			lines = lines[:height]
+		}
+		return lines
 	}
 	feedHeight := height - len(header)
 	lines := append([]string{}, header...)
@@ -791,6 +973,25 @@ func (m Model) detailRailLines(width int) []string {
 	if iss.UpdatedAt != "" {
 		add("Updated: " + formatUpdated(iss.UpdatedAt))
 	}
+	if iss.StartDate != nil && *iss.StartDate != "" {
+		add("Start: " + dateOnly(iss.StartDate))
+	}
+	if iss.DueDate != nil && *iss.DueDate != "" {
+		add("Due: " + dateOnly(iss.DueDate))
+	}
+	if iss.Stage != nil {
+		add(fmt.Sprintf("Stage: %d", *iss.Stage))
+	}
+	if len(iss.Labels) > 0 {
+		names := make([]string, 0, len(iss.Labels))
+		for _, l := range iss.Labels {
+			names = append(names, l.Name)
+		}
+		add("Labels: " + strings.Join(names, ", "))
+	}
+	for id, v := range iss.Properties {
+		add(fmt.Sprintf("Property %s: %s", id, fmtPropertyValue(v)))
+	}
 	add(fmt.Sprintf("Attachments: %d", len(iss.Attachments)))
 	add(fmt.Sprintf("Activity: %d", len(m.activity)))
 	return lines
@@ -849,11 +1050,38 @@ func (m Model) detailHeaderLines(width int) []string {
 
 func detailSecondarySegments(iss api.Issue) []string {
 	var segs []string
+	if iss.Read {
+		segs = append(segs, "read")
+	} else {
+		segs = append(segs, "unread")
+	}
+	if iss.Subscribed {
+		segs = append(segs, "subscribed")
+	}
+	for _, r := range iss.Reactions {
+		segs = append(segs, r.Emoji)
+	}
 	if iss.Priority != "" {
 		segs = append(segs, iss.Priority)
 	}
 	if iss.AssigneeID != nil && *iss.AssigneeID != "" {
 		segs = append(segs, *iss.AssigneeID)
+	}
+	if iss.StartDate != nil && *iss.StartDate != "" {
+		segs = append(segs, "start "+dateOnly(iss.StartDate))
+	}
+	if iss.DueDate != nil && *iss.DueDate != "" {
+		segs = append(segs, "due "+dateOnly(iss.DueDate))
+	}
+	if iss.Stage != nil {
+		segs = append(segs, fmt.Sprintf("stage %d", *iss.Stage))
+	}
+	if len(iss.Labels) > 0 {
+		names := make([]string, 0, len(iss.Labels))
+		for _, l := range iss.Labels {
+			names = append(names, l.Name)
+		}
+		segs = append(segs, strings.Join(names, ", "))
 	}
 	if iss.UpdatedAt != "" {
 		segs = append(segs, formatUpdated(iss.UpdatedAt))
@@ -937,16 +1165,28 @@ func (m Model) markSelectedPlain(lines []string, width int, selected bool, loomP
 	return out
 }
 func commentHead(cm api.Comment) string {
+	head := cm.AuthorDisplay()
 	date := cm.UpdatedAt
 	if date == "" {
 		date = cm.CreatedAt
 	}
-	head := cm.AuthorDisplay()
 	if date != "" {
 		if head != "" {
 			head += " · "
 		}
 		head += formatUpdated(date)
+	}
+	if cm.Pinned() {
+		if head != "" {
+			head += " · "
+		}
+		head += "[pinned]"
+	}
+	if cm.Resolved() {
+		if head != "" {
+			head += " · "
+		}
+		head += "[resolved]"
 	}
 	return head
 }
@@ -973,6 +1213,14 @@ func activityHead(a api.ActivityEntry) string {
 }
 
 func (m *Model) clampDetailCursor() {
+	if m.detailTab >= detailTabRelations {
+		if n := m.tabItemCount(); n == 0 || m.detailCursor < 0 {
+			m.detailCursor, m.detailOffset = 0, 0
+		} else if m.detailCursor >= n {
+			m.detailCursor = n - 1
+		}
+		return
+	}
 	if n := m.feedCount(); n == 0 {
 		m.detailCursor, m.detailOffset = 0, 0
 		return
