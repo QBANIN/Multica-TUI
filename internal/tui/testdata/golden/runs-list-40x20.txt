@@ -1,4 +1,4 @@
-multicatui — Runs
+multicatui — Runs · build: dev unknown
 ╭──────────────────────────────────────╮
 │ > RUNS · 2                           │
 │ ▌  > r1  [ip]                        │

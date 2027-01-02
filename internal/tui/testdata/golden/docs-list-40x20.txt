@@ -1,4 +1,4 @@
-multicatui — Docs
+multicatui — Docs · build: dev unknown
 ╭──────────────────────────────────────╮
 │ >  DOCS · 3                          │
 │ ▌  ▾ Guides                          │

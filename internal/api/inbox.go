@@ -52,6 +52,9 @@ func (it InboxItem) IssueRef() string {
 // ListInbox fetches the active inbox (upstream listInbox, GET /api/inbox).
 // Tolerates a bare array or an {"inbox": [...]} envelope.
 func (c *Client) ListInbox(ctx context.Context) ([]InboxItem, error) {
+	if c.WorkspaceID == "" {
+		return []InboxItem{}, nil // inbox resolves workspace from the header (PRIV-350)
+	}
 	var items []InboxItem
 	if err := c.GetListJSON(ctx, "/api/inbox", "inbox", &items); err != nil {
 		return nil, err

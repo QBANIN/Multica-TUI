@@ -55,6 +55,9 @@ type ListQuery struct {
 }
 
 func (c *Client) ListIssues(ctx context.Context, limit int) ([]Issue, error) {
+	if c.WorkspaceID == "" {
+		return []Issue{}, nil // issues resolve workspace from the header (PRIV-350)
+	}
 	return c.ListIssuesQuery(ctx, ListQuery{Limit: limit})
 }
 

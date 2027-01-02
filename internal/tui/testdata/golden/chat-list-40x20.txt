@@ -1,4 +1,4 @@
-multicatui — Chat
+multicatui — Chat · build: dev unknown
 ╭──────────────────────────────────────╮
 │ > CHAT · 2                           │
 │ ▌  Run chat                          │

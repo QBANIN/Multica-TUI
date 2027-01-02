@@ -1,4 +1,4 @@
-multicatui — Docs · host: https://api.multica.ai · status: loading
+multicatui — Docs · host: https://api.multica.ai · status: loading · build: dev unknown
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                             │ >  DOCS · 3                                                                     │
 │   1  Home · Start: statystyki, naj…│ ▌  ▾ Guides                                                                     │

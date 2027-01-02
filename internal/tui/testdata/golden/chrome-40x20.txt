@@ -1,2 +1,2 @@
-multicatui — Issues
+multicatui — Issues · build: dev unknown
 ↑/↓ move · f filter · s sort · ]/[ page…

@@ -180,3 +180,14 @@ func TestPriv287ProjectLeadCheckin(t *testing.T) {
 		t.Fatalf("labels")
 	}
 }
+
+func TestListProjectsNoWorkspace(t *testing.T) {
+	calls := 0
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+	}, config.Config{Token: "tok"})
+	got, err := c.ListProjects(context.Background(), true)
+	if err != nil || len(got) != 0 || calls != 0 {
+		t.Fatalf("ListProjects() = %v, %v, calls=%d; want empty, nil, 0", got, err, calls)
+	}
+}
