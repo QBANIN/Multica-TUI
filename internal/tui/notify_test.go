@@ -15,11 +15,10 @@ func TestNotifSectionToggleAndPriority(t *testing.T) {
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "")
 	m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok"}, nil, 80, 24, false)
 	m.config.notifBackend = &notify.FakeBackend{}
+	m.config.section = sectionNotifications
+	m.config.focus = configNotifMaster
 	m2, _ := m.Update(m.Init()()) // drain async D-Bus status probe
 	m = m2.(Model)
-	for i := 0; i < 3; i++ {
-		m, _ = send(t, m, "tab")
-	}
 	if m.config.focus != configNotifMaster {
 		t.Fatalf("focus=%v", m.config.focus)
 	}

@@ -1,4 +1,4 @@
-multicatui — Home · build: dev unknown
+multicatui — Work / Home
 ╭──────────────────────────────────────╮
 │ > Home · https://api.multica.ai      │
 │ Start workspace'u                    │

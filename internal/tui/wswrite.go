@@ -196,7 +196,8 @@ func (m Model) handleWSWriteKey(msg keyMsg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		var cmd tea.Cmd
-		u, cmd := m.wsComposer.Update(toTeaKey(msg)); m.wsComposer = &u
+		u, cmd := m.wsComposer.Update(toTeaKey(msg))
+		m.wsComposer = &u
 		return m, cmd, true
 	}
 	if m.wsMode == wsDeleteConfirm {

@@ -69,11 +69,11 @@ func TestSwitchByNumberAndTab(t *testing.T) {
 	if !strings.Contains(m.renderString(), "My issues") {
 		t.Errorf("my-issues view missing:\n%s", m.renderString())
 	}
-	// Tab cycles window focus first; the tabbar Tab switches screens.
+	// PRIV-358: Tab never changes screen (focus only).
 	for range 3 {
 		m, _ = send(t, m, "tab")
 	}
-	if m.currentScreen != ScreenInbox {
+	if m.currentScreen != ScreenMyIssues {
 		t.Fatalf("Tab screen = %q", m.currentScreen)
 	}
 	for range 3 {
@@ -251,9 +251,10 @@ func TestEveryScreenClickableAt80(t *testing.T) {
 }
 
 func TestTabWindowSlidesAtNarrowWidth(t *testing.T) {
+	// PRIV-358: stable prefix, no sliding on current screen.
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
-	for _, want := range RegisteredScreens()[1:] {
+	for _, want := range m.visibleTabs()[1:] {
 		found := false
 		for _, r := range m.tabRects() {
 			if r.id == want.ID {

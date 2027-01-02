@@ -39,7 +39,8 @@ func TestMembersSkillsUsageScreens(t *testing.T) {
 		})
 		m, cmd := m.gotoScreen(ScreenUsage)
 		if cmd != nil {
-			m2, _ := m.Update(cmd()); m = m2.(Model)
+			m2, _ := m.Update(cmd())
+			m = m2.(Model)
 		}
 		if v := m.renderString(); !strings.Contains(v, "in 100") || !strings.Contains(v, "$1.00") {
 			t.Errorf("usage view:\n%s", v)

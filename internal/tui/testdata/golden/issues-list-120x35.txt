@@ -1,4 +1,4 @@
-multicatui — Issues · host: https://api.multica.ai · status: online · build: dev unknown
+multicatui — Work / Issues · host: https://api.multica.ai · status: online · build: dev unknown
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                             │ > ISSUES · 3                                                                    │
 │   1  Home · Start: statystyki, naj…│ ▌  PRIV-1  First issue                                      [todo] todo  ^ high │

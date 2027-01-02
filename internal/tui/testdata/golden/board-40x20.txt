@@ -1,4 +1,4 @@
-multicatui — Issues · build: dev unknown
+multicatui — Work / Issues
 ╭──────────────────────────────────────╮
 │ BOARD · 5 issues · v list · ←/→ col… │
 │ ▸ todo (2)                           │

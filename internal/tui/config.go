@@ -116,6 +116,16 @@ type configState struct {
 	loginCursor           int
 	loginErr              string
 	loginBusy             bool
+	section               settingsSection
+	hubCursor             int
+	pendingG              bool
+	discardToHub          bool
+	discardToStep         int // wizard discard: -1 hub, >=0 step
+	wizardStep            int
+	connStatus            string
+	connErr               string
+	connTesting           bool
+	connTest              connTestFunc
 	notif                 config.Notifications
 	notifSnap             config.Notifications
 	notifStatus           string
@@ -207,9 +217,12 @@ func (m Model) WithConfig(cfg config.Config, origins []config.FieldOrigin, saveP
 		c.notifBackend = notify.NewDBusBackend()
 	}
 	c.notifStatus = "checking D-Bus…" // Init's notifStatusCmd fills it in
+	c.snapshot = c.values
+	c.discardToStep = -1
 	for i := 0; i < 3 && i < len(origins); i++ {
 		c.origins[i] = origins[i]
 	}
+	c.section = sectionServer
 	m.config = c
 	m.notifCfg = c.notif
 	m.view, m.currentScreen = viewConfig, ScreenConfig
@@ -225,6 +238,7 @@ func (m Model) openConfig() (Model, tea.Cmd) {
 	c := m.config
 	c.returnScreen, c.returnDetail, c.returnID = m.currentScreen, m.view == viewDetail, m.detailID
 	c.gate, c.mode, c.focus, c.errMsg, c.shadow, c.warning = false, configEditing, configServer, "", "", ""
+	c.section, c.hubCursor, c.pendingG, c.discardToHub, c.discardToStep = sectionHub, 0, false, false, -1
 	c.fieldErr = map[configField]string{}
 	c.gen++
 	c.notifSnap = c.notif
@@ -233,6 +247,7 @@ func (m Model) openConfig() (Model, tea.Cmd) {
 	}
 	c.notifStatus = "checking D-Bus…"
 	c.snapshot = c.values
+	c.discardToStep = -1
 	c.cursors = [3]int{}
 	m.config = c
 	m.view, m.currentScreen, m.overlay = viewConfig, ScreenConfig, overlayNone
@@ -289,6 +304,12 @@ func (m Model) configBack() (Model, tea.Cmd) {
 	if m.config.gate {
 		return m, tea.Quit
 	}
+	if m.config.section != sectionHub {
+		return m.settingsSectionBack()
+	}
+	if false {
+		return m, tea.Quit
+	}
 	m.view, m.currentScreen = viewList, m.config.returnScreen
 	if m.config.returnDetail {
 		m.view, m.detailID = viewDetail, m.config.returnID
@@ -324,10 +345,20 @@ func (c *configState) validateField(f configField) bool {
 }
 
 func (m *Model) configMoveFocus(delta int) {
+	fields := m.config.section.fields()
+	if len(fields) == 0 {
+		fields = []configField{configServer, configToken, configWorkspace, configNotifMaster, configNotifRun, configNotifChat, configNotifAPI, configNotifPriority, configNotifTest, configLogin}
+	}
+	idx := 0
+	for i, f := range fields {
+		if f == m.config.focus {
+			idx = i
+		}
+	}
 	if m.config.focus < configWorkspace {
 		m.config.validateField(m.config.focus)
 	}
-	m.config.focus = configField((int(m.config.focus) + delta + 10) % 10)
+	m.config.focus = fields[(idx+delta+len(fields))%len(fields)]
 }
 
 // notifStatusCmd checks D-Bus ownership in a tea.Cmd goroutine:
@@ -412,13 +443,9 @@ type notifyDoneMsg struct {
 func (m Model) handleNotifKey(key string) (Model, tea.Cmd) {
 	switch {
 	case matches(Keys.Send, key):
-		return m.configSave()
+		return m.configSaveSection()
 	case matches(Keys.Close, key) || matches(Keys.Quit, key):
-		if m.config.dirty() {
-			m.config.mode = configDiscard
-			return m, nil
-		}
-		return m.configBack()
+		return m.settingsSectionBack()
 	case matches(Keys.Help, key):
 		m.overlay = overlayHelp
 	case matches(Keys.Next, key):
@@ -467,6 +494,24 @@ func (m Model) handleConfigKey(msg keyMsg) (Model, tea.Cmd) {
 	switch m.config.mode {
 	case configDiscard:
 		if key == "y" {
+			if m.config.gate && m.config.section == sectionHub {
+				return m.configBack()
+			}
+			if m.config.discardToStep >= 0 {
+				m.config.wizardStep, m.config.mode, m.config.discardToStep = m.config.discardToStep, configEditing, -1
+				return m, nil
+			}
+			if m.config.section == sectionWizard {
+				m.config.section, m.config.mode = sectionHub, configEditing
+				return m, nil
+			}
+			if m.config.gate {
+				return m.configBack()
+			}
+			if m.config.discardToHub {
+				m.config.section, m.config.mode, m.config.discardToHub = sectionHub, configEditing, false
+				return m, nil
+			}
 			return m.configBack()
 		}
 		m.config.mode = configEditing
@@ -474,15 +519,30 @@ func (m Model) handleConfigKey(msg keyMsg) (Model, tea.Cmd) {
 	case configSaved:
 		switch {
 		case matches(Keys.Enter, key):
-			return m.configStart()
+			if m.config.gate {
+				return m.configStart()
+			}
+			m.config.section, m.config.mode = sectionHub, configEditing
 		case matches(Keys.Close, key):
-			m.config.mode = configEditing
+			if m.config.gate {
+				m.config.mode = configEditing
+			} else {
+				m.config.section, m.config.mode = sectionHub, configEditing
+			}
 		case matches(Keys.Quit, key):
 			return m.configBack()
 		case matches(Keys.Help, key):
 			m.overlay = overlayHelp
 		}
 		return m, nil
+	}
+	switch m.config.section {
+	case sectionHub:
+		return m.handleHubKey(msg)
+	case sectionWizard:
+		return m.handleWizardKey(msg)
+	case sectionAppearance:
+		return m.handleAppearanceKey(msg)
 	}
 	// Editing.
 	if key == "ctrl+right" {
@@ -508,11 +568,7 @@ func (m Model) handleConfigKey(msg keyMsg) (Model, tea.Cmd) {
 		case matches(Keys.Enter, key):
 			return m.configOpenLogin()
 		case matches(Keys.Close, key) || matches(Keys.Quit, key):
-			if m.config.dirty() {
-				m.config.mode = configDiscard
-				return m, nil
-			}
-			return m.configBack()
+			return m.settingsSectionBack()
 		case matches(Keys.Help, key):
 			m.overlay = overlayHelp
 		case matches(Keys.Next, key):
@@ -527,13 +583,9 @@ func (m Model) handleConfigKey(msg keyMsg) (Model, tea.Cmd) {
 	}
 	switch {
 	case matches(Keys.Send, key):
-		return m.configSave()
+		return m.configSaveSection()
 	case matches(Keys.Close, key) || matches(Keys.Quit, key):
-		if m.config.dirty() {
-			m.config.mode = configDiscard
-			return m, nil
-		}
-		return m.configBack()
+		return m.settingsSectionBack()
 	case matches(Keys.Help, key):
 		m.overlay = overlayHelp
 	case matches(Keys.Next, key): // Tab
@@ -1161,6 +1213,14 @@ func (m Model) configBadge(f configField) string {
 }
 
 func (m Model) configBodyLines(width, height int) []string {
+	switch m.config.section {
+	case sectionHub:
+		return m.hubLines(width)
+	case sectionWizard:
+		return m.wizardLines(width)
+	case sectionAppearance:
+		return m.appearanceLines(width)
+	}
 	if m.config.mode == configSaved {
 		lines := []string{statusIcon("done") + " Config saved", ""}
 		if m.config.errMsg != "" {

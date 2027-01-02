@@ -1,5 +1,5 @@
-multicatui — New plan · build: dev unknown
-Usage│Code│Members│Apps│Workspaces│New plan│Extras│Settings│Pins│Auth│Config
+multicatui — Plan / New plan · build: dev unknown
+Ho│Is│De│My│In│Ch│Ag│Sq│Ru│Pr│Do│??│Rt│Au│??│??│??│??│??│Pl│??│??│??│??│Cf
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ ★ New plan                                                                   │
 │                                                                              │

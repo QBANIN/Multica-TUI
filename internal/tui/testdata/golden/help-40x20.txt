@@ -1,4 +1,4 @@
-multicatui — Issues · build: dev unknown
+multicatui — Work / Issues
 ╭──────────────────────────────────────╮
 │ Help                                 │
 │ Keys: ↑/↓ j/k move (row <80 / rail … │

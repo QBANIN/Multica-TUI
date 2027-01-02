@@ -1,4 +1,4 @@
-multicatui — Issues · host: https://api.multica.ai · status: online
+multicatui — Work / Issues · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                     │ BOARD · 5 issues · v list · ←/→ column · >/< m… │
 │   1  Home · Start i statys…│ ▸ todo (2)                                      │
