@@ -11,7 +11,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"tuios.dev/loom"
 	"tuios.dev/swatch"
 	"tuios.dev/swatch/termconfig"
@@ -239,7 +239,23 @@ func monoFor(lookup func(string) (string, bool)) bool {
 var (
 	loomThemeCache = map[string]swatch.Palette{}
 	loomThemeMu    sync.RWMutex
+	loomThemeGen   int64 // bumped by invalidateLoomTheme
 )
+
+// invalidateLoomTheme drops the cached file palette and bumps the
+// generation so every loom surface re-renders with the new theme.
+func invalidateLoomTheme() {
+	loomThemeMu.Lock()
+	loomThemeCache = map[string]swatch.Palette{}
+	loomThemeGen++
+	loomThemeMu.Unlock()
+}
+
+func currentLoomThemeGen() int64 {
+	loomThemeMu.RLock()
+	defer loomThemeMu.RUnlock()
+	return loomThemeGen
+}
 
 // loomPalette feeds roles from a static swatch termconfig palette at
 // $MULTICATUI_THEME when set; ErrNotFound/other errors -> DefaultPalette.
@@ -360,27 +376,27 @@ func loomRoles(p swatch.Palette) map[string]color.Color {
 	}
 }
 
-// convertMouse is the single tea.MouseMsg -> loom.Mouse mapping (spec §4).
-func convertMouse(msg tea.MouseMsg) loom.Mouse {
+// convertMouse is the single mouseMsg -> loom.Mouse mapping (spec §4).
+func convertMouse(msg mouseMsg) loom.Mouse {
 	m := loom.Mouse{X: msg.X, Y: msg.Y}
 	switch msg.Button {
-	case tea.MouseButtonLeft:
+	case tea.MouseLeft:
 		m.Button = loom.MouseLeft
-	case tea.MouseButtonRight:
+	case tea.MouseRight:
 		m.Button = loom.MouseRight
-	case tea.MouseButtonMiddle:
+	case tea.MouseMiddle:
 		m.Button = loom.MouseMiddle
-	case tea.MouseButtonWheelUp:
+	case tea.MouseWheelUp:
 		m.Button = loom.WheelUp
-	case tea.MouseButtonWheelDown:
+	case tea.MouseWheelDown:
 		m.Button = loom.WheelDown
 	}
 	switch msg.Action {
-	case tea.MouseActionPress:
+	case mousePress:
 		m.Action = loom.Press
-	case tea.MouseActionRelease:
+	case mouseRelease:
 		m.Action = loom.Release
-	case tea.MouseActionMotion:
+	case mouseMotion:
 		m.Action = loom.Motion
 	}
 	return m

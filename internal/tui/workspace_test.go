@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -69,7 +70,19 @@ func drain(t *testing.T, m Model, cmd tea.Cmd) Model {
 	if cmd == nil {
 		return m
 	}
-	msg := cmd()
+	// Some cmds block on a timer (textarea cursor BlinkCmd ~530ms,
+	// tea.Tick 5s). Run in a goroutine and skip if not done in 50ms:
+	// the timer goroutine finishes on its own and is harmless.
+	type res struct{ msg tea.Msg }
+	done := make(chan res, 1)
+	go func() { done <- res{cmd()} }()
+	var msg tea.Msg
+	select {
+	case r := <-done:
+		msg = r.msg
+	case <-time.After(50 * time.Millisecond):
+		return m
+	}
 	if batch, ok := msg.(tea.BatchMsg); ok {
 		// Batch from wsEnterScreen(Runs): [list fetch, 5s tick]. Only
 		// drain the first: calling the tick cmd would block 5s.
@@ -99,7 +112,7 @@ func TestAgentsListAndDetail(t *testing.T) {
 	if m.currentScreen != ScreenAgents || len(m.wsAgents) != 2 {
 		t.Fatalf("agents: screen=%q n=%d err=%v", m.currentScreen, len(m.wsAgents), m.wsErr)
 	}
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"Alpha", "[online]", "[offline]", "Loading agents…"} {
 		if want == "Loading agents…" {
 			continue
@@ -112,12 +125,18 @@ func TestAgentsListAndDetail(t *testing.T) {
 	if m.wsMode != wsAgentDetail || m.wsAgent.Name != "Alpha" {
 		t.Fatalf("agent detail: mode=%v agent=%+v", m.wsMode, m.wsAgent)
 	}
-	if !strings.Contains(m.View(), "Runs") || !strings.Contains(m.View(), "r1") {
-		t.Errorf("agent detail view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "General") {
+		t.Errorf("agent detail view:\n%s", m.renderString())
 	}
 	m, _ = send(t, m, "a")
-	if m.wsTab != 1 || !strings.Contains(m.View(), "Activity") {
-		t.Errorf("agent activity tab: tab=%d view:\n%s", m.wsTab, m.View())
+	if m.wsTab != 1 || !strings.Contains(m.renderString(), "Instructions") {
+		t.Errorf("agent instructions tab: tab=%d view:\n%s", m.wsTab, m.renderString())
+	}
+	for range agentTabs[2:10] { // tabs 2..9: Activity (Channels/Access added after it)
+		m, _ = send(t, m, "a")
+	}
+	if m.wsTab != 9 || !strings.Contains(m.renderString(), "Activity") || !strings.Contains(m.renderString(), "[running]") {
+		t.Errorf("agent activity tab: tab=%d view:\n%s", m.wsTab, m.renderString())
 	}
 	m, _ = send(t, m, "j") // move detail cursor
 	m, _ = send(t, m, "esc")
@@ -154,12 +173,12 @@ func TestSquadsDetailLeaderAndRuns(t *testing.T) {
 	if m.wsMode != wsSquadDetail || m.wsSquad.Name != "Squad One" {
 		t.Fatalf("squad detail: mode=%v %+v", m.wsMode, m.wsSquad)
 	}
-	if !strings.Contains(m.View(), "[leader]") {
-		t.Errorf("leader marker missing:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "[leader]") {
+		t.Errorf("leader marker missing:\n%s", m.renderString())
 	}
 	m, _ = send(t, m, "a")
-	if len(m.wsSquadRuns()) != 2 || !strings.Contains(m.View(), "Runs") {
-		t.Errorf("squad runs: %+v view:\n%s", m.wsSquadRuns(), m.View())
+	if len(m.wsSquadRuns()) != 2 || !strings.Contains(m.renderString(), "Runs") {
+		t.Errorf("squad runs: %+v view:\n%s", m.wsSquadRuns(), m.renderString())
 	}
 	m = wsGo(t, m, "enter")
 	if m.wsMode != wsRunDetail || m.wsRun.ID != "r1" {
@@ -181,8 +200,8 @@ func TestRunsListFilterAndDetail(t *testing.T) {
 		t.Fatalf("run filter = %+v", m.wsFilteredRuns())
 	}
 	m = wsGo(t, m, "enter")
-	if m.wsMode != wsRunDetail || !strings.Contains(m.View(), "hello run") {
-		t.Fatalf("run detail: mode=%v view:\n%s", m.wsMode, m.View())
+	if m.wsMode != wsRunDetail || !strings.Contains(m.renderString(), "hello run") {
+		t.Fatalf("run detail: mode=%v view:\n%s", m.wsMode, m.renderString())
 	}
 	// failed run shows error block only on r2
 	m, _ = send(t, m, "esc")
@@ -191,8 +210,8 @@ func TestRunsListFilterAndDetail(t *testing.T) {
 	m, _ = send(t, m, "enter")
 	m, _ = send(t, m, "G")
 	m = wsGo(t, m, "enter")
-	if !strings.Contains(m.View(), "boom") {
-		t.Errorf("failed run error missing:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "boom") {
+		t.Errorf("failed run error missing:\n%s", m.renderString())
 	}
 }
 
@@ -219,6 +238,7 @@ func TestChatHistoryComposerConfirm(t *testing.T) {
 	}
 	// Plain thread sends immediately.
 	m, _ = send(t, m, "esc")
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m = wsGo(t, m, "enter")
 	m, _ = send(t, m, "c")
@@ -235,12 +255,12 @@ func TestChatHistoryComposerConfirm(t *testing.T) {
 
 func TestChatEmptyAndNarrow(t *testing.T) {
 	m := wsGo(t, wsModel(t, 40), "4")
-	if !strings.Contains(m.View(), "Run chat") {
-		t.Errorf("40-col chat list:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Run chat") {
+		t.Errorf("40-col chat list:\n%s", m.renderString())
 	}
 	m = wsGo(t, m, "enter")
-	if !strings.Contains(m.View(), "hi there") {
-		t.Errorf("40-col history:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "hi there") {
+		t.Errorf("40-col history:\n%s", m.renderString())
 	}
 	// Empty sends show a message and do not send.
 	m, _ = send(t, m, "c")
@@ -269,15 +289,15 @@ func TestWorkspaceErrorAndEmpty(t *testing.T) {
 	m := wsModel(t, 120)
 	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) { return nil, errors.New("boom") }
 	m = wsGo(t, m, "5")
-	if !strings.Contains(m.View(), "agents unavailable — press r to retry.") {
-		t.Errorf("error view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "agents unavailable — press r to retry.") {
+		t.Errorf("error view:\n%s", m.renderString())
 	}
 	m = wsModel(t, 120)
 	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) { return []api.Agent{}, nil }
 	m.wsRunsFn = func(context.Context) ([]api.Run, error) { return []api.Run{}, nil }
 	m = wsGo(t, m, "5")
-	if !strings.Contains(m.View(), "No agents yet.") {
-		t.Errorf("empty view:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "No agents yet.") {
+		t.Errorf("empty view:\n%s", m.renderString())
 	}
 }
 
@@ -285,8 +305,8 @@ func TestWorkspaceHelpSections(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "7")
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 60})
 	m, _ = send(t, m, "?")
-	v := m.View()
-	for _, want := range []string{"Workspace:", "Runs:"} {
+	v := m.renderString()
+	for _, want := range []string{"Workspace:", "7 Runs"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("help missing %q:\n%s", want, v)
 		}
@@ -337,6 +357,7 @@ func TestAgentDetailDoesNotClobberSnapshot(t *testing.T) {
 
 func TestCursorRestoreNonzero(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "5")
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m = wsGo(t, m, "enter")
 	m, _ = send(t, m, "esc")
@@ -348,10 +369,82 @@ func TestCursorRestoreNonzero(t *testing.T) {
 func TestWorkspaceNOColor(t *testing.T) {
 	m := wsGo(t, wsModel(t, 120), "5")
 	m.dumb = true
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"Alpha", "[online]"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("NO_COLOR view missing %q:\n%s", want, v)
 		}
 	}
+}
+
+// TestAgentsErrorFetchedOncePerMenuPass (PRIV-350): a failing agents
+// fetch must fire once per screen entry, not on every navigation.
+// Re-entering Agents after leaving must not refetch until `r`.
+func TestAgentsErrorFetchedOncePerMenuPass(t *testing.T) {
+	m := wsModel(t, 120)
+	calls := 0
+	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) {
+		calls++
+		return nil, errors.New("multica: 400: workspace_id or workspace_slug is required")
+	}
+	m = wsGo(t, m, "5") // Agents: fetch, error
+	if calls != 1 || m.wsErr == nil {
+		t.Fatalf("first entry: calls=%d err=%v", calls, m.wsErr)
+	}
+	m = wsGo(t, m, "6") // Squads (ok; may fetch agents for leaders)
+	base := calls
+	m = wsGo(t, m, "5") // Agents again: cached error, no fetch
+	if calls != base {
+		t.Fatalf("re-entry refetched: calls=%d, want %d", calls, base)
+	}
+	m = wsGo(t, m, "r") // explicit retry
+	if calls != base+1 {
+		t.Fatalf("retry: calls=%d, want %d", calls, base+1)
+	}
+}
+
+// TestAgentsSuccessFetchedOnceAcrossScreens: success also dedups
+// per screen, even after visiting another screen in between.
+func TestAgentsSuccessFetchedOnceAcrossScreens(t *testing.T) {
+	m := wsModel(t, 120)
+	calls := 0
+	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) {
+		calls++
+		return []api.Agent{{ID: "a1", Name: "Alpha"}}, nil
+	}
+	m = wsGo(t, m, "5") // Agents
+	m = wsGo(t, m, "6") // Squads (changes wsListScreen; may fetch agents)
+	base := calls
+	m = wsGo(t, m, "5") // Agents again
+	if calls != base {
+		t.Fatalf("agents calls=%d, want %d (no re-entry fetch)", calls, base)
+	}
+}
+
+// TestAgentsInFlightEntryDedup: entering Agents twice before the
+// first fetch returns must dispatch only one fetch.
+func TestAgentsInFlightEntryDedup(t *testing.T) {
+	m := wsModel(t, 120)
+	calls := 0
+	m.wsAgentsFn = func(context.Context) ([]api.Agent, error) {
+		calls++
+		return []api.Agent{}, nil
+	}
+	m2, cmd := m.enterScreen(ScreenAgents)
+	if cmd == nil {
+		t.Fatal("first entry: no fetch cmd")
+	}
+	m3, cmd2 := m2.enterScreen(ScreenAgents)
+	if cmd2 != nil {
+		t.Fatal("second entry while loading: duplicate fetch cmd")
+	}
+	if msg := cmd(); msg == nil {
+		t.Fatal("fetch cmd returned nil msg")
+	} else if _, ok := msg.(wsLoadedMsg); !ok {
+		t.Fatalf("fetch msg = %T, want wsLoadedMsg", msg)
+	}
+	if calls != 1 {
+		t.Fatalf("agents calls=%d, want 1", calls)
+	}
+	_ = m3
 }

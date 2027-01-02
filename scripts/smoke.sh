@@ -3,7 +3,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 if ! command -v tmux >/dev/null 2>&1; then
-	echo "smoke: tmux not found, skipping"
+	if command -v python3 >/dev/null 2>&1; then
+		go build -o /tmp/multicatui-smoke ./cmd/multicatui
+		timeout 10 python3 scripts/pty_smoke.py /tmp/multicatui-smoke
+		exit 0
+	fi
+	echo "smoke: tmux and python3 not found, skipping"
 	exit 0
 fi
 go build -o /tmp/multicatui-smoke ./cmd/multicatui
