@@ -124,6 +124,9 @@ func IntPtr(n int) *int       { return &n }
 // ListProjects fetches projects (upstream listProjects). includeArchived
 // sends include_archived=true so archived projects can be restored.
 func (c *Client) ListProjects(ctx context.Context, includeArchived bool) ([]Project, error) {
+	if c.WorkspaceID == "" {
+		return []Project{}, nil // projects resolve workspace from the header
+	}
 	path := "/api/projects"
 	if includeArchived {
 		path += "?include_archived=true"

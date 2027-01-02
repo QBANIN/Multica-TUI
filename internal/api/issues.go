@@ -61,6 +61,9 @@ func (c *Client) ListIssues(ctx context.Context, limit int) ([]Issue, error) {
 // ListIssuesQuery fetches one page of workspace issues with q's filters.
 // Response decoding is tolerant: bare array or {"issues": [...]} envelope.
 func (c *Client) ListIssuesQuery(ctx context.Context, q ListQuery) ([]Issue, error) {
+	if c.WorkspaceID == "" {
+		return []Issue{}, nil // issues resolve workspace from the header (PRIV-350)
+	}
 	if q.Limit <= 0 {
 		q.Limit = DefaultIssueLimit
 	}

@@ -446,3 +446,10 @@ func TestScreensRegistry(t *testing.T) {
 		}
 	}
 }
+
+func TestHeaderShowsBuild(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	if v := stripANSIForTest(m.View()); !strings.Contains(v, "build: dev unknown") {
+		t.Errorf("header missing build stamp:\n%s", v)
+	}
+}
