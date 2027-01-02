@@ -185,3 +185,18 @@ func TestGotoScreenSlidesHeaderOnly(t *testing.T) {
 		t.Fatal("same-screen gotoScreen must be a no-op")
 	}
 }
+
+func TestChatSlideOnlyAtBottom(t *testing.T) {
+	m := animTestModel(t, 120)
+	m.wsWasAtBottom = false
+	m.wsMessages = []api.ChatMessage{{ID: "1", Content: "hi"}}
+	nm, _ := m.applyWSDetail(wsDetailLoadedMsg{kind: "chat", messages: []api.ChatMessage{{ID: "1", Content: "hi"}, {ID: "2", Content: "new"}}})
+	if nm.anim.kind != animNone {
+		t.Fatal("scrolled up: no chat slide")
+	}
+	m.wsWasAtBottom = true
+	nm, cmd := m.applyWSDetail(wsDetailLoadedMsg{kind: "chat", messages: []api.ChatMessage{{ID: "1", Content: "hi"}, {ID: "2", Content: "new"}}})
+	if cmd == nil || nm.anim.kind != animChat {
+		t.Fatalf("at bottom with new message: want chat anim, got %v", nm.anim.kind)
+	}
+}

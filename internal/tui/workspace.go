@@ -569,6 +569,7 @@ func (m Model) applyWSDetail(msg wsDetailLoadedMsg) (Model, tea.Cmd) {
 		if msg.messages == nil {
 			msg.messages = []api.ChatMessage{}
 		}
+		oldLen := len(m.wsMessages)
 		chatCmd := m.chatCmd(m.wsMessages, msg.messages)
 		m.wsMessages = msg.messages
 		if m.wsQuickPoll > 0 && m.wsQuickSignature() != m.wsQuickBase {
@@ -579,6 +580,10 @@ func (m Model) applyWSDetail(msg wsDetailLoadedMsg) (Model, tea.Cmd) {
 		}
 		if m.wsWasAtBottom {
 			m.wsScroll = max(0, len(m.wsChatLines(m.width))-m.wsChatAvail())
+			if len(msg.messages) > oldLen {
+				m, ac := m.startAnim(animChat, "")
+				return m, ac
+			}
 		}
 	}
 	return m, nil
@@ -2292,6 +2297,15 @@ func (m Model) wsChatHistoryPanel(width, height int) []string {
 	}
 	if m.wsMode == wsChatDiscard {
 		return append(lines[start:end], "Discard draft? y/n")
+	}
+	if m.anim.kind == animChat && end > start {
+		hidden := animFrames(animChat) - m.anim.frame
+		vis := lines[start : end-hidden]
+		out := make([]string, 0, end-start)
+		for i := 0; i < hidden; i++ {
+			out = append(out, "")
+		}
+		return append(out, vis...)
 	}
 	return lines[start:end]
 }
