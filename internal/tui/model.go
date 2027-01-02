@@ -541,6 +541,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m2, tea.Batch(cmd, tea.Tick(5*time.Second, func(time.Time) tea.Msg { return runsTickMsg{} }))
 	case deletedMsg:
 		return m.applyDeleted(msg)
+	case notifStatusMsg:
+		m.config.notifStatus = msg.status
+		return m, nil
 	case notifyDoneMsg:
 		if msg.err != nil {
 			m.notice = "Notification failed: " + msg.err.Error()

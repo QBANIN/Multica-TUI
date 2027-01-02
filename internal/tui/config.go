@@ -171,12 +171,12 @@ func (m Model) openConfig() (Model, tea.Cmd) {
 	if c.notifBackend == nil {
 		c.notifBackend = notify.NewDBusBackend()
 	}
-	c.notifStatus = notify.StatusText(c.notifBackend.HasOwner(), c.notifDesktop, os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "")
+	c.notifStatus = "checking D-Bus…"
 	c.snapshot = c.values
 	c.cursors = [3]int{}
 	m.config = c
 	m.view, m.currentScreen, m.overlay = viewConfig, ScreenConfig, overlayNone
-	return m, nil
+	return m, m.notifStatusCmd()
 }
 
 func (m Model) configBack() (Model, tea.Cmd) {
@@ -224,14 +224,33 @@ func (m *Model) configMoveFocus(delta int) {
 	m.config.focus = configField((int(m.config.focus) + delta + 10) % 10)
 }
 
-func (m *Model) refreshNotifStatus() {
+// notifStatusCmd checks D-Bus ownership in a tea.Cmd goroutine:
+// HasOwner blocks on a dead daemon, and Update must never do that.
+func (m Model) notifStatusCmd() tea.Cmd {
+	backend := m.config.notifBackend
+	if backend == nil {
+		backend = notify.NewDBusBackend()
+	}
+	desktop := m.config.notifDesktop
+	if desktop == "" {
+		desktop = notify.DesktopName(os.Getenv)
+	}
+	return func() tea.Msg {
+		return notifStatusMsg{status: notify.StatusText(backend.HasOwner(), desktop, os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "")}
+	}
+}
+
+type notifStatusMsg struct{ status string }
+
+func (m *Model) refreshNotifStatus() tea.Cmd {
 	if m.config.notifBackend == nil {
 		m.config.notifBackend = notify.NewDBusBackend()
 	}
 	if m.config.notifDesktop == "" {
 		m.config.notifDesktop = notify.DesktopName(os.Getenv)
 	}
-	m.config.notifStatus = notify.StatusText(m.config.notifBackend.HasOwner(), m.config.notifDesktop, os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "")
+	m.config.notifStatus = "checking D-Bus…"
+	return m.notifStatusCmd()
 }
 
 func (m Model) notifToggle() Model {
@@ -287,7 +306,7 @@ type notifyDoneMsg struct {
 func (m Model) handleNotifKey(key string) (Model, tea.Cmd) {
 	switch {
 	case matches(Keys.Send, key):
-		return m.configSave(), nil
+		return m.configSave()
 	case matches(Keys.Close, key) || matches(Keys.Quit, key):
 		if m.config.dirty() {
 			m.config.mode = configDiscard
@@ -384,7 +403,7 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	switch {
 	case matches(Keys.Send, key):
-		return m.configSave(), nil
+		return m.configSave()
 	case matches(Keys.Close, key) || matches(Keys.Quit, key):
 		if m.config.dirty() {
 			m.config.mode = configDiscard
@@ -460,7 +479,7 @@ func (m *Model) configEdit(delta int, before bool) {
 	delete(m.config.fieldErr, f)
 }
 
-func (m Model) configSave() Model {
+func (m Model) configSave() (Model, tea.Cmd) {
 	c := &m.config
 	for i := range c.values {
 		c.values[i] = strings.TrimSpace(c.values[i])
@@ -470,16 +489,16 @@ func (m Model) configSave() Model {
 	for f := configField(0); f < 3; f++ {
 		if !c.validateField(f) {
 			c.focus = f
-			return m
+			return m, nil
 		}
 	}
 	if c.save == nil {
 		c.errMsg = "no save function"
-		return m
+		return m, nil
 	}
 	if err := c.save(config.Config{ServerURL: c.values[0], Token: c.values[1], WorkspaceID: c.values[2], AppURL: c.appURL, Theme: c.effective.Theme, Notifications: c.notif}); err != nil {
 		c.errMsg = "Could not save to " + c.savePath + ": " + err.Error()
-		return m
+		return m, nil
 	}
 	if c.reload != nil {
 		if cfg, origins, err := c.reload(); err == nil {
@@ -491,8 +510,7 @@ func (m Model) configSave() Model {
 		}
 	}
 	c.snapshot, c.notifSnap, c.mode = c.values, c.notif, configSaved
-	m.refreshNotifStatus()
-	return m
+	return m, m.refreshNotifStatus()
 }
 
 // Email sign-in: configOpenLogin validates the Server URL, then

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/godbus/dbus/v5"
 )
@@ -27,19 +28,51 @@ func connect() (*dbus.Conn, error) {
 	}
 	return dbus.ConnectSessionBus()
 }
-
 func (DBusBackend) HasOwner() bool {
-	c, err := connect()
-	if err != nil {
-		return false
+	return bounded(dbusTimeout, func() bool {
+		c, err := connect()
+		if err != nil {
+			return false
+		}
+		defer c.Close()
+		call := c.Object("org.freedesktop.DBus", "/org/freedesktop/DBus").Call("org.freedesktop.DBus.NameHasOwner", 0, "org.freedesktop.Notifications")
+		var ok bool
+		return call.Store(&ok) == nil && ok
+	})
+}
+
+// dbusTimeout bounds every D-Bus round trip. godbus has no timeouts:
+// ConnectSessionBus and Call(..., 0, ...) block until the daemon
+// answers, so a set-but-dead DBUS_SESSION_BUS_ADDRESS hangs the caller
+// (Update, for HasOwner) forever. bounded runs fn in a goroutine and
+// drops the result after d; the goroutine dies when the daemon
+// eventually answers.
+var dbusTimeout = 2 * time.Second
+
+func bounded[T any](d time.Duration, fn func() T) T {
+	done := make(chan T, 1)
+	go func() { done <- fn() }()
+	select {
+	case v := <-done:
+		return v
+	case <-time.After(d):
+		var zero T
+		return zero
 	}
-	defer c.Close()
-	call := c.Object("org.freedesktop.DBus", "/org/freedesktop/DBus").Call("org.freedesktop.DBus.NameHasOwner", 0, "org.freedesktop.Notifications")
-	var ok bool
-	return call.Store(&ok) == nil && ok
 }
 
 func (DBusBackend) Notify(summary, body string, urgency byte) error {
+	done := make(chan error, 1)
+	go func() { done <- notifyOnce(summary, body, urgency) }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(dbusTimeout):
+		return errors.New("dbus timeout")
+	}
+}
+
+func notifyOnce(summary, body string, urgency byte) error {
 	c, err := connect()
 	if err != nil {
 		return err
