@@ -1,6 +1,6 @@
 package tui
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // configInnerLines renders the editing form as plain inner lines for
 // the loom <modal> (PRIV-151); the frame, colours and focus highlight
@@ -62,6 +62,10 @@ func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, 
 	innerW := max(0, width-4)
 	add := func(s string) {
 		lines = append(lines, truncateRunes(s, innerW))
+	}
+	if m.config.gate && bodyHeight >= 26 {
+		add("Multica — work with coding agents")
+		add("Sign in below to open your workspaces.")
 	}
 	compact := width < 40 || bodyHeight < 20
 	if compact {
@@ -145,23 +149,77 @@ func (m Model) configLoginInnerLines(width, bodyHeight int) []string {
 	innerW := max(0, width-4)
 	var lines []string
 	add := func(s string) { lines = append(lines, truncateRunes(s, innerW)) }
-	add(headingIcon() + " Sign in by email")
-	if m.config.loginPhase == loginCode {
-		add("Code sent to " + m.config.loginEmail + " — check your inbox (expires in 10 minutes).")
-	}
-	if m.config.loginErr != "" {
-		add("! " + m.config.loginErr)
-	}
-	if m.config.loginBusy {
-		add("Working…")
-	}
-	add("")
-	add("┃ Email")
-	add("  " + loginValueText(m.config.loginEmail, m.config.loginCursor))
-	if m.config.loginPhase == loginCode {
+	switch m.config.loginPhase {
+	case loginMethod:
+		add(headingIcon() + " Sign in")
 		add("")
-		add("┃ Code")
-		add("  " + loginValueText(m.config.loginCode, m.config.loginCursor))
+		for i, name := range m.loginMethodNames() {
+			mark := "  "
+			if i == m.config.loginMethodIdx {
+				mark = "┃ "
+			}
+			add(mark + name)
+		}
+		add("")
+		add("↑/↓ choose · Enter sign in · Esc back")
+	case loginGoogle:
+		add(headingIcon() + " Sign in with Google")
+		add("")
+		if m.config.loginBusy {
+			add("Waiting for Google in your browser…")
+		} else {
+			add("Enter — open Google in your browser")
+		}
+	case loginPasskey:
+		add(headingIcon() + " Sign in with passkey")
+		add("")
+		add("Enter — start a passkey ceremony, then paste the")
+		add("credential JSON from the browser.")
+	case loginPasskeyCredential, loginTwoFactorCredential:
+		add(headingIcon() + " Passkey")
+		add("")
+		if len(m.config.loginCeremony.Options) > 0 {
+			add("Ceremony options (navigator.credentials.get):")
+			add("  " + string(m.config.loginCeremony.Options))
+		}
+		add("Paste the credential JSON (navigator.credentials.get):")
+		add("  " + loginValueText(m.config.loginCredential, m.config.loginCursor))
+		add("")
+		add("Ctrl+S finish · Esc back")
+	case loginTwoFactor:
+		add(headingIcon() + " Two-step verification")
+		add("")
+		if m.config.loginChallenge != nil {
+			add("Second factor: " + m.config.loginTFMethod + "  (Tab to switch)")
+		}
+		if m.config.loginTFMethod == "passkey" {
+			add("Enter — start a passkey ceremony.")
+		} else {
+			add("  " + loginValueText(m.config.loginCode, m.config.loginCursor))
+			add("Ctrl+S verify · Tab switch method")
+		}
+	default: // loginEmail / loginCode
+		add(headingIcon() + " Sign in by email")
+		if m.config.loginPhase == loginCode {
+			add("Code sent to " + m.config.loginEmail + " — check your inbox (expires in 10 minutes).")
+		}
+		if m.config.loginErr != "" {
+			add("! " + m.config.loginErr)
+		}
+		if m.config.loginBusy {
+			add("Working…")
+		}
+		add("")
+		add("┃ Email")
+		add("  " + loginValueText(m.config.loginEmail, m.config.loginCursor))
+		if m.config.loginPhase == loginCode {
+			add("")
+			add("┃ Code")
+			add("  " + loginValueText(m.config.loginCode, m.config.loginCursor))
+		}
+	}
+	if m.config.loginErr != "" && m.config.loginPhase != loginEmail && m.config.loginPhase != loginCode {
+		add("! " + m.config.loginErr)
 	}
 	if maxLines := bodyHeight - 2; maxLines >= 0 && len(lines) > maxLines {
 		lines = lines[:maxLines]
@@ -183,9 +241,9 @@ func loginValueText(v string, cur int) string {
 // handleConfigMouse focuses the field under the cursor via the window
 // registry FieldRect (fallback: recompute configInnerLines). The loom
 // surface flush happens before the hit-test.
-func (m Model) handleConfigMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
+func (m Model) handleConfigMouse(msg mouseMsg) (Model, tea.Cmd) {
 	m.loomConfig.flushMouse(msg, m.bodyTop())
-	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft || msg.Y <= 0 {
+	if msg.Action != mousePress || msg.Button != tea.MouseLeft || msg.Y <= 0 {
 		return m, nil
 	}
 	if m.config.mode != configEditing || m.config.loginPhase != loginIdle {

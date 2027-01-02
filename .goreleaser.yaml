@@ -1,0 +1,55 @@
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: multicatui
+    main: ./cmd/multicatui
+    binary: multicatui
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X github.com/QBANIN/multicatui/internal/version.Version={{.Version}}
+      - -X github.com/QBANIN/multicatui/internal/version.Commit={{.ShortCommit}}
+      - -X github.com/QBANIN/multicatui/internal/version.Date={{.Date}}
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+nfpms:
+  - id: deb
+    package_name: multicatui
+    file_name_template: "{{ .PackageName }}_{{ .Version }}_{{ .Arch }}.deb"
+    vendor: Multica TUI Contributors
+    maintainer: Multica TUI Contributors <jakub@ems.house>
+    description: "Terminal UI client for Multica"
+    contents:
+      - src: ./dist/multicatui_linux_amd64_v1/multicatui
+        dst: /usr/bin/multicatui
+    formats:
+      - deb
+
+changelog:
+  sort: asc
+  use: git
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"

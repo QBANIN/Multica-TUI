@@ -1,6 +1,6 @@
 package tui
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // planInnerLines renders the plan form as plain inner lines for the
 // loom <modal> (PRIV-151); the frame and focus highlight come from
@@ -79,7 +79,7 @@ func (m Model) planCompactInner(inner int) (lines []string, starts, ends []int) 
 		ends = append(ends, len(lines))
 	}
 	starts = append(starts, len(lines))
-	lines = append(lines, truncateRunes("Assignee: Unassigned —", inner))
+	lines = append(lines, truncateRunes("Assignee: "+m.planAssigneeLabel(), inner))
 	ends = append(ends, len(lines))
 	return lines, starts, ends
 }
@@ -87,9 +87,9 @@ func (m Model) planCompactInner(inner int) (lines []string, starts, ends []int) 
 // handlePlanMouse focuses the field under the cursor via FieldRect
 // (fallback: recompute planInnerLines). Assignee is disabled. The
 // loom surface flush happens before the hit-test.
-func (m Model) handlePlanMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
+func (m Model) handlePlanMouse(msg mouseMsg) (Model, tea.Cmd) {
 	m.loomPlan.flushMouse(msg, m.bodyTop())
-	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft || msg.Y < m.bodyTop() {
+	if msg.Action != mousePress || msg.Button != tea.MouseLeft || msg.Y < m.bodyTop() {
 		return m, nil
 	}
 	if m.plan.mode != planEditing {
@@ -97,7 +97,7 @@ func (m Model) handlePlanMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	}
 	hit := -1
 	if m.windows != nil {
-		for f := range planField(4) { // Assignee (4) is disabled
+		for f := range planField(5) {
 			if rect, ok := m.windows.FieldRect(int(f)); ok && inRect(rect, msg.X, msg.Y) {
 				hit = int(f)
 				break
@@ -108,7 +108,7 @@ func (m Model) handlePlanMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 		_, starts, ends := m.planInnerLines(m.width, max(1, m.height-3))
 		top := m.bodyTop() // first inner line is at the root modal interior top
 		for f := range starts {
-			if f >= 4 {
+			if f >= 5 {
 				break
 			}
 			if msg.Y >= top+starts[f] && msg.Y < top+ends[f] {

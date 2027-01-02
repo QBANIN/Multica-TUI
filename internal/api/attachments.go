@@ -33,6 +33,7 @@ type Attachment struct {
 	DownloadURL  string `json:"download_url"`
 	ThumbnailURL string `json:"thumbnail_url"`
 	Width        *int   `json:"width"`
+	CreatedAt    string `json:"created_at"`
 	Height       *int   `json:"height"`
 }
 
@@ -270,6 +271,16 @@ func (c *Client) downloadURL(ctx context.Context, rawURL, fallback, id string) (
 func (a Attachment) IsImage() bool {
 	switch strings.ToLower(strings.SplitN(a.ContentType, ";", 2)[0]) {
 	case "image/png", "image/jpeg", "image/gif":
+		return true
+	}
+	return false
+}
+
+// IsHTML reports whether att is an HTML document (text/html or
+// application/xhtml+xml), rendered as stripped text in preview.
+func (a Attachment) IsHTML() bool {
+	switch strings.ToLower(strings.SplitN(a.ContentType, ";", 2)[0]) {
+	case "text/html", "application/xhtml+xml":
 		return true
 	}
 	return false

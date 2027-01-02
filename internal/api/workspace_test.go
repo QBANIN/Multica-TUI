@@ -77,9 +77,111 @@ func TestWorkspaceEndpoints(t *testing.T) {
 		t.Fatalf("send: %v", err)
 	}
 	joined := strings.Join(paths, "\n")
-	for _, want := range []string{"/api/agents?workspace_id=ws-9", "/api/agents/a1/tasks?limit=50", "/api/squads?workspace_id=ws-9", "/api/squads/s1/members", "/api/agent-task-snapshot", "/api/tasks/r1/messages", "/api/chat/sessions?status=all", "/api/chat/sessions/c1/messages"} {
+	for _, want := range []string{"/api/agents?include_archived=true&workspace_id=ws-9", "/api/agents/a1/tasks?limit=50", "/api/squads?workspace_id=ws-9", "/api/squads/s1/members", "/api/agent-task-snapshot", "/api/tasks/r1/messages", "/api/chat/sessions?status=all", "/api/chat/sessions/c1/messages"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("paths missing %q:\n%s", want, joined)
 		}
+	}
+}
+
+// PRIV-228: regenerate quick actions, create session (restart), decode
+// quick_actions on messages.
+func TestChatQuickActionsAndCreate(t *testing.T) {
+	var bodies []string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/api/chat/sessions/c1/quick-actions/regenerate":
+			b, _ := readBody(r)
+			bodies = append(bodies, string(b))
+			w.WriteHeader(http.StatusAccepted)
+		case r.URL.Path == "/api/chat/sessions" && r.Method == http.MethodPost:
+			b, _ := readBody(r)
+			bodies = append(bodies, string(b))
+			_, _ = w.Write([]byte(`{"id":"c2","agent_id":"a1","status":"active"}`))
+		case strings.HasSuffix(r.URL.Path, "/messages"):
+			_, _ = w.Write([]byte(`[{"id":"m1","role":"assistant","content":"done","quick_actions":[{"label":"Next","prompt":"do next","primary":true}]}]`))
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}, config.Config{Token: "tok", WorkspaceID: "ws-9"})
+
+	ctx := context.Background()
+	if err := c.RegenerateChatQuickActions(ctx, "c1", "m1"); err != nil {
+		t.Fatalf("regenerate: %v", err)
+	}
+	s, err := c.CreateChatSession(ctx, "a1", "")
+	if err != nil || s.ID != "c2" {
+		t.Fatalf("create = %+v err=%v", s, err)
+	}
+	msgs, err := c.ListChatMessages(ctx, "c1")
+	if err != nil || len(msgs) != 1 || len(msgs[0].QuickActions) != 1 || msgs[0].QuickActions[0].Prompt != "do next" {
+		t.Fatalf("messages = %+v err=%v", msgs, err)
+	}
+	for _, want := range []string{`"message_id":"m1"`, `"agent_id":"a1"`} {
+		if !strings.Contains(strings.Join(bodies, " "), want) {
+			t.Errorf("bodies missing %s: %v", want, bodies)
+		}
+	}
+}
+
+// TestNoWorkspaceSkipsAgentsAndSquads: with no workspace_id the
+// upstream /api/agents and /api/squads endpoints 400, so ListAgents
+// and ListSquads must issue no request at all (PRIV-350).
+func TestNoWorkspaceSkipsAgentsAndSquads(t *testing.T) {
+	calls := 0
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		t.Errorf("unexpected request %s %s", r.Method, r.URL)
+	}, config.Config{Token: "tok"})
+	ctx := context.Background()
+	agents, err := c.ListAgents(ctx)
+	if err != nil || len(agents) != 0 {
+		t.Fatalf("ListAgents() = %v, %v; want empty, nil", agents, err)
+	}
+	squads, err := c.ListSquads(ctx)
+	if err != nil || len(squads) != 0 {
+		t.Fatalf("ListSquads() = %v, %v; want empty, nil", squads, err)
+	}
+	if calls != 0 {
+		t.Fatalf("HTTP calls = %d, want 0", calls)
+	}
+}
+
+func TestNoWorkspaceAssigneesSkipsAgents(t *testing.T) {
+	calls := 0
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		t.Errorf("unexpected request %s %s", r.Method, r.URL)
+	}, config.Config{Token: "tok"})
+	got, err := c.ListAssignees(context.Background())
+	if err != nil || len(got) != 0 {
+		t.Fatalf("ListAssignees() = %v, %v; want empty, nil", got, err)
+	}
+	if calls != 0 {
+		t.Fatalf("HTTP calls = %d, want 0", calls)
+	}
+}
+
+// ListRuns/ListChatSessions resolve workspace from the header, so
+// with none set they must also issue no request (PRIV-350: the
+// snapshot 400 was reported as "agents: 400 …" after ListAgents
+// was already guarded).
+func TestNoWorkspaceSkipsRunsAndChatSessions(t *testing.T) {
+	calls := 0
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		t.Errorf("unexpected request %s %s", r.Method, r.URL)
+	}, config.Config{Token: "tok"})
+	ctx := context.Background()
+	if runs, err := c.ListRuns(ctx); err != nil || len(runs) != 0 {
+		t.Fatalf("ListRuns() = %v, %v; want empty, nil", runs, err)
+	}
+	if sessions, err := c.ListChatSessions(ctx); err != nil || len(sessions) != 0 {
+		t.Fatalf("ListChatSessions() = %v, %v; want empty, nil", sessions, err)
+	}
+	if calls != 0 {
+		t.Fatalf("HTTP calls = %d, want 0", calls)
 	}
 }
