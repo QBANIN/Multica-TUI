@@ -149,3 +149,91 @@ func TestDropdownKeepsCursor(t *testing.T) {
 		t.Fatalf("dropdown: open=%v cursor=%d view=%v notice=%q", m.dropdownOpen, m.cursor, m.view, m.notice)
 	}
 }
+
+func TestHelpInSubmenuAndDropdown(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	m, _ = send(t, m, "right")
+	m, _ = send(t, m, "?")
+	if m.overlay != overlayHelp || !strings.Contains(m.View(), "Help") {
+		t.Fatalf("help in submenu: overlay=%v\n%s", m.overlay, m.View())
+	}
+	m, _ = send(t, m, "esc")
+	if m.overlay != overlayNone || !m.submenuOpen {
+		t.Fatalf("esc help: overlay=%v submenu=%v", m.overlay, m.submenuOpen)
+	}
+	m, _ = send(t, m, "esc")
+	if m.submenuOpen {
+		t.Fatal("second esc should close submenu")
+	}
+	// q quits from dropdown.
+	m, _ = send(t, m, " ")
+	_, cmd := send(t, m, "q")
+	if cmd == nil {
+		t.Fatal("q in dropdown should quit")
+	}
+}
+
+func TestWizardEscDirtyAsksDiscard(t *testing.T) {
+	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 80, 24, false)
+	m = m.openSection(sectionWizard)
+	m, _ = send(t, m, "X") // dirty
+	m, _ = send(t, m, "esc")
+	if m.config.mode != configDiscard {
+		t.Fatalf("dirty esc mode=%v section=%v", m.config.mode, m.config.section)
+	}
+	m, _ = send(t, m, "y")
+	if m.config.section != sectionHub || m.config.mode != configEditing {
+		t.Fatalf("y: section=%v mode=%v", m.config.section, m.config.mode)
+	}
+}
+
+func TestNotifSaveKeepsServerSnapshot(t *testing.T) {
+	var saved config.Config
+	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 80, 24, false)
+	m.config.save = func(c config.Config) error { saved = c; return nil }
+	m.config.section = sectionNotifications
+	m.config.focus = configNotifMaster
+	m.config.values[0] = "https://unsaved.example" // unsaved Server edit
+	m, _ = send(t, m, "ctrl+s")
+	if saved.ServerURL != "https://x.example" {
+		t.Fatalf("notif save persisted unsaved server %q", saved.ServerURL)
+	}
+	if m.sectionDirty(sectionServer) == false {
+		t.Fatal("hub should still show Server changed")
+	}
+}
+
+func TestServerSaveEscAndEnterGoToHub(t *testing.T) {
+	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 80, 24, false)
+	m.config.gate = false
+	m, _ = send(t, m, "ctrl+s")
+	if m.config.mode != configSaved {
+		t.Fatalf("mode=%v err=%q", m.config.mode, m.config.errMsg)
+	}
+	m, _ = send(t, m, "esc")
+	if m.config.section != sectionHub || m.config.mode != configEditing {
+		t.Fatalf("esc saved: section=%v mode=%v", m.config.section, m.config.mode)
+	}
+	m, _ = send(t, m, "enter") // reopen server, save again, Enter -> hub
+	m, _ = send(t, m, "ctrl+s")
+	m, _ = send(t, m, "enter")
+	if m.config.section != sectionHub {
+		t.Fatalf("enter saved: section=%v", m.config.section)
+	}
+}
+
+func TestWizardSaveOnlyWhenConnected(t *testing.T) {
+	saved := false
+	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 80, 24, false)
+	m.config.save = func(config.Config) error { saved = true; return nil }
+	m.config.connTest = func(context.Context, string, string) error { return errors.New("connection refused") }
+	m = m.openSection(sectionWizard)
+	m, _ = send(t, m, "enter")
+	m, cmd := send(t, m, "enter")
+	m = apply(m, cmd())
+	m, _ = send(t, m, "ctrl+s")
+	if saved || m.config.section == sectionHub {
+		t.Fatalf("ctrl+s on failed test saved=%v section=%v", saved, m.config.section)
+	}
+}

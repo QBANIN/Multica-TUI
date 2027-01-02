@@ -78,28 +78,29 @@ type configState struct {
 	appURL       string // preserved from the loaded config on save
 	effective    config.Config
 	// Email login (api.SendCode/VerifyCode, same config.Save on success).
-	loginPhase   loginPhase
-	loginEmail   string
-	loginCode    string
-	loginCursor  int
-	loginErr     string
-	loginBusy    bool
-	section      settingsSection
-	hubCursor    int
-	pendingG     bool
-	discardToHub bool
-	wizardStep   int
-	connStatus   string
-	connErr      string
-	connTesting  bool
-	connTest     connTestFunc
-	notif        config.Notifications
-	notifSnap    config.Notifications
-	notifStatus  string
-	notifBackend notify.Backend
-	notifDesktop string
-	sendCode     SendCodeFunc
-	verifyCode   VerifyCodeFunc
+	loginPhase    loginPhase
+	loginEmail    string
+	loginCode     string
+	loginCursor   int
+	loginErr      string
+	loginBusy     bool
+	section       settingsSection
+	hubCursor     int
+	pendingG      bool
+	discardToHub  bool
+	discardToStep int // wizard discard: -1 hub, >=0 wizard step
+	wizardStep    int
+	connStatus    string
+	connErr       string
+	connTesting   bool
+	connTest      connTestFunc
+	notif         config.Notifications
+	notifSnap     config.Notifications
+	notifStatus   string
+	notifBackend  notify.Backend
+	notifDesktop  string
+	sendCode      SendCodeFunc
+	verifyCode    VerifyCodeFunc
 }
 
 var configLabels = [3]string{"Server URL", "Token", "Workspace ID (optional)"}
@@ -162,7 +163,7 @@ func (m Model) openConfig() (Model, tea.Cmd) {
 	c := m.config
 	c.returnScreen, c.returnDetail, c.returnID = m.currentScreen, m.view == viewDetail, m.detailID
 	c.gate, c.mode, c.focus, c.errMsg, c.shadow, c.warning = false, configEditing, configServer, "", "", ""
-	c.section, c.hubCursor, c.pendingG, c.discardToHub = sectionHub, 0, false, false
+	c.section, c.hubCursor, c.pendingG, c.discardToHub, c.discardToStep = sectionHub, 0, false, false, -1
 	c.fieldErr = map[configField]string{}
 	if c.reload != nil {
 		if cfg, origins, err := c.reload(); err == nil {
@@ -359,17 +360,13 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.config.loginPhase != loginIdle {
 		return m.handleLoginKey(msg)
 	}
-	switch m.config.section {
-	case sectionHub:
-		return m.handleHubKey(msg)
-	case sectionWizard:
-		return m.handleWizardKey(msg)
-	case sectionAppearance:
-		return m.handleAppearanceKey(msg)
-	}
 	switch m.config.mode {
 	case configDiscard:
 		if key == "y" {
+			if m.config.discardToStep >= 0 {
+				m.config.wizardStep, m.config.mode, m.config.discardToStep = m.config.discardToStep, configEditing, -1
+				return m, nil
+			}
 			if m.config.discardToHub {
 				m.config.section, m.config.mode, m.config.discardToHub = sectionHub, configEditing, false
 				return m, nil
@@ -381,15 +378,30 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case configSaved:
 		switch {
 		case matches(Keys.Enter, key):
-			return m.configStart()
+			if m.config.gate {
+				return m.configStart()
+			}
+			m.config.section, m.config.mode = sectionHub, configEditing
 		case matches(Keys.Close, key):
-			m.config.mode = configEditing
+			if m.config.gate {
+				m.config.mode = configEditing
+			} else {
+				m.config.section, m.config.mode = sectionHub, configEditing
+			}
 		case matches(Keys.Quit, key):
 			return m.configBack()
 		case matches(Keys.Help, key):
 			m.overlay = overlayHelp
 		}
 		return m, nil
+	}
+	switch m.config.section {
+	case sectionHub:
+		return m.handleHubKey(msg)
+	case sectionWizard:
+		return m.handleWizardKey(msg)
+	case sectionAppearance:
+		return m.handleAppearanceKey(msg)
 	}
 	// Editing.
 	if m.config.focus == configLogin {

@@ -69,7 +69,7 @@ func (m Model) openSettingsHub() (Model, tea.Cmd) {
 func (m Model) settingsSectionBack() (Model, tea.Cmd) {
 	if m.sectionDirty(m.config.section) {
 		m.config.mode = configDiscard
-		m.config.discardToHub = true
+		m.config.discardToHub, m.config.discardToStep = true, -1
 		return m, nil
 	}
 	m.config.section = sectionHub
@@ -100,7 +100,9 @@ func (m Model) configSaveSection() Model {
 			c.errMsg = "no save function"
 			return m
 		}
-		if err := c.save(config.Config{ServerURL: c.values[0], Token: c.values[1], WorkspaceID: c.values[2], AppURL: c.appURL, Theme: c.effective.Theme, Notifications: c.notif}); err != nil {
+		// Save server fields from snapshot: a Notifications save must not
+		// silently persist unsaved Server edits (PRIV-360 review).
+		if err := c.save(config.Config{ServerURL: c.snapshot[0], Token: c.snapshot[1], WorkspaceID: c.snapshot[2], AppURL: c.appURL, Theme: c.effective.Theme, Notifications: c.notif}); err != nil {
 			c.errMsg = "Could not save to " + c.savePath + ": " + err.Error()
 			return m
 		}

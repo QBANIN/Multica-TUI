@@ -207,6 +207,25 @@ func (m Model) wizardEdit(msg tea.KeyMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
+// wizardBack goes one step up, asking Discard first when dirty.
+func (m Model) wizardBack(prev int) (Model, tea.Cmd) {
+	if m.sectionDirty(sectionWizard) {
+		m.config.mode = configDiscard
+		m.config.discardToHub = prev < 0
+		m.config.discardToStep = prev
+		if prev < 0 {
+			m.config.discardToStep = -1
+		}
+		return m, nil
+	}
+	if prev < 0 {
+		m.config.section = sectionHub
+		return m, nil
+	}
+	m.config.wizardStep, m.config.focus = prev, configField(prev)
+	return m, nil
+}
+
 func (m Model) handleWizardKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.config.connTesting {
@@ -222,8 +241,7 @@ func (m Model) handleWizardKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	switch m.config.wizardStep {
 	case 0:
 		if matches(Keys.Close, key) {
-			m.config.section = sectionHub
-			return m, nil
+			return m.wizardBack(-1)
 		}
 		if matches(Keys.Enter, key) {
 			m.config.values[0] = strings.TrimSpace(m.config.values[0])
@@ -235,8 +253,7 @@ func (m Model) handleWizardKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.wizardEdit(msg)
 	case 1:
 		if matches(Keys.Close, key) {
-			m.config.wizardStep, m.config.focus = 0, configServer
-			return m, nil
+			return m.wizardBack(0)
 		}
 		if matches(Keys.Enter, key) {
 			m.config.values[1] = strings.TrimSpace(m.config.values[1])
@@ -251,11 +268,11 @@ func (m Model) handleWizardKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		case matches(Keys.Enter, key):
 			return m.runConnTest()
 		case matches(Keys.Close, key):
-			m.config.wizardStep, m.config.focus = 1, configToken
+			return m.wizardBack(1)
 		}
 	case 3:
 		switch {
-		case matches(Keys.Send, key):
+		case matches(Keys.Send, key) && m.config.connStatus == "connected":
 			m = m.configSave()
 			if m.config.mode == configSaved {
 				m.config.section = sectionHub
@@ -265,7 +282,7 @@ func (m Model) handleWizardKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		case key == "r":
 			return m.runConnTest()
 		case matches(Keys.Close, key):
-			m.config.wizardStep = 2
+			return m.wizardBack(2)
 		}
 	}
 	return m, nil

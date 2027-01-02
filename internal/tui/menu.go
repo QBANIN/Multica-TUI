@@ -60,7 +60,7 @@ func (m Model) handleSubmenuKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.gotoScreen(id)
 	case matches(Keys.Help, key):
 		m.overlay = overlayHelp
-	case matches(Keys.Quit, key) && key == "ctrl+c":
+	case matches(Keys.Quit, key):
 		return m, tea.Quit
 	}
 	return m, nil
@@ -93,6 +93,10 @@ func (m Model) dropdownLines(width int) []string {
 func (m Model) handleDropdownKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	switch {
+	case matches(Keys.Quit, key):
+		return m, tea.Quit
+	case matches(Keys.Help, key):
+		m.overlay = overlayHelp
 	case matches(Keys.Close, key) || key == " ":
 		m.dropdownOpen = false
 	case matches(Keys.Up, key):

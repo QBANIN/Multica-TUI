@@ -574,7 +574,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.overlay == overlayTheme {
 			return m.handleThemeKey(msg.String())
 		}
-		if msg.String() == "t" && !themeEditing(m) {
+		if msg.String() == "t" && !themeEditing(m) && !m.submenuOpen && !m.dropdownOpen {
 			m.openThemePicker()
 			return m, nil
 		}
@@ -626,6 +626,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
+		}
+		if m.overlay == overlayHelp {
+			return m.handleOverlayKey(msg.String())
 		}
 		if m.view == viewList && (m.submenuOpen || m.dropdownOpen) {
 			if m.dropdownOpen {
@@ -719,6 +722,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.view == viewList {
 		// PRIV-358: one Esc = one level; Tab never changes screen.
+		if m.overlay == overlayHelp {
+			return m.handleOverlayKey(key)
+		}
 		if m.dropdownOpen {
 			return m.handleDropdownKey(msg)
 		}
@@ -1830,6 +1836,9 @@ func (m Model) renderFooter(width int) string {
 
 func (m Model) renderBody(width, height int) string {
 	var lines []string
+	if m.overlay == overlayHelp {
+		return m.loomHelpBody(width, height)
+	}
 	if m.view == viewList && m.submenuOpen {
 		return joinLines(m.submenuLines(width))
 	}
