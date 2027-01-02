@@ -111,3 +111,22 @@ func TestPulseOnlyActiveRuns(t *testing.T) {
 		t.Fatal("stepPulse must toggle phase")
 	}
 }
+
+func TestRunRowPulseOnlyRunning(t *testing.T) {
+	m := animTestModel(t, 80)
+	r := api.Run{ID: "r1", Status: "running"}
+	if got := m.wsRunRow(r, 80); !strings.Contains(got, "○") {
+		t.Fatalf("running pulse off: got %q", got)
+	}
+	m.pulse = true
+	if got := m.wsRunRow(r, 80); !strings.Contains(got, "●") {
+		t.Fatalf("running pulse on: got %q", got)
+	}
+	m.animationsEnabled = false
+	if got := m.wsRunRow(r, 80); !strings.Contains(got, "▶") {
+		t.Fatalf("animations off must keep ▶, got %q", got)
+	}
+	if got := m.wsRunRow(api.Run{ID: "r2", Status: "done"}, 80); !strings.Contains(got, "✓") {
+		t.Fatalf("done must stay static ✓, got %q", got)
+	}
+}
