@@ -382,7 +382,8 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 	if first {
 		m.wsCursor, m.wsOffset = 0, 0
 	}
-	return m, m.runFinishedCmd(oldRuns, m.wsRuns)
+	m, pc := m.maybeStartPulse()
+	return m, tea.Batch(m.runFinishedCmd(oldRuns, m.wsRuns), pc)
 }
 
 func (m Model) wsRefresh() (Model, tea.Cmd) {
@@ -1923,6 +1924,13 @@ func (m Model) wsRunRow(r api.Run, width int) string {
 	switch r.Status {
 	case "running", "queued":
 		glyph = "▶"
+		if m.animationsOn() && width >= 40 {
+			if m.pulse {
+				glyph = "●"
+			} else {
+				glyph = "○"
+			}
+		}
 	case "failed":
 		glyph = "✗"
 	case "completed", "done":
