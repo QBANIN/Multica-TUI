@@ -167,6 +167,9 @@ type CreateIssueViewRequest struct {
 }
 
 func (c *Client) ListIssueViews(ctx context.Context, scopeType string) ([]IssueView, error) {
+	if c.WorkspaceID == "" {
+		return []IssueView{}, nil // issue views resolve workspace from the header (PRIV-350)
+	}
 	path := "/api/issue-views?scope_type=" + url.QueryEscape(scopeType)
 	var raw json.RawMessage
 	if err := c.GetJSON(ctx, path, &raw); err != nil {
