@@ -141,7 +141,7 @@ func TestUsageGolden(t *testing.T) {
 func TestUsageReloadWrapEmptySortStale(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
 	m, cmd := m.gotoScreen(ScreenUsage)
-	m = apply(m, cmd())
+	m = drain(t, m, cmd)
 	// r reloads.
 	m2, cmd := send(t, m, "r")
 	if cmd == nil || !m2.usageLoading {
@@ -210,7 +210,7 @@ func TestUsageGoldenDumb(t *testing.T) {
 func TestUsageSeqGrowsViaKeys(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
 	m, cmd := m.gotoScreen(ScreenUsage)
-	m = apply(m, cmd())
+	m = drain(t, m, cmd)
 	if m.usageSeq != 1 {
 		t.Fatalf("enter seq = %d, want 1", m.usageSeq)
 	}
