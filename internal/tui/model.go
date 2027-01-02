@@ -1583,6 +1583,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyCommentEdited(msg)
 	case commentDeletedMsg:
 		return m.applyCommentDeleted(msg)
+	case notifStatusMsg:
+		m.config.notifStatus = msg.status
+		return m, nil
 	case notifyDoneMsg:
 		if msg.err != nil {
 			m.notice = "Notification failed: " + msg.err.Error()

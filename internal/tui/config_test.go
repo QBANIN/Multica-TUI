@@ -3,8 +3,11 @@ package tui
 import (
 	"context"
 	"errors"
+	"net"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -413,5 +416,44 @@ func TestConfigLoginBusyAndErrReturn(t *testing.T) {
 	m = apply(m, cmd())
 	if m.config.loginPhase != loginPasskeyCredential || !strings.Contains(m.renderString(), "passkey_failed") {
 		t.Fatalf("err return phase=%v\n%s", m.config.loginPhase, m.renderString())
+	}
+}
+
+// TestOpenConfigDeadBusDoesNotBlockUpdate: opening Config (menu 9)
+// must return immediately even when the D-Bus daemon is dead;
+// HasOwner runs in a tea.Cmd and is bounded by dbusTimeout.
+func TestOpenConfigDeadBusDoesNotBlockUpdate(t *testing.T) {
+	ln, err := net.Listen("unix", filepath.Join(t.TempDir(), "deadbus.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_ = c
+		}
+	}()
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path="+ln.Addr().String())
+	m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok"}, nil, 120, 24, false)
+	m.view, m.currentScreen = viewList, ScreenIssues
+	start := time.Now()
+	m2, cmd := m.openConfig()
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("openConfig() blocked %v", elapsed)
+	}
+	if cmd == nil {
+		t.Fatal("openConfig() returned nil cmd; HasOwner must be async")
+	}
+	msg := cmd()
+	if _, ok := msg.(notifStatusMsg); !ok {
+		t.Fatalf("cmd msg = %T, want notifStatusMsg", msg)
+	}
+	m3, _ := m2.Update(msg)
+	if m3.(Model).config.notifStatus == "" || m3.(Model).config.notifStatus == "checking D-Bus…" {
+		t.Fatalf("notifStatus not applied: %q", m3.(Model).config.notifStatus)
 	}
 }

@@ -2,7 +2,10 @@ package notify
 
 import (
 	"errors"
+	"net"
+	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestUrgencyAndDesktop(t *testing.T) {
@@ -33,5 +36,43 @@ func TestFakeBackend(t *testing.T) {
 	f.Err = errors.New("boom")
 	if f.Notify("s", "b", 1) == nil {
 		t.Error("fake err")
+	}
+}
+
+// TestHasOwnerDeadBusReturnsQuickly: a socket that accepts but
+// never answers must not hang HasOwner (godbus Call flag 0 = no
+// timeout). Regression for menu 9 (Config) freezing the TUI.
+func TestHasOwnerDeadBusReturnsQuickly(t *testing.T) {
+	ln, err := net.Listen("unix", filepath.Join(t.TempDir(), "deadbus.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_ = c // accept, never read or write
+		}
+	}()
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path="+ln.Addr().String())
+	old := dbusTimeout
+	dbusTimeout = 200 * time.Millisecond
+	defer func() { dbusTimeout = old }()
+	start := time.Now()
+	if NewDBusBackend().HasOwner() {
+		t.Fatal("HasOwner() = true on dead bus")
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("HasOwner() took %v, want < 1s", elapsed)
+	}
+	start = time.Now()
+	if err := NewDBusBackend().Notify("s", "b", 1); err == nil {
+		t.Fatal("Notify() = nil on dead bus")
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("Notify() took %v, want < 1s", elapsed)
 	}
 }
