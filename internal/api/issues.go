@@ -55,15 +55,15 @@ type ListQuery struct {
 }
 
 func (c *Client) ListIssues(ctx context.Context, limit int) ([]Issue, error) {
-	if c.WorkspaceID == "" {
-		return []Issue{}, nil // issues resolve workspace from the header (PRIV-350)
-	}
 	return c.ListIssuesQuery(ctx, ListQuery{Limit: limit})
 }
 
 // ListIssuesQuery fetches one page of workspace issues with q's filters.
 // Response decoding is tolerant: bare array or {"issues": [...]} envelope.
 func (c *Client) ListIssuesQuery(ctx context.Context, q ListQuery) ([]Issue, error) {
+	if c.WorkspaceID == "" {
+		return []Issue{}, nil // issues resolve workspace from the header (PRIV-350)
+	}
 	if q.Limit <= 0 {
 		q.Limit = DefaultIssueLimit
 	}
@@ -578,4 +578,3 @@ func (c *Client) UpdateComment(ctx context.Context, id, content string) (Comment
 func (c *Client) DeleteComment(ctx context.Context, id string) error {
 	return c.DeleteJSON(ctx, "/api/comments/"+url.PathEscape(id), nil)
 }
-

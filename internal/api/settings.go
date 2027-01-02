@@ -187,6 +187,9 @@ func listResponse[T any](raw []byte, key string) ([]T, error) {
 }
 
 func (c *Client) ListLabels(ctx context.Context, resourceType string) ([]Label, error) {
+	if c.WorkspaceID == "" {
+		return []Label{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	if resourceType == "" {
 		resourceType = "issue"
 	}
@@ -251,6 +254,9 @@ type UpdateIssueStatusRequest struct {
 var IssueStatusCategories = []string{"unstarted", "started", "done", "closed"}
 
 func (c *Client) ListIssueStatuses(ctx context.Context, includeArchived bool) ([]IssueStatusEntry, error) {
+	if c.WorkspaceID == "" {
+		return []IssueStatusEntry{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	q := ""
 	if includeArchived {
 		q = "?include_archived=true"
@@ -324,6 +330,9 @@ var IssuePropertyTypes = []string{
 }
 
 func (c *Client) ListProperties(ctx context.Context, includeArchived bool) ([]IssueProperty, error) {
+	if c.WorkspaceID == "" {
+		return []IssueProperty{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	q := "?include_usage=false"
 	if includeArchived {
 		q = "?include_archived=true&include_usage=false"

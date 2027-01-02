@@ -169,6 +169,9 @@ type McpOAuthGrant struct {
 }
 
 func (c *Client) ListMcpOAuthGrants(ctx context.Context) ([]McpOAuthGrant, error) {
+	if c.WorkspaceID == "" {
+		return []McpOAuthGrant{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var out []McpOAuthGrant // upstream: bare JSON array
 	return out, c.GetJSON(ctx, "/api/oauth/mcp/grants", &out)
 }

@@ -240,6 +240,9 @@ func (c *Client) runtimeProfilesPath() string {
 
 // ListRuntimeProfiles fetches workspace custom profiles (upstream listRuntimeProfiles).
 func (c *Client) ListRuntimeProfiles(ctx context.Context) ([]RuntimeProfile, error) {
+	if c.WorkspaceID == "" {
+		return []RuntimeProfile{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var raw json.RawMessage
 	if err := c.GetJSON(ctx, c.runtimeProfilesPath(), &raw); err != nil {
 		return nil, err
@@ -308,6 +311,9 @@ type RuntimeRateLimits struct {
 
 // ListRuntimes fetches runtimes (upstream listRuntimes).
 func (c *Client) ListRuntimes(ctx context.Context) ([]Runtime, error) {
+	if c.WorkspaceID == "" {
+		return []Runtime{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	path := "/api/runtimes"
 	if c.WorkspaceID != "" {
 		path += "?workspace_id=" + url.QueryEscape(c.WorkspaceID)

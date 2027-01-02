@@ -96,6 +96,9 @@ func (c *Client) getListHeader(ctx context.Context, path, key string, out any) e
 
 // ListMembers fetches workspace members (upstream listMembers).
 func (c *Client) ListMembers(ctx context.Context) ([]Member, error) {
+	if c.WorkspaceID == "" {
+		return []Member{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var members []Member
 	if err := c.getListHeader(ctx, c.wsPath("members"), "members", &members); err != nil {
 		return nil, err
@@ -147,6 +150,9 @@ func (c *Client) LeaveCurrentWorkspace(ctx context.Context) error {
 // ListWorkspaceInvitations fetches pending workspace invitations
 // (upstream listWorkspaceInvitations).
 func (c *Client) ListWorkspaceInvitations(ctx context.Context) ([]Invitation, error) {
+	if c.WorkspaceID == "" {
+		return []Invitation{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var invs []Invitation
 	if err := c.getListHeader(ctx, c.wsPath("invitations"), "invitations", &invs); err != nil {
 		return nil, err
@@ -164,6 +170,9 @@ func (c *Client) RevokeInvitation(ctx context.Context, id string) error {
 
 // ListMyInvitations fetches invitations addressed to the current user.
 func (c *Client) ListMyInvitations(ctx context.Context) ([]Invitation, error) {
+	if c.WorkspaceID == "" {
+		return []Invitation{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var invs []Invitation
 	if err := c.GetListJSON(ctx, "/api/invitations", "invitations", &invs); err != nil {
 		return nil, err
@@ -208,6 +217,9 @@ func (c *Client) CreateShareLink(ctx context.Context, role string) (ShareLink, e
 
 // ListShareLinks fetches share links (upstream listShareLinks).
 func (c *Client) ListShareLinks(ctx context.Context) ([]ShareLink, error) {
+	if c.WorkspaceID == "" {
+		return []ShareLink{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var links []ShareLink
 	if err := c.GetListJSON(ctx, c.wsPath("share-links"), "share_links", &links); err != nil {
 		return nil, err

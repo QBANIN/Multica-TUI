@@ -15,7 +15,7 @@ func TestListIssuesQueryParams(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		got = r.URL.RawQuery
 		w.Write([]byte(`{"issues":[]}`))
-	}, config.Config{Token: "tok"})
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
 	if _, err := c.ListIssuesQuery(context.Background(), ListQuery{Limit: 10, Offset: 20, Sort: "updated_at", Direction: "asc", AssigneeID: "u1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -74,5 +74,31 @@ func TestMoveBatchQuickCommentMe(t *testing.T) {
 	}
 	if got[4].Method != "DELETE" {
 		t.Fatalf("delete method %s", got[4].Method)
+	}
+}
+
+func TestListIssuesQueryNoWorkspace(t *testing.T) {
+	calls := 0
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+	}, config.Config{Token: "tok"})
+	got, err := c.ListIssuesQuery(context.Background(), ListQuery{Limit: 10, Status: "todo"})
+	if err != nil || len(got) != 0 || calls != 0 {
+		t.Fatalf("ListIssuesQuery() = %v, %v, calls=%d; want empty, nil, 0", got, err, calls)
+	}
+	// ListIssues delegates to ListIssuesQuery, so it is guarded too.
+	if got, err := c.ListIssues(context.Background(), 10); err != nil || len(got) != 0 || calls != 0 {
+		t.Fatalf("ListIssues() = %v, %v, calls=%d; want empty, nil, 0", got, err, calls)
+	}
+}
+
+func TestListIssueViewsNoWorkspace(t *testing.T) {
+	calls := 0
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+	}, config.Config{Token: "tok"})
+	got, err := c.ListIssueViews(context.Background(), "my")
+	if err != nil || len(got) != 0 || calls != 0 {
+		t.Fatalf("ListIssueViews() = %v, %v, calls=%d; want empty, nil, 0", got, err, calls)
 	}
 }

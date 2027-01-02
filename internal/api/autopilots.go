@@ -226,6 +226,9 @@ type CreateAutopilotTriggerRequest struct {
 // ListAutopilots fetches autopilots (upstream listAutopilots). Empty
 // status omits the filter.
 func (c *Client) ListAutopilots(ctx context.Context, status string) ([]Autopilot, error) {
+	if c.WorkspaceID == "" {
+		return []Autopilot{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	path := "/api/autopilots"
 	if status != "" {
 		path += "?status=" + url.QueryEscape(status)
@@ -384,6 +387,9 @@ func (c *Client) ListAutopilotDeliveries(ctx context.Context, id string, limit i
 // ListWorkspaceSystemWakeups fetches workspace system wakeups
 // (upstream listWorkspaceSystemWakeups).
 func (c *Client) ListWorkspaceSystemWakeups(ctx context.Context) ([]WorkspaceSystemWakeup, error) {
+	if c.WorkspaceID == "" {
+		return []WorkspaceSystemWakeup{}, nil // workspace resolves from the header (PRIV-350)
+	}
 	var raw json.RawMessage
 	if err := c.GetJSON(ctx, "/api/system-wakeups", &raw); err != nil {
 		return nil, err
