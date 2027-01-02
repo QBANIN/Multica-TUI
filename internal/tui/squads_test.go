@@ -147,3 +147,29 @@ func TestSquadsConfirmShowsDeleteError(t *testing.T) {
 		t.Fatalf("confirm view missing error:\n%s", m.renderString())
 	}
 }
+
+func TestSquadsFormTypesHLAndCyclesOnMetaRow(t *testing.T) {
+	m := sqModel(t)
+	m = wsGo(t, m, "n")
+	for _, r := range "Hi" {
+		m = wsGo(t, m, string(r))
+	}
+	if m.sqName.Value() != "Hi" {
+		t.Fatalf("name=%q, want Hi (H must type, not cycle)", m.sqName.Value())
+	}
+	for i := 0; i < 3; i++ {
+		m = wsGo(t, m, "tab")
+	}
+	if m.sqFormFocus != 3 {
+		t.Fatalf("focus=%d, want 3 (leader/handoff row)", m.sqFormFocus)
+	}
+	before, handoff := m.sqLeaderIdx, m.sqHandoff
+	m = wsGo(t, m, "L")
+	if m.sqLeaderIdx == before {
+		t.Fatalf("L on meta row did not cycle leader: %d", m.sqLeaderIdx)
+	}
+	m = wsGo(t, m, "H")
+	if m.sqHandoff == handoff {
+		t.Fatalf("H on meta row did not cycle handoff: %q", m.sqHandoff)
+	}
+}
