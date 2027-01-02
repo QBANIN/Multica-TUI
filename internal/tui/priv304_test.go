@@ -36,6 +36,10 @@ func drain304(t *testing.T, m Model, cmd tea.Cmd) Model {
 		if _, isTick := msg.(spinner.TickMsg); isTick {
 			return m2.(Model)
 		}
+		switch msg.(type) {
+		case pulseTickMsg, animTickMsg:
+			return m2.(Model) // timed ticks would drain forever
+		}
 		return drain304(t, m2.(Model), cmd2)
 	}
 	return m2.(Model)
