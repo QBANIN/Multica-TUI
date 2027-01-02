@@ -1687,9 +1687,6 @@ func (m Model) handleKeyMsg(msg keyMsg) (Model, tea.Cmd) {
 	if km.paste && m.view == viewDetail && m.detailMode == detailComposer && !m.picker {
 		return m.handlePaste(km.text)
 	}
-	if km.String() == "o" && m.currentScreen == ScreenIssues && m.view == viewList && m.overlay == overlayNone && !m.multiActive() {
-		return m.openDropdown()
-	}
 	if m2, cmd, ok := m.handleMultiKey(km); ok {
 		return m2, cmd
 	} else {
@@ -1739,8 +1736,11 @@ func (m Model) handleKeyMsg(msg keyMsg) (Model, tea.Cmd) {
 		}
 		return m.handleSubmenuKey(km)
 	}
-	if m.view == viewList && m.overlay == overlayNone && m.width >= 80 && m.wsMode == wsList && isRailScreen(m.currentScreen) && (km.String() == "right" || km.String() == "l") {
+	if m.view == viewList && m.overlay == overlayNone && m.wsMode == wsList && isRailScreen(m.currentScreen) && (km.String() == "right" || km.String() == "l") {
 		return m.openSubmenu()
+	}
+	if km.String() == "o" && m.currentScreen == ScreenIssues && m.view == viewList && m.overlay == overlayNone && !m.multiActive() {
+		return m.openDropdown()
 	}
 	if m.view == viewConfig {
 		return m.handleConfigKey(km)

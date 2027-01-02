@@ -47,12 +47,12 @@ func TestLeftRightSwitchBelow80(t *testing.T) {
 		t.Fatalf("left at 79: screen = %q, want Home", m.currentScreen)
 	}
 	m, _ = send(t, m, "right")
-	if m.currentScreen != ScreenIssues {
-		t.Fatalf("right at 79: screen = %q, want Issues", m.currentScreen)
+	if !m.submenuOpen {
+		t.Fatalf("right at 79: submenu not open (screen=%q)", m.currentScreen)
 	}
-	m, _ = send(t, m, "l")
-	if m.currentScreen != ScreenIssueDetail {
-		t.Fatalf("l at 79: screen = %q, want IssueDetail", m.currentScreen)
+	m, _ = send(t, m, "l") // select area first entry (Home)
+	if m.currentScreen != ScreenHome {
+		t.Fatalf("l at 79: screen = %q, want Home", m.currentScreen)
 	}
 }
 

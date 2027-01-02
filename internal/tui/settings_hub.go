@@ -38,7 +38,7 @@ func (s settingsSection) title() string {
 func (s settingsSection) fields() []configField {
 	switch s {
 	case sectionServer:
-		return []configField{configServer, configToken, configWorkspace, configNotifMaster, configNotifRun, configNotifChat, configNotifAPI, configNotifPriority, configNotifTest, configLogin}
+		return []configField{configServer, configToken, configWorkspace, configLogin}
 	case sectionNotifications:
 		return []configField{configNotifMaster, configNotifRun, configNotifChat, configNotifAPI, configNotifPriority, configNotifTest}
 	default:

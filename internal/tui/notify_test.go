@@ -54,9 +54,8 @@ func TestNotifTestAndDisabledZeroCalls(t *testing.T) {
 	m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok"}, nil, 80, 24, false)
 	fake := &notify.FakeBackend{Owner: true}
 	m.config.notifBackend = fake
-	for i := 0; i < 8; i++ {
-		m, _ = send(t, m, "tab")
-	}
+	m.config.section = sectionNotifications
+	m.config.focus = configNotifTest
 	m, cmd := send(t, m, "enter")
 	if cmd == nil {
 		t.Fatal("test cmd nil")

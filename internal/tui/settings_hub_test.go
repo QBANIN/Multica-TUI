@@ -242,3 +242,14 @@ func TestWizardSaveOnlyWhenConnected(t *testing.T) {
 		t.Fatalf("ctrl+s on failed test saved=%v section=%v", saved, m.config.section)
 	}
 }
+
+func TestServerFieldsCycleWithoutNotif(t *testing.T) {
+	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 80, 24, false)
+	m.config.section = sectionServer
+	for i := 0; i < 4; i++ {
+		m, _ = send(t, m, "tab")
+	}
+	if m.config.focus != configServer {
+		t.Fatalf("4 tabs in Server: focus=%v, want configServer (no notif fields)", m.config.focus)
+	}
+}

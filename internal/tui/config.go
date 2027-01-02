@@ -556,12 +556,12 @@ func (m Model) handleConfigKey(msg keyMsg) (Model, tea.Cmd) {
 		return m.gotoScreen(id)
 	}
 	if key == "tab" && m.config.focus == configLogin {
-		m.view = viewList
-		return m.switchRelative(1)
+		m.configMoveFocus(1) // wrap to first field of the section
+		return m, nil
 	}
 	if key == "shift+tab" && m.config.focus == configServer {
-		m.view = viewList
-		return m.switchRelative(-1)
+		m.configMoveFocus(-1) // wrap to last field of the section
+		return m, nil
 	}
 	if m.config.focus == configLogin {
 		switch {
