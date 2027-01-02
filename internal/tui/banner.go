@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -33,9 +34,24 @@ func bannerText(err error, hasData bool, updatedAt string) string {
 	}
 	if hasData {
 		if updatedAt != "" {
-			return fmt.Sprintf("! Offline — showing last-known data (updated %s). · r retry", updatedAt)
+			return fmt.Sprintf("! Offline — showing last-known data (updated %s)%s. · r retry", updatedAt, netCodeSuffix(err))
 		}
-		return "! Offline — showing last-known data. · r retry"
+		return "! Offline — showing last-known data" + netCodeSuffix(err) + ". · r retry"
 	}
-	return "! Offline — no data yet. Press r to retry."
+	return "! Offline — no data yet" + netCodeSuffix(err) + ". Press r to retry."
+}
+
+// netCodeSuffix reports a short network cause (connection refused,
+// timeout, no such host) for non-HTTP errors, e.g. " (connection refused)".
+func netCodeSuffix(err error) string {
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "connection refused"):
+		return " (connection refused)"
+	case strings.Contains(msg, "i/o timeout"), strings.Contains(msg, "Client.Timeout"):
+		return " (timeout)"
+	case strings.Contains(msg, "no such host"):
+		return " (no such host)"
+	}
+	return ""
 }
