@@ -44,6 +44,9 @@ func chatExtrasModel(t *testing.T) Model {
 
 func TestChatQuickActionPick(t *testing.T) {
 	m := chatExtrasModel(t)
+	for m.anim.kind != animNone { // PRIV-363 chat slide: final frame
+		m, _ = m.stepAnim()
+	}
 	if !strings.Contains(m.renderString(), "1. Follow up") {
 		t.Errorf("quick actions not rendered:\n%s", m.renderString())
 	}
