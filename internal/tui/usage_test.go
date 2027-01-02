@@ -30,9 +30,7 @@ func usageSample() UsageFunc {
 func TestUsageScreen(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
 	m2, cmd := m.gotoScreen(ScreenUsage)
-	if cmd != nil {
-		m2 = apply(m2, cmd())
-	}
+	m2 = drain(t, m2, cmd)
 	if m2.currentScreen != ScreenUsage {
 		t.Fatalf("screen = %q, want usage", m2.currentScreen)
 	}
@@ -76,9 +74,7 @@ func TestUsageScreen(t *testing.T) {
 		return nil, nil, nil, api.StorageUsage{}, api.AppCallUsage{}, context.DeadlineExceeded
 	})
 	mErr, cmd = mErr.gotoScreen(ScreenUsage)
-	if cmd != nil {
-		mErr = apply(mErr, cmd())
-	}
+	mErr = drain(t, mErr, cmd)
 	if !strings.Contains(mErr.renderString(), "Press r to retry.") {
 		t.Errorf("error view:\n%s", mErr.renderString())
 	}
@@ -193,9 +189,7 @@ func TestUsageGoldenDumb(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m2, cmd := m.gotoScreen(ScreenUsage)
-	if cmd != nil {
-		m2 = apply(m2, cmd())
-	}
+	m2 = drain(t, m2, cmd)
 	got := strings.TrimPrefix(stripANSIForTest(m2.renderString()), "\x1b[2J\x1b[H")
 	path := "testdata/golden/usage-80x24-dumb.txt"
 	if *updateGolden {
