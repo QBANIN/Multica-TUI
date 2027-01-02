@@ -20,6 +20,20 @@ func TestRootNonTTYPrintsUsage(t *testing.T) {
 		t.Errorf("non-TTY root output missing usage:\n%s", out.String())
 	}
 }
+func TestConfigFlagInHelp(t *testing.T) {
+	cmd := newRootCmd()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetErr(&out)
+	cmd.SetArgs([]string{"--help"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("Execute(--help) error: %v", err)
+	}
+	if !strings.Contains(out.String(), "--config") {
+		t.Errorf("--help missing --config:\n%s", out.String())
+	}
+}
+
 func TestColorFlagsInHelpAndMutuallyExclusive(t *testing.T) {
 	cmd := newRootCmd()
 	var out bytes.Buffer

@@ -5,7 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -249,7 +251,7 @@ func TestConfigSavePreservesTheme(t *testing.T) {
 		},
 		func(m Model, c config.Config) (Model, tea.Cmd) { return m, nil }, true)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	m, _ = send(t, m, "ctrl+s")
+	m = saveConfig(t, m)
 	if saved.Theme != "amoled" {
 		t.Errorf("configSave saved = %+v, want Theme amoled", saved)
 	}
@@ -273,8 +275,25 @@ func TestThemePickerThenConfigSaveKeepsTheme(t *testing.T) {
 	m.config.save = func(c config.Config) error { saved = c; return nil }
 	m.config.values = [3]string{fresh.ServerURL, fresh.Token, fresh.WorkspaceID}
 	m.config.fieldErr = map[configField]string{}
-	m.configSave()
+	m = drainConfigSave(m)
 	if saved.Theme != "light" {
 		t.Errorf("configSave after picker saved = %+v, want Theme light", saved)
+	}
+}
+
+func TestThemeFIFODoesNotBlock(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "fifo.json")
+	if err := syscall.Mkfifo(p, 0o600); err != nil {
+		t.Skipf("mkfifo: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() { _, _, err := loadThemeFile(p, lookupOf(nil), "", "", map[string]bool{}); done <- err }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("FIFO theme: want error")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("FIFO theme blocked loadThemeFile")
 	}
 }
