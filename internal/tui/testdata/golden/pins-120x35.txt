@@ -1,4 +1,4 @@
-[2J[Hmulticatui — Pins · host: https://api.multica.ai · status: loading                                                      
+[2J[Hmulticatui — Pins · host: https://api.multica.ai · status: loading · build: dev unknown                                 
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                             │ > PINS · 3                                                                      │
 │   1  Home · Start: statystyki, naj…│ ▌  issue i1 · pos 1                                                             │

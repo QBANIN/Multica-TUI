@@ -1,4 +1,4 @@
-multicatui — Chat
+multicatui — Chat · build: dev unknown
 ╭──────────────────────────────────────╮
 │ user · 2026-12-23                    │
 │ hi there                             │

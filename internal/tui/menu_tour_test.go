@@ -41,6 +41,7 @@ func TestMenuTourEmptyWorkspaceNoRequests(t *testing.T) {
 	m.wsSessionsFn = c.ListChatSessions
 	m.projListFn = func(ctx context.Context) ([]api.Project, error) { return c.ListProjects(ctx, true) }
 	m.fetch = func(ctx context.Context) ([]api.Issue, error) { return c.ListIssues(ctx, api.DefaultIssueLimit) }
+	m.inboxListFn = c.ListInbox
 	fake := &notify.FakeBackend{}
 	m.notifBackend = fake
 	m.notifCfg = config.DefaultNotifications()

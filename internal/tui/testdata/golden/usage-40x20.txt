@@ -1,4 +1,4 @@
-multicatui — Usage
+multicatui — Usage · build: dev unknown
 ╭──────────────────────────────────────╮
 │ > Usage · last 30 days               │
 │ > Daily     Agents     Squads     S… │

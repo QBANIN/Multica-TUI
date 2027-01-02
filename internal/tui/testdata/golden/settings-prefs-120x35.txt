@@ -1,4 +1,4 @@
-multicatui — Settings · host: https://api.multica.ai · status: loading
+multicatui — Settings · host: https://api.multica.ai · status: loading · build: dev unknown
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                             │ > Settings · tab: 1 Account 2 Preferences 3 Notifications 4 Taxonomy 5 Workspa… │
 │   1  Home · Start: statystyki, naj…│ Preferences (GET/PATCH /api/me/preferences) — ↑/↓ select · ←/→ cycle · e edit … │

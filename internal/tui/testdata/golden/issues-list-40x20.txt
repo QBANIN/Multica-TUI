@@ -1,4 +1,4 @@
-multicatui — Issues
+multicatui — Issues · build: dev unknown
 ╭──────────────────────────────────────╮
 │ > ISSUES · 3                         │
 │ ▌  PRIV-1  First issue        [todo] │

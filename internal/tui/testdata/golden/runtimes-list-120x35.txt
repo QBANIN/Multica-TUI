@@ -1,4 +1,4 @@
-multicatui — Runtimes · host: https://api.multica.ai · status: loading
+multicatui — Runtimes · host: https://api.multica.ai · status: loading · build: dev unknown
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                             │ > @ RUNTIMES · 1                                                                │
 │   1  Home · Start: statystyki, naj…│ ▌  ● mac · [online] · claude / local / MacBook                                  │

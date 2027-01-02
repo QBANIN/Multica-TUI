@@ -87,7 +87,7 @@ func TestInboxListError(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = w.Write([]byte(`{"error":"boom"}`))
-	}, config.Config{Token: "tok"})
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
 	if _, err := c.ListInbox(context.Background()); err == nil {
 		t.Fatal("ListInbox should error on 500")
 	}

@@ -1,4 +1,4 @@
-multicatui — Squads
+multicatui — Squads · build: dev unknown
 ╭──────────────────────────────────────╮
 │ > SQUADS · 1                         │
 │ ▌  S Squad One  *                    │

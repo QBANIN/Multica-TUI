@@ -1,4 +1,4 @@
-multicatui — New plan
+multicatui — New plan · build: dev unknown
  Autopilots │ Usage │ Code │ Members │ Apps │ Workspaces │ New plan │ Settings extras │ Settings │ Pins │ Auth │ Config
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ★ New plan                                                                                                           │

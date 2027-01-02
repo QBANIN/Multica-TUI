@@ -1,4 +1,4 @@
-multicatui — Usage · host: https://api.multica.ai · status: online
+multicatui — Usage · host: https://api.multica.ai · status: online · build: dev unknown
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │  PRACA                             │ > Usage · last 30 days                                                          │
 │   1  Home · Start: statystyki, naj…│ > Daily     Agents     Squads     Storage & app calls                           │
