@@ -42,12 +42,7 @@ func skillModel(t *testing.T) Model {
 	// Skills is not a rail digit; reach it directly (gotoScreen).
 	// Single-step drain: full drain follows tea.Tick(5s) chains (~15s).
 	m, cmd := m.gotoScreen(ScreenSkills)
-	if cmd != nil {
-		if msg := cmd(); msg != nil {
-			m2, _ := m.Update(msg)
-			m = m2.(Model)
-		}
-	}
+	m = drain(t, m, cmd)
 	if m.currentScreen != ScreenSkills {
 		t.Fatalf("screen = %q", m.currentScreen)
 	}

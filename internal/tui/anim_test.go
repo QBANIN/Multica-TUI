@@ -166,3 +166,22 @@ func TestNewRowHighlight(t *testing.T) {
 		t.Fatalf("old row must not highlight, got %q", got)
 	}
 }
+
+func TestGotoScreenSlidesHeaderOnly(t *testing.T) {
+	m := animTestModel(t, 120)
+	m, cmd := m.gotoScreen(ScreenIssues)
+	if cmd == nil {
+		t.Fatal("gotoScreen should batch an anim tick")
+	}
+	m2 := m
+	if m2.anim.kind != animHeader {
+		t.Fatalf("expected header anim, got %v", m2.anim.kind)
+	}
+	if got := m2.renderRow(api.Issue{ID: "x", Title: "T"}, false, 120); !strings.HasPrefix(got, "  [") {
+		t.Fatalf("list row must not be indented by header slide, got %q", got)
+	}
+	m3, cmd3 := m2.gotoScreen(ScreenIssues) // same screen: no-op
+	if cmd3 != nil || m3.currentScreen != ScreenIssues {
+		t.Fatal("same-screen gotoScreen must be a no-op")
+	}
+}

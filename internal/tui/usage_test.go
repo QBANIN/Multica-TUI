@@ -84,9 +84,7 @@ func TestUsageScreen(t *testing.T) {
 	}
 	// No func.
 	mNil, cmd := loadedModel(t, sampleIssues(), nil).gotoScreen(ScreenUsage)
-	if cmd != nil {
-		mNil = apply(mNil, cmd())
-	}
+	mNil = drain(t, mNil, cmd)
 	if !strings.Contains(mNil.renderString(), "no usage function") {
 		t.Errorf("nil-func view:\n%s", mNil.renderString())
 	}
@@ -124,9 +122,7 @@ func TestUsageGolden(t *testing.T) {
 			m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
 			m2, cmd := m.gotoScreen(ScreenUsage)
-			if cmd != nil {
-				m2 = apply(m2, cmd())
-			}
+			m2 = drain(t, m2, cmd)
 			got := strings.TrimPrefix(stripANSIForTest(m2.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/usage-" + tc.name + ".txt"
 			if *updateGolden {
@@ -176,7 +172,7 @@ func TestUsageReloadWrapEmptySortStale(t *testing.T) {
 		return nil, nil, nil, api.StorageUsage{}, api.AppCallUsage{}, nil
 	})
 	empty, cmd = empty.gotoScreen(ScreenUsage)
-	empty = apply(empty, cmd())
+	empty = drain(t, empty, cmd)
 	if !strings.Contains(empty.renderString(), "No usage in this period.") {
 		t.Errorf("empty view:\n%s", empty.renderString())
 	}
