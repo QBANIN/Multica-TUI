@@ -1243,7 +1243,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case issuesLoadedMsg:
 		m.loading, m.refreshing, m.fetched = false, false, true
 		if msg.err != nil {
+			hadErr := m.err != nil
 			m.err = msg.err
+			if !hadErr {
+				m, ac := m.startAnim(animBanner, "")
+				return m, tea.Batch(m.apiErrorCmd("issues", msg.err), ac)
+			}
 			return m, m.apiErrorCmd("issues", msg.err)
 		}
 		m.issues = msg.issues
@@ -3028,6 +3033,9 @@ func (m Model) bannerLine(width int) string {
 		}
 	}
 	if s := bannerText(err, hasData, updated); s != "" {
+		if m.anim.kind == animBanner {
+			s = sweepRunes(s, m.anim.frame, animFrames(animBanner))
+		}
 		return truncateRunes(s, width)
 	}
 	return ""

@@ -318,7 +318,16 @@ func (m Model) applyWSLoaded(msg wsLoadedMsg) (Model, tea.Cmd) {
 	}
 	first := !m.wsFetched
 	if msg.err != nil {
+		hadErr := m.wsErr != nil && m.wsErrScreen == msg.screen
 		m.wsErr, m.wsErrScreen = msg.err, msg.screen
+		if !hadErr {
+			if msg.screen == ScreenAgents {
+				m.wsAgentsErr = true
+			}
+			m, ac := m.startAnim(animBanner, "")
+			m.wsFetched = true
+			return m, tea.Batch(m.apiErrorCmd(wsScreenName(msg.screen), msg.err), ac)
+		}
 		if msg.screen == ScreenAgents {
 			m.wsAgentsErr = true
 		}

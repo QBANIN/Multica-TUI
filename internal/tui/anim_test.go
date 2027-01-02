@@ -130,3 +130,23 @@ func TestRunRowPulseOnlyRunning(t *testing.T) {
 		t.Fatalf("done must stay static ✓, got %q", got)
 	}
 }
+
+func TestBannerSweepOneShot(t *testing.T) {
+	m := animTestModel(t, 120)
+	m, _ = m.startAnim(animBanner, "")
+	if got := sweepRunes("! Offline", 1, animFrames(animBanner)); got != "!"+strings.Repeat(" ", len("! Offline")-1) {
+		t.Fatalf("frame=1 must reveal 1 rune + padding, got %q", got)
+	}
+	if got := sweepRunes("! Offline", m.anim.frame, animFrames(animBanner)); len([]rune(got)) != len("! Offline") {
+		t.Fatalf("sweep must pad to full width, got %q", got)
+	}
+	for i := 0; i < animFrames(animBanner); i++ {
+		m, _ = m.stepAnim()
+	}
+	if m.anim.kind != animNone {
+		t.Fatal("banner sweep must end (one-shot, never loops)")
+	}
+	if sweepRunes("! Offline", 99, animFrames(animBanner)) != "! Offline" {
+		t.Fatal("final frame must be the full static banner")
+	}
+}

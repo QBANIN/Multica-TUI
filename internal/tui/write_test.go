@@ -64,6 +64,9 @@ func TestEditSavesWithOneUpdate(t *testing.T) {
 func TestBannerStaleData(t *testing.T) {
 	m := writeModel(t, nil, nil)
 	m = apply(m, issuesLoadedMsg{err: errors.New("dial tcp: connection refused")})
+	for m.anim.kind != animNone { // PRIV-363 banner sweep: wait for final frame
+		m, _ = m.stepAnim()
+	}
 	v := m.renderString()
 	if !strings.Contains(v, "PRIV-1") || !strings.Contains(v, "Offline — showing last-known data (updated 2026-12-23)") || !strings.Contains(v, "status: offline") {
 		t.Errorf("stale banner wrong:\n%s", v)
