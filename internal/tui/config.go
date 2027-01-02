@@ -84,6 +84,15 @@ type configState struct {
 	loginCursor  int
 	loginErr     string
 	loginBusy    bool
+	section      settingsSection
+	hubCursor    int
+	pendingG     bool
+	discardToHub bool
+	wizardStep   int
+	connStatus   string
+	connErr      string
+	connTesting  bool
+	connTest     connTestFunc
 	notif        config.Notifications
 	notifSnap    config.Notifications
 	notifStatus  string
@@ -137,6 +146,7 @@ func (m Model) WithConfig(cfg config.Config, origins []config.FieldOrigin, saveP
 	for i := 0; i < 3 && i < len(origins); i++ {
 		c.origins[i] = origins[i]
 	}
+	c.section = sectionServer
 	m.config = c
 	m.notifCfg = c.notif
 	m.view, m.currentScreen = viewConfig, ScreenConfig
@@ -152,6 +162,7 @@ func (m Model) openConfig() (Model, tea.Cmd) {
 	c := m.config
 	c.returnScreen, c.returnDetail, c.returnID = m.currentScreen, m.view == viewDetail, m.detailID
 	c.gate, c.mode, c.focus, c.errMsg, c.shadow, c.warning = false, configEditing, configServer, "", "", ""
+	c.section, c.hubCursor, c.pendingG, c.discardToHub = sectionHub, 0, false, false
 	c.fieldErr = map[configField]string{}
 	if c.reload != nil {
 		if cfg, origins, err := c.reload(); err == nil {
@@ -180,6 +191,9 @@ func (m Model) openConfig() (Model, tea.Cmd) {
 }
 
 func (m Model) configBack() (Model, tea.Cmd) {
+	if m.config.section != sectionHub {
+		return m.settingsSectionBack()
+	}
 	if m.config.gate {
 		return m, tea.Quit
 	}
@@ -218,10 +232,20 @@ func (c *configState) validateField(f configField) bool {
 }
 
 func (m *Model) configMoveFocus(delta int) {
+	fields := m.config.section.fields()
+	if len(fields) == 0 {
+		fields = []configField{configServer, configToken, configWorkspace, configNotifMaster, configNotifRun, configNotifChat, configNotifAPI, configNotifPriority, configNotifTest, configLogin}
+	}
+	idx := 0
+	for i, f := range fields {
+		if f == m.config.focus {
+			idx = i
+		}
+	}
 	if m.config.focus < configWorkspace {
 		m.config.validateField(m.config.focus)
 	}
-	m.config.focus = configField((int(m.config.focus) + delta + 10) % 10)
+	m.config.focus = fields[(idx+delta+len(fields))%len(fields)]
 }
 
 func (m *Model) refreshNotifStatus() {
@@ -287,13 +311,9 @@ type notifyDoneMsg struct {
 func (m Model) handleNotifKey(key string) (Model, tea.Cmd) {
 	switch {
 	case matches(Keys.Send, key):
-		return m.configSave(), nil
+		return m.configSaveSection(), nil
 	case matches(Keys.Close, key) || matches(Keys.Quit, key):
-		if m.config.dirty() {
-			m.config.mode = configDiscard
-			return m, nil
-		}
-		return m.configBack()
+		return m.settingsSectionBack()
 	case matches(Keys.Help, key):
 		m.overlay = overlayHelp
 	case matches(Keys.Next, key):
@@ -339,9 +359,21 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.config.loginPhase != loginIdle {
 		return m.handleLoginKey(msg)
 	}
+	switch m.config.section {
+	case sectionHub:
+		return m.handleHubKey(msg)
+	case sectionWizard:
+		return m.handleWizardKey(msg)
+	case sectionAppearance:
+		return m.handleAppearanceKey(msg)
+	}
 	switch m.config.mode {
 	case configDiscard:
 		if key == "y" {
+			if m.config.discardToHub {
+				m.config.section, m.config.mode, m.config.discardToHub = sectionHub, configEditing, false
+				return m, nil
+			}
 			return m.configBack()
 		}
 		m.config.mode = configEditing
@@ -365,11 +397,7 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		case matches(Keys.Enter, key):
 			return m.configOpenLogin(), nil
 		case matches(Keys.Close, key) || matches(Keys.Quit, key):
-			if m.config.dirty() {
-				m.config.mode = configDiscard
-				return m, nil
-			}
-			return m.configBack()
+			return m.settingsSectionBack()
 		case matches(Keys.Help, key):
 			m.overlay = overlayHelp
 		case matches(Keys.Next, key):
@@ -384,13 +412,9 @@ func (m Model) handleConfigKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	switch {
 	case matches(Keys.Send, key):
-		return m.configSave(), nil
+		return m.configSaveSection(), nil
 	case matches(Keys.Close, key) || matches(Keys.Quit, key):
-		if m.config.dirty() {
-			m.config.mode = configDiscard
-			return m, nil
-		}
-		return m.configBack()
+		return m.settingsSectionBack()
 	case matches(Keys.Help, key):
 		m.overlay = overlayHelp
 	case matches(Keys.Next, key): // Tab
@@ -722,6 +746,14 @@ func (m Model) configBadge(f configField) string {
 }
 
 func (m Model) configBodyLines(width, height int) []string {
+	switch m.config.section {
+	case sectionHub:
+		return m.hubLines(width)
+	case sectionWizard:
+		return m.wizardLines(width)
+	case sectionAppearance:
+		return m.appearanceLines(width)
+	}
 	if m.config.mode == configSaved {
 		lines := []string{statusIcon("done") + " Config saved", ""}
 		lines = append(lines, "Server URL: "+truncateRunes(m.config.values[0], max(0, width-13)))

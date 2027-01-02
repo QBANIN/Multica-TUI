@@ -274,37 +274,43 @@ type Model struct {
 	projAddIssues   []api.Issue
 	projAddLoading  bool
 	// Squads CRUD + members (PRIV-216, squads.go).
-	sqCreateFn   SquadCreateFunc
-	sqUpdateFn   SquadUpdateFunc
-	sqDeleteFn   SquadDeleteFunc
-	sqAddMemFn   SquadAddMemberFunc
-	sqRemMemFn   SquadRemoveMemberFunc
-	sqRoleFn     SquadMemberRoleFunc
-	sqFormEdit   bool
-	sqFormID     string
-	sqName       textarea.Model
-	sqDesc       textarea.Model
-	sqInstr      textarea.Model
-	sqFormFocus  int // 0 name, 1 description, 2 instructions
-	sqHandoff    string
-	sqLeaderIdx  int
-	sqAgents     []api.Agent
-	sqFormErr    error
-	sqSaving     bool
-	sqConfirm    string // delete, remove-member
-	sqPick       []api.Assignee
-	sqPickCursor int
-	sqPickLoad   bool
-	sqRole       textarea.Model
-	sqRoleIsAdd  bool // role form: true = add member, false = edit member role
+	sqCreateFn    SquadCreateFunc
+	sqUpdateFn    SquadUpdateFunc
+	sqDeleteFn    SquadDeleteFunc
+	sqAddMemFn    SquadAddMemberFunc
+	sqRemMemFn    SquadRemoveMemberFunc
+	sqRoleFn      SquadMemberRoleFunc
+	sqFormEdit    bool
+	sqFormID      string
+	sqName        textarea.Model
+	sqDesc        textarea.Model
+	sqInstr       textarea.Model
+	sqFormFocus   int // 0 name, 1 description, 2 instructions
+	sqHandoff     string
+	sqLeaderIdx   int
+	sqAgents      []api.Agent
+	sqFormErr     error
+	sqSaving      bool
+	sqConfirm     string // delete, remove-member
+	sqPick        []api.Assignee
+	sqPickCursor  int
+	sqPickLoad    bool
+	sqRole        textarea.Model
+	sqRoleIsAdd   bool // role form: true = add member, false = edit member role
 	sqPending     api.Assignee
 	sqPendingMem  api.SquadMember
-	wsNotice        string
-	wsAtBottom      bool
-	wsWasAtBottom   bool
-	homeCursor      int
-	deleteIssue     DeleteIssueFunc
-	wsCursor2       int // workspace-switcher cursor
+	wsNotice      string
+	wsAtBottom    bool
+	wsWasAtBottom bool
+	homeCursor    int
+	deleteIssue   DeleteIssueFunc
+	wsCursor2     int // workspace-switcher cursor
+	// PRIV-358 menu state: submenu (max depth 2) + row dropdown.
+	submenuOpen    bool
+	submenuArea    area
+	submenuCursor  int
+	dropdownOpen   bool
+	dropdownCursor int
 }
 
 // NewModel builds a model using the process environment for color/TERM.
@@ -494,6 +500,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyLoginSent(msg)
 	case loginVerifiedMsg:
 		return m.applyLoginVerified(msg)
+	case connTestMsg:
+		return m.applyConnTest(msg), nil
 	case wsLoadedMsg:
 		return m.applyWSLoaded(msg)
 	case projLoadedMsg:
@@ -601,7 +609,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		// Enter on the Issues list opens detail as a floating window
 		// (list keeps cursor/offset); <40 columns keeps the old switch.
-		if msg.String() == "enter" && !m.preview.open && m.overlay == overlayNone &&
+		if msg.String() == "enter" && !m.preview.open && m.overlay == overlayNone && !m.dropdownOpen && !m.submenuOpen &&
 			m.view == viewList && m.currentScreen == ScreenIssues && m.width >= 40 && m.height >= 8 {
 			if filtered := m.filtered(); len(filtered) > 0 {
 				return m.addWin(winDetail)
@@ -618,6 +626,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.view == viewDetail {
 			return m.handleDetailKey(msg)
+		}
+		if m.view == viewList && (m.submenuOpen || m.dropdownOpen) {
+			if m.dropdownOpen {
+				return m.handleDropdownKey(msg)
+			}
+			return m.handleSubmenuKey(msg)
+		}
+		if m.view == viewList && m.overlay == overlayNone && (msg.String() == "right" || msg.String() == "l") {
+			return m.openSubmenu()
 		}
 		if isWorkspaceScreen(m.currentScreen) && m.view == viewList {
 			if m.overlay != overlayNone {
@@ -701,16 +718,20 @@ func (m Model) helpWindow(height int) []string {
 func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := msg.String()
 	if m.view == viewList {
+		// PRIV-358: one Esc = one level; Tab never changes screen.
+		if m.dropdownOpen {
+			return m.handleDropdownKey(msg)
+		}
+		if m.submenuOpen {
+			return m.handleSubmenuKey(msg)
+		}
+		if (key == "right" || key == "l") && m.overlay == overlayNone {
+			return m.openSubmenu()
+		}
+		if key == " " && m.currentScreen == ScreenIssues && m.overlay == overlayNone {
+			return m.openDropdown()
+		}
 		if (key == "tab" || key == "shift+tab") && m.overlay != overlayFilter {
-			if m.winFocus == WinTabbar {
-				dir := 1
-				if key == "shift+tab" {
-					dir = -1
-				}
-				m2, cmd := m.switchRelative(dir)
-				m2.winFocus = WinBody
-				return m2, cmd
-			}
 			dir := 1
 			if key == "shift+tab" {
 				dir = -1
@@ -746,10 +767,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.goBack()
 	case matches(Keys.Forward, key):
 		return m.goForward()
-	case matches(Keys.Next, key):
-		return m.switchRelative(1)
-	case matches(Keys.Prev, key):
-		return m.switchRelative(-1)
 	case key == "ctrl+w":
 		m.wsCursor2 = 0
 		m.pushOverlay(overlayWorkspace)
@@ -782,7 +799,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.refreshing, m.notice = true, ""
 		return m, m.fetchCmd()
 	case matches(Keys.OpenConfig, key):
-		return m.openConfig()
+		return m.openSettingsHub()
 	case matches(Keys.NewPlan, key):
 		if m.currentScreen == ScreenIssues {
 			return m.openPlan()
@@ -1322,14 +1339,18 @@ func (m Model) showTabBar() bool { return m.view != viewConfig && m.width >= 40 
 func (m Model) tabLabel(s screen) string { return m.tabLabelAt(s, m.width) }
 
 func (m Model) tabLabelAt(s screen, width int) string {
+	if width >= 80 && width < 120 {
+		return railCode(s.ID) // 2-letter codes: all 14 fit at 80
+	}
 	if width < 120 && s.Short != "" {
 		return s.Short
 	}
 	return s.Title
 }
 
-// visibleTabs returns the tabs that fit in m.width, anchored on the
-// current screen and expanded outward. Compact form fits all thirteen at 80.
+// visibleTabs returns a stable prefix of the registry that fits in
+// m.width (PRIV-358: no anchoring on the current screen, so positions
+// never jump when the screen changes).
 func (m Model) visibleTabs() []screen {
 	screens := RegisteredScreens()
 	padded := m.width >= 120
@@ -1347,28 +1368,22 @@ func (m Model) visibleTabs() []screen {
 	if total <= m.width {
 		return screens
 	}
-	cur := 0
+	hi, used := -1, 0
 	for i, s := range screens {
-		if s.ID == m.currentScreen {
-			cur = i
+		w := segW(s)
+		if i > 0 {
+			w++
+		}
+		if used+w > m.width {
 			break
 		}
+		used += w
+		hi = i
 	}
-	lo, hi, used := cur, cur, segW(screens[cur])
-	for used < m.width {
-		if hi+1 < len(screens) && used+1+segW(screens[hi+1]) <= m.width {
-			hi++
-			used += 1 + segW(screens[hi])
-			continue
-		}
-		if lo-1 >= 0 && used+1+segW(screens[lo-1]) <= m.width {
-			lo--
-			used += 1 + segW(screens[lo])
-			continue
-		}
-		break
+	if hi < 0 {
+		hi = 0
 	}
-	return screens[lo : hi+1]
+	return screens[:hi+1]
 }
 
 // tabRect is one clickable tab segment in the rendered tab bar.
@@ -1693,7 +1708,19 @@ func (m Model) bannerLine(width int) string {
 
 func (m Model) renderHeader(width int) string {
 	if m.view == viewConfig {
-		return m.st.header.Render(truncateRunes("multicatui — Config", width))
+		title := "Settings"
+		switch m.config.section {
+		case sectionServer, sectionNotifications, sectionAppearance:
+			title = "Settings / " + m.config.section.title()
+		case sectionWizard:
+			title = "Settings / Connection wizard (step " + itoa(m.config.wizardStep+1) + "/4)"
+		}
+		if width < 40 {
+			if parts := strings.Split(title, " / "); len(parts) > 1 {
+				title = "… / " + parts[len(parts)-1]
+			}
+		}
+		return m.st.header.Render(truncateRunes("multicatui — "+title, max(0, width-2)))
 	}
 	if m.view == viewDetail {
 		ident := m.detailIssue.Identifier
@@ -1709,12 +1736,16 @@ func (m Model) renderHeader(width int) string {
 		return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · status: %s", ident, m.statusText()), width))
 	}
 	var line string
+	crumb := m.breadcrumbs()
 	if width < 40 {
-		line = "multicatui — " + screenTitle(m.currentScreen)
-	} else if m.host != "" {
-		line = fmt.Sprintf("multicatui — %s · host: %s · status: %s", screenTitle(m.currentScreen), m.host, m.statusText())
+		if parts := strings.Split(crumb, " / "); len(parts) > 1 {
+			crumb = "… / " + parts[len(parts)-1]
+		}
+		line = "multicatui — " + crumb
+	} else if m.host != "" && width >= 80 {
+		line = fmt.Sprintf("multicatui — %s · host: %s · status: %s", crumb, m.host, m.statusText())
 	} else {
-		line = fmt.Sprintf("multicatui — %s · status: %s", screenTitle(m.currentScreen), m.statusText())
+		line = fmt.Sprintf("multicatui — %s · status: %s", crumb, m.statusText())
 	}
 	if active := m.activeFilterText(); active != "" && m.view == viewList && m.currentScreen == ScreenIssues {
 		line += " · Filters: " + active + fmt.Sprintf(" (%d)", len(m.filtered()))
@@ -1740,7 +1771,7 @@ func (m Model) renderHeader(width int) string {
 func (m Model) renderFooter(width int) string {
 	var line string
 	if m.view == viewConfig {
-		return m.st.footer.Render(truncateRunes(configFooterText(width, m), width))
+		return m.st.footer.Render(truncateRunes(settingsFooter(m), width))
 	} else if m.view == viewPlan {
 		line = m.st.footer.Render(truncateRunes(planFooterText(width, m), width))
 		return line
@@ -1799,6 +1830,12 @@ func (m Model) renderFooter(width int) string {
 
 func (m Model) renderBody(width, height int) string {
 	var lines []string
+	if m.view == viewList && m.submenuOpen {
+		return joinLines(m.submenuLines(width))
+	}
+	if m.view == viewList && m.dropdownOpen {
+		return joinLines(m.dropdownLines(width))
+	}
 	switch {
 	case m.view == viewConfig && m.overlay == overlayHelp:
 		return m.loomHelpBody(width, height)

@@ -1,5 +1,5 @@
-multicatui — Agents · host: https://api…
-Agents│Squads│Runs│Projects│Runtimes
+multicatui — People / Agents · status: …
+Work│Issues│Detail│My issues│Inbox│Chat
 ╭──────────────────────────────────────╮
 │ > AGENTS · 2                         │
 │ ▌  A Alpha  [online]                 │

@@ -294,16 +294,13 @@ func TestWorkspaceHelpSections(t *testing.T) {
 }
 
 func TestWorkspaceTabCyclesToRuns(t *testing.T) {
+	// PRIV-358: Tab never changes screen; it only cycles window focus.
 	m := wsGo(t, wsModel(t, 120), "2")
-	// Tab cycles window focus (body->header->tabbar) and the tabbar
-	// Tab switches screens (3 Tabs), on Issues and workspace lists alike.
-	for _, want := range []ScreenID{ScreenIssueDetail, ScreenMyIssues, ScreenInbox, ScreenChat, ScreenAgents, ScreenSquads, ScreenRuns} {
+	for range 3 {
 		m = wsGo(t, m, "tab")
-		m = wsGo(t, m, "tab")
-		m = wsGo(t, m, "tab")
-		if m.currentScreen != want {
-			t.Fatalf("tab -> %q, want %q", m.currentScreen, want)
-		}
+	}
+	if m.currentScreen != ScreenIssues {
+		t.Fatalf("Tab changed screen to %q", m.currentScreen)
 	}
 }
 

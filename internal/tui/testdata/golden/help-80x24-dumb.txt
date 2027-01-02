@@ -1,5 +1,5 @@
-multicatui — Issues · host: https://api.multica.ai · status: online
-Work│Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes
+multicatui — Work / Issues · host: https://api.multica.ai · status: online
+Ho│Is│De│My│In│Ch│Ag│Sq│Ru│Pr│Rt│Au│Pl│Cf
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Help                                                                         │
 │                                                                              │
@@ -12,13 +12,13 @@ Work│Issues│Detail│My issues│Inbox│Chat│Agents│Squads│Runs│Pro
 │   n                              create new plan (issue)                     │
 │   r                              refresh issue list                          │
 │   1-9                            jump to numbered screen below               │
-│   Tab / Shift+Tab                cycle all screens                           │
+│   → / l / ← / h                  open / close area submenu (max 2 levels)    │
+│   Space                          row actions dropdown (Issues)               │
+│   Tab / Shift+Tab                move focus between panels (never changes s… │
 │   c                              clear filters and search (Issues list)      │
 │   b / B                          back / forward in history                   │
 │   ?                              toggle this help                            │
 │   q / ctrl+c                     quit                                        │
 │   Esc                            back (or close overlay)                     │
-│   ,                            open config (save writes the config file onl… │
-│ Windows / split:                                                             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 Esc / ? / q close

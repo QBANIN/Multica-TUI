@@ -1,4 +1,4 @@
-multicatui — Issues · status: online
+multicatui — Work / Issues · status: online
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ╭─ Issues───────────────────────────────────────────────╮│╦═ > PRIV-1 Detal═════════════════════════════════ - + x ╦ │
 │ │ > [todo] PRIV-1 First issue                           │││ PRIV-1 First issue                                     │ │

@@ -1,14 +1,14 @@
-multicatui — Chat · host: https://api.multica.ai · status: loading
+multicatui — Chat / Chat · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   Home│ > CHAT · 2                                                                                                   │
-│   Issues│ ▌  Run chat                                                                                                │
-│   Inbox│   Plain chat                                                                                                │
+│   Work ›│ > CHAT · 2                                                                                                 │
+│   People ›│ ▌  Run chat                                                                                              │
+│   Activity ›│   Plain chat                                                                                           │
 │ ▸ Chat│                                                                                                              │
-│   Agents│                                                                                                            │
-│   Squads│                                                                                                            │
-│   Runs│                                                                                                              │
-│   Projects│                                                                                                          │
-│   Config│                                                                                                            │
+│   Plan│                                                                                                              │
+│   Settings│                                                                                                          │
+│               │                                                                                                      │
+│               │                                                                                                      │
+│               │                                                                                                      │
 │               │                                                                                                      │
 │               │                                                                                                      │
 │               │                                                                                                      │

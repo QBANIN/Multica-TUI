@@ -1,14 +1,14 @@
-multicatui — Runs · host: https://api.multica.ai · status: loading
+multicatui — Activity / Runs · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │  Ho│ > RUNS · 2                                                              │
-│  Is│ ▌  > r1  a1                                                [ip] running │
-│  In│   > r2  a1                                       [failed] failed  1m30s │
+│  Ag│ ▌  > r1  a1                                                [ip] running │
+│ ▸Ru│   > r2  a1                                       [failed] failed  1m30s │
 │  Ch│                                                                         │
-│  Ag│                                                                         │
-│  Sq│                                                                         │
-│ ▸Ru│                                                                         │
-│  Pr│                                                                         │
+│  Pl│                                                                         │
 │  Cf│                                                                         │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
 │     │                                                                        │
 │     │                                                                        │
 │     │                                                                        │

@@ -1,5 +1,5 @@
 multicatui — Issue PRIV-1 · host: https…
-Detail│My issues│Inbox│Chat│Agents
+Work│Issues│Detail│My issues│Inbox│Chat
 ╭──────────────────────────────────────╮
 │ PRIV-1 First issue                   │
 │ Long description here.               │

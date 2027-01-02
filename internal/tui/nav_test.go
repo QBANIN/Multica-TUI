@@ -11,35 +11,36 @@ import (
 
 func TestSwitchByNumberAndTab(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m, _ = m.gotoScreen(ScreenMyIssues) // My issues is Tab-only (not in rail)
+	m, _ = m.gotoScreen(ScreenMyIssues)
 	if m.currentScreen != ScreenMyIssues {
 		t.Fatalf("gotoScreen My issues = %q", m.currentScreen)
 	}
-	if !strings.Contains(m.View(), "Not yet available: My issues") {
-		t.Errorf("placeholder view missing:\n%s", m.View())
-	}
-	// Tab cycles window focus first; the tabbar Tab switches screens.
+	// Tab never changes screen (PRIV-358): it only cycles focus.
 	for range 3 {
 		m, _ = send(t, m, "tab")
 	}
-	if m.currentScreen != ScreenInbox {
-		t.Fatalf("Tab screen = %q", m.currentScreen)
-	}
-	for range 3 {
-		m, _ = send(t, m, "shift+tab")
-	}
 	if m.currentScreen != ScreenMyIssues {
-		t.Fatalf("Shift+Tab screen = %q", m.currentScreen)
+		t.Fatalf("Tab changed screen to %q", m.currentScreen)
+	}
+	// Submenu: → opens the Work submenu, ↓/Enter picks Inbox.
+	m, _ = send(t, m, "right")
+	if !m.submenuOpen {
+		t.Fatalf("submenu not open")
+	}
+	m, _ = send(t, m, "down")
+	m, _ = send(t, m, "enter")
+	if m.currentScreen != ScreenInbox {
+		t.Fatalf("submenu Enter screen = %q", m.currentScreen)
 	}
 	m, _ = send(t, m, "8")
 	if m.currentScreen != ScreenProjects {
 		t.Fatalf("key 8 screen = %q", m.currentScreen)
 	}
-	for range 3 { // focus cycle, then tabbar Tab switches
-		m, _ = send(t, m, "tab")
-	}
-	if m.currentScreen != ScreenRuntimes {
-		t.Fatalf("Tab to runtimes = %q", m.currentScreen)
+	// Esc pops one level only: submenu close, then history back.
+	m, _ = send(t, m, "right")
+	m, _ = send(t, m, "esc")
+	if !m.submenuOpen == false || m.currentScreen != ScreenProjects {
+		t.Fatalf("Esc submenu: open=%v screen=%q", m.submenuOpen, m.currentScreen)
 	}
 }
 
@@ -182,23 +183,19 @@ func TestEveryScreenClickableAt80(t *testing.T) {
 }
 
 func TestTabWindowSlidesAtNarrowWidth(t *testing.T) {
+	// PRIV-358: the tab window is a stable prefix, never anchored on
+	// the current screen, so positions do not jump.
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 45, Height: 24})
-	for _, want := range RegisteredScreens()[1:] {
-		found := false
-		for _, r := range m.tabRects() {
-			if r.id == want.ID {
-				m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: r.x0, Y: 1})
-				found = true
-				break
-			}
-		}
-		if !found {
-			t.Fatalf("screen %q not in tab window from %q: %+v", want.ID, m.currentScreen, m.tabRects())
-		}
-		if m.currentScreen != want.ID {
-			t.Fatalf("click %q -> %q", want.ID, m.currentScreen)
-		}
+	first := m.tabRects()
+	if len(first) == 0 || first[0].id != ScreenHome {
+		t.Fatalf("45-col tab prefix = %+v", first)
+	}
+	m2, _ := m.gotoScreen(ScreenAgents)
+	m2 = apply(m2, tea.WindowSizeMsg{Width: 45, Height: 24})
+	second := m2.tabRects()
+	if len(second) != len(first) || second[0].id != first[0].id {
+		t.Fatalf("tab window moved: %+v -> %+v", first, second)
 	}
 }
 

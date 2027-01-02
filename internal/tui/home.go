@@ -204,11 +204,20 @@ func railLines(m Model, width int) []string {
 		return nil
 	}
 	var lines []string
-	for _, id := range railScreens {
-		s, _ := screenByID(id)
-		sel := m.currentScreen == id
+	for _, a := range areas {
+		_, inArea := areaOf(m.currentScreen)
+		_ = inArea
+		sel := false
+		for _, id := range a.Screens {
+			if id == m.currentScreen {
+				sel = true
+			}
+		}
 		if w >= 14 {
-			label := s.Title
+			label := a.Title
+			if len(a.Screens) > 1 {
+				label += " ›"
+			}
 			prefix := "  "
 			if sel {
 				prefix = "▸ "
@@ -219,7 +228,7 @@ func railLines(m Model, width int) []string {
 			if sel {
 				ch = "▸"
 			}
-			lines = append(lines, fmt.Sprintf("%s%s│", ch, railCode(id)))
+			lines = append(lines, fmt.Sprintf("%s%s│", ch, railCode(a.Screens[0])))
 		}
 	}
 	return lines

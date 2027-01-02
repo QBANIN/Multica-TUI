@@ -1,5 +1,5 @@
-multicatui — Runs · host: https://api.m…
-Squads│Runs│Projects│Runtimes│Autopilots
+multicatui — Activity / Runs · status: …
+Work│Issues│Detail│My issues│Inbox│Chat
 ╭──────────────────────────────────────╮
 │ > RUNS · 2                           │
 │ ▌  > r1  [ip]                        │

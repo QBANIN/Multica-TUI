@@ -1,14 +1,14 @@
-multicatui — Home · host: https://api.multica.ai · status: online
+multicatui — Work / Home · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ▸ Home│ > Home · https://api.multica.ai                                                                              │
-│   Issues│ My issues: 3 · Agents online: 0/0 · Active runs: 0                                                         │
-│   Inbox│                                                                                                             │
+│ ▸ Work ›│ > Home · https://api.multica.ai                                                                            │
+│   People ›│ My issues: 3 · Agents online: 0/0 · Active runs: 0                                                       │
+│   Activity ›│                                                                                                        │
 │   Chat│ > My issues                                                                                                  │
-│   Agents│ ▌ PRIV-1 First issue [todo]                                                                                │
-│   Squads│   PRIV-2 Second issue [in_progress]                                                                        │
-│   Runs│   PRIV-3 Third issue [done]                                                                                  │
-│   Projects│                                                                                                          │
-│   Config│ > Agents                                                                                                   │
+│   Plan│ ▌ PRIV-1 First issue [todo]                                                                                  │
+│   Settings│   PRIV-2 Second issue [in_progress]                                                                      │
+│               │   PRIV-3 Third issue [done]                                                                          │
+│               │                                                                                                      │
+│               │ > Agents                                                                                             │
 │               │                                                                                                      │
 │               │ Agents: loading…                                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

@@ -1,14 +1,14 @@
-multicatui — Issues · host: https://api.multica.ai · status: online
+multicatui — Work / Issues · host: https://api.multica.ai · status: online
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│  Ho│ > ISSUES · 3                                                            │
-│ ▸Is│ ▌  PRIV-1  First issue                                      [todo] todo │
-│  In│   PRIV-2  Second issue                                 [ip] in_progress │
+│ ▸Ho│ > ISSUES · 3                                                            │
+│  Ag│ ▌  PRIV-1  First issue                                      [todo] todo │
+│  Ru│   PRIV-2  Second issue                                 [ip] in_progress │
 │  Ch│   PRIV-3  Third issue                                       [done] done │
-│  Ag│                                                                         │
-│  Sq│                                                                         │
-│  Ru│                                                                         │
-│  Pr│                                                                         │
+│  Pl│                                                                         │
 │  Cf│                                                                         │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
 │     │                                                                        │
 │     │                                                                        │
 │     │                                                                        │

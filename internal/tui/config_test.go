@@ -139,15 +139,19 @@ func TestConfigDirtyDiscard(t *testing.T) {
 		t.Fatalf("n mode=%v", m.config.mode)
 	}
 	m, _ = send(t, m, "esc")
-	_, cmd := send(t, m, "y") // gate -> quit cmd
+	m, _ = send(t, m, "y") // dirty -> back to hub
+	if m.config.section != sectionHub {
+		t.Fatalf("y discard section=%v", m.config.section)
+	}
+	_, cmd := send(t, m, "esc") // hub + gate -> quit cmd
 	if cmd == nil {
-		t.Error("y on gate discard should quit")
+		t.Error("Esc on gate hub should quit")
 	}
 }
 
 func TestConfigNarrowAndDumb(t *testing.T) {
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "secret"}, nil, 30, 12, true)
-	v := m.View()
+	v := strings.TrimPrefix(m.View(), "\x1b[2J\x1b[H")
 	for _, line := range strings.Split(v, "\n") {
 		if len([]rune(stripANSIForTest(line))) > 30 {
 			t.Errorf("narrow line %d runes: %q", len([]rune(line)), line)
@@ -210,7 +214,7 @@ func TestConfigEmailLoginFlow(t *testing.T) {
 	m.config.sendCode = func(_ context.Context, _, email string) error { sentEmail = email; return nil }
 	m.config.verifyCode = func(_ context.Context, _, _, code string) (string, error) { verifiedCode = code; return "tok-9", nil }
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	for i := 0; i < 9; i++ {
+	for i := 0; i < 3; i++ { // server section: Server, Token, Workspace -> Login
 		m, _ = send(t, m, "tab")
 	}
 	if m.config.focus != configLogin {
@@ -246,7 +250,7 @@ func TestConfigEmailLoginBadCodeAndEmail(t *testing.T) {
 	m = m.WithConfig(config.Config{ServerURL: "https://x.example"}, nil, "p", nil, nil, nil,
 		func(m Model, c config.Config) (Model, tea.Cmd) { return m, nil }, true)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	for i := 0; i < 9; i++ {
+	for i := 0; i < 3; i++ { // server section: Server, Token, Workspace -> Login
 		m, _ = send(t, m, "tab")
 	}
 	m, _ = send(t, m, "enter")

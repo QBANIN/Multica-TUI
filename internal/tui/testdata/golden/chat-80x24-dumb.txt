@@ -1,14 +1,14 @@
-multicatui — Chat · host: https://api.multica.ai · status: loading
+multicatui — Chat / Chat · host: https://api.multica.ai · status: loading
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │  Ho│ user · 2026-12-23                                                       │
-│  Is│ hi there                                                                │
-│  In│                                                                         │
-│ ▸Ch│                                                                         │
-│  Ag│                                                                         │
-│  Sq│                                                                         │
+│  Ag│ hi there                                                                │
 │  Ru│                                                                         │
-│  Pr│                                                                         │
+│ ▸Ch│                                                                         │
+│  Pl│                                                                         │
 │  Cf│                                                                         │
+│     │                                                                        │
+│     │                                                                        │
+│     │                                                                        │
 │     │                                                                        │
 │     │                                                                        │
 │     │                                                                        │

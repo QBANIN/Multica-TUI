@@ -21,6 +21,54 @@ const (
 	ScreenConfig      ScreenID = "config"
 )
 
+// AreaID identifies a rail area (PRIV-358 §2: rail → area → screen).
+type AreaID string
+
+const (
+	AreaWork     AreaID = "work"
+	AreaPeople   AreaID = "people"
+	AreaActivity AreaID = "activity"
+	AreaChat     AreaID = "chat"
+	AreaPlan     AreaID = "plan"
+	AreaSettings AreaID = "settings"
+)
+
+// area groups screens under one rail entry. Submenu depth is max 2:
+// rail → area submenu → screen.
+type area struct {
+	ID      AreaID
+	Title   string
+	Screens []ScreenID
+}
+
+var areas = []area{
+	{ID: AreaWork, Title: "Work", Screens: []ScreenID{ScreenHome, ScreenIssues, ScreenMyIssues, ScreenInbox, ScreenProjects}},
+	{ID: AreaPeople, Title: "People", Screens: []ScreenID{ScreenAgents, ScreenSquads}},
+	{ID: AreaActivity, Title: "Activity", Screens: []ScreenID{ScreenRuns, ScreenRuntimes, ScreenAutopilots}},
+	{ID: AreaChat, Title: "Chat", Screens: []ScreenID{ScreenChat}},
+	{ID: AreaPlan, Title: "Plan", Screens: []ScreenID{ScreenPlan}},
+	{ID: AreaSettings, Title: "Settings", Screens: []ScreenID{ScreenConfig}},
+}
+
+func areaOf(id ScreenID) (area, bool) {
+	for _, a := range areas {
+		for _, s := range a.Screens {
+			if s == id {
+				return a, true
+			}
+		}
+	}
+	return area{}, false
+}
+
+// breadcrumbs returns "Area / Title" for the header.
+func (m Model) breadcrumbs() string {
+	if a, ok := areaOf(m.currentScreen); ok {
+		return a.Title + " / " + screenTitle(m.currentScreen)
+	}
+	return screenTitle(m.currentScreen)
+}
+
 // screen is one entry in the screens registry.
 type screen struct {
 	ID        ScreenID
@@ -75,6 +123,16 @@ func railCode(id ScreenID) string {
 		return "Pr"
 	case ScreenConfig:
 		return "Cf"
+	case ScreenMyIssues:
+		return "My"
+	case ScreenIssueDetail:
+		return "De"
+	case ScreenRuntimes:
+		return "Rt"
+	case ScreenAutopilots:
+		return "Au"
+	case ScreenPlan:
+		return "Pl"
 	default:
 		return "??"
 	}

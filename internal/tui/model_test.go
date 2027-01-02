@@ -119,7 +119,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	v := m.View()
 	for _, want := range []string{
-		"multicatui — Issues · host: https://api.multica.ai · status: online",
+		"multicatui — Work / Issues · host: https://api.multica.ai · status: online",
 		"PRIV-1", "First issue", "high", "todo", // rail narrows body: assignee column drops
 		"PRIV-2", "in_progress", "PRIV-3", "done",
 		"↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q",

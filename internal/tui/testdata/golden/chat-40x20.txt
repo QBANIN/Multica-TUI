@@ -1,5 +1,5 @@
-multicatui — Chat · host: https://api.m…
-Inbox│Chat│Agents│Squads│Runs│Projects
+multicatui — Chat / Chat · status: load…
+Work│Issues│Detail│My issues│Inbox│Chat
 ╭──────────────────────────────────────╮
 │ user · 2026-12-23                    │
 │ hi there                             │

@@ -37,7 +37,9 @@ type KeyMap struct {
 	Preview    []string // detail: preview selected attachment (v; Enter too)
 	Open       []string // detail/preview: open attachment externally (o)
 	Download   []string // detail/preview: download attachment (d)
-	OpenConfig []string // any screen: open config editor (,)
+	OpenConfig []string // any screen: open settings hub (,)
+	SubOpen    []string // rail/list: open area submenu (→/l)
+	SubBack    []string // submenu: back to rail (←/h)
 }
 
 var Keys = KeyMap{
@@ -71,6 +73,8 @@ var Keys = KeyMap{
 	Open:       []string{"o"},
 	Download:   []string{"d"},
 	OpenConfig: []string{","},
+	SubOpen:    []string{"right", "l"},
+	SubBack:    []string{"left", "h"},
 }
 
 func matches(keys []string, s string) bool {
@@ -183,13 +187,15 @@ func (m Model) helpLines() []string {
 		"  n                              create new plan (issue)",
 		"  r                              refresh issue list",
 		"  1-9                            jump to numbered screen below",
-		"  Tab / Shift+Tab                cycle all screens",
+		"  → / l / ← / h                  open / close area submenu (max 2 levels)",
+		"  Space                          row actions dropdown (Issues)",
+		"  Tab / Shift+Tab                move focus between panels (never changes screen)",
 		"  c                              clear filters and search (Issues list)",
 		"  " + keyLabel("b", Keys.Back) + " / B                          back / forward in history",
 		"  " + keyLabel("?", Keys.Help) + "                              toggle this help",
 		"  " + keyLabel("q", Keys.Quit) + "                     quit",
 		"  Esc                            back (or close overlay)",
-		"  " + keyLabel(",", Keys.OpenConfig) + "                            open config (save writes the config file only; flags/env still win)",
+		"  " + keyLabel(",", Keys.OpenConfig) + "                            open settings hub (save writes the config file only; flags/env still win)",
 	}
 	if m.view == viewPlan {
 		lines = append(lines,
@@ -243,14 +249,15 @@ func (m Model) helpLines() []string {
 	}
 	if m.view == viewConfig {
 		lines = append(lines,
-			"Config:",
-			"  Tab / Shift+Tab           next / previous field (Server URL, Token, Workspace ID)",
+			"Settings:",
+			"  Hub: ↑/↓ move · Enter open section · g s/n/a/w jump · Esc back",
+			"  Section: Tab / Shift+Tab   next / previous field in this section only",
 			"  Enter                     next field",
-			"  Ctrl+S                     save to the config file (flags/env still win)",
-			"  Esc / q                    back (asks if dirty)",
+			"  Ctrl+S                     save this section (flags/env still win)",
+			"  Esc / q                    back to hub (asks if dirty)",
 			"  Ctrl+U                     clear field · ←/→ Home/End move cursor",
 			"  Token is shown only while its field is focused; saved values are masked.",
-			"  Sign in by email: Tab to it, Enter, then Ctrl+S to send the code and verify it.",
+			"  Wizard: Enter next step · Enter on step 3 tests · Ctrl+S saves when connected",
 			"",
 		)
 	}
@@ -277,7 +284,7 @@ func (m Model) helpLines() []string {
 		"  multicatui completion <shell>  generate shell completion",
 		"  --server-url / --token / --workspace  override config (env: MULTICA_*)",
 		"",
-		"Screens (Tab / Shift+Tab cycle all; digits jump to 1-9 only):",
+		"Screens (digits jump to 1-9; → opens the area submenu):",
 	)
 	for i, id := range railScreens {
 		lines = append(lines, "  "+keyLabel(fmt.Sprint(i+1), nil)+" "+screenTitle(id))

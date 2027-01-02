@@ -1,5 +1,5 @@
-multicatui — New plan · status: online
-Inbox│Chat│Agents│Squads│Runs│Projects│Runtimes│Autopilots│New plan│Config
+multicatui — Plan / New plan · status: online
+Ho│Is│De│My│In│Ch│Ag│Sq│Ru│Pr│Rt│Au│Pl│Cf
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ ★ New plan                                                                   │
 │                                                                              │
