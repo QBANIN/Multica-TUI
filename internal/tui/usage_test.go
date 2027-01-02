@@ -30,9 +30,7 @@ func usageSample() UsageFunc {
 func TestUsageScreen(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
 	m2, cmd := m.gotoScreen(ScreenUsage)
-	if cmd != nil {
-		m2 = apply(m2, cmd())
-	}
+	m2 = drain(t, m2, cmd)
 	if m2.currentScreen != ScreenUsage {
 		t.Fatalf("screen = %q, want usage", m2.currentScreen)
 	}
@@ -76,17 +74,13 @@ func TestUsageScreen(t *testing.T) {
 		return nil, nil, nil, api.StorageUsage{}, api.AppCallUsage{}, context.DeadlineExceeded
 	})
 	mErr, cmd = mErr.gotoScreen(ScreenUsage)
-	if cmd != nil {
-		mErr = apply(mErr, cmd())
-	}
+	mErr = drain(t, mErr, cmd)
 	if !strings.Contains(mErr.renderString(), "Press r to retry.") {
 		t.Errorf("error view:\n%s", mErr.renderString())
 	}
 	// No func.
 	mNil, cmd := loadedModel(t, sampleIssues(), nil).gotoScreen(ScreenUsage)
-	if cmd != nil {
-		mNil = apply(mNil, cmd())
-	}
+	mNil = drain(t, mNil, cmd)
 	if !strings.Contains(mNil.renderString(), "no usage function") {
 		t.Errorf("nil-func view:\n%s", mNil.renderString())
 	}
@@ -124,9 +118,7 @@ func TestUsageGolden(t *testing.T) {
 			m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
 			m = apply(m, tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
 			m2, cmd := m.gotoScreen(ScreenUsage)
-			if cmd != nil {
-				m2 = apply(m2, cmd())
-			}
+			m2 = drain(t, m2, cmd)
 			got := strings.TrimPrefix(stripANSIForTest(m2.renderString()), "\x1b[2J\x1b[H")
 			path := "testdata/golden/usage-" + tc.name + ".txt"
 			if *updateGolden {
@@ -149,7 +141,7 @@ func TestUsageGolden(t *testing.T) {
 func TestUsageReloadWrapEmptySortStale(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
 	m, cmd := m.gotoScreen(ScreenUsage)
-	m = apply(m, cmd())
+	m = drain(t, m, cmd)
 	// r reloads.
 	m2, cmd := send(t, m, "r")
 	if cmd == nil || !m2.usageLoading {
@@ -176,7 +168,7 @@ func TestUsageReloadWrapEmptySortStale(t *testing.T) {
 		return nil, nil, nil, api.StorageUsage{}, api.AppCallUsage{}, nil
 	})
 	empty, cmd = empty.gotoScreen(ScreenUsage)
-	empty = apply(empty, cmd())
+	empty = drain(t, empty, cmd)
 	if !strings.Contains(empty.renderString(), "No usage in this period.") {
 		t.Errorf("empty view:\n%s", empty.renderString())
 	}
@@ -197,9 +189,7 @@ func TestUsageGoldenDumb(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 	m2, cmd := m.gotoScreen(ScreenUsage)
-	if cmd != nil {
-		m2 = apply(m2, cmd())
-	}
+	m2 = drain(t, m2, cmd)
 	got := strings.TrimPrefix(stripANSIForTest(m2.renderString()), "\x1b[2J\x1b[H")
 	path := "testdata/golden/usage-80x24-dumb.txt"
 	if *updateGolden {
@@ -220,7 +210,7 @@ func TestUsageGoldenDumb(t *testing.T) {
 func TestUsageSeqGrowsViaKeys(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil).WithUsage(usageSample())
 	m, cmd := m.gotoScreen(ScreenUsage)
-	m = apply(m, cmd())
+	m = drain(t, m, cmd)
 	if m.usageSeq != 1 {
 		t.Fatalf("enter seq = %d, want 1", m.usageSeq)
 	}

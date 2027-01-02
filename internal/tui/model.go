@@ -2148,7 +2148,10 @@ func (m Model) gotoScreen(id ScreenID) (Model, tea.Cmd) {
 	m.winFocus = WinBody
 	m.backStack = append(m.backStack, m.currentScreen)
 	m.forwardStack = nil
-	return m.enterScreen(id)
+	m2, cmd := m.enterScreen(id)
+	m2, ac := m2.startAnim(animHeader, "")
+	m2, pc := m2.maybeStartPulse()
+	return m2, tea.Batch(cmd, ac, pc)
 }
 
 func (m Model) switchByNumber(n int) (Model, tea.Cmd) {
@@ -2890,6 +2893,10 @@ func (m Model) viewBody() string {
 	header, tabbar, footer, ok := m.loomChrome(width)
 	if !ok {
 		header, footer = m.renderHeader(width), m.renderFooter(width)
+	}
+	if m.anim.kind == animHeader {
+		// Slide only the header (never the list): 4, 2, 0 leading spaces.
+		header = strings.Repeat(" ", (animFrames(animHeader)-m.anim.frame)*2) + header
 	}
 	if m.isWindowedList() || m.view == viewDetail || (isWorkspaceScreen(m.currentScreen) && m.wsMode == wsChatHistory) {
 		// Visible focus marker, distinct from row selection (">").
