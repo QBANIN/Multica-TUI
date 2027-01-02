@@ -40,7 +40,7 @@ func TestListIssuesBareArrayAndExplicitLimit(t *testing.T) {
 		_, _ = w.Write([]byte(`[{"id":"2","identifier":"PRIV-2","title":"Bare","status":"todo"}]`))
 	}))
 	t.Cleanup(srv.Close)
-	c, err := New(config.Config{ServerURL: srv.URL, Token: "tok"})
+	c, err := New(config.Config{ServerURL: srv.URL, Token: "tok", WorkspaceID: "ws-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,8 +51,8 @@ func TestListIssuesBareArrayAndExplicitLimit(t *testing.T) {
 	if len(issues) != 1 || issues[0].Title != "Bare" {
 		t.Errorf("issues = %+v", issues)
 	}
-	if !strings.Contains(gotQuery, "limit=5") || strings.Contains(gotQuery, "workspace_id") {
-		t.Errorf("query = %s, want limit=5 and no workspace_id", gotQuery)
+	if !strings.Contains(gotQuery, "limit=5") || !strings.Contains(gotQuery, "workspace_id=ws-1") {
+		t.Errorf("query = %s, want limit=5 and workspace_id=ws-1", gotQuery)
 	}
 }
 
@@ -73,7 +73,7 @@ func TestListIssuesError(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"error":"unauthorized"}`))
-	}, config.Config{Token: "tok"})
+	}, config.Config{Token: "tok", WorkspaceID: "ws-1"})
 	if _, err := c.ListIssues(context.Background(), 100); !IsUnauthorized(err) {
 		t.Errorf("err = %v, want 401", err)
 	}
@@ -220,5 +220,16 @@ func TestListAssigneesNoWorkspace(t *testing.T) {
 	got, err := c.ListAssignees(context.Background())
 	if err != nil || len(got) != 0 || calls != 0 {
 		t.Fatalf("ListAssignees() = %v, %v, calls=%d; want empty, nil, 0", got, err, calls)
+	}
+}
+
+func TestListIssuesNoWorkspace(t *testing.T) {
+	calls := 0
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+	}, config.Config{Token: "tok"})
+	got, err := c.ListIssues(context.Background(), 10)
+	if err != nil || len(got) != 0 || calls != 0 {
+		t.Fatalf("ListIssues() = %v, %v, calls=%d; want empty, nil, 0", got, err, calls)
 	}
 }

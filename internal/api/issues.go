@@ -34,6 +34,9 @@ type Issue struct {
 // DefaultIssueLimit. The response is decoded tolerantly: a bare JSON array
 // or an envelope with an "issues" field ({"issues": [...], "total": N}).
 func (c *Client) ListIssues(ctx context.Context, limit int) ([]Issue, error) {
+	if c.WorkspaceID == "" {
+		return []Issue{}, nil // issues resolve workspace from the header
+	}
 	if limit <= 0 {
 		limit = DefaultIssueLimit
 	}

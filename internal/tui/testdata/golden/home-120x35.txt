@@ -1,4 +1,4 @@
-multicatui — Home · host: https://api.multica.ai · status: online
+multicatui — Home · host: https://api.multica.ai · status: online · build: dev unknown
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ▸ Home│ > Home · https://api.multica.ai                                                                              │
 │   Issues│ My issues: 3 · Agents online: 0/0 · Active runs: 0                                                         │

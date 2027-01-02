@@ -40,13 +40,15 @@ func TestMenuTourEmptyWorkspaceNoRequests(t *testing.T) {
 	m.wsRunsFn = c.ListRuns
 	m.wsSessionsFn = c.ListChatSessions
 	m.projListFn = func(ctx context.Context) ([]api.Project, error) { return c.ListProjects(ctx, true) }
+	m.fetch = func(ctx context.Context) ([]api.Issue, error) { return c.ListIssues(ctx, api.DefaultIssueLimit) }
 	fake := &notify.FakeBackend{}
 	m.notifBackend = fake
 	m.notifCfg = config.DefaultNotifications()
 	m.now = func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }
 
+	m.loading = false // Init (the only fetchCmd issuer) is not run in tests; "r" below exercises it.
 	// Full left-menu tour: Agents, Squads, Runs, Chat, Projects, Home.
-	for _, key := range []string{"5", "6", "7", "4", "8", "1"} {
+	for _, key := range []string{"5", "6", "7", "4", "8", "2", "r", "3", "1"} {
 		m = wsGo(t, m, key)
 	}
 	if len(hits) != 0 {

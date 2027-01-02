@@ -17,6 +17,7 @@ import (
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
 	"github.com/QBANIN/multicatui/internal/notify"
+	"github.com/QBANIN/multicatui/internal/version"
 )
 
 // Statuses are the canonical API status values, in filter order.
@@ -1708,13 +1709,11 @@ func (m Model) renderHeader(width int) string {
 		if ident == "" {
 			ident = m.detailIssue.ID
 		}
-		if width < 40 {
-			return m.st.header.Render(truncateRunes("multicatui — Issue "+ident, width))
-		}
+		line := fmt.Sprintf("multicatui — Issue %s · status: %s", ident, m.statusText())
 		if m.host != "" {
-			return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · host: %s · status: %s", ident, m.host, m.statusText()), width))
+			line = fmt.Sprintf("multicatui — Issue %s · host: %s · status: %s", ident, m.host, m.statusText())
 		}
-		return m.st.header.Render(truncateRunes(fmt.Sprintf("multicatui — Issue %s · status: %s", ident, m.statusText()), width))
+		return m.st.header.Render(truncateRunes(appendBuild(line, width), width))
 	}
 	var line string
 	if width < 40 {
@@ -1742,7 +1741,16 @@ func (m Model) renderHeader(width int) string {
 			line += " · Filters: " + chip
 		}
 	}
-	return m.st.header.Render(truncateRunes(line, width))
+	return m.st.header.Render(truncateRunes(appendBuild(line, width), width))
+}
+
+// appendBuild adds the version/commit stamp to the header, but only
+// when it fits whole: narrow terminals keep screen/host/status.
+func appendBuild(line string, width int) string {
+	if suffix := " · build: " + version.Short(); len([]rune(line))+len([]rune(suffix)) <= width {
+		return line + suffix
+	}
+	return line
 }
 
 func (m Model) renderFooter(width int) string {
