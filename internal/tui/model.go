@@ -1257,6 +1257,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.err = nil
 		m.cursor, m.offset = 0, 0
+		if m.seenIssueIDs == nil {
+			m.seenIssueIDs = map[string]bool{}
+		}
+		var newID string
+		for _, iss := range m.issues {
+			if len(m.seenIssueIDs) > 0 && !m.seenIssueIDs[iss.ID] && newID == "" {
+				newID = iss.ID
+			}
+			m.seenIssueIDs[iss.ID] = true
+		}
+		if newID != "" {
+			m, ac := m.startAnim(animHighlight, newID)
+			return m, ac
+		}
 		m.boardMoving = false
 		if m.board {
 			m.clampBoard()
@@ -3374,6 +3388,9 @@ func (m Model) renderRow(iss api.Issue, selected bool, width int) string {
 	prefix := "  "
 	if selected {
 		prefix = "> "
+	}
+	if m.anim.kind == animHighlight && m.anim.id == iss.ID {
+		prefix = "✦ "
 	}
 	line = truncateRunes(prefix+line, width)
 	if selected {
