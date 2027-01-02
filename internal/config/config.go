@@ -63,6 +63,8 @@ type Config struct {
 	Token         string
 	Theme         string
 	VoiceEnabled  bool
+	Animations    bool // animations_enabled, default true
+	AnimationsSet bool // set explicitly in the config file
 	Notifications Notifications
 }
 
@@ -89,6 +91,7 @@ type fileConfig struct {
 	Token         string         `json:"token"`
 	Theme         string         `json:"theme,omitempty"`
 	VoiceEnabled  bool           `json:"voice_enabled,omitempty"`
+	Animations    *bool          `json:"animations,omitempty"`
 	Notifications *Notifications `json:"notifications"`
 }
 
@@ -106,7 +109,7 @@ const (
 // ResolveWithOrigins is Resolve plus, in field order ServerURL, Token,
 // WorkspaceID, the origin of each field.
 func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath string) (Config, []FieldOrigin, error) {
-	cfg := Config{}
+	cfg := Config{Animations: true}
 	origins := make([]FieldOrigin, 3)
 
 	if configPath != "" {
@@ -118,7 +121,10 @@ func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath stri
 				return Config{}, origins, fmt.Errorf("parse config %s: %w", configPath, err)
 			}
 			fc.ServerURL, fc.AppURL, fc.WorkspaceID, fc.Token = strings.TrimSpace(fc.ServerURL), strings.TrimSpace(fc.AppURL), strings.TrimSpace(fc.WorkspaceID), strings.TrimSpace(fc.Token)
-			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token, Theme: fc.Theme, VoiceEnabled: fc.VoiceEnabled, Notifications: DefaultNotifications()}
+			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token, Theme: fc.Theme, VoiceEnabled: fc.VoiceEnabled, Animations: true, Notifications: DefaultNotifications()}
+			if fc.Animations != nil {
+				cfg.Animations, cfg.AnimationsSet = *fc.Animations, true
+			}
 			if fc.Notifications != nil {
 				// Merge onto defaults by raw key presence, so a
 				// partial block (e.g. only "enabled") keeps defaults.
@@ -272,6 +278,13 @@ func Save(path string, cfg Config) error {
 		raw["voice_enabled"] = json.RawMessage("true")
 	} else {
 		delete(raw, "voice_enabled")
+	}
+	if cfg.AnimationsSet {
+		if b, err := json.Marshal(cfg.Animations); err == nil {
+			raw["animations"] = b
+		}
+	} else {
+		delete(raw, "animations")
 	}
 	n := cfg.Notifications
 	if n.Urgency == "" {

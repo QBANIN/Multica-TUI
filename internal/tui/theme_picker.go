@@ -115,6 +115,9 @@ func (m Model) themePickerLines() []rootLine {
 
 func (m Model) WithTheme(cfg config.Config, save func(config.Config) error) Model {
 	m.themeCfg, m.themeSave = cfg, save
+	if cfg.AnimationsSet {
+		m.animationsEnabled = cfg.Animations
+	}
 	return m
 }
 

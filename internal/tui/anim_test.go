@@ -1,0 +1,113 @@
+package tui
+
+import (
+	"os"
+
+	"github.com/QBANIN/multicatui/internal/api"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+)
+
+func animTestModel(t *testing.T, width int) Model {
+	t.Helper()
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("MULTICA_TUI_ANIMATIONS", "1")
+	t.Setenv("NO_COLOR", "")
+	// Unset NO_COLOR: t.Setenv with "" still sets it; use LookupEnv-free check via os.Unsetenv.
+	os.Unsetenv("NO_COLOR")
+	m := NewModel(nil, "https://api.multica.ai")
+	m.width, m.height = width, 24
+	return m
+}
+
+func TestAnimationsOffStaticLoading(t *testing.T) {
+	m := animTestModel(t, 80)
+	m.animationsEnabled = false
+	if got := m.loadingText("Loading…"); got != "… Loading…" {
+		t.Fatalf("animations off: got %q, want static …", got)
+	}
+	if m.animationsOn() {
+		t.Fatal("animationsOn must be false when animations_enabled=false")
+	}
+}
+
+func TestNarrowBelow40AllStatic(t *testing.T) {
+	m := animTestModel(t, 39)
+	if m.animationsOn() {
+		t.Fatal("width <40 must be fully static")
+	}
+	if _, cmd := m.startAnim(animHeader, ""); cmd != nil {
+		t.Fatal("startAnim must return no tick below 80 cols")
+	}
+	if m.anim.kind != animNone {
+		t.Fatal("startAnim must not set state below 80 cols")
+	}
+}
+
+func TestBelow80OnlyLoading(t *testing.T) {
+	m := animTestModel(t, 60)
+	if !m.animationsOn() || m.wideAnim() {
+		t.Fatal("60 cols: loading allowed, transitions forbidden")
+	}
+	if got := m.loadingText("Loading…"); !strings.Contains(got, "Loading…") || got == "… Loading…" {
+		t.Fatalf("60 cols loading should animate, got %q", got)
+	}
+}
+
+func TestKeyCancelsAnim(t *testing.T) {
+	m := animTestModel(t, 120)
+	var cmd tea.Cmd
+	m, cmd = m.startAnim(animHeader, "")
+	if cmd == nil || m.anim.kind != animHeader {
+		t.Fatal("startAnim did not start header anim")
+	}
+	// Advance one step via tick, then a key must cancel and stop ticks.
+	nm, cmd2 := m.Update(animTickMsg{})
+	m2 := nm.(Model)
+	if cmd2 == nil || m2.anim.frame != 2 {
+		t.Fatalf("tick: frame=%d cmd=%v", m2.anim.frame, cmd2)
+	}
+	nm3, cmd3 := m2.Update(makeKeyMsg("x"))
+	m3 := nm3.(Model)
+	if m3.anim.kind != animNone {
+		t.Fatal("key must cancel anim")
+	}
+	_ = cmd3
+}
+
+func TestAnimFinishesWithoutTick(t *testing.T) {
+	m := animTestModel(t, 120)
+	m, _ = m.startAnim(animChat, "")
+	for i := 0; i < 10 && m.anim.kind != animNone; i++ {
+		var cmd tea.Cmd
+		m, cmd = m.stepAnim()
+		if m.anim.kind == animNone && cmd != nil {
+			t.Fatal("finished anim must return nil cmd (no idle tick)")
+		}
+	}
+	if m.anim.kind != animNone {
+		t.Fatal("anim did not finish")
+	}
+}
+
+func TestPulseOnlyActiveRuns(t *testing.T) {
+	m := animTestModel(t, 80)
+	if _, cmd := m.maybeStartPulse(); cmd != nil || m.pulseArmed {
+		t.Fatal("no active run: pulse must not arm")
+	}
+	m.wsRuns = []api.Run{{ID: "r1", Status: "done"}}
+	if _, cmd := m.maybeStartPulse(); cmd != nil || m.pulseArmed {
+		t.Fatal("done run: pulse must not arm")
+	}
+	m.wsRuns = []api.Run{{ID: "r1", Status: "running"}}
+	m, cmd := m.maybeStartPulse()
+	if cmd == nil || !m.pulseArmed {
+		t.Fatal("running run: pulse must arm with a 1s tick")
+	}
+	m2, _ := m.stepPulse()
+	if !m2.pulse {
+		t.Fatal("stepPulse must toggle phase")
+	}
+}

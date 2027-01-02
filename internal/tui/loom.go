@@ -430,7 +430,7 @@ func reducedMotion(lookup func(string) (string, bool)) bool {
 // loadingText is the static "…" spinner under reduced motion, else the
 // animated spinner (spec §5).
 func (m Model) loadingText(msg string) string {
-	if reducedMotion(os.LookupEnv) {
+	if !m.animationsEnabled || reducedMotion(os.LookupEnv) {
 		return "… " + msg
 	}
 	return m.spinner.View() + " " + msg
