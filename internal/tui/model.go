@@ -166,21 +166,27 @@ type Model struct {
 	now          func() time.Time
 	lastClick    clickMark
 
-	detailFetch   DetailFetchFunc
-	postComment   PostCommentFunc
-	commentAction CommentActionFunc
-	commentBusy   bool
-	createIssue   CreateIssueFunc
-	plan          planState
-	notifBackend  notify.Backend
-	notifCfg      config.Notifications
-	lastAPIKey    string
-	lastAPITime   time.Time
-	config        configState
-	view          viewKind
-	themePicker   themePickerState
-	themeCfg      config.Config
-	themeSave     func(config.Config) error
+	detailFetch       DetailFetchFunc
+	postComment       PostCommentFunc
+	commentAction     CommentActionFunc
+	commentBusy       bool
+	createIssue       CreateIssueFunc
+	plan              planState
+	notifBackend      notify.Backend
+	notifCfg          config.Notifications
+	lastAPIKey        string
+	lastAPITime       time.Time
+	config            configState
+	view              viewKind
+	themePicker       themePickerState
+	themeCfg          config.Config
+	themeSave         func(config.Config) error
+	anim              animState       // PRIV-363 active one-shot effect
+	animationsEnabled bool            // animations_enabled config, default true
+	pulse             bool            // PRIV-363 ambient running-dot phase (1 Hz)
+	pulseArmed        bool            // pulse tick currently scheduled
+	seenIssueIDs      map[string]bool // PRIV-363 ids already shown (new-row highlight)
+	homeWelcomed      bool            // PRIV-363 welcome shown once
 
 	auth             authState
 	authFn           authFuncs
@@ -1047,35 +1053,37 @@ func newModelWithWrite(fetch FetchFunc, detail DetailFetchFunc, post PostComment
 		settingsCode: newTA(), settingsTaxName: newTA(), settingsTaxDesc: newTA(),
 		settingsWSName: newTA(), settingsWSDesc: newTA(), settingsWSContext: newTA(), settingsWSPrefix: newTA(),
 		settingsPrefChat: newTA(), keyOverrides: map[string]string{},
-		fetch:          fetch,
-		detailFetch:    detail,
-		postComment:    post,
-		createIssue:    create,
-		updateIssue:    update,
-		assigneesFn:    assignees,
-		plan:           newPlanState(),
-		docCollapsed:   map[string]bool{},
-		host:           host,
-		st:             st,
-		dumb:           dumb,
-		loomSurf:       newLoomIssuesSurface(),
-		windows:        newWindowRegistry(),
-		winFocus:       WinBody,
-		loomWS:         map[ScreenID]*loomSurface{},
-		loomDetail:     &loomBlockHolder{ls: newLoomBlockSurface()},
-		loomChat:       &loomBlockHolder{ls: newLoomBlockSurface()},
-		loomWSDetail:   map[ScreenID]*loomBlockSurface{},
-		loomConfig:     &loomFormHolder{ls: newLoomFormSurface()},
-		loomPlan:       &loomFormHolder{ls: newLoomFormSurface()},
-		loomChromeSurf: &loomChromeHolder{ls: newLoomChromeSurface()},
-		loomHelp:       &loomHelpHolder{ls: newLoomHelpSurface()},
-		root:           &rootHolder{ls: newRootSurface()},
-		spinner:        spinner.New(),
-		loading:        true,
-		currentScreen:  InitialScreen(),
-		states:         map[ScreenID]screenState{},
-		now:            time.Now,
-		composer:       &ta,
+		fetch:             fetch,
+		detailFetch:       detail,
+		postComment:       post,
+		createIssue:       create,
+		updateIssue:       update,
+		assigneesFn:       assignees,
+		plan:              newPlanState(),
+		docCollapsed:      map[string]bool{},
+		host:              host,
+		st:                st,
+		dumb:              dumb,
+		loomSurf:          newLoomIssuesSurface(),
+		windows:           newWindowRegistry(),
+		winFocus:          WinBody,
+		loomWS:            map[ScreenID]*loomSurface{},
+		loomDetail:        &loomBlockHolder{ls: newLoomBlockSurface()},
+		loomChat:          &loomBlockHolder{ls: newLoomBlockSurface()},
+		loomWSDetail:      map[ScreenID]*loomBlockSurface{},
+		loomConfig:        &loomFormHolder{ls: newLoomFormSurface()},
+		loomPlan:          &loomFormHolder{ls: newLoomFormSurface()},
+		loomChromeSurf:    &loomChromeHolder{ls: newLoomChromeSurface()},
+		loomHelp:          &loomHelpHolder{ls: newLoomHelpSurface()},
+		root:              &rootHolder{ls: newRootSurface()},
+		spinner:           spinner.New(),
+		loading:           true,
+		animationsEnabled: true,
+		seenIssueIDs:      map[string]bool{},
+		currentScreen:     InitialScreen(),
+		states:            map[ScreenID]screenState{},
+		now:               time.Now,
+		composer:          &ta,
 		wsComposer: func() *textarea.Model {
 			wc := textarea.New()
 			wc.Placeholder = "Write a message…"
@@ -1148,13 +1156,13 @@ func (m Model) Init() tea.Cmd {
 	// them via homeEnter (wsLoading set); only fetch here when no
 	// Home fetch is in flight or done, so startup fetches exactly once.
 	if m.currentScreen == ScreenHome && m.wsAgentsFn != nil && !m.wsLoading && !m.wsFetched {
-		if m.dumb || reducedMotion(os.LookupEnv) {
+		if !m.animationsEnabled || m.dumb || reducedMotion(os.LookupEnv) {
 			return tea.Batch(m.fetchCmd(), m.wsListCmd(ScreenAgents), m.wsListCmd(ScreenRuns))
 		}
 		return tea.Batch(m.fetchCmd(), func() tea.Msg { return m.spinner.Tick() }, m.wsListCmd(ScreenAgents), m.wsListCmd(ScreenRuns))
 	}
-	if m.dumb || reducedMotion(os.LookupEnv) {
-		return m.fetchCmd() // reduced motion: no spinner ticks
+	if !m.animationsEnabled || m.dumb || reducedMotion(os.LookupEnv) {
+		return m.fetchCmd() // reduced motion / animations off: no spinner ticks
 	}
 	return tea.Batch(m.fetchCmd(), themeWatchCmd(), func() tea.Msg { return m.spinner.Tick() })
 }
@@ -1180,6 +1188,16 @@ func (m Model) fetchCmd() tea.Cmd {
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg.(type) {
+	case keyMsg, tea.KeyPressMsg, tea.MouseClickMsg, tea.MouseReleaseMsg, tea.MouseWheelMsg, tea.MouseMotionMsg, tea.WindowSizeMsg:
+		m = m.cancelAnim() // any input cancels a running effect
+	case animTickMsg:
+		m2, cmd := m.stepAnim()
+		return m2, cmd
+	case pulseTickMsg:
+		m2, cmd := m.stepPulse()
+		return m2, cmd
+	}
 	if _, ok := msg.(tea.WindowSizeMsg); !ok {
 		m.resized = false
 	}
