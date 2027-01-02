@@ -4,48 +4,111 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
 
+func TestEveryScreenReachableByKey(t *testing.T) {
+	// PRIV-261: every registered screen has a key (gotoKey), not just
+	// the 9 rail screens; Tab cycles the whole registry.
+	for _, want := range []struct {
+		key    string
+		screen ScreenID
+	}{
+		{"1", ScreenHome}, {"2", ScreenIssues}, {"3", ScreenInbox},
+		{"4", ScreenChat}, {"5", ScreenAgents}, {"6", ScreenSquads},
+		{"7", ScreenRuns}, {"8", ScreenProjects}, {"9", ScreenConfig},
+		{"0", ScreenRuntimes}, {"m", ScreenMyIssues}, {"i", ScreenIssueDetail},
+		{"u", ScreenAutopilots}, {"p", ScreenPlan},
+	} {
+		m := loadedModel(t, sampleIssues(), nil)
+		m, _ = send(t, m, want.key)
+		if m.currentScreen != want.screen {
+			t.Errorf("key %q -> %q, want %q", want.key, m.currentScreen, want.screen)
+		}
+	}
+	// Tab cycle reaches every screen in registry order.
+	var m Model
+	m = loadedModel(t, sampleIssues(), nil)
+	seen := map[ScreenID]bool{m.currentScreen: true}
+	for range len(RegisteredScreens()) {
+		m, _ = m.switchRelative(1)
+		seen[m.currentScreen] = true
+	}
+	if len(seen) != len(RegisteredScreens()) {
+		t.Fatalf("Tab cycle saw %d of %d screens", len(seen), len(RegisteredScreens()))
+	}
+	// Help fits 80x24 and 120x35 with no scrolling (no tab bar under help).
+	for _, tc := range []struct{ w, h int }{{80, 24}, {120, 35}} {
+		m := loadedModel(t, sampleIssues(), nil)
+		m = apply(m, tea.WindowSizeMsg{Width: tc.w, Height: tc.h})
+		m, _ = send(t, m, "?")
+		if len(m.helpLines()) > m.helpHeight() {
+			t.Errorf("%dx%d: help %d lines > viewport %d", tc.w, tc.h, len(m.helpLines()), m.helpHeight())
+		}
+		if !strings.Contains(stripANSI(m.renderString()), "[cancelled]") || !strings.Contains(stripANSI(m.renderString()), "Esc / ? / q close") {
+			t.Errorf("%dx%d: help not fully visible with footer:\n%s", tc.w, tc.h, stripANSI(m.renderString()))
+		}
+	}
+	// 40 cols: frame + header + footer visible, footer pinned at bottom.
+	m = loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 40, Height: 20})
+	v := stripANSI(m.renderString())
+	lines := strings.Split(v, "\n")
+	if len(lines) != 20 || !strings.HasPrefix(lines[0], "multicatui — ") || lines[19] == "" {
+		t.Fatalf("40x20 frame/header/footer wrong (%d lines):\n%s", len(lines), v)
+	}
+}
 func TestSwitchByNumberAndTab(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m, _ = m.gotoScreen(ScreenMyIssues)
+	m, _ = m.gotoScreen(ScreenMyIssues) // My issues is Tab-only (not in rail)
 	if m.currentScreen != ScreenMyIssues {
 		t.Fatalf("gotoScreen My issues = %q", m.currentScreen)
 	}
-	// Tab never changes screen (PRIV-358): it only cycles focus.
+	if !strings.Contains(m.renderString(), "My issues") {
+		t.Errorf("my-issues view missing:\n%s", m.renderString())
+	}
+	// Tab cycles window focus first; the tabbar Tab switches screens.
 	for range 3 {
 		m, _ = send(t, m, "tab")
 	}
-	if m.currentScreen != ScreenMyIssues {
-		t.Fatalf("Tab changed screen to %q", m.currentScreen)
-	}
-	// Submenu: → opens the Work submenu, ↓/Enter picks Inbox.
-	m, _ = send(t, m, "right")
-	if !m.submenuOpen {
-		t.Fatalf("submenu not open")
-	}
-	m, _ = send(t, m, "down")
-	m, _ = send(t, m, "enter")
 	if m.currentScreen != ScreenInbox {
-		t.Fatalf("submenu Enter screen = %q", m.currentScreen)
+		t.Fatalf("Tab screen = %q", m.currentScreen)
+	}
+	for range 3 {
+		m, _ = send(t, m, "shift+tab")
+	}
+	if m.currentScreen != ScreenMyIssues {
+		t.Fatalf("Shift+Tab screen = %q", m.currentScreen)
 	}
 	m, _ = send(t, m, "8")
 	if m.currentScreen != ScreenProjects {
 		t.Fatalf("key 8 screen = %q", m.currentScreen)
 	}
-	// Esc pops one level only: submenu close, then history back.
-	m, _ = send(t, m, "right")
-	m, _ = send(t, m, "esc")
-	if !m.submenuOpen == false || m.currentScreen != ScreenProjects {
-		t.Fatalf("Esc submenu: open=%v screen=%q", m.submenuOpen, m.currentScreen)
+	for range 3 { // focus cycle, then tabbar Tab switches
+		m, _ = send(t, m, "tab")
+	}
+	if m.currentScreen != ScreenDocs {
+		t.Fatalf("Tab to docs = %q", m.currentScreen)
+	}
+	for range 3 {
+		m, _ = send(t, m, "tab")
+	}
+	if m.currentScreen != ScreenSkills {
+		t.Fatalf("Tab to skills = %q", m.currentScreen)
+	}
+	for range 3 {
+		m, _ = send(t, m, "tab")
+	}
+	if m.currentScreen != ScreenRuntimes {
+		t.Fatalf("Tab to runtimes = %q", m.currentScreen)
 	}
 }
 
 func TestSwitchToDetailOpensSelected(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m, _ = send(t, m, "enter")
 	m, _ = send(t, m, "enter") // promote floating detail
@@ -60,6 +123,7 @@ func TestSwitchToDetailOpensSelected(t *testing.T) {
 
 func TestBackForwardRestoresCursorScrollFilter(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	m, _ = send(t, m, "f")
 	m, _ = send(t, m, "down")
@@ -107,7 +171,7 @@ func TestMouseTabClickAndDoubleClick(t *testing.T) {
 			agents = r
 		}
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: agents.x0 + 1, Y: 1})
+	m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: agents.x0 + 1, Y: 1})
 	if m.currentScreen != ScreenAgents {
 		t.Fatalf("tab click screen = %q", m.currentScreen)
 	}
@@ -115,11 +179,11 @@ func TestMouseTabClickAndDoubleClick(t *testing.T) {
 	if m.currentScreen != ScreenIssues {
 		t.Fatalf("back screen = %q", m.currentScreen)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 5})
+	m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 5})
 	if m.cursor != 1 || m.view != viewList {
 		t.Fatalf("single click cursor=%d view=%v", m.cursor, m.view)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 20, Y: 5})
+	m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 20, Y: 5})
 	if m.view != viewDetail || m.detailID != "2" {
 		t.Fatalf("double-click (different X, same row) view=%v detailID=%q", m.view, m.detailID)
 	}
@@ -127,11 +191,11 @@ func TestMouseTabClickAndDoubleClick(t *testing.T) {
 
 func TestMouseNonActionableNoOp(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	for _, msg := range []tea.MouseMsg{
-		{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 0},
-		{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 23},
-		{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 10},
-		{Button: tea.MouseButtonRight, Action: tea.MouseActionPress, X: 1, Y: 2},
+	for _, msg := range []mouseMsg{
+		{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 0},
+		{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 23},
+		{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 10},
+		{Button: tea.MouseRight, Action: mousePress, X: 1, Y: 2},
 	} {
 		m = apply(m, msg)
 		if m.overlay == overlaySearch {
@@ -142,21 +206,25 @@ func TestMouseNonActionableNoOp(t *testing.T) {
 		}
 	}
 	m, _ = send(t, m, "1")
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonWheelDown})
+	m = apply(m, mouseMsg{Button: tea.MouseWheelDown})
 	if m.cursor != 0 || m.currentScreen != ScreenHome {
 		t.Fatalf("wheel on placeholder: cursor=%d screen=%q", m.cursor, m.currentScreen)
 	}
 }
 
-func TestTabBarAbsentAt39PresentAt40(t *testing.T) {
+func TestTabBarAbsentBelow80PresentAt80(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 39, Height: 24})
-	if v := m.View(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
+	if v := m.renderString(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
 		t.Errorf("39-col view should have no tab bar:\n%s", v)
 	}
-	m = apply(m, tea.WindowSizeMsg{Width: 41, Height: 24})
-	if !strings.Contains(stripANSIForTest(m.View()), "Issues│Detail") {
-		t.Errorf("41-col view should have a tab bar:\n%s", m.View())
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24})
+	if v := m.renderString(); strings.Contains(stripANSIForTest(v), "Issues│Detail") {
+		t.Errorf("79-col view should have no tab bar:\n%s", v)
+	}
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	if v := m.renderString(); !strings.Contains(stripANSIForTest(v), "▸") || strings.Contains(stripANSIForTest(v), "Issues│Detail") {
+		t.Errorf("80-col view should have rail, not tab bar:\n%s", v)
 	}
 }
 
@@ -175,7 +243,7 @@ func TestEveryScreenClickableAt80(t *testing.T) {
 		if rect == nil || rect.x1 > 80 {
 			t.Fatalf("screen %q not clickable at 80: rect=%+v", s.ID, rect)
 		}
-		m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: rect.x0, Y: 1})
+		m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: rect.x0, Y: 1})
 		if m.currentScreen != s.ID {
 			t.Fatalf("click %q -> %q", s.ID, m.currentScreen)
 		}
@@ -183,26 +251,30 @@ func TestEveryScreenClickableAt80(t *testing.T) {
 }
 
 func TestTabWindowSlidesAtNarrowWidth(t *testing.T) {
-	// PRIV-358: the tab window is a stable prefix, never anchored on
-	// the current screen, so positions do not jump.
 	m := loadedModel(t, sampleIssues(), nil)
-	m = apply(m, tea.WindowSizeMsg{Width: 45, Height: 24})
-	first := m.tabRects()
-	if len(first) == 0 || first[0].id != ScreenHome {
-		t.Fatalf("45-col tab prefix = %+v", first)
-	}
-	m2, _ := m.gotoScreen(ScreenAgents)
-	m2 = apply(m2, tea.WindowSizeMsg{Width: 45, Height: 24})
-	second := m2.tabRects()
-	if len(second) != len(first) || second[0].id != first[0].id {
-		t.Fatalf("tab window moved: %+v -> %+v", first, second)
+	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
+	for _, want := range RegisteredScreens()[1:] {
+		found := false
+		for _, r := range m.tabRects() {
+			if r.id == want.ID {
+				m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: r.x0, Y: 1})
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("screen %q not in tab window from %q: %+v", want.ID, m.currentScreen, m.tabRects())
+		}
+		if m.currentScreen != want.ID {
+			t.Fatalf("click %q -> %q", want.ID, m.currentScreen)
+		}
 	}
 }
 
 func TestSwitchByNumberBeyondRegistryAndForwardCleared(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	m, _ = m.switchByNumber(99)
-	if m.currentScreen != ScreenIssues || !strings.Contains(m.View(), "No screen 99") {
+	if m.currentScreen != ScreenIssues || !strings.Contains(m.renderString(), "No screen 99") {
 		t.Fatalf("switchByNumber(99): screen=%q", m.currentScreen)
 	}
 	m, _ = send(t, m, "3")
@@ -219,7 +291,7 @@ func TestNoColorEnvNoTabBarAt39(t *testing.T) {
 	m := NewModel(fakeFetch(sampleIssues(), nil), "")
 	m = apply(m, tea.WindowSizeMsg{Width: 39, Height: 24})
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
-	v := m.View()
+	v := m.renderString()
 	if strings.Contains(v, "│Detail") || strings.Contains(v, "\x1b[") {
 		t.Errorf("NO_COLOR 39-col view should be plain, no tab bar:\n%q", v)
 	}

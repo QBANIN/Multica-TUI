@@ -1,0 +1,11 @@
+## Dla człowieka
+
+**Werdykt Leada: jeszcze nie merge — kod PASS, dostawa zablokowana migracją v2.** PR #126 (head `37dded5`) przeszedł review i testy, ale nie da się go scalić z `main` (`ebe2339`): `main` to już Bubble Tea v2 (`charm.land/bubbletea/v2`), a PR jest na v1. `gh pr view 126` → `mergeable: CONFLICTING`, `mergeStateStatus: DIRTY`; `gh pr checks 126` → „no checks reported” (dla gałęzi PR zero runów CI, na `main` CI działa i jest zielony).
+
+Zweryfikowane empirycznie: `git merge-tree origin/main origin/feat/priv-360-nav-redesign` → **201 konfliktujących ścieżek** (15 poza goldenami: `config.go`, `home.go`, `keys.go`, `model.go`, `settings.go`, `squads.go`, `workspace.go`, testy + `golden/*`). To port v1→v2, nie merge — robi Developer, nie Lead.
+
+## Dla agentów
+
+- PR: https://github.com/QBANIN/Multica-TUI/pull/126, head `37dded5` (baza v1 `1c6ec01`/`03f8984`). Cel: rebase na `origin/main` `ebe2339`.
+- Developer (w tej kolejności): (1) rebase/merge `origin/main`, rozwiąż 201 konfliktów, portuj API v1→v2 (`tea.*`, lipgloss/bubbles v2) w `internal/tui/`; (2) usuń `review.txt` z korzenia PR; (3) zregeneruj goldeny (`go test ./internal/tui/ -run TestConfigGolden -update` i pozostałe, jeśli dotyczy); (4) `go test ./... -timeout 60s` + `go vet ./...` + `gofmt` czyste; (5) push nowego head i **zweryfikuj** `gh pr checks 126` (run CI dla nowego head, zielony) — nowy push powinien obudzić `pull_request` trigger.
+- Następny: TUI Developer, status `in_progress`. Po CI zielonym i mergeable → TUI Code Reviewer → TUI Tester → Lead (merge).

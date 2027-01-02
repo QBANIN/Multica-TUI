@@ -1,9 +1,9 @@
-multicatui — Activity / Runs · status: …
-Work│Issues│Detail│My issues│Inbox│Chat
+multicatui — Runs · build: dev unknown
 ╭──────────────────────────────────────╮
 │ > RUNS · 2                           │
 │ ▌  > r1  [ip]                        │
 │   > r2  [failed]                     │
+│                                      │
 │                                      │
 │                                      │
 │                                      │

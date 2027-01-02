@@ -1,9 +1,9 @@
-multicatui — People / Agents · status: …
-Work│Issues│Detail│My issues│Inbox│Chat
+multicatui — Agents · build: dev unknown
 ╭──────────────────────────────────────╮
 │ > AGENTS · 2                         │
 │ ▌  A Alpha  [online]                 │
 │   A Beta  [offline]                  │
+│                                      │
 │                                      │
 │                                      │
 │                                      │

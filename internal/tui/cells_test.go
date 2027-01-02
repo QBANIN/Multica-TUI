@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
+	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"
 )
 
@@ -31,7 +32,7 @@ func TestConfigFrameTrueCornersUniformWidth(t *testing.T) {
 	t.Setenv("COLORTERM", "truecolor")
 	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: config.DefaultServerURL, Token: "tok"}, nil, 80, 24, false)
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"╭", "╮", "╰", "╯"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("missing corner %q\n%s", want, v)
@@ -51,7 +52,7 @@ func TestConfigLongWarningNoANSILeak(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: config.DefaultServerURL}, nil, 80, 24, false)
 	m.config.warning = "parse config /home/qba/.multica/config.json: unexpected end of JSON input: " + strings.Repeat("x", 200)
-	v := m.View()
+	v := m.renderString()
 	if rest := stripANSIForTest(v); strings.Contains(rest, "38;5;") || strings.Contains(rest, "ESC") {
 		t.Errorf("raw ANSI leaked after stripping:\n%s", rest)
 	}
@@ -73,7 +74,7 @@ func TestConfigLoginModalLikeEditing(t *testing.T) {
 	t.Setenv("COLORTERM", "truecolor")
 	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 120, 35, false)
-	if got := frameLines(t, m.View())[0]; !strings.HasPrefix(got, "╭") {
+	if got := frameLines(t, m.renderString())[0]; !strings.HasPrefix(got, "╭") {
 		t.Errorf("editing frame should start at col 0 (full-width modal): %q", got)
 	}
 	for i := 0; i < 3; i++ { // server section: Server, Token, Workspace -> Login
@@ -83,7 +84,7 @@ func TestConfigLoginModalLikeEditing(t *testing.T) {
 	if m.config.loginPhase == loginIdle {
 		t.Fatalf("login not opened")
 	}
-	if got := frameLines(t, m.View())[0]; !strings.HasPrefix(got, "╭") {
+	if got := frameLines(t, m.renderString())[0]; !strings.HasPrefix(got, "╭") {
 		t.Errorf("login frame should start at col 0 like editing: %q", got)
 	}
 }
@@ -93,7 +94,7 @@ func TestConfigResizeFullRepaintBottomWins(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: config.DefaultServerURL, Token: "tok"}, nil, 120, 35, false)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	v := m.View()
+	v := m.renderString()
 	if !strings.HasPrefix(v, "\x1b[2J\x1b[H") {
 		t.Errorf("resize View should clear first:\n%q", v[:min(20, len(v))])
 	}
@@ -106,7 +107,7 @@ func TestConfigResizeFullRepaintBottomWins(t *testing.T) {
 		t.Errorf("bottom border lost after resize:\n%s", v)
 	}
 	m, _ = send(t, m, "tab") // next Update clears the repaint flag
-	if strings.Contains(m.View(), "\x1b[2J") {
+	if strings.Contains(m.renderString(), "\x1b[2J") {
 		t.Errorf("clear should be emitted once")
 	}
 }
@@ -116,7 +117,7 @@ func TestConfigMonoFrameAndMask(t *testing.T) {
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok-1"}, nil, 80, 24, true)
 	m, _ = send(t, m, "tab")
 	m, _ = send(t, m, "tab") // unfocus token
-	v := m.View()
+	v := m.renderString()
 	if strings.Contains(v, "\x1b") {
 		t.Errorf("dumb view must have no ANSI:\n%s", v)
 	}
@@ -129,7 +130,7 @@ func TestConfigNarrowSingleLineFields(t *testing.T) {
 	t.Setenv("COLORTERM", "truecolor")
 	t.Setenv("NO_COLOR", "")
 	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 39, 18, false)
-	v := m.View()
+	v := m.renderString()
 	if !strings.Contains(v, "Server URL: ") {
 		t.Errorf("narrow should be single-line fields:\n%s", v)
 	}
@@ -145,7 +146,7 @@ func TestPlanFrameTrueCorners(t *testing.T) {
 	t.Setenv("COLORTERM", "truecolor")
 	t.Setenv("NO_COLOR", "")
 	m := planModel(t, nil, 80, newStyles(false), false)
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{"╭", "╮", "╰", "╯"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("plan missing corner %q\n%s", want, v)
@@ -189,8 +190,52 @@ func TestConfigGolden(t *testing.T) {
 				}
 				m, _ = send(t, m, "enter")
 			}
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := filepath.Join("testdata", "golden", "config-"+tc.name+".txt")
+			if *updateGolden {
+				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("missing golden %s (run with -update): %v", path, err)
+			}
+			if got+"\n" != string(want) {
+				t.Errorf("golden %s mismatch\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
+			}
+		})
+	}
+}
+
+// Login phase goldens (PRIV-220): options shown, 2FA, Google, credential.
+func TestConfigLoginPhaseGoldens(t *testing.T) {
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "")
+	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("NO_COLOR", "")
+	cases := []struct {
+		name  string
+		setup func(*Model)
+	}{
+		{"google", func(m *Model) { m.config.loginPhase = loginGoogle }},
+		{"passkey", func(m *Model) { m.config.loginPhase = loginPasskey }},
+		{"passkey-credential", func(m *Model) {
+			m.config.loginPhase = loginPasskeyCredential
+			m.config.loginCeremony = api.PasskeyCeremony{Ceremony: "pk-1", Options: []byte(`{"challenge":"abc","allowCredentials":[]}`)}
+		}},
+		{"two-factor", func(m *Model) {
+			m.config.loginPhase = loginTwoFactor
+			m.config.loginChallenge = &api.TwoFactorChallenge{Challenge: "ch", Methods: []string{"totp", "recovery_code"}}
+			m.config.loginTFMethod = "totp"
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok-123"}, []config.FieldOrigin{config.OriginFile, config.OriginFile, ""}, 80, 24, false)
+			tc.setup(&m)
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
+			path := filepath.Join("testdata", "golden", "config-login-"+tc.name+".txt")
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
 					t.Fatal(err)

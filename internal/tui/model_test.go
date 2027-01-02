@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 )
@@ -40,60 +40,70 @@ func loadedModel(t *testing.T, issues []api.Issue, err error) Model {
 }
 
 // keyMsg builds a KeyMsg from its string form, handling special keys.
-func keyMsg(s string) tea.KeyMsg {
+func makeKeyMsg(s string) keyMsg {
 	switch s {
 	case "up":
-		return tea.KeyMsg{Type: tea.KeyUp}
+		return keyMsg{s: "up"}
 	case "down":
-		return tea.KeyMsg{Type: tea.KeyDown}
+		return keyMsg{s: "down"}
 	case "enter":
-		return tea.KeyMsg{Type: tea.KeyEnter}
+		return keyMsg{s: "enter"}
 	case "esc":
-		return tea.KeyMsg{Type: tea.KeyEscape}
+		return keyMsg{s: "esc"}
 	case "ctrl+c":
-		return tea.KeyMsg{Type: tea.KeyCtrlC}
+		return keyMsg{s: "ctrl+c"}
 	case "ctrl+j":
-		return tea.KeyMsg{Type: tea.KeyCtrlJ}
+		return keyMsg{s: "ctrl+j"}
 	case "ctrl+enter":
-		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("ctrl+enter")}
+		return keyMsg{s: "ctrl+enter", text: "ctrl+enter"}
 	case "ctrl+s":
-		return tea.KeyMsg{Type: tea.KeyCtrlS}
+		return keyMsg{s: "ctrl+s"}
 	case "pgup":
-		return tea.KeyMsg{Type: tea.KeyPgUp}
+		return keyMsg{s: "pgup"}
 	case "pgdown":
-		return tea.KeyMsg{Type: tea.KeyPgDown}
+		return keyMsg{s: "pgdown"}
 	case "left":
-		return tea.KeyMsg{Type: tea.KeyLeft}
+		return keyMsg{s: "left"}
 	case "right":
-		return tea.KeyMsg{Type: tea.KeyRight}
+		return keyMsg{s: "right"}
 	case "home":
-		return tea.KeyMsg{Type: tea.KeyHome}
+		return keyMsg{s: "home"}
 	case "end":
-		return tea.KeyMsg{Type: tea.KeyEnd}
+		return keyMsg{s: "end"}
 	case "backspace":
-		return tea.KeyMsg{Type: tea.KeyBackspace}
+		return keyMsg{s: "backspace"}
 	case " ":
-		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
+		return keyMsg{s: " ", text: " "}
 	case "ctrl+a":
-		return tea.KeyMsg{Type: tea.KeyCtrlA}
+		return keyMsg{s: "ctrl+a"}
+	case "ctrl+k":
+		return keyMsg{s: "ctrl+k"}
+	case "ctrl+n":
+		return keyMsg{s: "ctrl+n"}
 	case "ctrl+i":
-		return tea.KeyMsg{Type: tea.KeyCtrlI}
+		return keyMsg{s: "ctrl+i"}
 	case "ctrl+v":
-		return tea.KeyMsg{Type: tea.KeyCtrlV}
+		return keyMsg{s: "ctrl+v"}
 	case "delete":
-		return tea.KeyMsg{Type: tea.KeyDelete}
+		return keyMsg{s: "delete"}
 	case "ctrl+u":
-		return tea.KeyMsg{Type: tea.KeyCtrlU}
+		return keyMsg{s: "ctrl+u"}
+	case "ctrl+h":
+		return keyMsg{s: "ctrl+h"}
+	case "ctrl+g":
+		return keyMsg{s: "ctrl+g"}
+	case "ctrl+r":
+		return keyMsg{s: "ctrl+r"}
 	case "shift+tab":
-		return tea.KeyMsg{Type: tea.KeyShiftTab}
+		return keyMsg{s: "shift+tab"}
 	default:
-		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+		return keyMsg{s: s, text: s}
 	}
 }
 
 func send(t *testing.T, m Model, s string) (Model, tea.Cmd) {
 	t.Helper()
-	m2, cmd := m.Update(keyMsg(s))
+	m2, cmd := m.Update(makeKeyMsg(s))
 	return m2.(Model), cmd
 }
 
@@ -101,7 +111,7 @@ func TestLoadingView(t *testing.T) {
 	m := newModel(fakeFetch(nil, nil), "https://api.multica.ai", newStyles(false), false)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m, _ = send(t, m, "2")
-	if v := m.View(); !strings.Contains(v, "Loading issues…") {
+	if v := m.renderString(); !strings.Contains(v, "Loading issues…") {
 		t.Errorf("loading view = %q", v)
 	}
 }
@@ -110,19 +120,19 @@ func TestDumbLoadingView(t *testing.T) {
 	m := newModel(fakeFetch(nil, nil), "", newStyles(false), true)
 	m = apply(m, tea.WindowSizeMsg{Width: 120, Height: 24})
 	m, _ = send(t, m, "2")
-	if v := m.View(); v != "multicatui — Issues\nLoading…\n? help · q quit" && !strings.Contains(v, "Loading…") {
+	if v := m.renderString(); v != "multicatui — Issues\nLoading…\n? help · q quit" && !strings.Contains(v, "Loading…") {
 		t.Errorf("dumb loading view = %q", v)
 	}
 }
 
 func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	v := m.View()
+	v := m.renderString()
 	for _, want := range []string{
-		"multicatui — Work / Issues · host: https://api.multica.ai · status: online",
+		"multicatui — Issues", "host: https://api.multica.ai · status: online",
 		"PRIV-1", "First issue", "high", "todo", // rail narrows body: assignee column drops
 		"PRIV-2", "in_progress", "PRIV-3", "done",
-		"↑/↓ j/k move · Enter · f filter · / search · r refresh · ? help · q",
+		"↑/↓ rail · f filter · s sort", // footer trimmed to fit host/status (PRIV-261)
 		"▌",
 	} {
 		if !strings.Contains(v, want) {
@@ -133,6 +143,7 @@ func TestLoadedListRendersRowsAndHeader(t *testing.T) {
 
 func TestNavigationKeys(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = send(t, m, "j")
 	if m.cursor != 1 {
 		t.Fatalf("after j cursor = %d, want 1", m.cursor)
@@ -200,8 +211,8 @@ func TestEnterOpensDetail(t *testing.T) {
 		t.Fatalf("second enter should promote detail, view=%v", m.view)
 	}
 	m = apply(m, detailLoadedMsg{detail: Detail{Issue: sampleIssues()[0], Comments: []api.Comment{{ID: "c1", AuthorID: "u-1", Body: "hi"}}}})
-	if !strings.Contains(m.View(), "hi") || !strings.Contains(m.View(), "PRIV-1") {
-		t.Errorf("detail view missing issue/comment:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "hi") || !strings.Contains(m.renderString(), "PRIV-1") {
+		t.Errorf("detail view missing issue/comment:\n%s", m.renderString())
 	}
 	m, _ = send(t, m, "esc")
 	if m.view != viewList || m.cursor != 0 {
@@ -217,28 +228,28 @@ func TestHelpOverlay(t *testing.T) {
 	}
 	// The footer must advertise help on the bare Issues list, and the
 	// overlay must list real CLI subcommands and screens.
-	if !strings.Contains(m.View(), "Esc / ? / q close") {
-		t.Errorf("help overlay footer wrong:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "Esc / ? / q close") {
+		t.Errorf("help overlay footer wrong:\n%s", m.renderString())
 	}
 	lines := m.helpLines()
 	joined := strings.Join(lines, "\n")
-	for _, want := range []string{"CLI commands", "multicatui version", "multicatui help [command]", "multicatui completion <shell>", "Screens", "1 Home", "2 Issues", "Runtimes (Tab only)", "New plan (Tab only)", "clear filters and search"} {
+	for _, want := range []string{"CLI", "multicatui version", "multicatui help [command]", "multicatui completion <shell>", "Screens", "1 Home", "2 Issues", "0 Runtimes", "m My issues", "clear filters"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("help overlay missing %q:\n%s", want, joined)
 		}
 	}
 	// The plain footer (before pressing ?) advertises help too.
 	m2 := loadedModel(t, sampleIssues(), nil)
-	if !strings.Contains(m2.View(), "? help") {
-		t.Errorf("Issues footer missing '? help':\n%s", m2.View())
+	if !strings.Contains(m2.renderString(), "? help") {
+		t.Errorf("Issues footer missing '? help':\n%s", m2.renderString())
 	}
-	m, _ = send(t, m, "j") // scrolls the help overlay, not the list
-	if m.cursor != 0 || m.helpOffset != 1 {
-		t.Fatalf("overlay j: cursor=%d helpOffset=%d, want 0/1", m.cursor, m.helpOffset)
+	// Help fits 120x24 now: j does not scroll past the legend.
+	m, _ = send(t, m, "j")
+	if m.cursor != 0 || m.helpOffset != 0 {
+		t.Fatalf("overlay j: cursor=%d helpOffset=%d, want 0/0", m.cursor, m.helpOffset)
 	}
-	m, _ = send(t, m, "G") // scroll to the bottom: status legend must appear
-	if !strings.Contains(m.View(), "Status values") {
-		t.Errorf("help overlay at bottom missing legend:\n%s", m.View())
+	if !strings.Contains(m.renderString(), "[in_progress]") {
+		t.Errorf("help overlay missing legend:\n%s", m.renderString())
 	}
 	m, _ = send(t, m, "q") // closes, does not quit
 	if m.overlay != overlayNone {
@@ -260,7 +271,7 @@ func TestFilterOverlayAppliesAndEmptyFilterState(t *testing.T) {
 	if !m.filters.Status["in_progress"] {
 		t.Fatalf("filter = %v, want in_progress", m.filters.Status)
 	}
-	v := m.View()
+	v := m.renderString()
 	if !strings.Contains(v, "Filter: status:in_progress · 1 issues") || !strings.Contains(v, "PRIV-2") || strings.Contains(v, "PRIV-1") {
 		t.Errorf("filtered view wrong:\n%s", v)
 	}
@@ -273,7 +284,7 @@ func TestFilterOverlayAppliesAndEmptyFilterState(t *testing.T) {
 	if !m.filters.Status["cancelled"] {
 		t.Fatalf("filter = %v, want cancelled", m.filters.Status)
 	}
-	v = m.View()
+	v = m.renderString()
 	if !strings.Contains(v, "No issues match filters.") || !strings.Contains(v, "Press c to clear.") {
 		t.Errorf("empty-filter view wrong:\n%s", v)
 	}
@@ -294,7 +305,7 @@ func TestFilterEscKeepsPrevious(t *testing.T) {
 
 func TestEmptyState(t *testing.T) {
 	m := loadedModel(t, []api.Issue{}, nil)
-	v := m.View()
+	v := m.renderString()
 	if !strings.Contains(v, "No issues yet.") || !strings.Contains(v, "create a new plan") {
 		t.Errorf("empty view wrong:\n%s", v)
 	}
@@ -312,7 +323,7 @@ func TestErrorHints(t *testing.T) {
 	}
 	for _, tc := range cases {
 		m := loadedModel(t, nil, tc.err)
-		v := m.View()
+		v := m.renderString()
 		if !strings.Contains(v, tc.hint) || !strings.Contains(v, "No issues yet — press r to retry.") {
 			t.Errorf("err %v view missing hint %q:\n%s", tc.err, tc.hint, v)
 		}
@@ -342,12 +353,12 @@ func TestRefreshKeepsOldList(t *testing.T) {
 	if calls != 1 {
 		t.Fatalf("r should call fetch once, calls=%d", calls)
 	}
-	if !m.refreshing || !strings.Contains(m.View(), "Refreshing…") || !strings.Contains(m.View(), "PRIV-1") {
-		t.Errorf("refreshing view wrong:\n%s", m.View())
+	if !m.refreshing || !strings.Contains(m.renderString(), "Refreshing…") || !strings.Contains(m.renderString(), "PRIV-1") {
+		t.Errorf("refreshing view wrong:\n%s", m.renderString())
 	}
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
-	if m.refreshing || strings.Contains(m.View(), "Refreshing…") {
-		t.Errorf("refresh should finish:\n%s", m.View())
+	if m.refreshing || strings.Contains(m.renderString(), "Refreshing…") {
+		t.Errorf("refresh should finish:\n%s", m.renderString())
 	}
 }
 
@@ -355,12 +366,12 @@ func TestNarrowWidths(t *testing.T) {
 	t.Setenv("MULTICATUI_ICONS", "unicode")
 	m := loadedModel(t, sampleIssues(), nil)
 	m = apply(m, tea.WindowSizeMsg{Width: 60, Height: 24})
-	v := m.View()
+	v := m.renderString()
 	if !strings.Contains(v, "PRIV-1") || strings.Contains(v, "user-1") || strings.Contains(v, "high") {
 		t.Errorf("60-col view should drop secondary columns:\n%s", v)
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 30, Height: 24})
-	v = m.View()
+	v = m.renderString()
 	if strings.Contains(v, "todo") || !strings.Contains(v, "PRIV-1") || !strings.Contains(v, "First") {
 		t.Errorf("30-col view should drop status:\n%s", v)
 	}
@@ -372,7 +383,7 @@ func TestNarrowWidths(t *testing.T) {
 func TestNoColorViewHasNoColorSequences(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	m := loadedModel(t, sampleIssues(), nil) // newStyles(false)
-	v := m.View()
+	v := m.renderString()
 	if strings.Contains(v, "38;") || strings.Contains(v, "3m") {
 		t.Errorf("NO_COLOR view should have no color codes:\n%q", v)
 	}
@@ -405,11 +416,11 @@ func TestColorEnabledDetection(t *testing.T) {
 
 func TestMouseWheelAndClick(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonWheelDown})
+	m = apply(m, mouseMsg{Button: tea.MouseWheelDown})
 	if m.cursor != 2 {
 		t.Fatalf("wheel down cursor = %d, want 2 (clamped, wheel is +-3)", m.cursor)
 	}
-	m = apply(m, tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: 1, Y: 4})
+	m = apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 4})
 	if m.cursor != 0 {
 		t.Fatalf("click row 0 cursor = %d, want 0", m.cursor)
 	}
@@ -420,11 +431,11 @@ func TestScreensRegistry(t *testing.T) {
 		t.Fatalf("initial screen = %q", InitialScreen())
 	}
 	got := RegisteredScreens()
-	if len(got) != 14 || got[0].ID != ScreenHome || got[1].ID != ScreenIssues || got[2].ID != ScreenIssueDetail || got[8].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig {
+	if len(got) != 25 || got[0].ID != ScreenHome || got[1].ID != ScreenIssues || got[2].ID != ScreenIssueDetail || got[8].ID != ScreenRuns || got[len(got)-1].ID != ScreenConfig || got[len(got)-2].ID != ScreenAuth {
 		t.Fatalf("registry = %v", got)
 	}
-	for _, s := range got[3 : len(got)-2] { // exclude implemented Home/Issues/Detail, Plan and Config
-		if s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns || s.ID == ScreenProjects || s.ID == ScreenRuntimes || s.ID == ScreenAutopilots {
+	for _, s := range got[3 : len(got)-6] { // exclude implemented Home/Issues/Detail, Plan, Settings, Pins, Auth and Config
+		if s.ID == ScreenMyIssues || s.ID == ScreenInbox || s.ID == ScreenChat || s.ID == ScreenAgents || s.ID == ScreenSquads || s.ID == ScreenRuns || s.ID == ScreenProjects || s.ID == ScreenDocs || s.ID == ScreenSkills || s.ID == ScreenRuntimes || s.ID == ScreenAutopilots || s.ID == ScreenApps || s.ID == ScreenWorkspaces || s.ID == ScreenMembers || s.ID == ScreenCode || s.ID == ScreenUsage || s.ID == ScreenSettingsExtras {
 			if s.Milestone != "" {
 				t.Errorf("M6 screen %q should have no milestone", s.ID)
 			}
@@ -433,5 +444,12 @@ func TestScreensRegistry(t *testing.T) {
 		if s.Milestone == "" {
 			t.Errorf("slot %q should name its milestone", s.ID)
 		}
+	}
+}
+
+func TestHeaderShowsBuild(t *testing.T) {
+	m := loadedModel(t, sampleIssues(), nil)
+	if v := stripANSIForTest(m.renderString()); !strings.Contains(v, "build: dev unknown") {
+		t.Errorf("header missing build stamp:\n%s", v)
 	}
 }

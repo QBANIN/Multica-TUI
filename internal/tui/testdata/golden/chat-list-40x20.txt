@@ -1,5 +1,4 @@
-multicatui — Chat / Chat · status: load…
-Work│Issues│Detail│My issues│Inbox│Chat
+multicatui — Chat · build: dev unknown
 ╭──────────────────────────────────────╮
 │ > CHAT · 2                           │
 │ ▌  Run chat                          │
@@ -16,5 +15,6 @@ Work│Issues│Detail│My issues│Inbox│Chat
 │                                      │
 │                                      │
 │                                      │
+│                                      │
 ╰──────────────────────────────────────╯
-↑/↓ j/k move · Enter open · / search · …
+n new · e edit · p pin · a archive · d …

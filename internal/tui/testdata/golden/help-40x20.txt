@@ -1,20 +1,20 @@
-multicatui — Work / Issues · status: on…
-Work│Issues│Detail│My issues│Inbox│Chat
+multicatui — Issues · build: dev unknown
 ╭──────────────────────────────────────╮
 │ Help                                 │
+│ Keys: ↑/↓ j/k move (row <80 / rail … │
+│   f filter · / search · n new plan … │
+│   1-9/0 screens · m My issues · i D… │
+│   Tab / Shift+Tab cycle all 25 scre… │
+│   Esc back · , config · Ctrl+S save… │
+│   Tab on a form's last field leaves… │
 │                                      │
-│ Keys:                                │
-│   ↑/↓ / up k              move one … │
-│   g / home / G / End      first / l… │
-│   PgUp / pgup ctrl+u / PgDn     pag… │
-│   Enter                          op… │
-│   f                              fi… │
-│   n                              cr… │
-│   r                              re… │
-│   1-9                            ju… │
-│   → / l / ← / h                  op… │
-│   Space                          ro… │
-│   Tab / Shift+Tab                mo… │
-│   c                              cl… │
+│ Screens (↑/↓ cycle rail ≥80 cols): … │
+│   7 Runs · 8 Projects · 9 Config · … │
+│   i Issue detail · u Autopilots · p… │
+│                                      │
+│ Workspace: Enter open · / search · … │
+│   Squads detail: n new · e edit · d… │
+│ Issue detail: c comment · e edit · … │
+│   Esc / b back to list · Ctrl+S sen… │
 ╰──────────────────────────────────────╯
 Esc / ? / q close

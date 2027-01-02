@@ -1,11 +1,11 @@
-multicatui — Plan / New plan · status: …
-Work│Issues│Detail│My issues│Inbox│Chat
+multicatui — New plan
 ╭──────────────────────────────────────╮
 │ ┃ Title: e.g. Fix login timeout…     │
 │ · Description: Add details…          │
 │ · Status: ▶ todo                     │
 │ · Priority: ▶ none                   │
-│ Assignee: Unassigned —               │
+│ Assignee: Unassigned                 │
+│                                      │
 │                                      │
 │                                      │
 │                                      │

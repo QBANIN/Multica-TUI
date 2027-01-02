@@ -1,5 +1,5 @@
-multicatui — Plan / New plan · status: online
- Home │ Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Runtimes │ Autopilots
+multicatui — New plan · build: dev unknown
+ Autopilots │ Usage │ Code │ Members │ Apps │ Workspaces │ New plan │ Settings extras │ Settings │ Pins │ Auth │ Config
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ★ New plan                                                                                                           │
 │                                                                                                                      │
@@ -32,4 +32,4 @@ multicatui — Plan / New plan · status: online
 │                                                                                                                      │
 │                                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-Tab next field · Ctrl+S/Ctrl+Enter/Ctrl+J create · esc cancel · ? help
+Tab next field · Ctrl+S/Ctrl+Enter/Ctrl+J create · Ctrl+←/→ screens · esc cancel · ? help

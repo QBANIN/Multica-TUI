@@ -1,21 +1,21 @@
-multicatui — Settings / Server & access
+multicatui — Config
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ * Configuration                                                              │
-│ Settings / Server & access                                                   │
 │ ┃ Server URL [file]                                                          │
 │   >https://api.multica.ai                                                    │
 │ · Token [file]                                                               │
 │   ••••••••                                                                   │
 │ · Workspace ID (optional)                                                    │
 │   Optional — leave empty…                                                    │
+│ Notifications                                                                │
+│ · [x] Notifications (on)                                                     │
+│ · [x] Run finished                                                           │
+│ · [ ] New chat message                                                       │
+│ · [x] API error                                                              │
+│ · Priority: Normal  (←/→)                                                    │
+│ · Test notification — Enter                                                  │
+│ checking D-Bus…                                                              │
 │ · Sign in by email — Enter                                                   │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │

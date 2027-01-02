@@ -1,8 +1,8 @@
-multicatui — People / Squads · status: …
-Work│Issues│Detail│My issues│Inbox│Chat
+multicatui — Squads · build: dev unknown
 ╭──────────────────────────────────────╮
 │ > SQUADS · 1                         │
 │ ▌  S Squad One  *                    │
+│                                      │
 │                                      │
 │                                      │
 │                                      │
