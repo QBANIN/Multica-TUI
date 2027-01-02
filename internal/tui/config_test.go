@@ -238,7 +238,7 @@ func TestConfigEmailLoginFlow(t *testing.T) {
 	m.config.verifyCode = func(_ context.Context, _, _, code string) (string, error) { verifiedCode = code; return "tok-9", nil }
 	m.config.verifyCodeCh = nil
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	for i := 0; i < 9; i++ {
+	for i := 0; i < 3; i++ {
 		m, _ = send(t, m, "tab")
 	}
 	if m.config.focus != configLogin {
@@ -278,7 +278,7 @@ func TestConfigEmailLoginBadCodeAndEmail(t *testing.T) {
 	m = m.WithConfig(config.Config{ServerURL: "https://x.example"}, nil, "p", nil, nil, nil,
 		func(m Model, c config.Config) (Model, tea.Cmd) { return m, nil }, true)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	for i := 0; i < 9; i++ {
+	for i := 0; i < 3; i++ {
 		m, _ = send(t, m, "tab")
 	}
 	m, _ = send(t, m, "enter")
@@ -324,7 +324,7 @@ func TestConfigGoogleLoginFlow(t *testing.T) {
 		return "tok-2fa", nil
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	for i := 0; i < 9; i++ {
+	for i := 0; i < 3; i++ {
 		m, _ = send(t, m, "tab")
 	}
 	m, _ = send(t, m, "enter") // method menu
@@ -361,7 +361,7 @@ func TestConfigPasskeyLoginFlow(t *testing.T) {
 		return "tok-pk", nil
 	}
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	for i := 0; i < 9; i++ {
+	for i := 0; i < 3; i++ {
 		m, _ = send(t, m, "tab")
 	}
 	m, _ = send(t, m, "enter")
@@ -393,7 +393,7 @@ func TestConfigLoginBusyAndErrReturn(t *testing.T) {
 	}
 	m.config.passkeyFinish = func(context.Context, string, string, string) (string, error) { return "", errors.New("passkey_failed") }
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	for i := 0; i < 9; i++ {
+	for i := 0; i < 3; i++ {
 		m, _ = send(t, m, "tab")
 	}
 	m, _ = send(t, m, "enter") // method menu
@@ -420,7 +420,7 @@ func TestConfigLoginBusyAndErrReturn(t *testing.T) {
 	}
 	m.config.passkeyFinish = func(context.Context, string, string, string) (string, error) { return "", errors.New("passkey_failed") }
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	for i := 0; i < 9; i++ {
+	for i := 0; i < 3; i++ {
 		m, _ = send(t, m, "tab")
 	}
 	m, _ = send(t, m, "enter")

@@ -72,7 +72,7 @@ func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, 
 		if m.config.warning != "" {
 			add("! " + m.config.warning)
 		}
-		for f := configField(0); f < 3; f++ {
+		for f := configField(0); f < 3 && m.config.section != sectionNotifications; f++ {
 			starts = append(starts, len(lines))
 			add(m.configPrefix(f) + configLabels[f] + ": " + m.configValueSegs(f))
 			if errMsg, ok := m.config.fieldErr[f]; ok {
@@ -80,25 +80,29 @@ func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, 
 			}
 			ends = append(ends, len(lines))
 		}
-		add("Notifications")
-		for f := configNotifMaster; f <= configNotifTest; f++ {
+		if m.config.section == sectionNotifications {
+			for f := configNotifMaster; f <= configNotifTest; f++ {
+				starts = append(starts, len(lines))
+				add(m.configPrefix(f) + m.notifRow(f))
+				ends = append(ends, len(lines))
+			}
+			add(m.config.notifStatus)
+		}
+		if m.config.section == sectionServer {
 			starts = append(starts, len(lines))
-			add(m.configPrefix(f) + m.notifRow(f))
+			add(m.configPrefix(configLogin) + "Sign in by email: Enter")
 			ends = append(ends, len(lines))
 		}
-		add(m.config.notifStatus)
-		starts = append(starts, len(lines))
-		add(m.configPrefix(configLogin) + "Sign in by email: Enter")
-		ends = append(ends, len(lines))
 		if m.config.errMsg != "" {
 			add(m.configErrRow("", m.config.errMsg))
 		}
 	} else {
 		add(headingIcon() + " Configuration")
+		add("Settings / " + m.config.section.title())
 		if m.config.warning != "" {
 			add("! " + m.config.warning)
 		}
-		for f := configField(0); f < 3; f++ {
+		for f := configField(0); f < 3 && m.config.section != sectionNotifications; f++ {
 			starts = append(starts, len(lines))
 			label := m.configPrefix(f) + configLabels[f]
 			if badge := m.configBadge(f); badge != "" {
@@ -111,16 +115,20 @@ func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, 
 			}
 			ends = append(ends, len(lines))
 		}
-		add("Notifications")
-		for f := configNotifMaster; f <= configNotifTest; f++ {
+		if m.config.section == sectionNotifications {
+			add("Notifications")
+			for f := configNotifMaster; f <= configNotifTest; f++ {
+				starts = append(starts, len(lines))
+				add(m.configPrefix(f) + m.notifRow(f))
+				ends = append(ends, len(lines))
+			}
+			add(m.config.notifStatus)
+		}
+		if m.config.section == sectionServer {
 			starts = append(starts, len(lines))
-			add(m.configPrefix(f) + m.notifRow(f))
+			add(m.configPrefix(configLogin) + "Sign in by email — Enter")
 			ends = append(ends, len(lines))
 		}
-		add(m.config.notifStatus)
-		starts = append(starts, len(lines))
-		add(m.configPrefix(configLogin) + "Sign in by email — Enter")
-		ends = append(ends, len(lines))
 		if m.config.errMsg != "" {
 			add(m.configErrRow("", m.config.errMsg))
 		}

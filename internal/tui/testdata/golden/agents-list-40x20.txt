@@ -1,4 +1,4 @@
-multicatui — Agents · build: dev unknown
+multicatui — People / Agents
 ╭──────────────────────────────────────╮
 │ > AGENTS · 2                         │
 │ ▌  A Alpha  [online]                 │

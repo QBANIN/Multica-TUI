@@ -1,4 +1,4 @@
-multicatui — Runtimes
+multicatui — Activity / Runtimes
 ╭──────────────────────────────────────╮
 │ > @ RUNTIMES · 1                     │
 │   ● mac · [online] · claude / local… │

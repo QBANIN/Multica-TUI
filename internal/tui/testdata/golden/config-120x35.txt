@@ -1,23 +1,23 @@
-multicatui — Config
+multicatui — Settings / Server & access
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Multica — work with coding agents                                                                                    │
 │ Sign in below to open your workspaces.                                                                               │
 │ ★ Configuration                                                                                                      │
+│ Settings / Server & access                                                                                           │
 │ ┃ Server URL [file]                                                                                                  │
 │   ▸https://api.multica.ai                                                                                            │
 │ · Token [file]                                                                                                       │
 │   ••••••••                                                                                                           │
 │ · Workspace ID (optional)                                                                                            │
 │   Optional — leave empty…                                                                                            │
-│ Notifications                                                                                                        │
-│ · ☑ Notifications (on)                                                                                               │
-│ · ☑ Run finished                                                                                                     │
-│ · ☐ New chat message                                                                                                 │
-│ · ☑ API error                                                                                                        │
-│ · Priority: Normal  (←/→)                                                                                            │
-│ · Test notification — Enter                                                                                          │
-│ checking D-Bus…                                                                                                      │
 │ · Sign in by email — Enter                                                                                           │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │

@@ -1,4 +1,4 @@
-multicatui — Config
+multicatui — Settings / Server & access
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ ★ Sign in with Google                                                        │
 │                                                                              │

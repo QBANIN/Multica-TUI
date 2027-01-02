@@ -1,4 +1,4 @@
-multicatui — Issues · build: dev unknown
+multicatui — Work / Issues · build: dev unknown
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ╭─ Issues───────────────────────────────────────────────╮│╦═ ▸ PRIV-1 Detal═════════════════════════════════ ▁ □ ✕ ╦ │
 │ │ > [todo] PRIV-1 First issue                           │││ PRIV-1 First issue                                     │ │

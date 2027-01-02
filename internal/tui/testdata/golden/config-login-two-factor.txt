@@ -1,4 +1,4 @@
-multicatui — Config
+multicatui — Settings / Server & access
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ ★ Two-step verification                                                      │
 │                                                                              │

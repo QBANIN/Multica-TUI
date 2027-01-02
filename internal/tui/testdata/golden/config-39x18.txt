@@ -1,17 +1,17 @@
-multicatui — Config
+multicatui — … / Server & ac…
 ╭─────────────────────────────────────╮
 │ ┃ Server URL: ▸https://api.mul…     │
 │ · Token: ••••••••                   │
 │ · Workspace ID (optional): Opt…     │
-│ Notifications                       │
-│ · ☑ Notifications (on)              │
-│ · ☑ Run finished                    │
-│ · ☐ New chat message                │
-│ · ☑ API error                       │
-│ · Priority: Normal  (←/→)           │
-│ · Test notification — Enter         │
-│ checking D-Bus…                     │
 │ · Sign in by email: Enter           │
+│                                     │
+│                                     │
+│                                     │
+│                                     │
+│                                     │
+│                                     │
+│                                     │
+│                                     │
 │                                     │
 │                                     │
 ╰─────────────────────────────────────╯

@@ -77,16 +77,16 @@ func TestWindowFocusCycle(t *testing.T) {
 			t.Fatalf("Tab focus %q, want %q", m.winFocus, want)
 		}
 	}
-	// Tab on the tabbar switches screens and refocuses the body.
+	// PRIV-358: Tab on the tabbar never switches screens (focus only).
 	m = apply(m, keyMsg{s: "tab"})
-	if m.currentScreen != ScreenIssueDetail || m.winFocus != WinBody {
-		t.Fatalf("tabbar Tab: screen=%q focus=%q, want issue-detail/body", m.currentScreen, m.winFocus)
+	if m.currentScreen != ScreenIssues || m.winFocus != WinFooter {
+		t.Fatalf("tabbar Tab: screen=%q focus=%q, want issues/footer", m.currentScreen, m.winFocus)
 	}
-	// Back on Issues via number key, Shift+Tab from body -> footer.
+	// Back on Issues via number key, Shift+Tab from footer -> tabbar.
 	m = apply(m, keyMsg{s: "2", text: "2"})
 	m = apply(m, keyMsg{s: "shift+tab"})
-	if m.winFocus != WinFooter {
-		t.Fatalf("Shift+Tab focus %q, want footer", m.winFocus)
+	if m.winFocus != WinTabbar {
+		t.Fatalf("Shift+Tab focus %q, want tabbar", m.winFocus)
 	}
 	// Clicking a window focuses it.
 	m2 := apply(m, mouseMsg{Button: tea.MouseLeft, Action: mousePress, X: 1, Y: 0})

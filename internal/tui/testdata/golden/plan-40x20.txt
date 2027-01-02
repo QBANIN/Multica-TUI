@@ -1,4 +1,4 @@
-multicatui — New plan
+multicatui — Plan / New plan
 ╭──────────────────────────────────────╮
 │ ┃ Title: e.g. Fix login timeout…     │
 │ · Description: Add details…          │

@@ -81,6 +81,51 @@ var railScreens = []ScreenID{
 	ScreenAgents, ScreenSquads, ScreenRuns, ScreenProjects, ScreenConfig,
 }
 
+// AreaID identifies a rail area (PRIV-358 §2: rail → area → screen).
+type AreaID string
+
+const (
+	AreaWork     AreaID = "work"
+	AreaPeople   AreaID = "people"
+	AreaActivity AreaID = "activity"
+	AreaChat     AreaID = "chat"
+	AreaPlan     AreaID = "plan"
+	AreaSettings AreaID = "settings"
+)
+
+type area struct {
+	ID      AreaID
+	Title   string
+	Screens []ScreenID
+}
+
+var areas = []area{
+	{ID: AreaWork, Title: "Work", Screens: []ScreenID{ScreenHome, ScreenIssues, ScreenMyIssues, ScreenInbox, ScreenProjects}},
+	{ID: AreaPeople, Title: "People", Screens: []ScreenID{ScreenAgents, ScreenSquads}},
+	{ID: AreaActivity, Title: "Activity", Screens: []ScreenID{ScreenRuns, ScreenRuntimes, ScreenAutopilots}},
+	{ID: AreaChat, Title: "Chat", Screens: []ScreenID{ScreenChat}},
+	{ID: AreaPlan, Title: "Plan", Screens: []ScreenID{ScreenPlan}},
+	{ID: AreaSettings, Title: "Settings", Screens: []ScreenID{ScreenConfig}},
+}
+
+func areaOf(id ScreenID) (area, bool) {
+	for _, a := range areas {
+		for _, s := range a.Screens {
+			if s == id {
+				return a, true
+			}
+		}
+	}
+	return area{}, false
+}
+
+func (m Model) breadcrumbs() string {
+	if a, ok := areaOf(m.currentScreen); ok {
+		return a.Title + " / " + screenTitle(m.currentScreen)
+	}
+	return screenTitle(m.currentScreen)
+}
+
 // railEntry is one rail item: full description (>=120 cols) and a
 // short one (80-119 cols), per the PRIV-249 stage 1 spec.
 type railEntry struct {
@@ -181,6 +226,15 @@ func formGotoKey(key string) (ScreenID, bool) {
 	return gotoKey(key[len("ctrl+"):])
 }
 
+func isRailScreen(id ScreenID) bool {
+	for _, s := range railScreens {
+		if s == id {
+			return true
+		}
+	}
+	return false
+}
+
 func railCode(id ScreenID) string {
 	switch id {
 	case ScreenHome:
@@ -203,6 +257,16 @@ func railCode(id ScreenID) string {
 		return "Do"
 	case ScreenConfig:
 		return "Cf"
+	case ScreenMyIssues:
+		return "My"
+	case ScreenIssueDetail:
+		return "De"
+	case ScreenRuntimes:
+		return "Rt"
+	case ScreenAutopilots:
+		return "Au"
+	case ScreenPlan:
+		return "Pl"
 	default:
 		return "??"
 	}

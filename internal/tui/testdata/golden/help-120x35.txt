@@ -1,4 +1,4 @@
-multicatui — Issues · host: https://api.multica.ai · status: online · build: dev unknown
+multicatui — Work / Issues · host: https://api.multica.ai · status: online · build: dev unknown
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Help                                                                                                                 │
 │ Keys: ↑/↓ j/k move (row <80 / rail screens ≥80) · g/G first/last · PgUp/PgDn page · Enter open                       │

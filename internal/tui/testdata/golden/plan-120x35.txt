@@ -1,5 +1,5 @@
-multicatui — New plan · build: dev unknown
- Autopilots │ Usage │ Code │ Members │ Apps │ Workspaces │ New plan │ Settings extras │ Settings │ Pins │ Auth │ Config
+multicatui — Plan / New plan · build: dev unknown
+ Home │ Issues │ Issue detail │ My issues │ Inbox │ Chat │ Agents │ Squads │ Runs │ Projects │ Docs │ Skills │ Runtimes
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ★ New plan                                                                                                           │
 │                                                                                                                      │

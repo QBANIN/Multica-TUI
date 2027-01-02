@@ -27,8 +27,12 @@ func TestArrowsIssuesList(t *testing.T) {
 		t.Fatalf("left: still on %q", m4.currentScreen)
 	}
 	m5, _ := send(t, m4, "right")
-	if m5.currentScreen != m.currentScreen {
-		t.Fatalf("right: screen=%q, want %q", m5.currentScreen, m.currentScreen)
+	if !m5.submenuOpen {
+		t.Fatalf("right: submenu not open (screen=%q)", m5.currentScreen)
+	}
+	m5, _ = send(t, m5, "right") // select area first entry
+	if m5.currentScreen != ScreenHome {
+		t.Fatalf("submenu select: screen=%q, want home", m5.currentScreen)
 	}
 }
 
@@ -65,8 +69,12 @@ func TestArrowsWorkspaceListAndDetailTab(t *testing.T) {
 		t.Fatalf("left: still on Agents")
 	}
 	m5, _ := send(t, m4, "right")
-	if m5.currentScreen != m.currentScreen {
-		t.Fatalf("right: screen=%q, want %q", m5.currentScreen, m.currentScreen)
+	if !m5.submenuOpen {
+		t.Fatalf("right: submenu not open (screen=%q)", m5.currentScreen)
+	}
+	m5, _ = send(t, m5, "right") // select area first entry (Chat)
+	if m5.currentScreen != ScreenChat {
+		t.Fatalf("submenu select: screen=%q, want chat", m5.currentScreen)
 	}
 	// Detail: left/right toggle the tab, like 'a'.
 	d := wsGo(t, m, "enter")
@@ -138,12 +146,12 @@ func TestArrowsHomeLeftRight(t *testing.T) {
 	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: arrows switch screens
 	m = apply(m, issuesLoadedMsg{issues: sampleIssues()})
 	m2, _ := send(t, m, "right")
-	if m2.currentScreen == ScreenHome {
-		t.Fatal("right: still on Home")
+	if !m2.submenuOpen {
+		t.Fatal("right: submenu not open on narrow terminal")
 	}
 	m3, _ := send(t, m2, "left")
-	if m3.currentScreen != ScreenHome {
-		t.Fatalf("left: screen=%q, want Home", m3.currentScreen)
+	if m3.submenuOpen || m3.currentScreen != ScreenHome {
+		t.Fatalf("left: open=%v screen=%q, want closed/Home", m3.submenuOpen, m3.currentScreen)
 	}
 }
 
