@@ -3,7 +3,7 @@ package tui
 import (
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"github.com/QBANIN/multicatui/internal/config"

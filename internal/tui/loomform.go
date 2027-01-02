@@ -5,7 +5,6 @@ import (
 	"os"
 	"slices"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
 	"tuios.dev/tml"
 )
@@ -62,7 +61,7 @@ func (h *loomFormHolder) get() *loomFormSurface {
 	return h.ls
 }
 
-func (h *loomFormHolder) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (h *loomFormHolder) flushMouse(msg mouseMsg, bodyTop int) {
 	if h == nil {
 		return
 	}
@@ -92,7 +91,7 @@ func (ls *loomFormSurface) sync(lines []loomFormLine, width, height int) (string
 	return ls.surf.Render(width, height).Render(), true
 }
 
-func (ls *loomFormSurface) flushMouse(msg tea.MouseMsg, bodyTop int) {
+func (ls *loomFormSurface) flushMouse(msg mouseMsg, bodyTop int) {
 	if ls == nil || ls.surf == nil {
 		return
 	}
@@ -130,11 +129,17 @@ func (m Model) loomConfigBody(width, height int) string {
 	var lines []string
 	var starts, ends []int
 	selFrom, selTo := -1, -1
-	if m.config.mode == configEditing && m.config.loginPhase == loginIdle {
+	if m.config.mode == configEditing && m.config.loginPhase == loginIdle && (m.config.section == sectionServer || m.config.section == sectionNotifications) {
 		lines, starts, ends = m.configInnerLines(width, height)
 		m.registerForm(starts, ends)
-		if int(m.config.focus) < len(starts) {
-			selFrom, selTo = starts[m.config.focus], ends[m.config.focus]
+		pos := -1
+		for i, f := range m.config.section.fields() {
+			if f == m.config.focus {
+				pos = i
+			}
+		}
+		if pos >= 0 && pos < len(starts) {
+			selFrom, selTo = starts[pos], ends[pos]
 			// Non-compact fields are label+value rows; highlight both.
 			// Compact fields are one row; sel range already covers it.
 			if width >= 40 && height >= 20 && selTo > selFrom+1 {

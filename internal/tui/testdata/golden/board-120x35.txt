@@ -1,0 +1,35 @@
+multicatui — Work / Issues · host: https://api.multica.ai · status: online · build: dev unknown
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  PRACA                             │ BOARD · 5 issues · v list · ←/→ column · >/< move                               │
+│   1  Home · Start: statystyki, naj…│ ▸ todo (2)                  in_progress (1)           done (1)                  │
+│ ▸ 2  Issues · Wszystkie issue work…│ > PRIV-1 First issue        PRIV-3 Third issue        PRIV-4 Fourth issue       │
+│  WSPÓŁPRACA                        │   PRIV-2 Second issue                                                           │
+│   3  Inbox · Wiadomości i powiadom…│                                                                                 │
+│   4  Chat · Rozmowy z agentami i z…│                                                                                 │
+│  EKIPA I PRACE                     │                                                                                 │
+│   5  Agents · Agenci: kto jest onl…│                                                                                 │
+│   6  Squads · Zespoły agentów: skł…│                                                                                 │
+│   7  Runs · Przebiegi agentów: trw…│                                                                                 │
+│  ORGANIZACJA                       │                                                                                 │
+│   8  Projects · Projekty workspace…│                                                                                 │
+│  USTAWIENIA                        │                                                                                 │
+│   9  Config · Ustawienia klienta: …│                                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+↑/↓ j/k card · ←/→ h/l column · >/< move · Enter open · v list · r refresh · ? help · q
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

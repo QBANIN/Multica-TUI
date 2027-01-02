@@ -5,7 +5,6 @@ import (
 	"os"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"tuios.dev/loom"
 	"tuios.dev/tml"
 )
@@ -73,7 +72,7 @@ func (h *rootHolder) get() *rootSurface {
 	return h.ls
 }
 
-func (h *rootHolder) flushMouse(msg tea.MouseMsg) {
+func (h *rootHolder) flushMouse(msg mouseMsg) {
 	if h == nil {
 		return
 	}
@@ -214,7 +213,7 @@ func (m Model) rootView() string {
 	}
 	header := stripANSI(m.renderHeader(width))
 	footer := stripANSI(m.renderFooter(width))
-	show := m.showTabBar() && rw == 0
+	show := m.showTabBar() && rw == 0 && m.overlay != overlayHelp
 	tabs := []loomChromeTab{}
 	if show {
 		for i, s := range m.visibleTabs() {
@@ -262,11 +261,20 @@ func (m Model) rootView() string {
 		(m.view == viewList || m.view == viewDetail) {
 		lines = m.multiComposite()
 	} else if body := m.renderBody(max(1, rootBodyWidth(width, rw)), bodyH); body != "" {
-		for ri, l := range strings.Split(body, "\n") {
+		bodyLines := strings.Split(body, "\n")
+		var rail []string
+		if rw > 0 {
+			rail = railLines(m, width, bodyH)
+			// Pad short bodies so the grouped rail is fully visible
+			// (PRIV-249 spec) instead of being clipped to body length.
+			for len(bodyLines) < len(rail) {
+				bodyLines = append(bodyLines, "")
+			}
+		}
+		for ri, l := range bodyLines {
 			l = truncateCells(stripANSI(l), max(1, rootBodyWidth(width, rw)))
 			if rw > 0 {
-				rail := railLines(m, width)
-				r := " " + strings.Repeat(" ", rw-1) + "│"
+				r := strings.Repeat(" ", rw-1) + "│"
 				if ri < len(rail) {
 					r = rail[ri]
 				}
@@ -284,6 +292,13 @@ func (m Model) rootView() string {
 	// PRIV-200 §4: do not pad content with trailing empty rows.
 	for len(lines) > 0 && len(lines[len(lines)-1].Segs) == 1 && lines[len(lines)-1].Segs[0].Text == "" {
 		lines = lines[:len(lines)-1]
+	}
+	// Narrow terminals: fill the modal to innerH so the frame reaches
+	// the footer instead of ending mid-screen (PRIV-261).
+	if width < 80 {
+		for len(lines) < innerH {
+			lines = append(lines, singleLine("", "fg"))
+		}
 	}
 	if extra := m.multiFooter(); extra != "" {
 		footer += extra

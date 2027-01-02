@@ -4,9 +4,12 @@
 package notify
 
 import (
+	"context"
 	"errors"
 	"os"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/godbus/dbus/v5"
 )
@@ -28,31 +31,85 @@ func connect() (*dbus.Conn, error) {
 	return dbus.ConnectSessionBus()
 }
 
-func (DBusBackend) HasOwner() bool {
-	c, err := connect()
-	if err != nil {
-		return false
+// dbusTimeout bounds every D-Bus round trip.
+var dbusTimeout = 2 * time.Second
+
+// connHolder lets a timeout close the in-flight connection: godbus
+// Call(..., 0, ...) ignores the returned error otherwise and the
+// goroutine + Conn leak until the daemon answers (PRIV-356).
+type connHolder struct {
+	mu sync.Mutex
+	c  *dbus.Conn
+}
+
+func (h *connHolder) set(c *dbus.Conn) { h.mu.Lock(); h.c = c; h.mu.Unlock() }
+func (h *connHolder) close() {
+	h.mu.Lock()
+	if h.c != nil {
+		h.c.Close()
+		h.c = nil
 	}
-	defer c.Close()
-	call := c.Object("org.freedesktop.DBus", "/org/freedesktop/DBus").Call("org.freedesktop.DBus.NameHasOwner", 0, "org.freedesktop.Notifications")
-	var ok bool
-	return call.Store(&ok) == nil && ok
+	h.mu.Unlock()
+}
+
+func bounded[T any](d time.Duration, fn func(ctx context.Context, h *connHolder) (T, error)) (T, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), d)
+	defer cancel()
+	h := &connHolder{}
+	type res struct {
+		v   T
+		err error
+	}
+	done := make(chan res, 1)
+	go func() {
+		v, err := fn(ctx, h)
+		h.close()
+		done <- res{v, err}
+	}()
+	select {
+	case r := <-done:
+		return r.v, r.err
+	case <-ctx.Done():
+		h.close() // unblocks CallWithContext; goroutine exits on ctx
+		var zero T
+		return zero, errors.New("dbus timeout")
+	}
+}
+
+func (DBusBackend) HasOwner() bool {
+	ok, err := bounded(dbusTimeout, func(ctx context.Context, h *connHolder) (bool, error) {
+		c, err := connect()
+		if err != nil {
+			return false, err
+		}
+		h.set(c)
+		var v bool
+		if err := c.Object("org.freedesktop.DBus", "/org/freedesktop/DBus").CallWithContext(ctx, "org.freedesktop.DBus.NameHasOwner", 0, "org.freedesktop.Notifications").Store(&v); err != nil {
+			return false, err
+		}
+		return v, nil
+	})
+	return err == nil && ok
 }
 
 func (DBusBackend) Notify(summary, body string, urgency byte) error {
-	c, err := connect()
-	if err != nil {
-		return err
-	}
-	defer c.Close()
-	hints := map[string]dbus.Variant{
-		"urgency":   dbus.MakeVariant(urgency),
-		"transient": dbus.MakeVariant(false),
-	}
-	return c.Object("org.freedesktop.Notifications", "/org/freedesktop/Notifications").
-		Call("org.freedesktop.Notifications.Notify", 0,
-			"Multica TUI", uint32(0), "multicatui", summary, body,
-			[]string{}, hints, int32(-1)).Err
+	_, err := bounded(dbusTimeout, func(ctx context.Context, h *connHolder) (struct{}, error) {
+		c, err := connect()
+		if err != nil {
+			return struct{}{}, err
+		}
+		h.set(c)
+		hints := map[string]dbus.Variant{
+			"urgency":   dbus.MakeVariant(urgency),
+			"transient": dbus.MakeVariant(false),
+		}
+		err = c.Object("org.freedesktop.Notifications", "/org/freedesktop/Notifications").
+			CallWithContext(ctx, "org.freedesktop.Notifications.Notify", 0,
+				"Multica TUI", uint32(0), "multicatui", summary, body,
+				[]string{}, hints, int32(-1)).Err
+		return struct{}{}, err
+	})
+	return err
 }
 
 // FakeBackend records calls for tests.

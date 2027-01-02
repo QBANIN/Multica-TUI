@@ -5,9 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/config"
 	"tuios.dev/loom"
@@ -142,22 +144,22 @@ func TestThemePaletteForInjectable(t *testing.T) {
 	if p.Color("fg") != nil {
 		t.Error("mono fg should be nil")
 	}
-	_ = tea.KeyMsg{}
+	_ = keyMsg{}
 }
 
 func TestThemePickerSave(t *testing.T) {
 	m := loadedModel(t, sampleIssues(), nil)
 	var saved string
 	m = m.WithTheme(config.Config{}, func(c config.Config) error { saved = c.Theme; return nil })
-	m = apply(m, keyMsg("t"))
+	m = apply(m, keyMsg{s: "t"})
 	if m.overlay != overlayTheme {
 		t.Fatalf("overlay = %v, want theme picker", m.overlay)
 	}
-	m = apply(m, keyMsg("down"))
+	m = apply(m, keyMsg{s: "down"})
 	if themePreview != "light" {
 		t.Fatalf("preview = %q, want light", themePreview)
 	}
-	m = apply(m, keyMsg("enter"))
+	m = apply(m, keyMsg{s: "enter"})
 	if saved != "light" {
 		t.Errorf("saved theme = %q, want light", saved)
 	}
@@ -212,12 +214,12 @@ func TestThemePickerEscRestores(t *testing.T) {
 	setThemeSources("", "")
 	defer setThemeSources("", "")
 	m = m.WithTheme(config.Config{Theme: "dark"}, func(c config.Config) error { return nil })
-	m = apply(m, keyMsg("t"))
-	m = apply(m, keyMsg("down"))
+	m = apply(m, keyMsg{s: "t"})
+	m = apply(m, keyMsg{s: "down"})
 	if themePreview != "light" {
 		t.Fatalf("preview = %q, want light", themePreview)
 	}
-	m = apply(m, keyMsg("esc"))
+	m = apply(m, keyMsg{s: "esc"})
 	if m.overlay != overlayNone || themePreview != "" {
 		t.Errorf("esc: overlay=%v preview=%q", m.overlay, themePreview)
 	}
@@ -231,9 +233,9 @@ func TestThemePickerEnterReloadsFreshConfig(t *testing.T) {
 	fresh := config.Config{ServerURL: "https://fresh.example", Token: "fresh-tok", WorkspaceID: "ws1"}
 	m = m.WithTheme(config.Config{ServerURL: "https://stale.example", Token: "stale"}, func(c config.Config) error { saved = c; return nil })
 	m.config.reload = func() (config.Config, []config.FieldOrigin, error) { return fresh, nil, nil }
-	m = apply(m, keyMsg("t"))
-	m = apply(m, keyMsg("down"))
-	m = apply(m, keyMsg("enter"))
+	m = apply(m, keyMsg{s: "t"})
+	m = apply(m, keyMsg{s: "down"})
+	m = apply(m, keyMsg{s: "enter"})
 	if saved != (config.Config{ServerURL: "https://fresh.example", Token: "fresh-tok", WorkspaceID: "ws1", Theme: "light"}) {
 		t.Errorf("picker saved = %+v, want fresh fields + light", saved)
 	}
@@ -249,7 +251,7 @@ func TestConfigSavePreservesTheme(t *testing.T) {
 		},
 		func(m Model, c config.Config) (Model, tea.Cmd) { return m, nil }, true)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	m, _ = send(t, m, "ctrl+s")
+	m = saveConfig(t, m)
 	if saved.Theme != "amoled" {
 		t.Errorf("configSave saved = %+v, want Theme amoled", saved)
 	}
@@ -262,9 +264,9 @@ func TestThemePickerThenConfigSaveKeepsTheme(t *testing.T) {
 	fresh := config.Config{ServerURL: "https://fresh.example", Token: "fresh-tok", WorkspaceID: "ws1"}
 	m = m.WithTheme(config.Config{ServerURL: "https://stale.example", Token: "stale"}, func(c config.Config) error { return nil })
 	m.config.reload = func() (config.Config, []config.FieldOrigin, error) { return fresh, nil, nil }
-	m = apply(m, keyMsg("t"))
-	m = apply(m, keyMsg("down"))
-	m = apply(m, keyMsg("enter"))
+	m = apply(m, keyMsg{s: "t"})
+	m = apply(m, keyMsg{s: "down"})
+	m = apply(m, keyMsg{s: "enter"})
 	if m.config.effective.Theme != "light" {
 		t.Fatalf("after picker Enter: effective.Theme = %q, want light", m.config.effective.Theme)
 	}
@@ -273,8 +275,50 @@ func TestThemePickerThenConfigSaveKeepsTheme(t *testing.T) {
 	m.config.save = func(c config.Config) error { saved = c; return nil }
 	m.config.values = [3]string{fresh.ServerURL, fresh.Token, fresh.WorkspaceID}
 	m.config.fieldErr = map[configField]string{}
-	m.configSave()
+	m = drainConfigSave(m)
 	if saved.Theme != "light" {
 		t.Errorf("configSave after picker saved = %+v, want Theme light", saved)
+	}
+}
+
+func TestThemeFIFODoesNotBlock(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "fifo.json")
+	if err := syscall.Mkfifo(p, 0o600); err != nil {
+		t.Skipf("mkfifo: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() { _, _, err := loadThemeFile(p, lookupOf(nil), "", "", map[string]bool{}); done <- err }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("FIFO theme: want error")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("FIFO theme blocked loadThemeFile")
+	}
+}
+
+func TestThemeBaseChangeInvalidatesLeafCache(t *testing.T) {
+	dir := t.TempDir()
+	base := filepath.Join(dir, "base.json")
+	writeTheme := func(p, fg string) {
+		if err := os.WriteFile(p, []byte(`{"roles":{"fg":"`+fg+`"}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeTheme(base, "#111111")
+	leaf := filepath.Join(dir, "leaf.json")
+	if err := os.WriteFile(leaf, []byte(`{"base":"`+base+`","roles":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r1, _, err := loadThemeFile(leaf, lookupOf(nil), "", "", map[string]bool{})
+	if err != nil || r1["fg"].hex != "#111111" {
+		t.Fatalf("first: %+v %v", r1, err)
+	}
+	writeTheme(base, "#222222")
+	_ = os.Chtimes(base, time.Now().Add(time.Hour), time.Now().Add(time.Hour))
+	r2, _, err := loadThemeFile(leaf, lookupOf(nil), "", "", map[string]bool{})
+	if err != nil || r2["fg"].hex != "#222222" {
+		t.Errorf("base change not seen: %+v %v", r2, err)
 	}
 }

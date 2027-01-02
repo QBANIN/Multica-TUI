@@ -1,0 +1,24 @@
+multicatui — Settings / Server & access
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ ★ Two-step verification                                                      │
+│                                                                              │
+│ Second factor: totp  (Tab to switch)                                         │
+│   ▸                                                                          │
+│ Ctrl+S verify · Tab switch method                                            │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+Ctrl+S send code · Esc back · ? help

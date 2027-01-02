@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/QBANIN/multicatui/internal/api"
 	"tuios.dev/shot"
@@ -30,6 +30,7 @@ func mwSendKey(t *testing.T, m Model, key string) (Model, tea.Cmd) {
 
 func TestEnterOpensFloatingDetailAndKeepsList(t *testing.T) {
 	m := multiModel(t, 120, 24)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = mwSendKey(t, m, "j")
 	m, _ = mwSendKey(t, m, "enter")
 	if !m.multiActive() || m.view != viewList || m.detailID != "2" {
@@ -38,7 +39,7 @@ func TestEnterOpensFloatingDetailAndKeepsList(t *testing.T) {
 	if m.multi.wins[0].cursor != 1 {
 		t.Fatalf("list cursor lost: %+v", m.multi.wins[0])
 	}
-	v := ansiRe.ReplaceAllString(m.View(), "")
+	v := ansiRe.ReplaceAllString(m.renderString(), "")
 	if !strings.Contains(v, "╭─ Issues") || !strings.Contains(v, "PRIV-2 Detal") {
 		t.Fatalf("floating view missing frames:\n%s", v)
 	}
@@ -120,6 +121,7 @@ func TestCloseInSplitFocusesNeighbour(t *testing.T) {
 
 func TestResizeDegradesSplitToFloatingAndPreservesCursor(t *testing.T) {
 	m := multiModel(t, 120, 24)
+	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24}) // <80: j moves cursor
 	m, _ = mwSendKey(t, m, "j")
 	m, _ = mwSendKey(t, m, "\\")
 	m = apply(m, tea.WindowSizeMsg{Width: 79, Height: 24})
@@ -143,7 +145,7 @@ func TestMouseWheelScrollsWindowUnderCursor(t *testing.T) {
 	m := multiModel(t, 120, 24)
 	m, _ = mwSendKey(t, m, "enter") // detail focused, floating over list
 	// Wheel over the primary list area (top-left corner, outside float).
-	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown, X: 3, Y: 3})
+	mm, _ := m.Update(mouseMsg{Action: mousePress, Button: tea.MouseWheelDown, X: 3, Y: 3})
 	m = mm.(Model)
 	if m.multi.wins[0].cursor != 2 {
 		t.Fatalf("wheel over list should scroll list only: %+v", m.multi.wins[0])
@@ -159,7 +161,7 @@ func TestMouseTitleClickFocuses(t *testing.T) {
 	// Move the float away so (3, chrome) is primary-only: ±1 from a
 	// border is a resize handle (PRIV-201), so the old point hit it.
 	m.multi.wins[1].dx, m.multi.wins[1].dy = 40, 1
-	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: 3, Y: m.multiChromeRows()})
+	mm, _ := m.Update(mouseMsg{Action: mousePress, Button: tea.MouseLeft, X: 3, Y: m.multiChromeRows()})
 	m = mm.(Model)
 	if m.multi.focus != 0 {
 		t.Fatalf("clicking list title should focus list, focus=%d", m.multi.focus)
@@ -183,7 +185,7 @@ func TestChatRunlogSplit(t *testing.T) {
 	if !m.multi.split || len(m.multi.wins) != 2 || m.multi.wins[1].kind != winRunlog {
 		t.Fatalf("chat \\ should split with runlog: %+v", m.multi)
 	}
-	if v := m.View(); !strings.Contains(v, "Czat") || !strings.Contains(v, "Log runu") {
+	if v := m.renderString(); !strings.Contains(v, "Czat") || !strings.Contains(v, "Log runu") {
 		t.Fatalf("chat split view missing panes:\n%s", v)
 	}
 }
@@ -213,7 +215,7 @@ func TestMultiWindowPNGs(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	render := func(name string, m Model) {
 		t.Helper()
-		_ = m.View()
+		_ = m.renderString()
 		buf := m.root.ls.surf.Render(m.width, m.height)
 		// Paint grounds (Major 2): loom Buffer leaves Bg nil on empty
 		// cells, so fill them with the palette canvas — never black.
@@ -296,7 +298,7 @@ func TestWheelOverFloatingScrollsFloating(t *testing.T) {
 	m := multiModel(t, 80, 24)
 	m, _ = mwSendKey(t, m, "enter")
 	// Floating pane covers most of the body; wheel inside it scrolls detail.
-	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown, X: 10, Y: 10})
+	mm, _ := m.Update(mouseMsg{Action: mousePress, Button: tea.MouseWheelDown, X: 10, Y: 10})
 	m = mm.(Model)
 	if m.multi.wins[1].cursor == 0 && m.multi.wins[0].cursor != 0 {
 		t.Fatalf("wheel over floating should scroll detail, not list: %+v", m.multi.wins)
@@ -319,7 +321,7 @@ func TestBodyClickSelectsRow(t *testing.T) {
 	// Use narrow float: set detail pane small via resize? Instead click row at x=3,y=4 (inside float by layout).
 	// Force float to cascade offset by setting dx/dy.
 	m.multi.wins[1].dx, m.multi.wins[1].dy = 40, 1
-	mm, _ := m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: 3, Y: 5})
+	mm, _ := m.Update(mouseMsg{Action: mousePress, Button: tea.MouseLeft, X: 3, Y: 5})
 	m = mm.(Model)
 	if m.multi.wins[0].cursor != 1 {
 		t.Fatalf("body click should select row 1, got %+v", m.multi.wins[0])
@@ -369,7 +371,7 @@ func TestMultiWindowGoldens(t *testing.T) {
 			m := multiModel(t, tc.width, tc.height)
 			m, _ = mwSendKey(t, m, tc.key)
 			m = apply(m, detailLoadedMsg{detail: sampleDetail()})
-			got := strings.TrimPrefix(stripANSIForTest(m.View()), "\x1b[2J\x1b[H")
+			got := strings.TrimPrefix(stripANSIForTest(m.renderString()), "\x1b[2J\x1b[H")
 			path := filepath.Join("testdata", "golden", tc.name+".txt")
 			if *updateGolden {
 				if err := os.WriteFile(path, []byte(got+"\n"), 0o644); err != nil {
@@ -402,8 +404,8 @@ func resizeFixture(t *testing.T) Model {
 	return m
 }
 
-func mouseAt(m Model, action tea.MouseAction, btn tea.MouseButton, x, y int) Model {
-	mm, _ := m.Update(tea.MouseMsg{Action: action, Button: btn, X: x, Y: y})
+func mouseAt(m Model, action mouseAction, btn tea.MouseButton, x, y int) Model {
+	mm, _ := m.Update(mouseMsg{Action: action, Button: btn, X: x, Y: y})
 	return mm.(Model)
 }
 
@@ -415,12 +417,12 @@ func (m Model) abs(rx, ry int) (int, int) {
 
 func resizePress(m Model, rx, ry int) Model {
 	x, y := m.abs(rx, ry)
-	return mouseAt(m, tea.MouseActionPress, tea.MouseButtonLeft, x, y)
+	return mouseAt(m, mousePress, tea.MouseLeft, x, y)
 }
 
 func resizeMotion(m Model, rx, ry int) Model {
 	x, y := m.abs(rx, ry)
-	return mouseAt(m, tea.MouseActionMotion, tea.MouseButtonLeft, x, y)
+	return mouseAt(m, mouseMotion, tea.MouseLeft, x, y)
 }
 
 func resizeDrag(t *testing.T, m Model, pressX, pressY, dx, dy int) Model {
@@ -554,7 +556,7 @@ func TestResizeReleaseEndsDrag(t *testing.T) {
 	m := resizeDrag(t, resizeFixture(t), 49, 13, 5, 4)
 	wantGeom(t, m, 10, 3, 55, 18)
 	x, y := m.abs(54, 17)
-	m = mouseAt(m, tea.MouseActionRelease, tea.MouseButtonLeft, x, y)
+	m = mouseAt(m, mouseRelease, tea.MouseLeft, x, y)
 	if m.multi.drag != "" {
 		t.Fatalf("release should end drag, got %q", m.multi.drag)
 	}
@@ -568,7 +570,7 @@ func TestResizeHover(t *testing.T) {
 		t.Fatalf("hover BR: win=%d handle=%q", m.multi.hoverWin, m.multi.hoverHandle)
 	}
 	wantGeom(t, m, 10, 3, 50, 14)
-	if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, "✚") {
+	if v := ansiRe.ReplaceAllString(m.renderString(), ""); !strings.Contains(v, "✚") {
 		t.Fatalf("hover corner should render ✚:\n%s", v)
 	}
 	m = resizeMotion(resizeFixture(t), 0, 7)
@@ -585,7 +587,7 @@ func TestResizeIgnoresPrimaryMaximizedSplit(t *testing.T) {
 	// Primary corner.
 	m := resizeFixture(t)
 	x, y := 2, m.multiChromeRows()
-	m = mouseAt(m, tea.MouseActionPress, tea.MouseButtonLeft, x, y)
+	m = mouseAt(m, mousePress, tea.MouseLeft, x, y)
 	if m.multi.drag == "resize:detail" {
 		t.Fatal("primary corner should not resize")
 	}
@@ -604,7 +606,7 @@ func TestResizeIgnoresPrimaryMaximizedSplit(t *testing.T) {
 	}
 	panes, _, _ := m.multiLayout()
 	p := panes[1]
-	m = mouseAt(m, tea.MouseActionPress, tea.MouseButtonLeft, 2+p.x, m.multiChromeRows()+p.y)
+	m = mouseAt(m, mousePress, tea.MouseLeft, 2+p.x, m.multiChromeRows()+p.y)
 	if m.multi.drag == "resize:detail" {
 		t.Fatal("split pane corner should not resize")
 	}

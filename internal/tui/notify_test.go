@@ -15,9 +15,10 @@ func TestNotifSectionToggleAndPriority(t *testing.T) {
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "")
 	m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok"}, nil, 80, 24, false)
 	m.config.notifBackend = &notify.FakeBackend{}
-	for i := 0; i < 3; i++ {
-		m, _ = send(t, m, "tab")
-	}
+	m.config.section = sectionNotifications
+	m.config.focus = configNotifMaster
+	m2, _ := m.Update(m.Init()()) // drain async D-Bus status probe
+	m = m2.(Model)
 	if m.config.focus != configNotifMaster {
 		t.Fatalf("focus=%v", m.config.focus)
 	}
@@ -41,8 +42,10 @@ func TestNotifSectionToggleAndPriority(t *testing.T) {
 	if m.config.notif.Urgency != "critical" {
 		t.Fatalf("priority cycle: %s", m.config.notif.Urgency)
 	}
-	if !strings.Contains(m.View(), "Notifications") || !strings.Contains(m.View(), "no daemon") {
-		t.Errorf("view missing section\n%s", m.View())
+	mm, _ := m.Update(notifStatusMsg{status: "✗ no daemon (no D-Bus session)"})
+	m = mm.(Model)
+	if !strings.Contains(m.renderString(), "Notifications") || !strings.Contains(m.renderString(), "no daemon") {
+		t.Errorf("view missing section\n%s", m.renderString())
 	}
 }
 
@@ -51,9 +54,8 @@ func TestNotifTestAndDisabledZeroCalls(t *testing.T) {
 	m := configModel(t, config.Config{ServerURL: "https://api.multica.ai", Token: "tok"}, nil, 80, 24, false)
 	fake := &notify.FakeBackend{Owner: true}
 	m.config.notifBackend = fake
-	for i := 0; i < 8; i++ {
-		m, _ = send(t, m, "tab")
-	}
+	m.config.section = sectionNotifications
+	m.config.focus = configNotifTest
 	m, cmd := send(t, m, "enter")
 	if cmd == nil {
 		t.Fatal("test cmd nil")
