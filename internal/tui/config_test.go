@@ -34,8 +34,10 @@ func configModel(t *testing.T, cfg config.Config, origins []config.FieldOrigin, 
 
 func TestConfigGateNoFetchAndView(t *testing.T) {
 	m := configModel(t, config.Config{ServerURL: config.DefaultServerURL}, []config.FieldOrigin{config.OriginDefault, "", ""}, 80, 24, false)
-	if m.Init() != nil {
-		t.Error("gate Init should not fetch")
+	if cmd := m.Init(); cmd == nil {
+		t.Error("gate Init should return the async D-Bus check")
+	} else if _, ok := cmd().(notifStatusMsg); !ok {
+		t.Error("gate Init cmd should yield notifStatusMsg, not a fetch")
 	}
 	v := m.renderString()
 	for _, want := range []string{"Configuration", "Server URL", "Token", "Workspace ID", "Token is not set", "Ctrl+S save"} {
@@ -422,6 +424,19 @@ func TestConfigLoginBusyAndErrReturn(t *testing.T) {
 // TestOpenConfigDeadBusDoesNotBlockUpdate: opening Config (menu 9)
 // must return immediately even when the D-Bus daemon is dead;
 // HasOwner runs in a tea.Cmd and is bounded by dbusTimeout.
+// batchCmds flattens a tea.BatchMsg into its member cmds.
+func batchCmds(t *testing.T, cmd tea.Cmd) []tea.Cmd {
+	t.Helper()
+	if cmd == nil {
+		t.Fatal("nil cmd")
+	}
+	if b, ok := cmd().(tea.BatchMsg); ok {
+		return b
+	}
+	t.Fatal("cmd is not a batch")
+	return nil
+}
+
 func TestOpenConfigDeadBusDoesNotBlockUpdate(t *testing.T) {
 	ln, err := net.Listen("unix", filepath.Join(t.TempDir(), "deadbus.sock"))
 	if err != nil {
@@ -448,12 +463,74 @@ func TestOpenConfigDeadBusDoesNotBlockUpdate(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("openConfig() returned nil cmd; HasOwner must be async")
 	}
-	msg := cmd()
-	if _, ok := msg.(notifStatusMsg); !ok {
-		t.Fatalf("cmd msg = %T, want notifStatusMsg", msg)
+	var gotNotif, gotReload bool
+	for _, c := range batchCmds(t, cmd) {
+		switch c().(type) {
+		case notifStatusMsg:
+			gotNotif = true
+		case configReloadMsg:
+			gotReload = true
+		}
+	}
+	if !gotNotif || !gotReload {
+		t.Fatalf("openConfig cmds: notif=%v reload=%v, want both", gotNotif, gotReload)
+	}
+	// Apply the D-Bus result: status must leave "checking…".
+	m3, _ := m2.Update(notifStatusMsg{status: "✗ no daemon (daemon not running)"})
+	if m3.(Model).config.notifStatus != "✗ no daemon (daemon not running)" {
+		t.Fatalf("notifStatus not applied: %q", m3.(Model).config.notifStatus)
+	}
+}
+
+// TestOpenConfigReloadAsync: openConfig must return immediately even
+// when reload() blocks on disk; the reload lands via configReloadMsg.
+func TestOpenConfigReloadAsync(t *testing.T) {
+	released := make(chan struct{})
+	m := newModel(fakeFetch(sampleIssues(), nil), "https://api.multica.ai", newStyles(false), false)
+	m = m.WithConfig(config.Config{ServerURL: "https://api.multica.ai", Token: "tok"}, nil, "/tmp/cfg.json", nil,
+		func(config.Config) error { return nil },
+		func() (config.Config, []config.FieldOrigin, error) {
+			<-released
+			return config.Config{ServerURL: "https://reloaded.example", Token: "tok2", WorkspaceID: "ws-9"}, nil, nil
+		},
+		func(m Model, c config.Config) (Model, tea.Cmd) {
+			m.view, m.currentScreen = viewList, ScreenIssues
+			return m, nil
+		}, true)
+	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m.view, m.currentScreen = viewList, ScreenIssues
+	start := time.Now()
+	m2, cmd := m.openConfig()
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("openConfig() blocked %v on reload", elapsed)
+	}
+	members := batchCmds(t, cmd)
+	if len(members) != 2 {
+		t.Fatalf("openConfig cmds = %d, want 2 (reload + notif)", len(members))
+	}
+	// The reload member blocks until released; run it in a goroutine.
+	done := make(chan tea.Msg, 1)
+	go func() {
+		for _, c := range members {
+			if msg, ok := c().(configReloadMsg); ok {
+				done <- msg
+				return
+			}
+		}
+		done <- nil
+	}()
+	select {
+	case <-done:
+		t.Fatal("reload finished before release")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(released)
+	msg := <-done
+	if _, ok := msg.(configReloadMsg); !ok {
+		t.Fatalf("reload msg = %T, want configReloadMsg", msg)
 	}
 	m3, _ := m2.Update(msg)
-	if m3.(Model).config.notifStatus == "" || m3.(Model).config.notifStatus == "checking D-Bus…" {
-		t.Fatalf("notifStatus not applied: %q", m3.(Model).config.notifStatus)
+	if got := m3.(Model).config.values; got != [3]string{"https://reloaded.example", "tok2", "ws-9"} {
+		t.Fatalf("configReloadMsg not applied: %v", got)
 	}
 }
