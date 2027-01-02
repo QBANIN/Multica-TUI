@@ -2804,10 +2804,15 @@ func (m Model) statusText() string {
 	switch {
 	case m.loading && !m.fetched:
 		return "loading"
+	case m.err != nil || m.wsErr != nil:
+		// online only after a successful API request: any fetch
+		// error (issues or workspace) means offline, even if
+		// another fetch succeeded.
+		return "offline"
 	case m.fetched && m.err == nil:
 		return "online"
 	default:
-		return "offline"
+		return "loading"
 	}
 }
 
@@ -3002,11 +3007,18 @@ func (m Model) bannerLine(width int) string {
 			}
 		} else if m.fetched && len(m.issues) > 0 {
 			err, hasData = m.err, true
+			if err == nil {
+				err = m.wsErr
+			}
 			if m.issues[0].UpdatedAt != "" {
 				updated = formatUpdated(m.issues[0].UpdatedAt)
 			}
-		} else {
+		} else if m.err != nil {
 			err = m.err
+		} else {
+			// Home aggregates: a failed agents/runs fetch is a
+			// connection error too, even when issues loaded.
+			err = m.wsErr
 		}
 	}
 	if s := bannerText(err, hasData, updated); s != "" {
