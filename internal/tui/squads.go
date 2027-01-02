@@ -110,7 +110,7 @@ func (m Model) sqSubmit() (Model, tea.Cmd) {
 	}
 	leader := m.sqLeaderID()
 	if !m.sqFormEdit && leader == "" {
-		m.sqFormErr = fmt.Errorf("choose a leader (L)")
+		m.sqFormErr = fmt.Errorf("choose a leader (tab to leader row, then L)")
 		return m, nil
 	}
 	m.sqSaving = true
@@ -258,9 +258,11 @@ func (m Model) handleSquadKey(msg keyMsg) (Model, tea.Cmd, bool) {
 		}
 		switch key {
 		case "tab", "shift+tab":
-			m.sqFormFocus = (m.sqFormFocus + 1) % 3
+			// Focus 3 is the leader/handoff row (not a textarea):
+			// only there do L/H cycle, so typing H/L in fields works.
+			m.sqFormFocus = (m.sqFormFocus + 1) % 4
 			if key == "shift+tab" {
-				m.sqFormFocus = (m.sqFormFocus + 2) % 3
+				m.sqFormFocus = (m.sqFormFocus + 3) % 4
 			}
 			m.sqName.Blur()
 			m.sqDesc.Blur()
@@ -278,6 +280,9 @@ func (m Model) handleSquadKey(msg keyMsg) (Model, tea.Cmd, bool) {
 			m2, c := m.sqSubmit()
 			return m2, c, true
 		case "L":
+			if m.sqFormFocus != 3 {
+				break
+			}
 			if len(m.sqAgents) > 0 {
 				if m.sqLeaderIdx < 0 {
 					m.sqLeaderIdx = 0
@@ -287,6 +292,9 @@ func (m Model) handleSquadKey(msg keyMsg) (Model, tea.Cmd, bool) {
 			}
 			return m, nil, true
 		case "H":
+			if m.sqFormFocus != 3 {
+				break
+			}
 			m.sqHandoff = cycle(api.SquadHandoffModes, m.sqHandoff, 1)
 			return m, nil, true
 		case "esc":
@@ -428,7 +436,7 @@ func (m Model) sqFormLines() []string {
 		mark(0) + "name: " + m.sqName.Value(),
 		mark(1) + "description: " + m.sqDesc.Value(),
 		mark(2) + "instructions: " + m.sqInstr.Value(),
-		fmt.Sprintf("  leader: %s (L to cycle) · handoff: %s (H to cycle)", leader, m.sqHandoff),
+		mark(3) + fmt.Sprintf("leader: %s · handoff: %s (L/H to cycle on this row)", leader, m.sqHandoff),
 		"  tab: switch field · ctrl+s: save · esc: back",
 	}
 	if m.sqFormErr != nil {
