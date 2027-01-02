@@ -134,6 +134,9 @@ func TestRunRowPulseOnlyRunning(t *testing.T) {
 func TestBannerSweepOneShot(t *testing.T) {
 	m := animTestModel(t, 120)
 	m, _ = m.startAnim(animBanner, "")
+	if got := sweepRunes("! Offline", 1, animFrames(animBanner)); got != "!"+strings.Repeat(" ", len("! Offline")-1) {
+		t.Fatalf("frame=1 must reveal 1 rune + padding, got %q", got)
+	}
 	if got := sweepRunes("! Offline", m.anim.frame, animFrames(animBanner)); len([]rune(got)) != len("! Offline") {
 		t.Fatalf("sweep must pad to full width, got %q", got)
 	}
