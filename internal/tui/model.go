@@ -1137,7 +1137,7 @@ func (b batchInitModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m Model) Init() tea.Cmd {
 	if m.view == viewConfig {
-		return nil // gate: no API client/fetch until config is valid
+		return m.notifStatusCmd() // gate: D-Bus check async, no API fetch
 	}
 	// Home shows agents/runs aggregates. applyClient already issued
 	// them via homeEnter (wsLoading set); only fetch here when no
@@ -1583,6 +1583,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyCommentEdited(msg)
 	case commentDeletedMsg:
 		return m.applyCommentDeleted(msg)
+	case configReloadMsg:
+		return m.applyConfigReload(msg), nil
 	case notifStatusMsg:
 		m.config.notifStatus = msg.status
 		return m, nil
