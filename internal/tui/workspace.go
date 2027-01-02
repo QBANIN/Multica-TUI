@@ -644,7 +644,7 @@ func (m Model) wsFilterValues() []string {
 
 func (m Model) wsBack() (Model, tea.Cmd) {
 	switch m.wsMode {
-	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue:
+	case wsProjectDetail, wsProjectForm, wsProjectConfirm, wsProjectAddIssue, wsSquadForm, wsSquadAddMember, wsSquadRoleForm:
 		m.wsMode, m.wsDetailErr = wsList, nil
 		m.wsCursor, m.wsOffset = m.wsSavedCursor, m.wsSavedOffset
 		return m, nil
@@ -731,6 +731,11 @@ func (m Model) handleWorkspaceKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m.currentScreen == ScreenProjects {
 		if m2, cmd, ok := m.handleProjectKey(msg); ok {
+			return m2, cmd
+		}
+	}
+	if m.currentScreen == ScreenSquads {
+		if m2, cmd, ok := m.handleSquadKey(msg); ok {
 			return m2, cmd
 		}
 	}
@@ -977,6 +982,14 @@ func (m Model) workspaceBodyLines(width, height int) []string {
 		return m.wsProjectAddLines()
 	case wsAgentDetail:
 		return m.wsAgentDetailLines(width, height)
+	case wsSquadForm:
+		return m.wsSquadFormLines()
+	case wsSquadConfirm:
+		return m.wsSquadConfirmLines()
+	case wsSquadAddMember:
+		return m.wsSquadPickLines()
+	case wsSquadRoleForm:
+		return m.wsSquadRoleLines()
 	case wsSquadDetail:
 		return m.wsSquadDetailLines(width, height)
 	case wsRunDetail:
