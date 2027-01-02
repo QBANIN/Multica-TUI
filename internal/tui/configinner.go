@@ -72,39 +72,33 @@ func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, 
 		if m.config.warning != "" {
 			add("! " + m.config.warning)
 		}
-		if m.config.section != sectionNotifications {
-			for f := configField(0); f < 3; f++ {
-				starts = append(starts, len(lines))
-				add(m.configPrefix(f) + configLabels[f] + ": " + m.configValueSegs(f))
-				if errMsg, ok := m.config.fieldErr[f]; ok {
-					lines[len(lines)-1] += "  ! " + errMsg
-				}
-				ends = append(ends, len(lines))
-			}
-		}
-		if m.config.section == sectionServer {
+		for f := configField(0); f < 3; f++ {
 			starts = append(starts, len(lines))
-			add(m.configPrefix(configLogin) + "Sign in by email: Enter")
+			add(m.configPrefix(f) + configLabels[f] + ": " + m.configValueSegs(f))
+			if errMsg, ok := m.config.fieldErr[f]; ok {
+				lines[len(lines)-1] += "  ! " + errMsg
+			}
 			ends = append(ends, len(lines))
 		}
-		if m.config.section == sectionNotifications {
-			for f := configNotifMaster; f <= configNotifTest; f++ {
-				starts = append(starts, len(lines))
-				add(m.configPrefix(f) + m.notifRow(f))
-				ends = append(ends, len(lines))
-			}
-			add(m.config.notifStatus)
+		add("Notifications")
+		for f := configNotifMaster; f <= configNotifTest; f++ {
+			starts = append(starts, len(lines))
+			add(m.configPrefix(f) + m.notifRow(f))
+			ends = append(ends, len(lines))
 		}
+		add(m.config.notifStatus)
+		starts = append(starts, len(lines))
+		add(m.configPrefix(configLogin) + "Sign in by email: Enter")
+		ends = append(ends, len(lines))
 		if m.config.errMsg != "" {
 			add(m.configErrRow("", m.config.errMsg))
 		}
 	} else {
 		add(headingIcon() + " Configuration")
-		add("Settings / " + m.config.section.title())
 		if m.config.warning != "" {
 			add("! " + m.config.warning)
 		}
-		for f := configField(0); f < 3 && m.config.section != sectionNotifications; f++ {
+		for f := configField(0); f < 3; f++ {
 			starts = append(starts, len(lines))
 			label := m.configPrefix(f) + configLabels[f]
 			if badge := m.configBadge(f); badge != "" {
@@ -117,20 +111,16 @@ func (m Model) configInnerLines(width, bodyHeight int) (lines []string, starts, 
 			}
 			ends = append(ends, len(lines))
 		}
-		if m.config.section == sectionNotifications {
-			add("Notifications")
-			for f := configNotifMaster; f <= configNotifTest; f++ {
-				starts = append(starts, len(lines))
-				add(m.configPrefix(f) + m.notifRow(f))
-				ends = append(ends, len(lines))
-			}
-			add(m.config.notifStatus)
-		}
-		if m.config.section == sectionServer {
+		add("Notifications")
+		for f := configNotifMaster; f <= configNotifTest; f++ {
 			starts = append(starts, len(lines))
-			add(m.configPrefix(configLogin) + "Sign in by email — Enter")
+			add(m.configPrefix(f) + m.notifRow(f))
 			ends = append(ends, len(lines))
 		}
+		add(m.config.notifStatus)
+		starts = append(starts, len(lines))
+		add(m.configPrefix(configLogin) + "Sign in by email — Enter")
+		ends = append(ends, len(lines))
 		if m.config.errMsg != "" {
 			add(m.configErrRow("", m.config.errMsg))
 		}
@@ -261,8 +251,8 @@ func (m Model) handleConfigMouse(msg mouseMsg) (Model, tea.Cmd) {
 	}
 	hit := -1
 	if m.windows != nil {
-		for i, f := range m.config.section.fields() {
-			if rect, ok := m.windows.FieldRect(i); ok && inRect(rect, msg.X, msg.Y) {
+		for f := range configField(10) {
+			if rect, ok := m.windows.FieldRect(int(f)); ok && inRect(rect, msg.X, msg.Y) {
 				hit = int(f)
 				break
 			}
@@ -271,11 +261,9 @@ func (m Model) handleConfigMouse(msg mouseMsg) (Model, tea.Cmd) {
 	if hit < 0 {
 		_, starts, ends := m.configInnerLines(m.width, max(1, m.height-2))
 		top := m.bodyTop() // first inner line is at the root modal interior top
-		for i := range starts {
-			if msg.Y >= top+starts[i] && msg.Y < top+ends[i] {
-				if fields := m.config.section.fields(); i < len(fields) {
-					hit = int(fields[i])
-				}
+		for f := range starts {
+			if msg.Y >= top+starts[f] && msg.Y < top+ends[f] {
+				hit = int(f)
 				break
 			}
 		}
