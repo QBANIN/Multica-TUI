@@ -297,3 +297,28 @@ func TestThemeFIFODoesNotBlock(t *testing.T) {
 		t.Fatal("FIFO theme blocked loadThemeFile")
 	}
 }
+
+func TestThemeBaseChangeInvalidatesLeafCache(t *testing.T) {
+	dir := t.TempDir()
+	base := filepath.Join(dir, "base.json")
+	writeTheme := func(p, fg string) {
+		if err := os.WriteFile(p, []byte(`{"roles":{"fg":"`+fg+`"}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeTheme(base, "#111111")
+	leaf := filepath.Join(dir, "leaf.json")
+	if err := os.WriteFile(leaf, []byte(`{"base":"`+base+`","roles":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r1, _, err := loadThemeFile(leaf, lookupOf(nil), "", "", map[string]bool{})
+	if err != nil || r1["fg"].hex != "#111111" {
+		t.Fatalf("first: %+v %v", r1, err)
+	}
+	writeTheme(base, "#222222")
+	_ = os.Chtimes(base, time.Now().Add(time.Hour), time.Now().Add(time.Hour))
+	r2, _, err := loadThemeFile(leaf, lookupOf(nil), "", "", map[string]bool{})
+	if err != nil || r2["fg"].hex != "#222222" {
+		t.Errorf("base change not seen: %+v %v", r2, err)
+	}
+}

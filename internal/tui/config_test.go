@@ -15,6 +15,27 @@ import (
 	"github.com/QBANIN/multicatui/internal/config"
 )
 
+// saveConfig sends Ctrl+S and drains the async save+reload Cmd.
+func saveConfig(t *testing.T, m Model) Model {
+	t.Helper()
+	m2, cmd := m.Update(makeKeyMsg("ctrl+s"))
+	if cmd == nil {
+		return m2.(Model)
+	}
+	m3, _ := m2.(Model).Update(cmd())
+	return m3.(Model)
+}
+
+// drainConfigSave runs a direct configSave() Cmd to completion.
+func drainConfigSave(m Model) Model {
+	m2, cmd := m.configSave()
+	if cmd != nil {
+		m3, _ := m2.Update(cmd())
+		return m3.(Model)
+	}
+	return m2
+}
+
 func configModel(t *testing.T, cfg config.Config, origins []config.FieldOrigin, width, height int, dumb bool) Model {
 	t.Helper()
 	m := newModel(fakeFetch(sampleIssues(), nil), cfg.ServerURL, newStyles(!dumb), dumb)
@@ -93,7 +114,7 @@ func TestConfigSaveValidationAndMask(t *testing.T) {
 	if !strings.Contains(m.renderString(), "••••••••") || strings.Contains(m.renderString(), "tok-123") {
 		t.Errorf("unfocused token should be masked:\n%s", m.renderString())
 	}
-	m, _ = send(t, m, "ctrl+s")
+	m = saveConfig(t, m)
 	if m.config.mode != configSaved || saved.ServerURL != "https://x.example" || saved.Token != "tok-123" {
 		t.Fatalf("saved mode=%v saved=%+v\n%s", m.config.mode, saved, m.renderString())
 	}
@@ -172,7 +193,7 @@ func TestConfigSaveErrorShown(t *testing.T) {
 	m = m.WithConfig(config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, "ro.json", nil,
 		func(config.Config) error { return errors.New("permission denied") }, nil, nil, true)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	m, _ = send(t, m, "ctrl+s")
+	m = saveConfig(t, m)
 	if m.config.mode != configEditing || !strings.Contains(m.renderString(), "Could not save to ro.json: permission denied") {
 		t.Fatalf("save error: mode=%v\n%s", m.config.mode, m.renderString())
 	}
@@ -186,7 +207,7 @@ func TestConfigShadowMessage(t *testing.T) {
 			return config.Config{ServerURL: "https://flag.example", Token: "tok"}, []config.FieldOrigin{config.OriginFlag, config.OriginFile, ""}, nil
 		}, nil, true)
 	m = apply(m, tea.WindowSizeMsg{Width: 80, Height: 24})
-	m, _ = send(t, m, "ctrl+s")
+	m = saveConfig(t, m)
 	if !strings.Contains(m.renderString(), "--server-url still takes precedence.") {
 		t.Errorf("shadow:\n%s", m.renderString())
 	}
@@ -532,5 +553,24 @@ func TestOpenConfigReloadAsync(t *testing.T) {
 	m3, _ := m2.Update(msg)
 	if got := m3.(Model).config.values; got != [3]string{"https://reloaded.example", "tok2", "ws-9"} {
 		t.Fatalf("configReloadMsg not applied: %v", got)
+	}
+}
+
+func TestStaleReloadAndSaveIgnored(t *testing.T) {
+	m := configModel(t, config.Config{ServerURL: "https://x.example", Token: "tok"}, nil, 80, 24, false)
+	m.config.gen = 7
+	m.config.values = [3]string{"https://typed.example", "tok", ""}
+	m.config.snapshot = [3]string{"https://x.example", "tok", ""}
+	got := m.applyConfigReload(configReloadMsg{gen: 6, cfg: config.Config{ServerURL: "https://disk.example", Token: "disk"}})
+	if got.config.values[0] != "https://typed.example" {
+		t.Errorf("stale reload overwrote typed value: %+v", got.config.values)
+	}
+	m2, cmd := m.configSave()
+	if cmd == nil {
+		t.Fatal("configSave should return Cmd")
+	}
+	m3, _ := m2.Update(configSavedMsg{gen: 0, values: [3]string{"https://stale.example", "x", ""}})
+	if m3.(Model).config.mode != configEditing {
+		t.Error("stale configSavedMsg changed mode")
 	}
 }

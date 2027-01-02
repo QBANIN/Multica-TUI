@@ -253,6 +253,9 @@ func TestResolveFIFOAndHugeConfig(t *testing.T) {
 	t.Chdir(t.TempDir())
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	for _, k := range []string{EnvServerURL, EnvToken, EnvWorkspaceID, EnvHTTPTimeout} {
+		t.Setenv(k, "")
+	}
 	if err := os.MkdirAll(filepath.Join(home, ".multica"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -285,5 +288,28 @@ func TestSaveEmptyTokenDropsKeyKeepsUnknown(t *testing.T) {
 	data, _ := os.ReadFile(path)
 	if strings.Contains(string(data), `"token"`) || !strings.Contains(string(data), `"custom": "keep"`) {
 		t.Errorf("save empty token:\n%s", data)
+	}
+}
+
+func TestLoadConfigExplicitPathSkipsDiscovery(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, k := range []string{EnvServerURL, EnvToken, EnvWorkspaceID, EnvHTTPTimeout} {
+		t.Setenv(k, "")
+	}
+	_ = os.MkdirAll(filepath.Join(home, ".multica"), 0o700)
+	if err := syscall.Mkfifo(filepath.Join(home, ".multica", "config.json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	good := writeConfig(t, `{"server_url":"https://good.example","token":"tok"}`)
+	done := make(chan Config, 1)
+	go func() { cfg, _ := LoadConfig(Flags{ConfigPath: good}); done <- cfg }()
+	select {
+	case cfg := <-done:
+		if cfg.ServerURL != "https://good.example" {
+			t.Errorf("ConfigPath bypass: %+v", cfg)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("LoadConfig with --config blocked on FIFO ancestor")
 	}
 }

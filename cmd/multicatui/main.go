@@ -25,7 +25,7 @@ func main() {
 func newRootCmd() *cobra.Command { return newRootCmdWithFactory(defaultClientFactory) }
 
 func newRootCmdWithFactory(factory clientFactory) *cobra.Command {
-	var serverURL, token, workspace, theme string
+	var serverURL, token, workspace, theme, configPath string
 	var color, noColor bool
 	f := func() flagsFrom {
 		return flagsFrom{serverURL: serverURL, token: token, workspace: workspace, theme: theme}
@@ -60,6 +60,7 @@ func newRootCmdWithFactory(factory clientFactory) *cobra.Command {
 				Token:       token,
 				WorkspaceID: workspace,
 				Theme:       theme,
+				ConfigPath:  configPath,
 				Color:       colorPtr,
 			})
 		},
@@ -68,6 +69,7 @@ func newRootCmdWithFactory(factory clientFactory) *cobra.Command {
 	root.PersistentFlags().StringVar(&token, "token", "", "API token (env: MULTICA_TOKEN)")
 	root.PersistentFlags().StringVar(&workspace, "workspace", "", "Workspace ID (env: MULTICA_WORKSPACE_ID)")
 	root.PersistentFlags().StringVar(&theme, "theme", "", "Colour theme name or .json path (env: MULTICATUI_THEME)")
+	root.PersistentFlags().StringVar(&configPath, "config", "", "Config file path (skips .multica/config.json discovery)")
 	root.PersistentFlags().BoolVar(&color, "color", false, "Force colour, overriding NO_COLOR and TERM=dumb (frames stay Unicode)")
 	root.PersistentFlags().BoolVar(&noColor, "no-color", false, "Force mono (no colour), overriding COLORTERM/TERM")
 	root.MarkFlagsMutuallyExclusive("color", "no-color")

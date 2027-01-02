@@ -221,7 +221,17 @@ func loadThemeFile(path string, lookup func(string) (string, bool), home, cwd st
 		return nil, "", fmt.Errorf("base cycle at %s", path)
 	}
 	seen[abs] = true
-	info, err := os.Stat(abs)
+	if info, err := os.Stat(abs); err != nil {
+		return nil, "", err
+	} else if !info.Mode().IsRegular() {
+		return nil, "", fmt.Errorf("theme %s: not a regular file", abs)
+	}
+	f, err := os.Open(abs)
+	if err != nil {
+		return nil, "", err
+	}
+	defer f.Close()
+	info, err := f.Stat()
 	if err != nil {
 		return nil, "", err
 	}
@@ -234,12 +244,7 @@ func loadThemeFile(path string, lookup func(string) (string, bool), home, cwd st
 		return c.roles, c.warn, c.err
 	}
 	themeFileCacheMu.Unlock()
-	f, err := os.Open(abs)
-	if err != nil {
-		return nil, "", err
-	}
 	data, err := io.ReadAll(io.LimitReader(f, maxThemeSize+1))
-	f.Close()
 	if err != nil {
 		return nil, "", err
 	}
@@ -247,9 +252,16 @@ func loadThemeFile(path string, lookup func(string) (string, bool), home, cwd st
 		return nil, "", fmt.Errorf("theme %s exceeds %d bytes", abs, maxThemeSize)
 	}
 	roles, warn, err := parseThemeFile(data, lookup, home, cwd, seen, abs)
-	themeFileCacheMu.Lock()
-	themeFileCache[abs] = cachedTheme{mod: info.ModTime().UnixNano(), size: info.Size(), roles: roles, warn: warn, err: err}
-	themeFileCacheMu.Unlock()
+	// Only cache base-less files: a cached leaf would keep showing
+	// the old base palette after the base file changes.
+	var probe struct {
+		Base string `json:"base"`
+	}
+	if json.Unmarshal(data, &probe) == nil && probe.Base == "" {
+		themeFileCacheMu.Lock()
+		themeFileCache[abs] = cachedTheme{mod: info.ModTime().UnixNano(), size: info.Size(), roles: roles, warn: warn, err: err}
+		themeFileCacheMu.Unlock()
+	}
 	return roles, warn, err
 }
 

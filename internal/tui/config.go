@@ -86,6 +86,9 @@ const (
 type configApplyFunc func(Model, config.Config) (Model, tea.Cmd)
 
 type configState struct {
+	// gen is bumped on every openConfig/configSave; async
+	// reload/save messages carry it and stale ones are ignored.
+	gen          int
 	mode         configMode
 	focus        configField
 	values       [3]string
@@ -223,6 +226,7 @@ func (m Model) openConfig() (Model, tea.Cmd) {
 	c.returnScreen, c.returnDetail, c.returnID = m.currentScreen, m.view == viewDetail, m.detailID
 	c.gate, c.mode, c.focus, c.errMsg, c.shadow, c.warning = false, configEditing, configServer, "", "", ""
 	c.fieldErr = map[configField]string{}
+	c.gen++
 	c.notifSnap = c.notif
 	if c.notifBackend == nil {
 		c.notifBackend = notify.NewDBusBackend()
@@ -243,29 +247,36 @@ func (m Model) configReloadCmd() tea.Cmd {
 	if reload == nil {
 		return nil
 	}
+	gen := m.config.gen
 	return func() tea.Msg {
 		cfg, origins, err := reload()
-		return configReloadMsg{cfg: cfg, origins: origins, err: err}
+		return configReloadMsg{gen: gen, cfg: cfg, origins: origins, err: err}
 	}
 }
 
 type configReloadMsg struct {
+	gen     int
 	cfg     config.Config
 	origins []config.FieldOrigin
 	err     error
 }
 
 func (m Model) applyConfigReload(msg configReloadMsg) Model {
-	if m.view != viewConfig {
-		return m
+	if m.view != viewConfig || msg.gen != m.config.gen {
+		return m // stale: user re-opened config after this reload started
 	}
 	if msg.err != nil {
 		m.config.warning = msg.err.Error()
 		return m
 	}
-	m.config.values = [3]string{msg.cfg.ServerURL, msg.cfg.Token, msg.cfg.WorkspaceID}
-	if msg.cfg.Notifications.Urgency != "" {
+	// Only overwrite fields the user has not touched since openConfig.
+	if m.config.values == m.config.snapshot {
+		m.config.values = [3]string{msg.cfg.ServerURL, msg.cfg.Token, msg.cfg.WorkspaceID}
+		m.config.snapshot = m.config.values
+	}
+	if m.config.notif == m.config.notifSnap && msg.cfg.Notifications.Urgency != "" {
 		m.config.notif = msg.cfg.Notifications
+		m.config.notifSnap = m.config.notif
 	}
 	m.config.effective, m.config.appURL = msg.cfg, msg.cfg.AppURL
 	for i := 0; i < 3 && i < len(msg.origins); i++ {
@@ -609,20 +620,53 @@ func (m Model) configSave() (Model, tea.Cmd) {
 		c.errMsg = "no save function"
 		return m, nil
 	}
-	if err := c.save(config.Config{ServerURL: c.values[0], Token: c.values[1], WorkspaceID: c.values[2], AppURL: c.appURL, Theme: c.effective.Theme, Notifications: c.notif}); err != nil {
-		c.errMsg = "Could not save to " + c.savePath + ": " + err.Error()
+	c.gen++
+	toSave := config.Config{ServerURL: c.values[0], Token: c.values[1], WorkspaceID: c.values[2], AppURL: c.appURL, Theme: c.effective.Theme, Notifications: c.notif}
+	gen, values, notif, saveFn, reloadFn := c.gen, c.values, c.notif, c.save, c.reload
+	return m, func() tea.Msg {
+		if err := saveFn(toSave); err != nil {
+			return configSavedMsg{gen: gen, values: values, notif: notif, err: err}
+		}
+		var cfg config.Config
+		var origins [3]config.FieldOrigin
+		var reloadErr error
+		if reloadFn != nil {
+			var o []config.FieldOrigin
+			cfg, o, reloadErr = reloadFn()
+			for i := 0; i < 3 && i < len(o); i++ {
+				origins[i] = o[i]
+			}
+		}
+		return configSavedMsg{gen: gen, values: values, notif: notif, cfg: cfg, origins: origins, reloadErr: reloadErr}
+	}
+}
+
+type configSavedMsg struct {
+	gen       int
+	values    [3]string
+	notif     config.Notifications
+	cfg       config.Config
+	origins   [3]config.FieldOrigin
+	err       error
+	reloadErr error
+}
+
+func (m Model) handleConfigSavedMsg(msg configSavedMsg) (Model, tea.Cmd) {
+	if msg.gen != m.config.gen {
+		return m, nil // stale: a newer save/open superseded this one
+	}
+	if msg.err != nil {
+		m.config.errMsg = "Could not save to " + m.config.savePath + ": " + msg.err.Error()
 		return m, nil
 	}
-	if c.reload != nil {
-		if cfg, origins, err := c.reload(); err == nil {
-			c.effective, c.appURL = cfg, cfg.AppURL
-			for i := 0; i < 3 && i < len(origins); i++ {
-				c.origins[i] = origins[i]
-			}
-			c.shadow = configShadow(c.origins)
-		}
+	if msg.reloadErr != nil {
+		m.config.errMsg = "Saved, but reload failed: " + msg.reloadErr.Error()
+	} else if msg.cfg.ServerURL != "" {
+		m.config.effective, m.config.appURL = msg.cfg, msg.cfg.AppURL
+		m.config.origins = msg.origins
+		m.config.shadow = configShadow(m.config.origins)
 	}
-	c.snapshot, c.notifSnap, c.mode = c.values, c.notif, configSaved
+	m.config.snapshot, m.config.notifSnap, m.config.mode = msg.values, msg.notif, configSaved
 	return m, m.refreshNotifStatus()
 }
 
@@ -1119,6 +1163,9 @@ func (m Model) configBadge(f configField) string {
 func (m Model) configBodyLines(width, height int) []string {
 	if m.config.mode == configSaved {
 		lines := []string{statusIcon("done") + " Config saved", ""}
+		if m.config.errMsg != "" {
+			lines = append(lines, m.config.errMsg)
+		}
 		lines = append(lines, "Server URL: "+truncateRunes(m.config.values[0], max(0, width-13)))
 		lines = append(lines, "Token: ••••••••")
 		if m.config.values[2] != "" {

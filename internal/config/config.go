@@ -10,13 +10,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // DefaultServerURL is used when no flag, env var, or config file sets one.
 const DefaultServerURL = "https://api.multica.ai"
+
+// MaxConfigSize caps a config file read (PRIV-356): a FIFO/device or a
+// runaway file must not block or OOM startup. Larger files are an error.
+const MaxConfigSize = 1 << 20
 
 // Environment variable names.
 const (
@@ -104,13 +110,14 @@ func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath stri
 	origins := make([]FieldOrigin, 3)
 
 	if configPath != "" {
-		data, err := os.ReadFile(configPath)
+		data, err := readBoundedFile(configPath, MaxConfigSize)
 		switch {
 		case err == nil:
 			var fc fileConfig
 			if err := json.Unmarshal(data, &fc); err != nil {
 				return Config{}, origins, fmt.Errorf("parse config %s: %w", configPath, err)
 			}
+			fc.ServerURL, fc.AppURL, fc.WorkspaceID, fc.Token = strings.TrimSpace(fc.ServerURL), strings.TrimSpace(fc.AppURL), strings.TrimSpace(fc.WorkspaceID), strings.TrimSpace(fc.Token)
 			cfg = Config{ServerURL: fc.ServerURL, AppURL: fc.AppURL, WorkspaceID: fc.WorkspaceID, Token: fc.Token, Theme: fc.Theme, VoiceEnabled: fc.VoiceEnabled, Notifications: DefaultNotifications()}
 			if fc.Notifications != nil {
 				// Merge onto defaults by raw key presence, so a
@@ -152,32 +159,34 @@ func ResolveWithOrigins(flags Flags, getenv func(string) string, configPath stri
 			}
 		case errors.Is(err, os.ErrNotExist):
 			// No file: fall through to env/defaults.
+		case errors.Is(err, errNotRegular):
+			return Config{}, origins, fmt.Errorf("read config %s: %w", configPath, err)
 		default:
 			return Config{}, origins, fmt.Errorf("read config %s: %w", configPath, err)
 		}
 	}
 
-	if v := getenv(EnvServerURL); v != "" {
+	if v := strings.TrimSpace(getenv(EnvServerURL)); v != "" {
 		cfg.ServerURL, origins[0] = v, OriginEnv
 	}
-	if v := getenv(EnvToken); v != "" {
+	if v := strings.TrimSpace(getenv(EnvToken)); v != "" {
 		cfg.Token, origins[1] = v, OriginEnv
 	}
-	if v := getenv(EnvWorkspaceID); v != "" {
+	if v := strings.TrimSpace(getenv(EnvWorkspaceID)); v != "" {
 		cfg.WorkspaceID, origins[2] = v, OriginEnv
 	}
 
-	if flags.ServerURL != "" {
-		cfg.ServerURL, origins[0] = flags.ServerURL, OriginFlag
+	if v := strings.TrimSpace(flags.ServerURL); v != "" {
+		cfg.ServerURL, origins[0] = v, OriginFlag
 	}
-	if flags.Token != "" {
-		cfg.Token, origins[1] = flags.Token, OriginFlag
+	if v := strings.TrimSpace(flags.Token); v != "" {
+		cfg.Token, origins[1] = v, OriginFlag
 	}
-	if flags.WorkspaceID != "" {
-		cfg.WorkspaceID, origins[2] = flags.WorkspaceID, OriginFlag
+	if v := strings.TrimSpace(flags.WorkspaceID); v != "" {
+		cfg.WorkspaceID, origins[2] = v, OriginFlag
 	}
-	if flags.Theme != "" {
-		cfg.Theme = flags.Theme
+	if v := strings.TrimSpace(flags.Theme); v != "" {
+		cfg.Theme = v
 	}
 
 	if cfg.Notifications.Urgency == "" {
@@ -235,19 +244,34 @@ func Save(path string, cfg Config) error {
 		return errors.New("config path is empty")
 	}
 	raw := map[string]json.RawMessage{}
-	if data, err := os.ReadFile(path); err == nil {
+	if data, err := readBoundedFile(path, MaxConfigSize); err == nil {
 		_ = json.Unmarshal(data, &raw)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("read existing config %s: %w", path, err)
 	}
 	set := func(key, v string) {
 		b, _ := json.Marshal(v)
 		raw[key] = b
 	}
-	set("server_url", cfg.ServerURL)
-	set("token", cfg.Token)
+	if cfg.ServerURL == "" {
+		delete(raw, "server_url")
+	} else {
+		set("server_url", cfg.ServerURL)
+	}
+	if cfg.Token == "" {
+		delete(raw, "token")
+	} else {
+		set("token", cfg.Token)
+	}
 	if cfg.WorkspaceID == "" {
 		delete(raw, "workspace_id")
 	} else {
 		set("workspace_id", cfg.WorkspaceID)
+	}
+	if cfg.VoiceEnabled {
+		raw["voice_enabled"] = json.RawMessage("true")
+	} else {
+		delete(raw, "voice_enabled")
 	}
 	n := cfg.Notifications
 	if n.Urgency == "" {
@@ -261,11 +285,6 @@ func Save(path string, cfg Config) error {
 		delete(raw, "theme")
 	} else {
 		set("theme", cfg.Theme)
-	}
-	if cfg.VoiceEnabled {
-		raw["voice_enabled"] = json.RawMessage("true")
-	} else {
-		delete(raw, "voice_enabled")
 	}
 	data, err := json.MarshalIndent(raw, "", "  ")
 	if err != nil {
@@ -299,13 +318,47 @@ func Save(path string, cfg Config) error {
 	return nil
 }
 
+var errNotRegular = errors.New("not a regular file")
+
+// readBoundedFile stats path first (a FIFO/device must never block
+// open/read), then reads at most max bytes; more is an error.
+func readBoundedFile(path string, max int) ([]byte, error) {
+	if info, err := os.Stat(path); err != nil {
+		return nil, err
+	} else if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%w: %s", errNotRegular, path)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	// Stat the open fd, not the path: a FIFO swapped in between
+	// Stat and Open would otherwise block the read.
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%w: %s", errNotRegular, path)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, int64(max)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > max {
+		return nil, fmt.Errorf("config %s exceeds %d bytes", path, max)
+	}
+	return data, nil
+}
+
 // discoverConfigFile returns the first .multica/config.json found walking
 // up from the working directory, or $HOME/.multica/config.json, or "".
 func discoverConfigFile() string {
 	if dir, err := os.Getwd(); err == nil {
 		for {
 			candidate := filepath.Join(dir, ".multica", "config.json")
-			if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
 				return candidate
 			}
 			parent := filepath.Dir(dir)
@@ -317,7 +370,7 @@ func discoverConfigFile() string {
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		candidate := filepath.Join(home, ".multica", "config.json")
-		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+		if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
 			return candidate
 		}
 	}
@@ -333,11 +386,14 @@ func ValidServerURL(s string) bool {
 // Validate reports the first missing required value. The workspace is
 // optional: the X-Workspace-ID header is only sent when it is set.
 func (c Config) Validate() error {
-	if c.ServerURL == "" {
+	if strings.TrimSpace(c.ServerURL) == "" {
 		return errors.New("server URL is not set (use --server-url or MULTICA_SERVER_URL)")
 	}
-	if c.Token == "" {
+	if strings.TrimSpace(c.Token) == "" {
 		return errors.New("token is not set (use --token, MULTICA_TOKEN, or .multica/config.json)")
+	}
+	if c.WorkspaceID != "" && strings.TrimSpace(c.WorkspaceID) == "" {
+		return errors.New("workspace_id is whitespace-only")
 	}
 	if !ValidServerURL(c.ServerURL) {
 		return fmt.Errorf("server URL %q must be an absolute http(s) URL", c.ServerURL)
